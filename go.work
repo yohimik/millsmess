@@ -2,7 +2,6 @@ go 1.27.5
 
 use (
 	.
-	./pkg
 	./pkg/adapters/dgrrws
 	./pkg/adapters/gcpubsub
 	./pkg/adapters/guestapi
@@ -13,4 +12,7 @@ use (
 	./pkg/adapters/redisstore
 	./pkg/adapters/tcpserver
 	./pkg/adapters/ws
+	./pkg/bus
+	./pkg/contracts
+	./pkg/ports
 )

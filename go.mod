@@ -9,7 +9,6 @@ require (
 	github.com/pion/rtcp v1.2.21
 	github.com/pion/webrtc/v4 v4.2.31
 	github.com/redis/go-redis/v9 v9.17.3
-	github.com/staringfun/millsmess/pkg v1.0.0-rc.0
 	github.com/staringfun/millsmess/pkg/adapters/dgrrws v1.0.0-rc.0
 	github.com/staringfun/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.0
 	github.com/staringfun/millsmess/pkg/adapters/guestapi v1.0.0-rc.0
@@ -20,6 +19,9 @@ require (
 	github.com/staringfun/millsmess/pkg/adapters/redisstore v1.0.0-rc.0
 	github.com/staringfun/millsmess/pkg/adapters/tcpserver v1.0.0-rc.0
 	github.com/staringfun/millsmess/pkg/adapters/ws v1.0.0-rc.0
+	github.com/staringfun/millsmess/pkg/bus v1.0.0-rc.0
+	github.com/staringfun/millsmess/pkg/contracts v1.0.0-rc.0
+	github.com/staringfun/millsmess/pkg/ports v1.0.0-rc.0
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261223045904-d440928ec96b
 	golang.org/x/time v0.16.0
 )
@@ -111,7 +113,6 @@ require (
 )
 
 replace (
-	github.com/staringfun/millsmess/pkg => ./pkg
 	github.com/staringfun/millsmess/pkg/adapters/dgrrws => ./pkg/adapters/dgrrws
 	github.com/staringfun/millsmess/pkg/adapters/gcpubsub => ./pkg/adapters/gcpubsub
 	github.com/staringfun/millsmess/pkg/adapters/guestapi => ./pkg/adapters/guestapi
@@ -122,4 +123,7 @@ replace (
 	github.com/staringfun/millsmess/pkg/adapters/redisstore => ./pkg/adapters/redisstore
 	github.com/staringfun/millsmess/pkg/adapters/tcpserver => ./pkg/adapters/tcpserver
 	github.com/staringfun/millsmess/pkg/adapters/ws => ./pkg/adapters/ws
+	github.com/staringfun/millsmess/pkg/bus => ./pkg/bus
+	github.com/staringfun/millsmess/pkg/contracts => ./pkg/contracts
+	github.com/staringfun/millsmess/pkg/ports => ./pkg/ports
 )

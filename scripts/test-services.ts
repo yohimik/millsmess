@@ -1,13 +1,20 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { glob, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-// Local directory wildcards stop at nested go.mod files. Import patterns
-// include the shared package and each adapter in the module graph.
-const library = 'github.com/staringfun/millsmess/pkg';
-const packages = [library + '/...', './services/...', './examples/...'];
+// A local ./pkg/... wildcard stops at module boundaries. Discover source
+// directories first so a package missing from go.work cannot silently vanish.
+const modules = new Set(execFileSync('go', ['list', '-m', '-f', '{{.Dir}}'],
+  { cwd: root, encoding: 'utf8' }).trim().split(/\r?\n/));
+const libraries = new Set<string>();
+for await (const file of glob('pkg/**/*.go', { cwd: root })) {
+  const dir = dirname(file);
+  if (!modules.has(join(root, dir))) throw Error(dir + ' needs its own go.mod and go.work entry');
+  libraries.add('./' + dir);
+}
+const packages = [...libraries, './services/...', './examples/...'];
 const dir = await mkdtemp(join(tmpdir(), 'mme-coverage-'));
 const profile = join(dir, 'coverage.out');
 try {
@@ -39,10 +46,11 @@ try {
     totals.set(pkg, score);
   }
   if (!merged.total) throw Error('No statements measured');
-  for (const dir of await readdir(join(root, 'pkg/adapters'), { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    const name = library + '/adapters/' + dir.name;
-    if (!totals.get(name)?.total) throw Error('Missing adapter coverage for ' + name);
+  for (const dir of libraries) {
+    // Wire declarations and port interfaces have no executable statements.
+    if (dir === './pkg/contracts' || dir === './pkg/ports') continue;
+    const name = 'github.com/staringfun/millsmess/' + dir.slice(2);
+    if (!totals.get(name)?.total) throw Error('Missing Go coverage for ' + name);
   }
   totals.set('Merged statement coverage', merged);
   for (const [pkg, { hits, total }] of totals) {

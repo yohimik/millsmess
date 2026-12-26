@@ -1,15 +1,14 @@
 # Shared Go libraries
 
-The `go-libraries` package owns the [shared Go module](go.mod) for contracts, the bus and service interfaces. Run `dispat run tests --package go-libraries --since all` from the root.
+Every Go package under `pkg/` has its own `go.mod` and Dispat package. The [workspace](../go.work) links them for development. Dispat builds, tests and checks each module with `GOWORK=off` to verify its dependencies in isolation. From the repository root, run `dispat run tests --package go-bus --since all` to test a single module.
 
-- [contracts](contracts) contains generated wire structs, constants, an embedded JSON Schema and round-trip tests. Refresh it with `dispat run generate --package generator-go --since all`.
-- [bus](bus) contains the Kit dispatcher generated from the [service generator template](../eventcatalog/generators/services/bus.go.tmpl). Refresh it and all three services with `dispat run generate --package generator-services --since all`. The bus runs inside each service process.
+- [`contracts-go`](contracts/go.mod) contains generated wire structs, constants, an embedded JSON Schema and round-trip tests. Refresh it with `dispat run generate --package generator-go --since all`.
+- [`go-bus`](bus/go.mod) contains the Kit dispatcher generated from the [service generator template](../eventcatalog/generators/services/bus.go.tmpl). Refresh it and all three services with `dispat run generate --package generator-services --since all`. The bus runs inside each service process.
+- [`go-ports`](ports/go.mod) defines the interfaces used by the services and the game. It depends only on the Go contracts and the standard library.
 
 ## Go adapters
 
-[Ports](ports) define the small interfaces used by the services and the game. [Local wiring](../examples/arena/main.go) and [cluster wiring](../examples/arena/cluster.go) supply the concrete implementations.
-
-Each adapter has its own `go.mod` and Dispat package. The [Go workspace](../go.work) links the modules for development. Dispat runs each module's build, race tests and dependency checks with `GOWORK=off` so missing dependencies fail in isolation. To test one adapter, run `dispat run tests --package adapter-gcpubsub --since all` from the repository root.
+[Local wiring](../examples/arena/main.go) and [cluster wiring](../examples/arena/cluster.go) supply concrete implementations of the [interfaces](ports). To test one adapter, run `dispat run tests --package adapter-gcpubsub --since all` from the repository root.
 
 | Dispat package | Interface | Implementation |
 | --- | --- | --- |

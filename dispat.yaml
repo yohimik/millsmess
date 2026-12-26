@@ -18,7 +18,9 @@ initials:
   contracts-js: 0.0.0
   typescript-client: 0.0.0
   wasm-engine: 0.0.0
-  go-libraries: 0.0.0
+  contracts-go: 0.0.0
+  go-bus: 0.0.0
+  go-ports: 0.0.0
   adapter-dgrrws: 0.0.0
   adapter-gcpubsub: 0.0.0
   adapter-guestapi: 0.0.0
@@ -46,16 +48,21 @@ dependencies:
   generator-services: [{provider: generator-go, keep: true}]
   contracts-js: [{provider: generator-js, keep: true}]
   typescript-client: [contracts-js, wasm-engine]
-  go-libraries: [{provider: generator-go, keep: true}, {provider: generator-services, keep: true}]
-  engine: &go-deps [{provider: go-libraries, keep: true}]
+  contracts-go: [{provider: generator-go, keep: true}]
+  go-bus: [contracts-go, {provider: generator-services, keep: true}]
+  go-ports: [contracts-go]
+  engine: &go-deps
+    - {provider: contracts-go, keep: true}
+    - {provider: go-bus, keep: true}
+    - {provider: go-ports, keep: true}
   inspector: *go-deps
   socket: *go-deps
-  adapter-dgrrws: [go-libraries]
-  adapter-guestapi: [go-libraries]
-  adapter-native: [go-libraries]
-  adapter-pion: [go-libraries]
-  adapter-tcpserver: [go-libraries]
-  adapter-ws: [go-libraries]
+  adapter-dgrrws: [contracts-go, go-bus, go-ports]
+  adapter-guestapi: [contracts-go, go-ports]
+  adapter-native: [contracts-go, go-ports]
+  adapter-pion: [contracts-go, go-ports]
+  adapter-tcpserver: [contracts-go, go-ports]
+  adapter-ws: [contracts-go, go-bus, go-ports]
   star-skiff:
     - {provider: adapter-dgrrws, keep: true}
     - {provider: adapter-gcpubsub, keep: true}
@@ -145,13 +152,23 @@ packages:
       tests: [pnpm check, pnpm test, go test -count=1 ../../examples/arena/game]
     flow: *verify
 
-  go-libraries:
-    path: pkg
+  contracts-go:
+    path: pkg/contracts
     versionGroup: millsmess
     scripts: &module
       build: env GOWORK=off go build -mod=readonly ./...
       tests: env GOWORK=off go test -mod=readonly -race ./...
       check: env GOWORK=off go mod tidy -diff
+    flow: *verify
+  go-bus:
+    path: pkg/bus
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+  go-ports:
+    path: pkg/ports
+    versionGroup: millsmess
+    scripts: *module
     flow: *verify
 
   adapter-dgrrws:
