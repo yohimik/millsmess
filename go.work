@@ -14,6 +14,7 @@ use (
 	./pkg/adapters/ws
 	./pkg/bus
 	./pkg/contracts
+	./pkg/sessionengine
 	./pkg/ports
 	./pkg/session
 )

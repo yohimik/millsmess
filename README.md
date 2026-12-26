@@ -24,14 +24,14 @@ Run `dispat run deps --since all` from the repository root. [Dispat](dispat.yaml
 
 ## Build a game
 
-Implement [session.Session](pkg/session/session.go) and register a profile and factory with [Engine](services/engine/module.go). The [Star Skiff backend](examples/arena/main.go) does both in one file. The [service host](services/host) handles guest access, rooms, placement, networking and the simulation loop. Only the Engine image links game code. Inspector reads the exported profile and Socket serves the mounted browser files.
+Implement [session.Session](pkg/session/session.go) and register a profile and factory with [Engine](services/engine/server.go). The [Star Skiff backend](examples/arena/main.go) does both in one file. Inspector manages guest access and room placement. Socket handles the public connection. Engine runs each game through [the session runner](pkg/sessionengine). Only the Engine image links game code. Inspector reads the exported profile and Socket serves the mounted browser files.
 
 ## Play Star Skiff
 
 Each game owns its Compose project. To launch the [Star Skiff stack](examples/arena/compose.yaml) with two regional Socket and Engine pairs, shared Inspector, Redis and Kafka, run
 
 ```sh
-dispat run build --package service-host,star-skiff --since all
+dispat run build --package inspector,socket,star-skiff --since all
 dispat run start --since all
 dispat run smoke --since all
 ```
@@ -60,6 +60,8 @@ Edit the TypeScript sources for scripts and the [EventCatalog configuration](eve
 
 ## Build and test with Dispat
 
+See [Contributing](CONTRIBUTING.md) for module isolation and test conventions. Run `dispat run integration --since all` for the [cross-service suite](tests/integration).
+
 [dispat.yaml](dispat.yaml) defines one fixed release group for all 26 packages. The first target is `1.0.0-rc.0`. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
 
 From the repository root run
@@ -85,7 +87,7 @@ Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml)
 | `adapter-*` | Build and test each of the ten [adapter modules](pkg/README.md#go-adapters) independently |
 | `engine`, `inspector`, `socket` | Build and test the three [service packages](services) |
 | `go-session` | Define the [session interface and game profile](pkg/session) |
-| `service-host` | Run the [shared host](services/host) and build default Inspector and Socket images |
+| `go-sessionengine` | Run [live sessions](pkg/sessionengine), enforce session limits and move games between workers |
 | `star-skiff` | Test the integrated game, export the profile and build the game Engine image |
 
 To refresh the catalog and its three generators, use `dispat run generate --since all`. Add `--package generator-services` to refresh only the bus and service subscribers. Full generation also rebuilds the TypeScript artifacts. `dispat run check --since all` verifies generated outputs without changing them. See the [contributor guide](eventcatalog/README.md) for individual generator commands.

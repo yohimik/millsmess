@@ -4,7 +4,7 @@ Use `@millsmess/client/browser` in a browser and `@millsmess/client/node` in Nod
 
 ## Node.js
 
-Node has no page origin. Pass an absolute HTTP or HTTPS URL for guest issuance and connection. The [regional smoke test](../../examples/arena/smoke.ts) exercises this API against both shards.
+Node has no page origin. Pass an absolute HTTP or HTTPS URL for guest issuance and connection. The [regional smoke test](../../tests/integration/smoke.ts) exercises this API against both shards.
 
 ```ts
 import { connect, issueGuestToken } from '@millsmess/client/node';

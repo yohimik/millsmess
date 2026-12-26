@@ -8,11 +8,10 @@ import (
 	"github.com/staringfun/millsmess/examples/arena/game"
 	"github.com/staringfun/millsmess/pkg/session"
 	"github.com/staringfun/millsmess/services/engine"
-	"github.com/staringfun/millsmess/services/host"
 )
 
 func main() {
-	host.Main(engine.Register(session.Profile{
+	engine.Main(engine.Register(session.Profile{
 		GameID: "skiff", GameBuild: "v1", SchemaHash: "34adc980baff17247afb09a277f4d480",
 		MaxPlayers: 6, TickRate: 30,
 	}, func() session.Session { return &skiff{} }))

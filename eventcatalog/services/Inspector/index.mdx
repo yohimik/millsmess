@@ -388,7 +388,7 @@ The optional Inspector ban list is off by default. Each enabled instance keeps i
 
 ## Ownership
 
-Choose a compatible Engine in the room’s region. Check the current epoch before accepting a move or terminal result. When a growing session cannot fit anywhere, preserve existing seats and refuse new admissions with `capacity-exhausted`.
+Choose a compatible Engine in the room’s region. Skip targets whose live and reserved sessions have reached the registered `engine.maxSessions` ceiling. Keep this check separate from seat and resource budgets. Check the current epoch before accepting a move or terminal result. When a growing session cannot fit anywhere, preserve existing seats and refuse new admissions with `capacity-exhausted`.
 
 
 ## Data stores

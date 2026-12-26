@@ -4,11 +4,11 @@ Collect stars in a six-player room. Steer with the arrow keys, WASD, or by dragg
 
 ## One-file backend
 
-[main.go](main.go) implements the [session interface](../../pkg/session/session.go) and registers a new session factory with [Engine](../../services/engine/module.go). Each room has its own ships and stars. [game/game.go](game/game.go) contains the deterministic rules shared with the Wasm prediction build.
+[main.go](main.go) implements the [session interface](../../pkg/session/session.go) and registers a new session factory with [Engine](../../services/engine/server.go). Each room has its own ships and stars. [game/game.go](game/game.go) contains the deterministic rules shared with the Wasm prediction build.
 
 1. Set the ID, build, schema hash, player limit and tick rate in the registration. The build exports [profile.json](profile.json) from that registration for Inspector. Regenerate it with `dispat run generate --package star-skiff --since all` after changing those values.
 2. Initialize the session in `Init`, create a ship on `OnJoin` and release its seat on `OnLeave`. Engine calls `End` when the room closes.
-3. Decode the latest input for each seat in `OnInput`. Advance the game in `Tick`. Return a snapshot in `Commit`. The host serializes these callbacks and supplies the roster, camera IDs, worker ID and owner epoch.
+3. Decode the latest input for each seat in `OnInput`. Advance the game in `Tick`. Return a snapshot in `Commit`. The session runner serializes these callbacks and supplies the roster, camera IDs, worker ID and owner epoch.
 4. Build the game image. Reuse the stock Inspector and Socket images across games. The [Compose file](compose.yaml) selects the game package through `GAME_DIR` and mounts the exported profile and browser files read-only.
 
 This example implements the native JSON session path and browser movement prediction. The full [game module contract](../../specs/mme/SPEC.md#1114-game-module-interface) also describes snapshot restore, upgrades and portable server runners.
@@ -18,7 +18,7 @@ This example implements the native JSON session path and browser movement predic
 From the repository root, after installing the workspace dependencies, run
 
 ```sh
-dispat run build --package service-host,star-skiff --since all
+dispat run build --package inspector,socket,star-skiff --since all
 dispat run start --since all
 dispat run smoke --since all
 ```
@@ -31,6 +31,8 @@ The [shared Dockerfile](../../services/Dockerfile) builds two stock images and o
 | EU | [Play](http://127.0.0.1:8081/) | [Demo](http://127.0.0.1:8081/demo) | `mme.eu.engine.node-1` |
 
 The shards simulate two regions on a single Docker host. Each has one Socket and one Engine. Both use a shared Inspector, Redis instance and single-node Kafka broker. Inspector issues guest tokens through GraphQL and verifies them on the private placement endpoint. The token can be used in either region. Use the invite URL from the correct Socket to reach the original room.
+
+Each Engine reads `MILLSMESS_ENGINE_MAX_SESSIONS` at startup. For example, set it to `2` before starting Compose to allow two concurrent sessions **per region** in this topology. The example uses the small class, with a default and ceiling of 64. Recreate the Engine containers to apply a changed environment value. Inspector reads the declared limit from Redis and skips full targets. Engine also enforces the limit locally. Existing sessions can still accept players within their seat and load budgets.
 
 Inspector publishes `PlaceSession` and `SyncRoomMember` to the regional Kafka topic in session order. Engine validates those messages and writes the placement index and temporary admission to Redis. The index expires ten minutes after placement or the last admission. The gateway opens a private Engine stream for that connection. Live inputs and snapshots use WebSocket. The smoke test uses Node 26 and checks both regional routes, cross-region guest verification, room isolation, attachment and prediction.
 
@@ -89,6 +91,6 @@ Media uses Pion WebRTC. Each participating player sends one VP8/Opus stream to E
 
 ## How rooms scale
 
-`-engines` starts 1–64 independent Kit Engine workers inside one process. Each worker has a 30 Hz loop and a budget of 12 units. A room costs one unit plus one per joined pilot. Inspector places new sessions on the least loaded eligible worker. A growing room that reaches its worker's limit moves as a unit under the room lock, retaining its session, pilots, game state and streams. A stale worker skips the room. When no worker fits, the join fails. Each player has one pending snapshot slot so a slow connection cannot block simulation.
+The `mme_dev` build links all three services in one process. `MILLSMESS_ENGINE_MAX_SESSIONS` applies separately to each worker. `-engines` starts 1–64 independent Kit Engine workers inside one process. Each worker has a 30 Hz loop and a budget of 12 units. A room costs one unit plus one per joined pilot. Inspector places new sessions on the least loaded eligible worker. A growing room that reaches its worker's limit moves as a unit under the room lock, retaining its session, pilots, game state and streams. A stale worker skips the room. When no worker fits, the join fails. Each player has one pending snapshot slot so a slow connection cannot block simulation.
 
-The shared [lobby](../../services/host/lobby.go), [gateway](../../services/host/control.go), [simulation loop](../../services/host/simulation.go) and [media relay](../../services/host/media.go) implement the playable subset of the [service contracts](../../services/README.md). Workers share memory. This example demonstrates local placement and migration only. Restarting clears all rooms and invalidates the ephemeral signing key.
+The [Inspector lobby](../../services/inspector/lobby.go), [Socket gateway](../../services/socket/control.go), [simulation loop](../../pkg/sessionengine/simulation.go) and [media relay](../../pkg/sessionengine/media.go) implement the playable subset of the [service contracts](../../services/README.md). Workers share memory. This example demonstrates local placement and migration only. Restarting clears all rooms and invalidates the ephemeral signing key.

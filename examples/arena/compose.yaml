@@ -59,6 +59,7 @@ services:
         REDIS_ADDR: redis:6379
         KAFKA_ADDR: kafka:9092
       WS_DRIVER: ${WS_DRIVER:-coder}
+      MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
       REGION: us
     depends_on: *storage
 
@@ -70,6 +71,7 @@ services:
     environment:
       <<: *backends
       WS_DRIVER: ${WS_DRIVER:-coder}
+      MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
       REGION: eu
 
   inspector:

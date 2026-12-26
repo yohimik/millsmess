@@ -37,13 +37,14 @@ func NewGuests(key [32]byte) *Guests {
 
 const lifetime = 7 * 24 * time.Hour
 
-var ErrToken = errors.New("invalid or expired guest token")
+const ErrToken fault = "invalid or expired guest token"
 
 func (g *Guests) digest(s string) string {
 	h := hmac.New(sha256.New, g.key[:])
 	h.Write([]byte(s))
 	return base64.RawURLEncoding.EncodeToString(h.Sum(nil))
 }
+
 func (g *Guests) IssueGuestToken(ctx context.Context, _ *c.IssueGuestToken) error {
 	id := rand.Text()
 	expiry := g.now().UTC().Add(lifetime).Truncate(time.Second)
@@ -51,10 +52,7 @@ func (g *Guests) IssueGuestToken(ctx context.Context, _ *c.IssueGuestToken) erro
 	return ReplyIssueGuestToken(ctx, c.GuestAccess{PlayerID: c.ID(id), Token: body + "." + g.digest(body), ExpiresAt: c.Timestamp(expiry.Format("2006-01-02T15:04:05.000Z"))})
 }
 
-type Principal struct {
-	Player c.ID
-	Expiry time.Time
-}
+type Principal = ports.Principal
 
 func (g *Guests) VerifyToken(ctx context.Context, q *c.VerifyToken) error {
 	p := strings.Split(q.Data.Token, ".")
@@ -66,8 +64,9 @@ func (g *Guests) VerifyToken(ctx context.Context, q *c.VerifyToken) error {
 	if err != nil || !expiry.After(g.now()) {
 		return ErrToken
 	}
-	return ReplyVerifyToken(ctx, Principal{c.ID(p[1]), expiry})
+	return ReplyVerifyToken(ctx, Principal{Player: c.ID(p[1]), Expiry: expiry})
 }
+
 func (g *Guests) allow(remote string) bool {
 	host, _, _ := net.SplitHostPort(remote)
 	g.mu.Lock()

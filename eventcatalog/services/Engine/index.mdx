@@ -544,6 +544,8 @@ One Engine holds a session lease at a time. The owner verifies the committed sag
 
 ## Capacity and recovery
 
+Set `engine.maxSessions` with `MILLSMESS_ENGINE_MAX_SESSIONS` at startup. The default is 64 for small and 256 for medium. Large requires a measured limit. Count one slot per allocation or reservation, including sessions awaiting their first attachment. Recheck the ceiling before accepting a new session or a move. A retry or another seat in an existing session uses no extra slot. Release the slot when the allocation ends, expires or moves away.
+
 Charge player and viewer growth, media fanout, memory and relay traffic. When capacity runs short, move a whole eligible session. Recheck the target reservation before freezing. A superseded owner stops writing. After a crash an adopter restores committed state under a newer epoch.
 
 ## Media

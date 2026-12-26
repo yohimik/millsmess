@@ -4,14 +4,19 @@ COPY go.mod go.sum ./
 COPY pkg/ pkg/
 COPY engine/wasm/embed.go engine/wasm/
 COPY engine/wasm/dist/index.js engine/wasm/dist/
+COPY internal/ internal/
 COPY services/ services/
 COPY clients/typescript/embed.go clients/typescript/
 COPY clients/typescript/dist/index.js clients/typescript/dist/
 
 # The stock targets never copy a game or its browser assets.
-FROM source AS stock
+FROM source AS inspector-build
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /mme ./services/host/cmd/mme
+    CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /mme ./services/inspector/cmd/inspector
+
+FROM source AS socket-build
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /mme ./services/socket/cmd/socket
 
 FROM source AS game
 ARG GAME_DIR
@@ -25,13 +30,13 @@ USER 65532:65532
 EXPOSE 8080
 
 FROM base AS inspector
-COPY --from=stock /mme /mme
-ENTRYPOINT ["/mme", "-role", "inspector", "-listen", ":8080"]
+COPY --from=inspector-build /mme /mme
+ENTRYPOINT ["/mme", "-listen", ":8080"]
 
 FROM base AS socket
-COPY --from=stock /mme /mme
-ENTRYPOINT ["/mme", "-role", "socket", "-listen", ":8080"]
+COPY --from=socket-build /mme /mme
+ENTRYPOINT ["/mme", "-listen", ":8080"]
 
 FROM base AS engine
 COPY --from=game /mme /mme
-ENTRYPOINT ["/mme", "-role", "engine", "-listen", ":8080"]
+ENTRYPOINT ["/mme", "-listen", ":8080"]

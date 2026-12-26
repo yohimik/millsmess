@@ -1,0 +1,291 @@
+package inspector
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"slices"
+	"strconv"
+	"sync"
+	"time"
+
+	c "github.com/staringfun/millsmess/pkg/contracts"
+	"github.com/staringfun/millsmess/pkg/session"
+)
+
+func id() c.ID { return c.ID(rand.Text()) }
+
+func count(v int64) c.Counter { return c.Counter(strconv.FormatInt(v, 10)) }
+
+func stamp(t time.Time) c.Timestamp { return c.Timestamp(t.UTC().Format("2006-01-02T15:04:05.000Z")) }
+
+func now() c.Timestamp { return stamp(time.Now()) }
+
+// Commands is implemented by the regional inbox publisher and by local workers.
+type Commands interface {
+	PlaceSession(context.Context, *c.PlaceSession) error
+	SyncRoomMember(context.Context, *c.SyncRoomMember) error
+}
+
+type Target struct {
+	ID       string
+	Commands Commands
+	Limit    func(context.Context) (int, error)
+}
+
+type target struct {
+	Target
+	sessions, load int
+}
+
+type runtime struct {
+	*Guests
+	profile session.Profile
+	region  string
+	ins     *Service
+	workers []*target
+	budget  int
+	video   bool
+	mu      sync.Mutex
+	rooms   map[string]*room
+	online  map[string]*peer
+	serial  int64
+}
+
+type peer struct {
+	request sync.Mutex
+	Principal
+	connection c.ID
+	generation c.Counter
+	room       *room
+	joined     bool
+	output     map[string]any
+}
+
+type peerKey struct{}
+
+func current(ctx context.Context) *peer { return ctx.Value(peerKey{}).(*peer) }
+
+type room struct {
+	code           string
+	owner, session c.ID
+	limit          int
+	node           *target
+	epoch          int64
+	players        []*peer
+	pendingUntil   time.Time
+}
+
+type fault string
+
+func (f fault) Error() string { return string(f) }
+
+const (
+	denied   fault = "forbidden"
+	invalid  fault = "message-invalid"
+	capacity fault = "capacity-exhausted"
+)
+
+func (a *runtime) ReportPresence(ctx context.Context, msg *c.ReportPresence) error {
+	p := current(ctx)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	key := string(p.Player)
+	if msg.Data.State == "connected" {
+		if a.online[key] != nil || len(a.online) >= len(a.workers)*a.budget {
+			return capacity
+		}
+		a.serial++
+		p.generation = count(a.serial)
+		a.online[key] = p
+	} else if a.online[key] == p && msg.Data.Generation != nil && *msg.Data.Generation == p.generation {
+		delete(a.online, key)
+		a.release(ctx, p)
+	}
+	return nil
+}
+
+func (a *runtime) release(ctx context.Context, p *peer) {
+	r := p.room
+	if r == nil {
+		return
+	}
+	if p.joined {
+		r.players = slices.DeleteFunc(r.players, func(x *peer) bool { return x == p })
+		r.node.load--
+		if len(r.players) == 0 {
+			r.pendingUntil = time.Now().Add(10 * time.Minute)
+		}
+	}
+	if r.owner != p.Player {
+		return
+	}
+	if len(r.players) > 0 {
+		r.owner = r.players[0].Player
+		return
+	}
+	delete(a.rooms, r.code)
+	if r.node != nil {
+		a.end(ctx, r, p)
+	}
+}
+
+func (a *runtime) end(ctx context.Context, r *room, p *peer) {
+	r.node.load--
+	r.node.sessions--
+	reason := "left"
+	msg := a.membership(p, r, r.epoch, id())
+	msg.Data.Action, msg.Data.Reason = "leave", &reason
+	// The final leave releases even an allocation whose owner never attached.
+	// Unreachable workers also expire empty allocations independently.
+	_ = r.node.Commands.SyncRoomMember(ctx, msg)
+	r.node, r.session = nil, ""
+}
+
+// Recover a reservation when the room owner stays connected without joining.
+// Engine independently expires an empty session if the leave cannot be delivered.
+func (a *runtime) expireEmpty(ctx context.Context, r *room, now time.Time) bool {
+	if r == nil || r.node == nil || len(r.players) > 0 || now.Before(r.pendingUntil) {
+		return false
+	}
+	a.end(ctx, r, a.online[string(r.owner)])
+	return true
+}
+
+func (a *runtime) CreateRoom(ctx context.Context, q *c.CreateRoom) error {
+	p := current(ctx)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	d := q.Data
+	if p.room != nil || string(d.GameID) != a.profile.GameID || string(d.RegionID) != a.region || d.Settings.MaxPlayers < 1 || d.Settings.MaxPlayers > int64(a.profile.MaxPlayers) {
+		return invalid
+	}
+	r := &room{code: rand.Text()[:8], owner: p.Player, limit: int(d.Settings.MaxPlayers)}
+	a.rooms[r.code] = r
+	p.room = r
+	p.output = map[string]any{"roomId": r.code, "revision": "1"}
+	return nil
+}
+
+func (a *runtime) choose(ctx context.Context, cost int) *target {
+	if target := a.available(ctx, cost); target != nil {
+		return target
+	}
+	// Reclaim expired reservations only when needed.
+	now := time.Now()
+	released := false
+	for _, r := range a.rooms {
+		if a.expireEmpty(ctx, r, now) {
+			released = true
+		}
+	}
+	if released {
+		return a.available(ctx, cost)
+	}
+	return nil
+}
+
+func (a *runtime) available(ctx context.Context, cost int) *target {
+	var best *target
+	for _, w := range a.workers {
+		if w.load+cost > a.budget || (best != nil && w.load >= best.load) {
+			continue
+		}
+		limit, err := w.Limit(ctx)
+		if err == nil && w.sessions < limit {
+			best = w
+		}
+	}
+	return best
+}
+
+func (a *runtime) StartSession(ctx context.Context, q *c.StartSession) error {
+	p := current(ctx)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	r := p.room
+	a.expireEmpty(ctx, r, time.Now())
+	if r == nil || r.owner != p.Player || r.code != string(q.Data.RoomID) || r.session != "" {
+		return denied
+	}
+	w := a.choose(ctx, 2)
+	if w == nil {
+		return capacity
+	}
+	session := id()
+	msg := &c.PlaceSession{
+		MessageID: id(), CorrelationID: q.CorrelationID, Type: "PlaceSession", Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: session, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: "1",
+		Data: c.PlaceSessionData{RoomID: q.Data.RoomID, SessionID: session, EngineID: c.ID(w.ID), Mode: "allocate", Profile: c.GameProfile{GameID: c.ID(a.profile.GameID), GameBuild: c.ID(a.profile.GameBuild), SimulationEncoding: "json", TickRate: int64(a.profile.TickRate), SendRate: int64(a.profile.TickRate), Migratable: true, MaxPlayers: int64(r.limit)}}}
+
+	if err := w.Commands.PlaceSession(ctx, msg); err != nil {
+		return capacity
+	}
+	w.sessions++
+	w.load++
+	r.node, r.session, r.epoch = w, session, 1
+	r.pendingUntil = time.Now().Add(10 * time.Minute)
+	p.output = map[string]any{"sessionId": session, "engineId": w.ID}
+	return nil
+}
+
+func (a *runtime) membership(p *peer, r *room, epoch int64, correlation c.ID) *c.SyncRoomMember {
+	mid := id()
+	return &c.SyncRoomMember{
+		MessageID: mid, CorrelationID: correlation, Type: "SyncRoomMember", Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: p.Player, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: count(epoch), SagaID: mid, Fence: p.generation,
+		Data: c.SyncRoomMemberData{SessionID: r.session, RoomID: c.ID(r.code), PlayerID: p.Player, ConnectionID: p.connection, ControlGeneration: p.generation}}
+}
+
+func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
+	p := current(ctx)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	r := a.rooms[string(q.Data.RoomID)]
+	a.expireEmpty(ctx, r, time.Now())
+	if r == nil || r.session == "" {
+		return errors.New("room-closed")
+	}
+	if p.joined || (p.room != nil && p.room != r) || q.Data.Role != "player" || q.Data.SimulationEncodings == nil || !slices.Contains(*q.Data.SimulationEncodings, "json") {
+		return denied
+	}
+
+	if len(r.players) >= r.limit {
+		return errors.New("room-full")
+	}
+	w, epoch := r.node, r.epoch
+	cost := 1 + len(r.players)
+	if w.load+1 > a.budget {
+		w = a.choose(ctx, cost+1)
+		if w == nil {
+			return capacity
+		}
+		epoch++
+	}
+	msg := a.membership(p, r, epoch, q.CorrelationID)
+	msg.Data.Action, msg.Data.Role = "join", &q.Data.Role
+
+	if err := w.Commands.SyncRoomMember(ctx, msg); err != nil {
+		return capacity
+	}
+	// Commit reservations only after the target accepted the placement.
+	if w != r.node {
+		r.node.sessions--
+		r.node.load -= cost
+		w.sessions++
+		w.load += cost
+		r.node, r.epoch = w, epoch
+	}
+	p.room, p.joined = r, true
+	r.players = append(r.players, p)
+	w.load++
+	p.output = map[string]any{"ticket": rand.Text(), "sessionId": r.session, "schemaHash": a.profile.SchemaHash, "video": a.video, "roomId": r.code}
+	return nil
+}
+
+func (g *runtime) presence(ctx context.Context, state string) error {
+	p := current(ctx)
+	data := c.ReportPresenceData{State: state, SocketID: "gateway", ConnectionID: p.connection, RoomIds: []c.ID{}}
+	if state == "closed" {
+		data.Generation = &p.generation
+	}
+	return g.ins.ReportPresence.Publish(ctx, &c.ReportPresence{MessageID: id(), Type: "ReportPresence", Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: data})
+}

@@ -1,14 +1,20 @@
 # Go services
 
-The packages use [Kit](https://github.com/yohimik/kit) service lifecycles and private pub/sub pools. Each instance has its own subscriptions and cancellation context. The `bus` package is a library linked into Socket, Inspector and Engine. It dispatches callbacks inside one process. It has no listener, image or database. The [shared host](host) wires the services for regional Compose deployments and in-process play.
+The packages use [Kit](https://github.com/yohimik/kit) service lifecycles and private pub/sub pools. Each instance has its own subscriptions and cancellation context. The `bus` package is a library linked into Socket, Inspector and Engine. It dispatches callbacks inside one process. It has no listener, image or database. Each production image links one service. The [development build](engine/local.go) links all three for in-process play.
 
 All public message methods use concrete Go types. For example, `ConnectTopic.Publish` takes a `*contracts.Connect`. The generator emits the decoder, topic, subscription callback and route registration for each inbound message. No type parameters are needed.
 
 ## Register a game
 
-Implement [session.Session](../pkg/session/session.go) and pass a profile and a factory to [engine.Register](engine/module.go). The entry point calls `host.Main` with that registration. See [Star Skiff](../examples/arena/main.go) for a complete example. A factory must return a fresh object on every call. Engine creates and initializes it once on allocation, verifies the ticket before joining a seat, and retains the instance during local worker migration.
+Implement [session.Session](../pkg/session/session.go) and pass a profile and a factory to [engine.Register](engine/server.go). The entry point calls `engine.Main` with that registration. See [Star Skiff](../examples/arena/main.go) for a complete example. A factory must return a fresh object on every call. Engine creates and initializes it once on allocation, verifies the ticket before joining a seat, and retains the instance during local worker migration.
 
-The [stock command](host/cmd/mme/main.go) has an empty registration. The [Inspector and Socket targets](Dockerfile) use that command. Inspector reads a generated profile at startup. Socket serves optional files from `WEB_DIR` and the page at `DEMO_PAGE`. The Engine target builds the main package selected by `GAME_DIR`. No example package is linked into the stock binary.
+[Inspector](inspector/cmd/inspector/main.go) and [Socket](socket/cmd/socket/main.go) have independent stock commands and [image targets](Dockerfile). Inspector reads a generated profile at startup. Socket serves optional files from `WEB_DIR` and the page at `DEMO_PAGE`. The Engine target builds the main package selected by `GAME_DIR`. Both stock binaries are independent of game code.
+
+## Embed a service
+
+Use each service’s `NewServer` constructor with its own context and configuration. The returned server implements `http.Handler`. Call `Close` when that instance stops. The command entry points read environment variables and install signal handlers. Embedding applications can construct the configuration directly. See the [two-region integration test](../tests/integration/cluster_test.go).
+
+Engine uses [pkg/sessionengine](../pkg/sessionengine) for the live game pool. Set `engine.Config.MaxSessions` in an embedding application or `MILLSMESS_ENGINE_MAX_SESSIONS` in the image. Each worker accepts up to that many concurrent sessions, subject to the capacity class and remaining resource budgets. A slow room can have only one tick in flight. Other rooms keep ticking.
 
 ## Generate and extend a service
 
@@ -47,7 +53,7 @@ func start(ctx context.Context, apply func(context.Context, *c.InputFrame) error
 
 ## Adapter boundaries
 
-Implement the [Go interfaces](../pkg/ports) and select drivers at startup. [The host](host/cluster.go) wires the production transports. The generated Kit dispatcher remains in process.
+Implement the [Go interfaces](../pkg/ports) and select drivers at startup. Each service wires its own transports. The generated Kit dispatcher remains in process.
 
 - Inspector publishes typed [Engine commands](inspector/commands.go) through a publisher and waits for placement through a separate confirmation interface. The GraphQL adapter calls Inspector for guest access.
 - [Engine](engine/inbox.go) checks the trusted inbox route and catalog schema. Permanent rejections complete delivery. Storage errors request redelivery. A native listener accepts a frame handler and the Engine lifetime context.
@@ -57,16 +63,16 @@ Implement the [Go interfaces](../pkg/ports) and select drivers at startup. [The 
 
 | Package | Working paths |
 | --- | --- |
-| [Inspector](inspector/guest.go) | Temporary guest GraphQL issuance, throttling, signing and private token verification. A zero key generates a new process key. |
+| [Inspector](inspector/guest.go) | Temporary guest GraphQL issuance, throttling, signing private token verification, rooms and placement. A zero key generates a new process key. |
 | [Socket](socket/gateway.go) | Same-origin WebSocket upgrade, protocol selection and bounded binary frames. The example requires a token before room controls. |
-| [Engine](engine/native.go) | Opt-in TCP records with gnet or tcpserver, plus UDP datagrams with gnet. See [transport selection](../pkg/README.md#transport-selection). The host implements placement, attachment, simulation scheduling and WebRTC handlers. |
+| [Engine](engine/native.go) | Opt-in TCP records with gnet or tcpserver, plus UDP datagrams with gnet. See [transport selection](../pkg/README.md#transport-selection). Engine imports [the session runner](../pkg/sessionengine) for attachment, simulation scheduling and WebRTC. |
 
 The default handlers for other catalog operations are scaffolding. The Compose example uses Kafka or Google Cloud Pub/Sub for placement and membership and Redis for temporary handoff state. REST, durable recovery, recording uploads and optional services remain outside this implementation. TCP and UDP are framing adapters. Keep them private until a secure transport and admission layer is configured. The game opens neither native listener.
 
 ## Test and measure coverage
 
-The [integration suite](integration) checks each adapter against the shared interfaces at compile time and exercises the generated bus across the three services.
+The [integration suite](../tests/integration) checks each adapter against the shared interfaces at compile time and exercises the generated bus across the three services.
 
 Run `dispat run tests --since all` from the root with local networking available. It checks generated files, tests the generator against a temporary directory, and runs the Go tests under the race detector. Integration tests use ephemeral ports for GraphQL, WebSocket, TCP, UDP and WebRTC. The media test sends synthetic packets and checks delivery and keyframe feedback without hardware.
 
-CI requires at least 95% lines, branches and functions in the service generator, plus 95% Go statement coverage **in each package** under `pkg/`, `services/` and `examples/`. The final table merges hits from every test binary by source block. Go's earlier per-binary percentages use the combined package set as their denominator. Browser assets and JS wire declarations are outside the Go metric. The same suite verifies the client, contract types and Wasm runner. The client also has 95% thresholds on lines, functions and branches.
+CI requires at least 95% lines, branches and functions in the service generator, plus 95% Go statement coverage **in each package** under `pkg/`, `internal/`, `services/` and `examples/`. The final table merges hits from every test binary by source block. Go's earlier per-binary percentages use the combined package set as their denominator. Browser assets and JS wire declarations are outside the Go metric. The same suite verifies the client, contract types and Wasm runner. The client also has 95% thresholds on lines, functions and branches.

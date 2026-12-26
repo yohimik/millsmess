@@ -1,0 +1,225 @@
+package integration_test
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"cloud.google.com/go/pubsub/v2"
+	pb "cloud.google.com/go/pubsub/v2/apiv1/pubsubpb"
+	"cloud.google.com/go/pubsub/v2/pstest"
+	"github.com/alicebob/miniredis/v2"
+	"github.com/staringfun/millsmess/internal/backends"
+	"github.com/staringfun/millsmess/internal/server"
+	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/staringfun/millsmess/services/engine"
+	"github.com/staringfun/millsmess/services/inspector"
+	"github.com/staringfun/millsmess/services/socket"
+	"github.com/twmb/franz-go/pkg/kfake"
+)
+
+func testService(t *testing.T, app *server.Server, err error) string {
+	t.Helper()
+	check(t, err)
+	t.Cleanup(app.Close)
+	srv := httptest.NewServer(app)
+	t.Cleanup(srv.Close)
+	resp, err := http.Get(srv.URL + "/healthz")
+	check(t, err)
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatal(resp.Status)
+	}
+	return srv.URL
+}
+
+func TestRegionalStack(t *testing.T) {
+	db := miniredis.RunT(t)
+	kafka, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(1, backends.Topic("us"), backends.Topic("eu")))
+	check(t, err)
+	t.Cleanup(kafka.Close)
+	t.Setenv("REDIS_ADDR", db.Addr())
+	t.Setenv("QUEUE_DRIVER", "kafka")
+	t.Setenv("KAFKA_ADDR", kafka.ListenAddrs()[0])
+	exerciseRegions(t)
+}
+
+func TestPubSubRegionalStack(t *testing.T) {
+	t.Setenv("WS_DRIVER", "dgrr")
+	srv := pstest.NewServer()
+	t.Cleanup(func() { srv.Close() })
+	t.Setenv("PUBSUB_EMULATOR_HOST", srv.Addr)
+	const project = "counter-test"
+	ctx := t.Context()
+	client, err := pubsub.NewClient(ctx, project)
+	check(t, err)
+	defer client.Close()
+	for _, region := range []string{"us", "eu"} {
+		id := backends.Topic(region)
+		target, err := client.TopicAdminClient.CreateTopic(ctx, &pb.Topic{Name: "projects/" + project + "/topics/" + id})
+		check(t, err)
+		_, err = client.SubscriptionAdminClient.CreateSubscription(ctx, &pb.Subscription{
+			Name: "projects/" + project + "/subscriptions/" + id, Topic: target.Name, EnableMessageOrdering: true,
+		})
+		check(t, err)
+	}
+	t.Setenv("REDIS_ADDR", miniredis.RunT(t).Addr())
+	t.Setenv("QUEUE_DRIVER", "pubsub")
+	t.Setenv("GOOGLE_CLOUD_PROJECT", project)
+	exerciseRegions(t)
+	for _, m := range srv.Messages() {
+		if m.OrderingKey == "" {
+			t.Fatal("missing session ordering key")
+		}
+	}
+}
+
+func exerciseRegions(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, file := range []string{"index.html", "game.js", "demo.js", "counter.wasm"} {
+		check(t, os.WriteFile(filepath.Join(dir, file), []byte(file), 0644))
+	}
+	t.Setenv("WEB_DIR", dir)
+	t.Setenv("DEMO_PAGE", filepath.Join(dir, "index.html"))
+	t.Setenv("MILLSMESS_ENGINE_MAX_SESSIONS", "1")
+	app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv())
+	ins := testService(t, app, err)
+	t.Setenv("INSPECTOR_URL", ins)
+	urls := map[string]string{}
+	for _, region := range []string{"us", "eu"} {
+		t.Setenv("REGION", region)
+		app, err := engine.NewServer(t.Context(), testGame(), engine.FromEnv())
+		eng := testService(t, app, err)
+		t.Setenv("ENGINE_URL", "ws"+eng[4:])
+		app, err = socket.NewServer(t.Context(), socket.FromEnv())
+		urls[region] = testService(t, app, err)
+		for _, path := range []string{"/", "/client.js", "/session.js", "/game.js", "/demo", "/demo.js", "/region", "/counter.wasm"} {
+			resp, err := http.Get(urls[region] + path)
+			check(t, err)
+			b, err := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			check(t, err)
+			if resp.StatusCode != 200 || len(b) == 0 || path == "/region" && string(b) != region {
+				t.Fatal(region, path, resp.Status)
+			}
+		}
+	}
+	for region, url := range urls {
+		host := guest(t, url)
+		code := host.query("CreateRoom", object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
+		if result := host.query("StartSession", object{"roomId": code, "idempotencyKey": id()}); result["engineId"] != region+"-1" {
+			t.Fatal(result)
+		}
+		host.join(code)
+		waiting := guest(t, url)
+		second := waiting.query("CreateRoom", object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
+		waiting.command(0, "StartSession", object{"roomId": second, "idempotencyKey": id()})
+		var refused struct {
+			Data struct{ Error struct{ Code string } }
+		}
+		waiting.read(0, &refused)
+		if refused.Data.Error.Code != "capacity-exhausted" {
+			t.Fatal("full engine accepted a second session", refused)
+		}
+		if state := host.state("0", 1); state.Node != region+"-1" {
+			t.Fatal(state)
+		}
+		for otherRegion, addr := range urls {
+			visitor := guest(t, addr)
+			if otherRegion != region {
+				visitor.command(0, "JoinRoom", object{"roomId": code, "role": "player", "simulationEncodings": []string{"json"}, "idempotencyKey": id()})
+				var reply struct {
+					Data struct{ Error struct{ Code string } }
+				}
+				visitor.read(0, &reply)
+				if reply.Data.Error.Code != "room-closed" {
+					t.Fatal(reply)
+				}
+			} else {
+				visitor.join(code)
+				host.state("0", 2)
+			}
+			visitor.command(0, "Disconnect", object{})
+		}
+		host.state("0", 1)
+		host.command(0, "Disconnect", object{})
+		waiting.startWhenAvailable(second)
+		// Closing before the first JoinRoom must also recover the only slot.
+		waiting.command(0, "Disconnect", object{})
+		replacement := guest(t, url)
+		room := replacement.query("CreateRoom", object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
+		replacement.startWhenAvailable(room)
+		replacement.join(room)
+		replacement.command(0, "Disconnect", object{})
+	}
+	for _, raw := range []string{"{", `{"type":"VerifyToken","data":{"token":"bad"}}`, `{"type":"JoinRoom"}`, `{"type":"VerifyToken","data":"invalid"}`} {
+		req, err := http.NewRequest("POST", ins+"/us/placement", strings.NewReader(raw))
+		check(t, err)
+		req.Header.Set("X-Mme-Connection", "test")
+		resp, err := http.DefaultClient.Do(req)
+		check(t, err)
+		var reply ports.PlacementResponse
+		check(t, json.NewDecoder(resp.Body).Decode(&reply))
+		resp.Body.Close()
+		if reply.Error == "" {
+			t.Fatal(raw)
+		}
+	}
+}
+
+func (p client) startWhenAvailable(code any) {
+	p.t.Helper()
+	for {
+		p.command(0, "StartSession", object{"roomId": code, "idempotencyKey": id()})
+		var reply struct {
+			Data struct {
+				Result object
+				Error  struct{ Code string }
+			}
+		}
+		p.read(0, &reply)
+		if reply.Data.Result != nil {
+			return
+		}
+		if reply.Data.Error.Code != "capacity-exhausted" {
+			p.t.Fatal(reply)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestUnavailableStorage(t *testing.T) {
+	db := miniredis.RunT(t)
+	t.Setenv("REDIS_ADDR", db.Addr())
+	t.Setenv("QUEUE_DRIVER", "kafka")
+	kafka, err := kfake.NewCluster(kfake.SeedTopics(1, backends.Topic("us")))
+	check(t, err)
+	defer kafka.Close()
+	t.Setenv("KAFKA_ADDR", kafka.ListenAddrs()[0])
+	app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv())
+	check(t, err)
+	defer app.Close()
+	db.Close()
+	w := httptest.NewRecorder()
+	app.ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
+	if w.Code != 503 {
+		t.Fatal(w.Code)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	t.Setenv("REGION", "us")
+	if _, err := engine.NewServer(ctx, testGame(), engine.FromEnv()); err == nil {
+		t.Fatal("cancelled engine")
+	}
+	if _, err := inspector.NewServer(ctx, testGame().Describe(), backends.FromEnv()); err == nil {
+		t.Fatal("cancelled inspector")
+	}
+}

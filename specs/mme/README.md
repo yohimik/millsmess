@@ -6,7 +6,7 @@ The specification is general purpose. It names no programming language and no li
 
 ## Building a game
 
-Implement the [session interface](../../pkg/session/session.go) and [register its profile and factory](../../services/engine/module.go) with Engine. The [Star Skiff backend](../../examples/arena/main.go) fits in a single file and shares the movement rules with the Wasm client. Its [Compose project](../../examples/arena/compose.yaml) builds one game image and uses stock Inspector and Socket images. See the [developer surface](./SPEC.md#292-game-developer-surface) for the full contract and the [example](../../examples/arena/README.md) for the implemented subset.
+Implement the [session interface](../../pkg/session/session.go) and [register its profile and factory](../../services/engine/server.go) with Engine. The [Star Skiff backend](../../examples/arena/main.go) fits in a single file and shares the movement rules with the Wasm client. Its [Compose project](../../examples/arena/compose.yaml) builds one game image and uses stock Inspector and Socket images. See the [developer surface](./SPEC.md#292-game-developer-surface) for the full contract and the [example](../../examples/arena/README.md) for the implemented subset.
 
 ## What it specifies
 

@@ -7,10 +7,11 @@ import (
 
 	"github.com/staringfun/millsmess/pkg/bus"
 	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/staringfun/millsmess/pkg/sessionengine"
 )
 
 // ErrRejected marks a permanent domain rejection, such as a stale placement.
-var ErrRejected = errors.New("engine command rejected")
+const ErrRejected = sessionengine.ErrRejected
 
 // ConsumeInbox binds the trusted sender and channel independently of the payload.
 // Malformed and expired messages cannot succeed on retry. Propagate storage

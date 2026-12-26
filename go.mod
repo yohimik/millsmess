@@ -8,7 +8,6 @@ require (
 	github.com/coder/websocket v1.8.17
 	github.com/pion/rtcp v1.2.21
 	github.com/pion/webrtc/v4 v4.2.31
-	github.com/redis/go-redis/v9 v9.17.3
 	github.com/staringfun/millsmess/pkg/adapters/dgrrws v1.0.0-rc.0
 	github.com/staringfun/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.0
 	github.com/staringfun/millsmess/pkg/adapters/guestapi v1.0.0-rc.0
@@ -23,6 +22,7 @@ require (
 	github.com/staringfun/millsmess/pkg/contracts v1.0.0-rc.0
 	github.com/staringfun/millsmess/pkg/ports v1.0.0-rc.0
 	github.com/staringfun/millsmess/pkg/session v1.0.0-rc.0
+	github.com/staringfun/millsmess/pkg/sessionengine v1.0.0-rc.0
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261223045904-d440928ec96b
 	golang.org/x/time v0.16.0
 )
@@ -71,6 +71,7 @@ require (
 	github.com/pion/stun/v4 v4.0.1 // indirect
 	github.com/pion/transport/v5 v5.1.7 // indirect
 	github.com/pion/turn/v5 v5.1.5 // indirect
+	github.com/redis/go-redis/v9 v9.17.3 // indirect
 	github.com/rs/zerolog v1.35.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	github.com/twmb/franz-go v1.22.5 // indirect
@@ -129,3 +130,5 @@ replace (
 	github.com/staringfun/millsmess/pkg/ports => ./pkg/ports
 	github.com/staringfun/millsmess/pkg/session => ./pkg/session
 )
+
+replace github.com/staringfun/millsmess/pkg/sessionengine => ./pkg/sessionengine

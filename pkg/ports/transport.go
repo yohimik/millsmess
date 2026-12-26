@@ -50,3 +50,17 @@ type Publication interface {
 	io.Closer
 	Subscribe(context.Context, string) (io.Closer, string, error)
 }
+
+// Principal is the guest identity verified by Inspector.
+type Principal struct {
+	Player c.ID
+	Expiry time.Time
+}
+
+// PlacementResponse is the private Inspector reply consumed by Socket.
+type PlacementResponse struct {
+	Error      string
+	Result     map[string]any
+	Principal  Principal
+	Generation c.Counter
+}

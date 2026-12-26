@@ -12,7 +12,7 @@ const dispat = (...args: string[]) => run('dispat', ...args, ...(process.env.CI 
 try {
   const skip = new Set(['node_modules', '.eventcatalog-core', '.eventcatalog', '.astro', '.cache', 'license.jwt']);
   for (const name of ['.gitignore', 'dispat.yaml', 'package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml',
-    'tsconfig.json', 'specs', 'go.mod', 'go.sum', 'go.work', 'go.work.sum', 'clients', 'engine', 'eventcatalog', 'examples', 'pkg', 'scripts', 'services']) {
+    'tsconfig.json', 'specs', 'go.mod', 'go.sum', 'go.work', 'go.work.sum', 'clients', 'engine', 'eventcatalog', 'examples', 'pkg', 'scripts', 'services', 'tests', 'internal']) {
     await cp(join(workspace, name), join(fixture, name), {
       recursive: true,
       filter: path => !skip.has(basename(path)) && path !== join(root, 'dist'),

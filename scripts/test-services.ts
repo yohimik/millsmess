@@ -14,12 +14,12 @@ for await (const file of glob('pkg/**/*.go', { cwd: root })) {
   if (!modules.has(join(root, dir))) throw Error(dir + ' needs its own go.mod and go.work entry');
   libraries.add('./' + dir);
 }
-const packages = [...libraries, './services/...', './examples/...'];
+const packages = [...libraries, './services/...', './internal/...', './examples/...'];
 const dir = await mkdtemp(join(tmpdir(), 'mme-coverage-'));
 const profile = join(dir, 'coverage.out');
 try {
-  execFileSync('go', ['test', '-race', '-count=1', '-covermode=atomic',
-    '-coverpkg=' + packages.join(','), '-coverprofile=' + profile, ...packages],
+  execFileSync('go', ['test', '-tags', 'mme_dev', '-race', '-count=1', '-covermode=atomic',
+    '-coverpkg=' + packages.join(','), '-coverprofile=' + profile, ...packages, './tests/integration/...'],
     { cwd: root, stdio: 'inherit' });
 
   // Imported packages are instrumented in multiple binaries. Count each block

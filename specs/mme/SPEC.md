@@ -2540,7 +2540,7 @@ Every mechanism here runs on the coordination store alone, the topic role and th
 
 engineId is an opaque, bounded identifier configured per node. It names a placement target, not a process, and stays the same across restarts of the Engine on that node. incarnation is a decimal counter that names one process lifetime of that engineId. A cold start takes its incarnation from the wall clock in milliseconds at process start. A successor of a planned restart takes the predecessor's incarnation + 1, read over the handoff socket. An incarnation is never parsed for time and never compared across engineIds.
 
-RegisterEngine runs the engine_register procedure. Its inputs are engineId, regionId, clusterId, incarnation, state (ready or successor) and the declared capacity (capacityClass, capacityUnits, egressMbps, mediaUnits, memoryBytes, maxTickRate). They also carry the addresses per transport, the enabled transports, the relay flag, the game builds the image carries, the mode and a digest of the placement group. A mode or digest that differs from Inspector's is refused with configuration-invalid, and the Engine logs at error and stays not ready (see "Anonymous traceless mode"). Placement messages reach the Engine on the queue channel through its inbox topic {bus:G:engine:E}, so registration carries no address for it. Its output is generation, a registration counter kept for diagnostics. generation is a counter, not authority: no fencing or adoption rule reads it.
+RegisterEngine runs the engine_register procedure. Its inputs are engineId, regionId, clusterId, incarnation, state (ready or successor) and the declared capacity (capacityClass, capacityUnits, egressMbps, mediaUnits, memoryBytes, maxTickRate, maxSessions). They also carry the addresses per transport, the enabled transports, the relay flag, the game builds the image carries, the mode and a digest of the placement group. A mode or digest that differs from Inspector's is refused with configuration-invalid, and the Engine logs at error and stays not ready (see "Anonymous traceless mode"). Placement messages reach the Engine on the queue channel through its inbox topic {bus:G:engine:E}, so registration carries no address for it. Its output is generation, a registration counter kept for diagnostics. generation is a counter, not authority: no fencing or adoption rule reads it.
 
 | Stored registry record | Caller | Outcome |
 | --- | --- | --- |
@@ -2636,6 +2636,10 @@ Capacity classes group instance types so a profile can name the class it needs. 
 | large | measured before publication | measured before publication | measured before publication | measured before publication | 60 by default |
 
 maxTickRate is the highest tickRate a class's engines run, declared per class and carried in RegisterEngine. Every class declares 60 by default. A class declares 128 only after its load test held the 128 Hz performance profile within the per-period tick budget of "Performance and memory budgets". On an unprepared node a collector pause or a scheduler stall outlasts the 1.88 ms slack of a 7.81 ms period. An engine of a class declaring 128 runs without a processor quota whose enforcement period exceeds the tick period and with a timer wake-up jitter p99 of at most 0.5 ms, which that load test measures.
+
+Each Engine declares engine.maxSessions at startup. The setting counts concurrent sessions on that Engine. It defaults to the class limit of 64 for small and 256 for medium. A large Engine must declare its measured limit. An explicit value must be positive and within the class ceiling. Changing it requires restarting the Engine.
+
+Inspector skips a full Engine for placement, adoption and migration. Count each live session and each outstanding reservation for a different session once. An allocation consumes its reservation. Retries reuse the same slot. The Engine checks the limit atomically before allocating or accepting a move. A refusal leaves the current owner and existing players running. Release the slot on cancellation, reservation expiry, session end or completed transfer. Players joining an existing session consume no additional session slot. Seat, unit, memory, media and egress checks still apply.
 
 An Engine refuses a session that would exceed its class's session or seat count, even below the unit threshold. A profile whose single session exceeds every class of the region, or whose tickRate is above every class's maxTickRate, is refused at placement with no-capacity.
 
@@ -10582,7 +10586,7 @@ Build-time registrations are the game modules, keyed by gameBuild and artifact k
 
 ### 29.2 Game developer surface
 
-A minimal game backend consists of a session implementation and one build-time registration. The entry point passes a profile and a session factory to Engine. Only the entry point links the host. The session itself has access to the session context and its own state. The host owns transport, media routing, placement, leases, persistence and the service handlers. A developer supplies schema and extension sources when the game defines its own state or messages. A module written for the Minimal profile runs unchanged with every optional service present, because only the answers behind the same operations change.
+A minimal game backend consists of a session implementation and one build-time registration. The entry point passes a profile and a session factory to Engine. Engine embeds the session runner and owns simulation, session transport and media routing. Inspector owns admission, placement and reservations. Socket owns the public gateway. The session itself has access to the session context and its own state. Hosting a session adds no service or image. A developer supplies schema and extension sources when the game defines its own state or messages. A module written for the Minimal profile runs unchanged with every optional service present, because only the answers behind the same operations change.
 
 | Game input | Form | Specified in |
 | --- | --- | --- |
@@ -14494,6 +14498,7 @@ The session budgets and the inbox bounds follow.
 
 | Key | Type | Default | Minimal anonymous deployment | Rule |
 | --- | --- | --- | --- | --- |
+| engine.maxSessions | integer, sessions | class ceiling | read | Maximum concurrent sessions per Engine including reserved slots. At least 1 and at most the class ceiling. Required for large. Read at startup. |
 | engine.inputQueueLength | integer | 128 | read | 16 to 1024 inputs per player; the default holds the 16-tick early edge at 128 Hz with 8 inputs per tick |
 | engine.sendQueueReliableBytes | integer, bytes | 262144 | read | 65536 to 16777216; reliable send queue per Transport connection |
 | engine.sendQueueUnreliableFrames | integer | 64 | read | 8 to 1024; unreliable send queue per Transport connection; drop oldest; the default holds 500 ms at a 128 Hz send rate |

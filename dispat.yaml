@@ -22,7 +22,7 @@ initials:
   go-bus: 0.0.0
   go-ports: 0.0.0
   go-session: 0.0.0
-  service-host: 0.0.0
+  go-sessionengine: 0.0.0
   adapter-dgrrws: 0.0.0
   adapter-gcpubsub: 0.0.0
   adapter-guestapi: 0.0.0
@@ -53,16 +53,38 @@ dependencies:
   contracts-go: [{provider: generator-go, keep: true}]
   go-bus: [contracts-go, {provider: generator-services, keep: true}]
   go-ports: [contracts-go]
+  go-sessionengine: [contracts-go, go-ports, go-session]
   engine:
+    - {provider: contracts-go, keep: true}
+    - {provider: go-bus, keep: true}
+    - {provider: go-ports, keep: true}
+    - {provider: adapter-kafka, keep: true}
+    - {provider: adapter-gcpubsub, keep: true}
+    - {provider: adapter-redisstore, keep: true}
+    - {provider: adapter-ws, keep: true}
+    - {provider: adapter-dgrrws, keep: true}
     - {provider: go-session, keep: true}
+    - {provider: go-sessionengine, keep: true}
+    - {provider: adapter-native, keep: true}
+    - {provider: adapter-tcpserver, keep: true}
+  inspector:
     - {provider: contracts-go, keep: true}
     - {provider: go-bus, keep: true}
     - {provider: go-ports, keep: true}
-  inspector: &go-deps
+    - {provider: adapter-kafka, keep: true}
+    - {provider: adapter-gcpubsub, keep: true}
+    - {provider: adapter-redisstore, keep: true}
+    - {provider: go-session, keep: true}
+    - {provider: adapter-guestapi, keep: true}
+  socket:
     - {provider: contracts-go, keep: true}
     - {provider: go-bus, keep: true}
     - {provider: go-ports, keep: true}
-  socket: *go-deps
+    - {provider: adapter-ws, keep: true}
+    - {provider: adapter-dgrrws, keep: true}
+    - {provider: adapter-placement, keep: true}
+    - {provider: typescript-client, keep: true}
+    - {provider: wasm-engine, keep: true}
   adapter-dgrrws: [contracts-go, go-bus, go-ports]
   adapter-guestapi: [contracts-go, go-ports]
   adapter-native: [contracts-go, go-ports]
@@ -70,27 +92,13 @@ dependencies:
   adapter-tcpserver: [contracts-go, go-ports]
   adapter-ws: [contracts-go, go-bus, go-ports]
   star-skiff:
-    - {provider: service-host, keep: true}
-    - {provider: go-session, keep: true}
-    - {provider: engine, keep: true}
-    - {provider: typescript-client, keep: true}
-    - {provider: wasm-engine, keep: true}
-  service-host:
-    - {provider: adapter-dgrrws, keep: true}
-    - {provider: adapter-gcpubsub, keep: true}
-    - {provider: adapter-guestapi, keep: true}
-    - {provider: adapter-kafka, keep: true}
-    - {provider: adapter-native, keep: true}
-    - {provider: adapter-pion, keep: true}
-    - {provider: adapter-placement, keep: true}
-    - {provider: adapter-redisstore, keep: true}
-    - {provider: adapter-tcpserver, keep: true}
-    - {provider: adapter-ws, keep: true}
-    - {provider: typescript-client, keep: true}
-    - {provider: wasm-engine, keep: true}
     - {provider: engine, keep: true}
     - {provider: inspector, keep: true}
     - {provider: socket, keep: true}
+    - {provider: go-session, keep: true}
+    - {provider: adapter-pion, keep: true}
+    - {provider: typescript-client, keep: true}
+    - {provider: wasm-engine, keep: true}
 
 packages:
   eventcatalog:
@@ -189,6 +197,12 @@ packages:
     scripts: *module
     flow: *verify
 
+  go-sessionengine:
+    path: pkg/sessionengine
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+
   adapter-dgrrws:
     path: pkg/adapters/dgrrws
     versionGroup: millsmess
@@ -243,28 +257,26 @@ packages:
   engine:
     path: services/engine
     versionGroup: millsmess
-    scripts: &go-service
-      build: go build .
-      tests: go test -race .
+    scripts:
+      build:
+        - go build ./...
+      tests: go test -race ./...
     flow: *verify
   inspector:
     path: services/inspector
-    versionGroup: millsmess
-    scripts: *go-service
-    flow: *verify
-  socket:
-    path: services/socket
-    versionGroup: millsmess
-    scripts: *go-service
-    flow: *verify
-
-  service-host:
-    path: services/host
     versionGroup: millsmess
     scripts:
       build:
         - go build ./...
         - docker build --file ../Dockerfile --target inspector --tag millsmess/inspector:1.0.0-rc.0 ../..
+      tests: go test -race ./...
+    flow: *verify
+  socket:
+    path: services/socket
+    versionGroup: millsmess
+    scripts:
+      build:
+        - go build ./...
         - docker build --file ../Dockerfile --target socket --tag millsmess/socket:1.0.0-rc.0 ../..
       tests: go test -race ./...
     flow: *verify
@@ -281,6 +293,7 @@ packages:
       config: docker compose config --quiet
       start: docker compose up --no-build -d --wait --wait-timeout 180
       stop: docker compose down
-      video: go run . -listen 127.0.0.1:8090 -engines 2 -video
-      smoke: node smoke.ts
+      video: go run -tags mme_dev . -listen 127.0.0.1:8090 -engines 2 -video
+      integration: go test -race -count=1 -tags mme_dev ../../tests/integration/...
+      smoke: node ../../tests/integration/smoke.ts
     flow: *verify
