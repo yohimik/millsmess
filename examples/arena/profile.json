@@ -1,0 +1,7 @@
+{
+  "gameId": "skiff",
+  "gameBuild": "v1",
+  "schemaHash": "34adc980baff17247afb09a277f4d480",
+  "maxPlayers": 6,
+  "tickRate": 30
+}

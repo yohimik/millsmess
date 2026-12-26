@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"context"
@@ -36,13 +36,13 @@ func localOffer(t *testing.T, pc *webrtc.PeerConnection) string {
 }
 
 func TestWebRTCRelay(t *testing.T) {
-	a := testArena(t)
+	a := testRuntime(t)
 	r := &room{}
 	r.node.Store(a.workers[0])
 	makePlayer := func() *peer {
 		p := &peer{room: r, attached: true, stream: 1, ticket: string(id())}
-		p.player = &pilot{peer: p, ID: id()}
-		r.pilots = append(r.pilots, p.player)
+		p.player = &participant{peer: p, ID: id()}
+		r.players = append(r.players, p.player)
 		t.Cleanup(p.media.close)
 		return p
 	}

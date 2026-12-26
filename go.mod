@@ -22,6 +22,7 @@ require (
 	github.com/staringfun/millsmess/pkg/bus v1.0.0-rc.0
 	github.com/staringfun/millsmess/pkg/contracts v1.0.0-rc.0
 	github.com/staringfun/millsmess/pkg/ports v1.0.0-rc.0
+	github.com/staringfun/millsmess/pkg/session v1.0.0-rc.0
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261223045904-d440928ec96b
 	golang.org/x/time v0.16.0
 )
@@ -126,4 +127,5 @@ replace (
 	github.com/staringfun/millsmess/pkg/bus => ./pkg/bus
 	github.com/staringfun/millsmess/pkg/contracts => ./pkg/contracts
 	github.com/staringfun/millsmess/pkg/ports => ./pkg/ports
+	github.com/staringfun/millsmess/pkg/session => ./pkg/session
 )

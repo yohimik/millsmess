@@ -5,10 +5,11 @@ Every Go package under `pkg/` has its own `go.mod` and Dispat package. The [work
 - [`contracts-go`](contracts/go.mod) contains generated wire structs, constants, an embedded JSON Schema and round-trip tests. Refresh it with `dispat run generate --package generator-go --since all`.
 - [`go-bus`](bus/go.mod) contains the Kit dispatcher generated from the [service generator template](../eventcatalog/generators/services/bus.go.tmpl). Refresh it and all three services with `dispat run generate --package generator-services --since all`. The bus runs inside each service process.
 - [`go-ports`](ports/go.mod) defines the interfaces used by the services and the game. It depends only on the Go contracts and the standard library.
+- [`go-session`](session/session.go) defines the game session callbacks and profile. It uses only the standard library. The [Star Skiff backend](../examples/arena/main.go) shows how to implement it.
 
 ## Go adapters
 
-[Local wiring](../examples/arena/main.go) and [cluster wiring](../examples/arena/cluster.go) supply concrete implementations of the [interfaces](ports). To test one adapter, run `dispat run tests --package adapter-gcpubsub --since all` from the repository root.
+[Local wiring](../services/host/host.go) and [cluster wiring](../services/host/cluster.go) supply concrete implementations of the [interfaces](ports). To test one adapter, run `dispat run tests --package adapter-gcpubsub --since all` from the repository root.
 
 | Dispat package | Interface | Implementation |
 | --- | --- | --- |

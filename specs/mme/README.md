@@ -4,6 +4,10 @@ This package contains the Mills Mess Engine specification under GPL-3.0-or-later
 
 The specification is general purpose. It names no programming language and no library; interfaces are abstract operations, and infrastructure products appear only as reference adapters behind abstract roles. The catalog in `eventcatalog/` covers the three required services. This specification also describes the optional services.
 
+## Building a game
+
+Implement the [session interface](../../pkg/session/session.go) and [register its profile and factory](../../services/engine/module.go) with Engine. The [Star Skiff backend](../../examples/arena/main.go) fits in a single file and shares the movement rules with the Wasm client. Its [Compose project](../../examples/arena/compose.yaml) builds one game image and uses stock Inspector and Socket images. See the [developer surface](./SPEC.md#292-game-developer-surface) for the full contract and the [example](../../examples/arena/README.md) for the implemented subset.
+
 ## What it specifies
 
 The [service diagram](./SPEC.md#23-deployment-profiles) shows which services are required, what each one owns and how they exchange data.

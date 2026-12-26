@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"context"
@@ -16,11 +16,11 @@ type header struct {
 	MessageID, CorrelationID c.ID
 }
 
-func (a *arena) play(parent context.Context, conn socket.Stream) {
+func (a *runtime) play(parent context.Context, conn socket.Stream) {
 	p := &peer{connection: id(), updates: make(chan []byte, 1)}
 	a.servePeer(parent, conn, p)
 }
-func (a *arena) servePeer(parent context.Context, conn socket.Stream, p *peer) {
+func (a *runtime) servePeer(parent context.Context, conn socket.Stream, p *peer) {
 	ctx, cancel := context.WithCancel(context.WithValue(parent, peerKey{}, p))
 	defer cancel()
 	defer func() {
@@ -97,7 +97,7 @@ func (a *arena) servePeer(parent context.Context, conn socket.Stream, p *peer) {
 		}
 	}
 }
-func (a *arena) dispatch(ctx context.Context, p *peer, h header, stream uint16, raw []byte) error {
+func (a *runtime) dispatch(ctx context.Context, p *peer, h header, stream uint16, raw []byte) error {
 	if stream == 0 {
 		if a.sock == nil {
 			return denied

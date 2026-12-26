@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"context"
@@ -12,21 +12,23 @@ import (
 
 	c "github.com/staringfun/millsmess/pkg/contracts"
 	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/staringfun/millsmess/pkg/session"
+	"github.com/staringfun/millsmess/services/engine"
 	"github.com/staringfun/millsmess/services/inspector"
 	"github.com/staringfun/millsmess/services/socket"
 )
 
-const seats = 6
 const budget = 12
-const hash = "34adc980baff17247afb09a277f4d480"
 
 func id() c.ID                      { return c.ID(rand.Text()) }
 func count(v int64) c.Counter       { return c.Counter(strconv.FormatInt(v, 10)) }
 func stamp(t time.Time) c.Timestamp { return c.Timestamp(t.UTC().Format("2006-01-02T15:04:05.000Z")) }
 func now() c.Timestamp              { return stamp(time.Now()) }
 
-type arena struct {
-	region string
+type runtime struct {
+	module  engine.Module
+	profile session.Profile
+	region  string
 	*inspector.Guests
 	ins      *inspector.Service
 	sock     *socket.Service
@@ -49,7 +51,7 @@ type peer struct {
 	connection c.ID
 	generation c.Counter
 	room       *room
-	player     *pilot
+	player     *participant
 	ticket     string
 	deadline   time.Time
 	attached   bool
@@ -64,16 +66,17 @@ type peerKey struct{}
 func current(ctx context.Context) *peer { return ctx.Value(peerKey{}).(*peer) }
 
 type room struct {
-	mu      sync.Mutex
-	code    string
-	owner   c.ID
-	session c.ID
-	limit   int
-	node    atomic.Pointer[worker]
-	epoch   int64
-	tick    int64
-	pilots  []*pilot
-	stars   [10]point
+	pendingUntil time.Time
+	mu           sync.Mutex
+	code         string
+	owner        c.ID
+	session      c.ID
+	limit        int
+	node         atomic.Pointer[worker]
+	epoch        int64
+	tick         int64
+	players      []*participant
+	game         session.Session
 }
 
 var (
@@ -82,7 +85,7 @@ var (
 	capacity = errors.New("capacity-exhausted")
 )
 
-func (a *arena) ReportPresence(ctx context.Context, msg *c.ReportPresence) error {
+func (a *runtime) ReportPresence(ctx context.Context, msg *c.ReportPresence) error {
 	p := current(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -100,7 +103,7 @@ func (a *arena) ReportPresence(ctx context.Context, msg *c.ReportPresence) error
 	}
 	return nil
 }
-func (a *arena) release(p *peer) {
+func (a *runtime) release(p *peer) {
 	r := p.room
 	if r == nil {
 		return
@@ -109,37 +112,47 @@ func (a *arena) release(p *peer) {
 	defer r.mu.Unlock()
 	w := r.node.Load()
 	if p.player != nil {
-		r.pilots = slices.DeleteFunc(r.pilots, func(x *pilot) bool { return x == p.player })
+		if p.attached && r.game != nil {
+			r.game.OnLeave(p.player.Seat)
+		}
+		r.players = slices.DeleteFunc(r.players, func(x *participant) bool { return x == p.player })
 		w.load--
 	}
-	if len(r.pilots) == 0 && p.Player == r.owner {
-		delete(a.rooms, r.code)
-		if w != nil {
-			w.rooms.Delete(r)
-			w.load--
-		}
+	if len(r.players) == 0 && p.Player == r.owner {
+		a.remove(r)
 	} else if p.Player == r.owner {
-		r.owner = r.pilots[0].ID
+		r.owner = r.players[0].ID
 	}
 }
-func (a *arena) CreateRoom(ctx context.Context, q *c.CreateRoom) error {
+
+// The caller holds the admission lock and r.mu.
+func (a *runtime) remove(r *room) {
+	delete(a.rooms, r.code)
+	if r.game != nil {
+		r.game.End()
+		r.game = nil
+	}
+	if w := r.node.Swap(nil); w != nil {
+		w.rooms.Delete(r)
+		w.load--
+	}
+}
+
+func (a *runtime) CreateRoom(ctx context.Context, q *c.CreateRoom) error {
 	p := current(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	d := q.Data
-	if p.room != nil || d.GameID != "skiff" || string(d.RegionID) != a.region || d.Settings.MaxPlayers > seats {
+	if p.room != nil || string(d.GameID) != a.profile.GameID || string(d.RegionID) != a.region || d.Settings.MaxPlayers < 1 || d.Settings.MaxPlayers > int64(a.profile.MaxPlayers) {
 		return invalid
 	}
 	r := &room{code: rand.Text()[:8], owner: p.Player, limit: int(d.Settings.MaxPlayers)}
-	for i := range r.stars {
-		r.stars[i] = star(i)
-	}
 	a.rooms[r.code] = r
 	p.room = r
 	p.output = map[string]any{"roomId": r.code, "revision": "1"}
 	return nil
 }
-func (a *arena) choose(cost int) *worker {
+func (a *runtime) choose(cost int) *worker {
 	var best *worker
 	for _, candidate := range a.workers {
 		if candidate.load+cost <= budget && (best == nil || candidate.load < best.load) {
@@ -148,7 +161,7 @@ func (a *arena) choose(cost int) *worker {
 	}
 	return best
 }
-func (a *arena) StartSession(ctx context.Context, q *c.StartSession) error {
+func (a *runtime) StartSession(ctx context.Context, q *c.StartSession) error {
 	p := current(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -163,7 +176,7 @@ func (a *arena) StartSession(ctx context.Context, q *c.StartSession) error {
 	session := id()
 	msg := &c.PlaceSession{
 		MessageID: id(), CorrelationID: q.CorrelationID, Type: "PlaceSession", Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: session, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: "1",
-		Data: c.PlaceSessionData{RoomID: q.Data.RoomID, SessionID: session, EngineID: c.ID(w.id), Mode: "allocate", Profile: c.GameProfile{GameID: "skiff", GameBuild: "v1", SimulationEncoding: "json", TickRate: 30, SendRate: 30, Migratable: true, MaxPlayers: int64(r.limit)}}}
+		Data: c.PlaceSessionData{RoomID: q.Data.RoomID, SessionID: session, EngineID: c.ID(w.id), Mode: "allocate", Profile: c.GameProfile{GameID: c.ID(a.profile.GameID), GameBuild: c.ID(a.profile.GameBuild), SimulationEncoding: "json", TickRate: int64(a.profile.TickRate), SendRate: int64(a.profile.TickRate), Migratable: true, MaxPlayers: int64(r.limit)}}}
 	if a.commands != nil {
 		if err := a.commands.PlaceSession(ctx, msg); err != nil {
 			return capacity
@@ -174,12 +187,12 @@ func (a *arena) StartSession(ctx context.Context, q *c.StartSession) error {
 	}
 	return w.service.PlaceSession.Publish(ctx, msg)
 }
-func (a *arena) PlacementReply(ctx context.Context, m *c.PlacementReply) error {
+func (a *runtime) PlacementReply(ctx context.Context, m *c.PlacementReply) error {
 	p := current(ctx)
 	p.output = map[string]any{"sessionId": m.Data.SessionID, "engineId": m.Data.EngineID}
 	return nil
 }
-func (a *arena) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
+func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	p := current(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -192,14 +205,14 @@ func (a *arena) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if len(r.pilots) >= r.limit {
+	if len(r.players) >= r.limit {
 		return errors.New("room-full")
 	}
 	w := r.node.Load()
 	// Move the entire live session between local workers under the tick lock.
 	// Keep the session ID, simulation state, players and gateway streams intact.
 	if w.load+1 > budget {
-		cost := 1 + len(r.pilots)
+		cost := 1 + len(r.players)
 		target := a.choose(cost + 1)
 		if target == nil {
 			return capacity
@@ -234,13 +247,13 @@ func (a *arena) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	}
 	p.ticket = rand.Text()
 	p.deadline = time.Now().Add(10 * time.Second)
-	p.output = map[string]any{"ticket": p.ticket, "sessionId": r.session, "schemaHash": hash, "video": a.video, "roomId": r.code}
+	p.output = map[string]any{"ticket": p.ticket, "sessionId": r.session, "schemaHash": a.profile.SchemaHash, "video": a.video, "roomId": r.code}
 	return nil
 }
 
 type gateway struct {
 	socket.EmptyHandlers
-	*arena
+	*runtime
 }
 
 func (g *gateway) Connect(ctx context.Context, m *c.Connect) error {

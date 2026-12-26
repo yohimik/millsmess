@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"context"
@@ -17,6 +17,7 @@ import (
 	placementhttp "github.com/staringfun/millsmess/pkg/adapters/placement"
 	"github.com/staringfun/millsmess/pkg/adapters/redisstore"
 	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/staringfun/millsmess/pkg/session"
 	"github.com/staringfun/millsmess/services/engine"
 	"github.com/staringfun/millsmess/services/inspector"
 	"github.com/staringfun/millsmess/services/socket"
@@ -36,7 +37,11 @@ func healthcheck(addr string) error {
 
 func topic(region string) string { return "mme." + region + ".engine.node-1" }
 
-type config struct{ role, region, inspector, engine, redis, kafka, queue, project string }
+type config struct {
+	role, region, inspector, engine, redis, kafka, queue, project string
+	profile                                                       session.Profile
+	module                                                        engine.Module
+}
 
 func environment(role string) config {
 	return config{
@@ -87,6 +92,12 @@ func cluster(parent context.Context, cfg config) (http.Handler, func(), error) {
 	if cfg.role != "inspector" && ((cfg.role != "socket" && cfg.role != "engine") || (cfg.region != "us" && cfg.region != "eu")) {
 		return fail(invalid)
 	}
+	if cfg.role == "engine" {
+		cfg.profile = cfg.module.Describe()
+		if err := cfg.profile.Validate(); err != nil {
+			return fail(err)
+		}
+	}
 	if cfg.role == "socket" {
 		base, err := url.Parse(cfg.inspector)
 		if err != nil || base.Host == "" || cfg.engine == "" {
@@ -97,7 +108,7 @@ func cluster(parent context.Context, cfg config) (http.Handler, func(), error) {
 			return fail(err)
 		}
 		closers = append(closers, svc.Stop)
-		app := &arena{sock: svc}
+		app := &runtime{sock: svc}
 		mux.HandleFunc("GET /ws", svc.Gateway(transport, app.play))
 		mux.Handle("POST /graphql", httputil.NewSingleHostReverseProxy(base))
 		mountWeb(mux, cfg.region)
@@ -118,8 +129,8 @@ func cluster(parent context.Context, cfg config) (http.Handler, func(), error) {
 			guests = inspector.NewGuests([32]byte{})
 		}
 		for _, region := range []string{"us", "eu"} {
-			a := &arena{region: region, rooms: map[string]*room{}, online: map[string]*peer{}}
-			w := &worker{id: region + "-1", arena: a}
+			a := &runtime{profile: cfg.profile, module: cfg.module, region: region, rooms: map[string]*room{}, online: map[string]*peer{}}
+			w := &worker{id: region + "-1", runtime: a}
 			a.workers = []*worker{w}
 			if cfg.role == "inspector" {
 				a.commands = &inspector.EngineCommands{Topic: topic(region), Publisher: broker, Confirmations: db}
@@ -132,7 +143,7 @@ func cluster(parent context.Context, cfg config) (http.Handler, func(), error) {
 				if region == "us" {
 					mux.HandleFunc("POST /graphql", guests.PublicAPI(guestapi.GraphQL{}, a.ins))
 				}
-				mux.Handle("POST /"+region+"/placement", &placement{arena: a})
+				mux.Handle("POST /"+region+"/placement", &placement{runtime: a})
 			} else if region == cfg.region {
 				a.handoff = db
 				w.service, err = engine.New(ctx, &regionalEngine{worker: w})

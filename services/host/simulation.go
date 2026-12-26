@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"context"
@@ -11,33 +11,30 @@ import (
 	"time"
 
 	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/examples/arena/game"
+	"github.com/staringfun/millsmess/pkg/session"
 	"github.com/staringfun/millsmess/services/engine"
 )
 
-type point [2]int
-type pilot struct {
-	ID          c.ID
-	Seat        int
-	X, Y, Score int
-	Camera      string
-	x, y        int
-	input       int64
-	peer        *peer
+type participant struct {
+	ID      c.ID
+	Seat    int
+	Camera  string
+	input   int64
+	pending []byte
+	peer    *peer
 }
+
+func (p *participant) member() session.Player {
+	return session.Player{ID: string(p.ID), Seat: p.Seat, Camera: p.Camera}
+}
+
 type worker struct {
 	engine.EmptyHandlers
-	*arena
+	*runtime
 	id      string
 	service *engine.Service
-	load    int // room overhead plus occupied seats, guarded by arena.mu
+	load    int // room overhead plus occupied seats, guarded by runtime.mu
 	rooms   sync.Map
-}
-type snapshot struct {
-	Node    string
-	Epoch   int64
-	Players []*pilot
-	Stars   [10]point
 }
 
 func reserveSession(w *worker, r *room, session c.ID) {
@@ -49,6 +46,7 @@ func reserveSession(w *worker, r *room, session c.ID) {
 }
 func (w *worker) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
 	r := current(ctx).room
+	r.game = w.module.New()
 	reserveSession(w, r, m.Data.SessionID)
 	return w.ins.PlacementReply.Publish(ctx, &c.PlacementReply{
 		MessageID: id(), CorrelationID: m.CorrelationID, Type: "PlacementReply", Version: c.ProtocolVersion, OccurredAt: now(), RegionID: "local", ProducerID: c.ID(w.id), ProducerIncarnation: "1", Key: m.Key, ExpiresAt: m.ExpiresAt, OwnerEpoch: m.OwnerEpoch,
@@ -57,7 +55,7 @@ func (w *worker) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
 func (w *worker) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
 	p := current(ctx)
 	r := p.room
-	if m.OwnerEpoch != count(r.epoch) || m.Fence != p.generation || m.Data.SessionID != r.session || m.Data.PlayerID != p.Player || r.node.Load() != w {
+	if len(r.players) >= r.limit || m.OwnerEpoch != count(r.epoch) || m.Fence != p.generation || m.Data.SessionID != r.session || m.Data.PlayerID != p.Player || r.node.Load() != w {
 		return denied
 	}
 	reserveSeat(w, r, p)
@@ -65,13 +63,11 @@ func (w *worker) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error 
 }
 func reserveSeat(w *worker, r *room, p *peer) {
 	seat := 0
-	for slices.ContainsFunc(r.pilots, func(x *pilot) bool { return x.Seat == seat }) {
+	for slices.ContainsFunc(r.players, func(x *participant) bool { return x.Seat == seat }) {
 		seat++
 	}
-	x := 360 + (seat%3)*120
-	y := 200 + (seat/3)*130
-	p.player = &pilot{ID: p.Player, Seat: seat, X: x, Y: y, x: x, y: y, peer: p}
-	r.pilots = append(r.pilots, p.player)
+	p.player = &participant{ID: p.Player, Seat: seat, peer: p}
+	r.players = slices.Insert(r.players, seat, p.player)
 	w.load++
 }
 func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
@@ -80,16 +76,17 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	d := m.Data
-	if p.attached || d.Protocol != 1 || !slices.Contains(d.Supported, int64(1)) || d.Ticket == nil || *d.Ticket != p.ticket || time.Now().After(p.deadline) || d.SchemaHash != hash || !slices.Contains(d.SimulationEncodings, "json") {
+	if r.game == nil || p.attached || d.Protocol != 1 || !slices.Contains(d.Supported, int64(1)) || d.Ticket == nil || *d.Ticket != p.ticket || time.Now().After(p.deadline) || string(d.SchemaHash) != w.profile.SchemaHash || !slices.Contains(d.SimulationEncodings, "json") {
 		return denied
 	}
 	p.attached = true
+	r.game.OnJoin(p.player.member())
 	var roster []c.SessionPlayer
-	for _, pl := range r.pilots {
+	for _, pl := range r.players {
 		seat := int64(pl.Seat)
 		roster = append(roster, c.SessionPlayer{PlayerID: pl.ID, Seat: &seat, Role: "player", Host: pl.ID == r.owner, Generation: "1", JoinedAtTick: "0"})
 	}
-	ack := c.AttachAckData{RequestID: m.MessageID, Protocol: 1, OwnerEpoch: count(r.epoch), Generation: "1", ServerTick: count(r.tick), TickRate: 30, SendRate: 30, SimulationEncoding: "json", SnapshotSchemaHash: hash, SyncModel: "server-authoritative", Role: "predicted", Seed: "1", Roster: roster, Options: "AA==", ResumeToken: rand.Text()}
+	ack := c.AttachAckData{RequestID: m.MessageID, Protocol: 1, OwnerEpoch: count(r.epoch), Generation: "1", ServerTick: count(r.tick), TickRate: int64(w.profile.TickRate), SendRate: int64(w.profile.TickRate), SimulationEncoding: "json", SnapshotSchemaHash: c.Digest(w.profile.SchemaHash), SyncModel: "server-authoritative", Role: "predicted", Seed: "1", Roster: roster, Options: "AA==", ResumeToken: rand.Text()}
 	for _, lane := range []c.Lane{"reliable-ordered", "reliable-unordered", "unreliable-sequenced"} {
 		ack.Lanes = append(ack.Lanes, c.LaneBinding{Lane: lane, Mtu: 1200, Transport: "websocket"})
 	}
@@ -102,46 +99,48 @@ func (w *worker) InputFrame(ctx context.Context, m *c.InputFrame) error {
 	if !p.attached || m.Generation != "1" || len(m.Data.Entries) != 1 {
 		return invalid
 	}
-	target, err := base64.StdEncoding.DecodeString(string(m.Data.Entries[0].Payload))
-	if err != nil || len(target) != 4 {
+	payload, err := base64.StdEncoding.DecodeString(string(m.Data.Entries[0].Payload))
+	if err != nil || len(payload) == 0 {
 		return invalid
 	}
-	seq, _ := strconv.ParseInt(string(m.Sequence), 10, 64)
+	seq, err := strconv.ParseInt(string(m.Sequence), 10, 64)
+	if err != nil || seq <= 0 {
+		return invalid
+	}
 	p.room.mu.Lock()
 	defer p.room.mu.Unlock()
 	x := p.player
 	if seq > x.input {
 		x.input = seq
-		x.x, x.y = game.Target(int(target[0])*256+int(target[1]), int(target[2])*256+int(target[3]))
+		x.pending = payload
 	}
 	return nil
 }
-func star(i int) point { s := game.Star(i); return point{int(s[0]), int(s[1])} }
 func (r *room) step(w *worker) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.node.Load() != w {
+	if r.node.Load() != w || r.game == nil {
 		return
 	}
 	r.tick++
-	for _, p := range r.pilots {
+	view := session.View{Node: w.id, Epoch: r.epoch}
+	for _, p := range r.players {
 		if !p.peer.attached {
 			continue
 		}
-		p.X, p.Y = game.Step(p.X, p.Y, p.x, p.y)
-		for i, s := range r.stars {
-			if game.Hit(p.X, p.Y, s[0], s[1]) {
-				p.Score++
-				r.stars[i] = star(i + int(r.tick) + 11)
-			}
+		view.Players = append(view.Players, p.member())
+		if p.pending != nil {
+			r.game.OnInput(p.Seat, p.input, r.tick, p.pending)
+			p.pending = nil
 		}
 	}
-	if len(r.pilots) == 0 {
+	r.game.Tick(r.tick)
+	payload := r.game.Commit(view)
+	if len(view.Players) == 0 {
 		return
 	}
-	payload, _ := json.Marshal(snapshot{w.id, r.epoch, r.pilots, r.stars})
 	frame := c.StateUpdate{Lane: "reliable-unordered", Kind: "StateUpdate", Generation: "1", Sequence: count(r.tick), Tick: count(r.tick), Data: c.StateUpdateData{PartCount: 1, Payload: c.Bytes(base64.StdEncoding.EncodeToString(payload))}}
-	for _, p := range r.pilots {
+	for _, p := range r.players {
 		if !p.peer.attached {
 			continue
 		}
@@ -153,13 +152,33 @@ func (r *room) step(w *worker) {
 		} // slow peers cannot stall the tick
 	}
 }
+
+// Placements that never receive an attachment expire with the handoff index.
+func (w *worker) expire(now time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, r := range w.runtime.rooms {
+		if r.owner == "" && !now.Before(r.pendingUntil) {
+			r.mu.Lock()
+			w.remove(r)
+			r.mu.Unlock()
+		}
+	}
+}
+
 func (w *worker) run() {
-	ticker := time.NewTicker(time.Second / 30)
+	ticker := time.NewTicker(time.Second / time.Duration(w.profile.TickRate))
 	defer ticker.Stop()
+	sweep := time.NewTicker(time.Minute)
+	defer sweep.Stop()
 	for {
 		select {
 		case <-w.service.Context().Done():
 			return
+		case now := <-sweep.C:
+			if w.handoff != nil {
+				w.expire(now)
+			}
 		case <-ticker.C:
 			w.rooms.Range(func(k, _ any) bool { k.(*room).step(w); return true })
 		}

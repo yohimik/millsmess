@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"context"
@@ -9,20 +9,20 @@ import (
 	"github.com/staringfun/millsmess/services/inspector"
 )
 
-func newPilot(t *testing.T, a *arena) (*peer, context.Context) {
+func newParticipant(t *testing.T, a *runtime) (*peer, context.Context) {
 	t.Helper()
 	p := &peer{Principal: inspector.Principal{Player: id()}, connection: id(), updates: make(chan []byte, 1)}
 	ctx := context.WithValue(t.Context(), peerKey{}, p)
-	check(t, (&gateway{arena: a}).presence(ctx, "connected"))
+	check(t, (&gateway{runtime: a}).presence(ctx, "connected"))
 	return p, ctx
 }
 
 func TestAdmissionAndMigration(t *testing.T) {
-	a := testArena(t)
-	g := gateway{arena: a}
-	host, h := newPilot(t, a)
-	next, n := newPilot(t, a)
-	third, extra := newPilot(t, a)
+	a := testRuntime(t)
+	g := gateway{runtime: a}
+	host, h := newParticipant(t, a)
+	next, n := newParticipant(t, a)
+	third, extra := newParticipant(t, a)
 	if g.presence(h, "connected") != capacity || g.Connect(h, &c.Connect{}) != denied {
 		t.Fatal("duplicate connection")
 	}
@@ -33,7 +33,7 @@ func TestAdmissionAndMigration(t *testing.T) {
 	if a.StartSession(n, &c.StartSession{}) != denied || a.JoinRoom(n, &c.JoinRoom{}) == nil {
 		t.Fatal("no room")
 	}
-	create := &c.CreateRoom{Data: c.CreateRoomData{GameID: "skiff", RegionID: "local", Settings: c.RoomSettings{MaxPlayers: 2}}}
+	create := &c.CreateRoom{Data: c.CreateRoomData{GameID: "counter", RegionID: "local", Settings: c.RoomSettings{MaxPlayers: 2}}}
 	check(t, a.CreateRoom(h, create))
 	if a.CreateRoom(h, create) != invalid {
 		t.Fatal("created twice")
@@ -74,6 +74,7 @@ func TestAdmissionAndMigration(t *testing.T) {
 		t.Fatal("bad stream")
 	}
 	original := r.session
+	instance := r.game
 	old.load = budget
 	dest := a.workers[1]
 	dest.load = budget
@@ -82,7 +83,7 @@ func TestAdmissionAndMigration(t *testing.T) {
 	}
 	dest.load = 0
 	check(t, a.JoinRoom(n, join))
-	if r.node.Load() != dest || r.epoch != 2 || r.session != original || dest.load != 3 || old.load != budget-2 || !host.attached {
+	if r.node.Load() != dest || r.epoch != 2 || r.session != original || r.game != instance || dest.load != 3 || old.load != budget-2 || !host.attached {
 		t.Fatal("incorrect migration")
 	}
 	if err := a.JoinRoom(extra, join); err == nil || err.Error() != "room-full" {
@@ -93,6 +94,9 @@ func TestAdmissionAndMigration(t *testing.T) {
 		t.Fatal("no host transfer")
 	}
 	check(t, g.presence(n, "closed"))
+	if !instance.(*counter).ended {
+		t.Fatal("missing End")
+	}
 	if dest.load != 0 || len(a.rooms) != 0 {
 		t.Fatal("room leaked")
 	}
@@ -103,7 +107,8 @@ func TestAdmissionAndMigration(t *testing.T) {
 }
 
 func TestSimulation(t *testing.T) {
-	r := &room{}
+	sim := &counter{}
+	r := &room{game: sim}
 	w := &worker{}
 	r.node.Store(w)
 	r.step(&worker{})
@@ -112,8 +117,8 @@ func TestSimulation(t *testing.T) {
 	}
 	r.step(w)
 	p := &peer{room: r, updates: make(chan []byte, 1)}
-	p.player = &pilot{peer: p, X: 100, Y: 100}
-	r.pilots = []*pilot{p.player}
+	p.player = &participant{peer: p}
+	r.players = []*participant{p.player}
 	ctx := context.WithValue(t.Context(), peerKey{}, p)
 	r.step(w)
 	if len(p.updates) != 0 || w.InputFrame(ctx, &c.InputFrame{}) != invalid {
@@ -129,37 +134,36 @@ func TestSimulation(t *testing.T) {
 	m.Sequence = "1"
 	m.Data.Entries[0].Payload = "AAAAAA=="
 	check(t, w.InputFrame(ctx, m))
-	if p.player.x != 940 || p.player.y != 20 || p.player.input != 2 {
-		t.Fatal("clamp or duplicate sequence")
+	if p.player.input != 2 || sim.n != 0 {
+		t.Fatal("input applied outside tick or stale input accepted")
 	}
-	r.stars[0] = point{110, 100}
 	r.step(w)
 	r.step(w)
-	if len(p.updates) != 1 || p.player.Score != 1 || r.stars[0] == (point{110, 100}) {
-		t.Fatal("pickup or bounded updates")
+	if len(p.updates) != 1 || sim.n != 255 {
+		t.Fatal("latest input or bounded updates", sim.n)
 	}
 }
 
 func TestStartAndStop(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	if run(ctx, []string{"-engines", "0"}) == nil || run(ctx, []string{"-engines", "invalid"}) == nil || run(ctx, []string{"-listen", "invalid"}) == nil {
+	if testRun(ctx, []string{"-engines", "0"}) == nil || testRun(ctx, []string{"-engines", "invalid"}) == nil || testRun(ctx, []string{"-listen", "invalid"}) == nil {
 		t.Fatal("invalid options accepted")
 	}
 	cancel()
-	if _, err := newArena(ctx, 1, false); err != context.Canceled {
+	if _, err := testLocal(ctx, 1, false); err != context.Canceled {
 		t.Fatal(err)
 	}
 	live, stop := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer stop()
-	check(t, run(live, []string{"-listen", "127.0.0.1:0", "-video"}))
+	check(t, testRun(live, []string{"-listen", "127.0.0.1:0", "-video"}))
 }
 
 func TestVisitorLeavesBeforeHostJoins(t *testing.T) {
-	a := testArena(t)
-	g := gateway{arena: a}
-	host, h := newPilot(t, a)
-	visitor, n := newPilot(t, a)
-	check(t, a.CreateRoom(h, &c.CreateRoom{Data: c.CreateRoomData{GameID: "skiff", RegionID: "local", Settings: c.RoomSettings{MaxPlayers: 2}}}))
+	a := testRuntime(t)
+	g := gateway{runtime: a}
+	host, h := newParticipant(t, a)
+	visitor, n := newParticipant(t, a)
+	check(t, a.CreateRoom(h, &c.CreateRoom{Data: c.CreateRoomData{GameID: "counter", RegionID: "local", Settings: c.RoomSettings{MaxPlayers: 2}}}))
 	code := c.ID(host.room.code)
 	check(t, a.StartSession(h, &c.StartSession{Data: c.StartSessionData{RoomID: code}}))
 	join := &c.JoinRoom{Data: c.JoinRoomData{RoomID: code, Role: "player", SimulationEncodings: &[]c.SimulationEncoding{"json"}}}

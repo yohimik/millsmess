@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"context"
@@ -64,7 +64,7 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 	} else {
 		var source ports.Publication
 		p.room.mu.Lock()
-		for _, player := range p.room.pilots {
+		for _, player := range p.room.players {
 			if player.Camera == q.Source && player != p.player {
 				source = player.peer.media.publisher
 			}
@@ -84,8 +84,8 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 		// A restarted camera gets a new ID. Keep at most one feed per live camera.
 		active := make(map[string]bool)
 		p.room.mu.Lock()
-		for _, pilot := range p.room.pilots {
-			active[pilot.Camera] = true
+		for _, participant := range p.room.players {
+			active[participant.Camera] = true
 		}
 		p.room.mu.Unlock()
 		for key, old := range m.feeds {

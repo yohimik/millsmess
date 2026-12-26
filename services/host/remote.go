@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 )
 
 type placement struct {
-	*arena
+	*runtime
 	peers sync.Map
 }
 type response struct {
@@ -50,7 +50,7 @@ func (b *placement) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		p := &peer{Principal: principal, connection: c.ID(key)}
 		ctx = context.WithValue(ctx, peerKey{}, p)
-		if err := (&gateway{arena: b.arena}).presence(ctx, "connected"); err != nil {
+		if err := (&gateway{runtime: b.runtime}).presence(ctx, "connected"); err != nil {
 			reply.Error = capacity.Error()
 			return
 		}

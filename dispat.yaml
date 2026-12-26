@@ -21,6 +21,8 @@ initials:
   contracts-go: 0.0.0
   go-bus: 0.0.0
   go-ports: 0.0.0
+  go-session: 0.0.0
+  service-host: 0.0.0
   adapter-dgrrws: 0.0.0
   adapter-gcpubsub: 0.0.0
   adapter-guestapi: 0.0.0
@@ -51,11 +53,15 @@ dependencies:
   contracts-go: [{provider: generator-go, keep: true}]
   go-bus: [contracts-go, {provider: generator-services, keep: true}]
   go-ports: [contracts-go]
-  engine: &go-deps
+  engine:
+    - {provider: go-session, keep: true}
     - {provider: contracts-go, keep: true}
     - {provider: go-bus, keep: true}
     - {provider: go-ports, keep: true}
-  inspector: *go-deps
+  inspector: &go-deps
+    - {provider: contracts-go, keep: true}
+    - {provider: go-bus, keep: true}
+    - {provider: go-ports, keep: true}
   socket: *go-deps
   adapter-dgrrws: [contracts-go, go-bus, go-ports]
   adapter-guestapi: [contracts-go, go-ports]
@@ -64,6 +70,12 @@ dependencies:
   adapter-tcpserver: [contracts-go, go-ports]
   adapter-ws: [contracts-go, go-bus, go-ports]
   star-skiff:
+    - {provider: service-host, keep: true}
+    - {provider: go-session, keep: true}
+    - {provider: engine, keep: true}
+    - {provider: typescript-client, keep: true}
+    - {provider: wasm-engine, keep: true}
+  service-host:
     - {provider: adapter-dgrrws, keep: true}
     - {provider: adapter-gcpubsub, keep: true}
     - {provider: adapter-guestapi, keep: true}
@@ -171,6 +183,12 @@ packages:
     scripts: *module
     flow: *verify
 
+  go-session:
+    path: pkg/session
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+
   adapter-dgrrws:
     path: pkg/adapters/dgrrws
     versionGroup: millsmess
@@ -240,14 +258,25 @@ packages:
     scripts: *go-service
     flow: *verify
 
+  service-host:
+    path: services/host
+    versionGroup: millsmess
+    scripts:
+      build:
+        - go build ./...
+        - docker build --file ../Dockerfile --target inspector --tag millsmess/inspector:1.0.0-rc.0 ../..
+        - docker build --file ../Dockerfile --target socket --tag millsmess/socket:1.0.0-rc.0 ../..
+      tests: go test -race ./...
+    flow: *verify
+
   star-skiff:
     path: examples/arena
     versionGroup: millsmess
     scripts:
       typecheck: pnpm --dir ../.. typecheck
-      check: [env GOWORK=off go mod tidy -diff, pnpm --dir ../.. typecheck, pnpm --dir ../.. check:web]
-      generate: pnpm --dir ../.. build:web
-      build: [pnpm --dir ../.. build:web, docker compose build]
+      check: [env GOWORK=off go mod tidy -diff, go test -run ^TestProfile$ ., pnpm --dir ../.. typecheck, pnpm --dir ../.. check:web]
+      generate: [pnpm --dir ../.. build:web, go run . -export-profile profile.json]
+      build: [pnpm --dir ../.. build:web, go run . -export-profile profile.json, docker compose build]
       tests: [pnpm --dir ../.. typecheck, pnpm --dir ../.. check:web, node --test ../../specs/mme/test.ts, node ../../scripts/test-services.ts]
       config: docker compose config --quiet
       start: docker compose up --no-build -d --wait --wait-timeout 180

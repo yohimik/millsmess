@@ -52,8 +52,8 @@ services:
 
   engine-us:
     <<: *service
-    image: millsmess/engine:skiff
-    build: { context: ../.., dockerfile: examples/arena/Dockerfile, target: engine }
+    image: millsmess/star-skiff:1.0.0-rc.0
+    build: { context: ../.., dockerfile: services/Dockerfile, target: engine, args: { GAME_DIR: examples/arena } }
     environment:
       <<: &backends
         REDIS_ADDR: redis:6379
@@ -64,7 +64,7 @@ services:
 
   engine-eu:
     <<: *service
-    image: millsmess/engine:skiff
+    image: millsmess/star-skiff:1.0.0-rc.0
     depends_on: *storage
     pull_policy: never
     environment:
@@ -74,18 +74,19 @@ services:
 
   inspector:
     <<: *service
-    image: millsmess/inspector:skiff
-    build: { context: ../.., dockerfile: examples/arena/Dockerfile, target: inspector }
+    image: millsmess/inspector:1.0.0-rc.0
+    volumes: ["./profile.json:/profile.json:ro"]
     environment: *backends
     depends_on: *storage
 
   socket-us:
     <<: *service
-    image: millsmess/socket:skiff
-    build: { context: ../.., dockerfile: examples/arena/Dockerfile, target: socket }
+    volumes: &browser ["./web:/web:ro", "../web/index.html:/demo.html:ro"]
+    image: millsmess/socket:1.0.0-rc.0
     environment:
       WS_DRIVER: ${WS_DRIVER:-coder}
       REGION: us
+      DEMO_PAGE: /demo.html
       INSPECTOR_URL: http://inspector:8080
       ENGINE_URL: ws://engine-us:8080
     depends_on:
@@ -95,11 +96,13 @@ services:
 
   socket-eu:
     <<: *service
-    image: millsmess/socket:skiff
+    volumes: *browser
+    image: millsmess/socket:1.0.0-rc.0
     pull_policy: never
     environment:
       WS_DRIVER: ${WS_DRIVER:-coder}
       REGION: eu
+      DEMO_PAGE: /demo.html
       INSPECTOR_URL: http://inspector:8080
       ENGINE_URL: ws://engine-eu:8080
     depends_on:

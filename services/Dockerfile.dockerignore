@@ -7,7 +7,6 @@
 !pkg/**
 !engine/wasm/embed.go
 !engine/wasm/dist/index.js
-!examples/arena/**
-!examples/web/**
+!examples/**/*.go
 **/*_test.go
 **/node_modules

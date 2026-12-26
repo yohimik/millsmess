@@ -1,8 +1,14 @@
 # Go services
 
-The packages use [Kit](https://github.com/yohimik/kit) service lifecycles and private pub/sub pools. Each instance has its own subscriptions and cancellation context. The `bus` package is a library linked into Socket, Inspector and Engine. It dispatches callbacks inside one process. It has no listener, image or database. [Star Skiff](../examples/arena/README.md) provides separate Compose and in-process adapters.
+The packages use [Kit](https://github.com/yohimik/kit) service lifecycles and private pub/sub pools. Each instance has its own subscriptions and cancellation context. The `bus` package is a library linked into Socket, Inspector and Engine. It dispatches callbacks inside one process. It has no listener, image or database. The [shared host](host) wires the services for regional Compose deployments and in-process play.
 
 All public message methods use concrete Go types. For example, `ConnectTopic.Publish` takes a `*contracts.Connect`. The generator emits the decoder, topic, subscription callback and route registration for each inbound message. No type parameters are needed.
+
+## Register a game
+
+Implement [session.Session](../pkg/session/session.go) and pass a profile and a factory to [engine.Register](engine/module.go). The entry point calls `host.Main` with that registration. See [Star Skiff](../examples/arena/main.go) for a complete example. A factory must return a fresh object on every call. Engine creates and initializes it once on allocation, verifies the ticket before joining a seat, and retains the instance during local worker migration.
+
+The [stock command](host/cmd/mme/main.go) has an empty registration. The [Inspector and Socket targets](Dockerfile) use that command. Inspector reads a generated profile at startup. Socket serves optional files from `WEB_DIR` and the page at `DEMO_PAGE`. The Engine target builds the main package selected by `GAME_DIR`. No example package is linked into the stock binary.
 
 ## Generate and extend a service
 
@@ -41,7 +47,7 @@ func start(ctx context.Context, apply func(context.Context, *c.InputFrame) error
 
 ## Adapter boundaries
 
-Implement the [Go interfaces](../pkg/ports) and select drivers at startup. [Star Skiff](../examples/arena/cluster.go) wires the production transports. The generated Kit dispatcher remains in process.
+Implement the [Go interfaces](../pkg/ports) and select drivers at startup. [The host](host/cluster.go) wires the production transports. The generated Kit dispatcher remains in process.
 
 - Inspector publishes typed [Engine commands](inspector/commands.go) through a publisher and waits for placement through a separate confirmation interface. The GraphQL adapter calls Inspector for guest access.
 - [Engine](engine/inbox.go) checks the trusted inbox route and catalog schema. Permanent rejections complete delivery. Storage errors request redelivery. A native listener accepts a frame handler and the Engine lifetime context.
@@ -53,7 +59,7 @@ Implement the [Go interfaces](../pkg/ports) and select drivers at startup. [Star
 | --- | --- |
 | [Inspector](inspector/guest.go) | Temporary guest GraphQL issuance, throttling, signing and private token verification. A zero key generates a new process key. |
 | [Socket](socket/gateway.go) | Same-origin WebSocket upgrade, protocol selection and bounded binary frames. The example requires a token before room controls. |
-| [Engine](engine/native.go) | Opt-in TCP records with gnet or tcpserver, plus UDP datagrams with gnet. See [transport selection](../pkg/README.md#transport-selection). The example implements placement, attachment, simulation and WebRTC handlers. |
+| [Engine](engine/native.go) | Opt-in TCP records with gnet or tcpserver, plus UDP datagrams with gnet. See [transport selection](../pkg/README.md#transport-selection). The host implements placement, attachment, simulation scheduling and WebRTC handlers. |
 
 The default handlers for other catalog operations are scaffolding. The Compose example uses Kafka or Google Cloud Pub/Sub for placement and membership and Redis for temporary handoff state. REST, durable recovery, recording uploads and optional services remain outside this implementation. TCP and UDP are framing adapters. Keep them private until a secure transport and admission layer is configured. The game opens neither native listener.
 

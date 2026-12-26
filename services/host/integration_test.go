@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"context"
@@ -24,9 +24,9 @@ func check(t *testing.T, err error) {
 	}
 }
 
-func testArena(t *testing.T) *arena {
+func testRuntime(t *testing.T) *runtime {
 	t.Helper()
-	a, err := newArena(t.Context(), 2, true)
+	a, err := testLocal(t.Context(), 2, true)
 	check(t, err)
 	t.Cleanup(a.close)
 	return a
@@ -145,11 +145,11 @@ func TestGuestGame(t *testing.T) {
 }
 
 func testGuestGame(t *testing.T) {
-	a := testArena(t)
+	a := testRuntime(t)
 	server := httptest.NewServer(a.handler())
 	defer server.Close()
 	host := guest(t, server.URL)
-	code := host.query("CreateRoom", object{"gameId": "skiff", "regionId": "local", "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
+	code := host.query("CreateRoom", object{"gameId": "counter", "regionId": "local", "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
 	host.query("StartSession", object{"roomId": code, "idempotencyKey": id()})
 	host.join(code)
 	before := host.state("0", 1)
@@ -178,7 +178,7 @@ func TestRefuseInvalidClients(t *testing.T) {
 }
 
 func testRefuseInvalidClients(t *testing.T) {
-	s := httptest.NewServer(testArena(t).handler())
+	s := httptest.NewServer(testRuntime(t).handler())
 	defer s.Close()
 	response, err := http.Get(s.URL + "/ws")
 	check(t, err)

@@ -4446,7 +4446,7 @@ The Minimal profile carries the whole procedure, because offers, claims and move
 
 ### 11.14 Game module interface
 
-A game developer implements two interfaces, GameModule and GameSession, specified as abstract operations. GameSession is the session object: a pure simulation whose state lives in the generated state container of its state schema. One source builds three artifacts under one schemaHash: the native server build, the portable build for a sandboxed target and optional custom client session code. WebAssembly is the reference portable target. Boundary payloads cross as bytes of the positional codec, so the contracts define the boundary, not a language. Determinism and prediction are specified in "Portable session object, client prediction and state synchronization"; this subsection fixes what the Engine calls, when and where.
+A game developer implements the GameSession interface and registers a factory for it with Engine. The registration supplies the immutable game profile and the factory. Engine provides the GameModule operations Describe and New from this pair. A minimal backend can keep the session definition and registration in one source file. Each allocation gets a fresh object. Redelivery of an accepted placement reuses that allocation. Two rooms never share mutable session state. GameSession is the session object: a pure simulation whose state lives in the generated state container of its state schema. One source builds three artifacts under one schemaHash: the native server build, the portable build for a sandboxed target and optional custom client session code. WebAssembly is the reference portable target. Boundary payloads cross as bytes of the positional codec, so the contracts define the boundary, not a language. Determinism and prediction are specified in "Portable session object, client prediction and state synchronization"; this subsection fixes what the Engine calls, when and where.
 
 | Operation | Inputs → outputs | Errors | Contract |
 | --- | --- | --- | --- |
@@ -10538,7 +10538,7 @@ Every Social and Feed table in process memory loses its entry at its push, at it
 
 ## 29. Distribution and developer experience
 
-The engine is distributed as libraries in one repository, reference container images built from them and generated contract packages. A game developer writes one game module and one state schema, builds one game image and runs every other service from a stock image. This section fixes the library layout, the developer surface, the reference images, the configuration surface, packaging and versioning, and the license and its consequences. Every statement holds in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only, no optional service. The module operations themselves are specified in "Engine runtime" and "Portable session object, client prediction and state synchronization"; the contracts and their generator belong to "Contracts and code generation".
+The engine is distributed as libraries in one repository, reference container images built from them and generated contract packages. A game developer implements a session, registers it with Engine, builds the game image and runs every other service from a stock image. This section fixes the library layout, the developer surface, the reference images, the configuration surface, packaging and versioning, and the license and its consequences. Every statement holds in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only, no optional service. The module operations themselves are specified in "Engine runtime" and "Portable session object, client prediction and state synchronization"; the contracts and their generator belong to "Contracts and code generation".
 
 ### 29.1 Library layout
 
@@ -10582,11 +10582,11 @@ Build-time registrations are the game modules, keyed by gameBuild and artifact k
 
 ### 29.2 Game developer surface
 
-A game developer authors four things and nothing else. The Engine, its transports, the offload worker, media routing, leases, Inspector, Socket and the store are not reachable from a module. A module written for the Minimal profile runs unchanged with every optional service present, because only the answers behind the same operations change.
+A minimal game backend consists of a session implementation and one build-time registration. The entry point passes a profile and a session factory to Engine. Only the entry point links the host. The session itself has access to the session context and its own state. The host owns transport, media routing, placement, leases, persistence and the service handlers. A developer supplies schema and extension sources when the game defines its own state or messages. A module written for the Minimal profile runs unchanged with every optional service present, because only the answers behind the same operations change.
 
-| Authored artifact | Form | Specified in |
+| Game input | Form | Specified in |
 | --- | --- | --- |
-| GameModule | Describe() → GameProfile, which carries tickRate from 1 to 128 Hz, sendRate, simulationEncoding, the optional live-output setting GameProfile.theater, the progression schema, saveConflict and GameProfile.experiments, the experimentIds the module reads and logs, at most 8; New(sessionContext) → GameSession | "Engine runtime" |
+| Registration | Immutable GameProfile and a factory that returns one fresh GameSession per allocation. Engine exposes these through Describe and New. | "Engine runtime" |
 | GameSession, the session object | Host-to-session operations, host events including OnPlayerContext and OnProgressionResult, the optional UpgradeProgression and the threading contract | "Portable session object, client prediction and state synchronization" |
 | State schema | Entity types, ordered fields, ownerSeat, tags, metric, thresholds and delta layout | "Contracts and code generation" |
 | Extension domain | Module-defined messages, including tick messages with positional layouts | "Contracts and code generation" |
@@ -10605,11 +10605,11 @@ A developer reaches a running game in seven steps. Each step ends with the condi
 
 1. Author the state schema and the extension-domain sources beside the module source. The step is complete when the generator's validator accepts them.
 2. Generate the game's binding units, schemaHash and snapshotSchemaHash constants from the published core representation plus the game's sources. The step is complete when check mode reports no difference.
-3. Implement GameModule and GameSession against the session library and the generated state container only. The step is complete when the module builds without any engine library.
+3. Implement GameSession against the session library and state container. Register its profile and factory in the game entry point. The simulation must remain testable without starting any service. The host must create independent instances from two calls to the factory.
 4. Run the testkit: the snapshot round-trip test, the Commit isolation test, the budget test at the profile's tickRate, the determinism harness and the latency and loss simulator. The step is complete when every test passes, including Tick within the simulate share of the period at p99: 3.75 ms at 128 Hz and 8 ms at 60 Hz.
 5. Build the native server build and the portable artifact from the same source. The step is complete when the determinism harness reports identical digests for the pairs "Portable session object, client prediction and state synchronization" requires.
 6. Build the game image from engine-base plus the module and the extension libraries the installation enables. The step is complete when Validate accepts the image with the installation's configuration.
-7. Deploy with the reference manifests, which take the game image name as their single required value. The step is complete when every engine reports ready with the game builds the image carries.
+7. Deploy the game image with the stock Inspector and Socket images. The build supplies the profile metadata from the same registration to Inspector. The step is complete when each Engine reports ready for the registered build and both stock images run without any game implementation.
 
 The testkit is the engine's own harness handed to the developer. It holds scripted players, a deterministic clock, in-memory adapters including the null item ledger and a scripted one, and fault injection at the adapter boundary. It also holds the portable artifact loaded beside the native build and a determinism harness that runs a replay file on two runners and names the first diverging tick and entity. The budget test runs at the game profile's tickRate and fails when Tick exceeds the simulate share, 48% of the period, at p99: 3.75 ms at 128 Hz, 8 ms at 60 Hz and 24 ms at 20 Hz. Testkit results are developer evidence, not a capacity claim for any instance type.
 
@@ -10623,8 +10623,8 @@ Reference images are built from the libraries and carry no game module, except t
 
 | Image | Contents | Runs when |
 | --- | --- | --- |
-| socket | socket library | every deployment |
-| inspector | inspector library | every deployment |
+| socket | Stock gateway and transport adapters. Browser assets may be mounted read-only. | every deployment |
+| inspector | Stock control plane. Reads game profile metadata for room validation and placement. | every deployment |
 | engine-base | engine library and the null adapters, no game module | never alone; base of every game image |
 | game image | engine-base, one or more game modules and the enabled extension libraries | every deployment; built by the developer |
 | profiles | profiles library | Profiles declared, separate-image layout |
@@ -10635,6 +10635,8 @@ Reference images are built from the libraries and carry no game module, except t
 | social | social library | Social declared; its home region only |
 | feed | feed library | Feed declared; its home region only |
 | dev | every service library and an embedded coordination store | development and test environments only |
+
+Only Engine instantiates a game session. Inspector uses the registered game ID, build, rates and seat limit when requesting placement. Socket relays client traffic. Neither stock image depends on a game source tree or needs rebuilding when the session changes. A deployment may supply the exported profile as read-only configuration. The profile contains data only. It cannot load code or select a runtime plugin.
 
 engine-base with an empty module registry fails Validate with configuration-invalid, because an engine without a game build can accept no placement. A game image declares the gameBuild values it carries at engine registration, and a session never moves to an engine lacking its build (see "Engine node, lease, epoch, placement and capacity"). Every game image contains the Engine WebRTC recording integration; recording.enabled controls whether its workers and storage run.
 
@@ -12487,7 +12489,7 @@ Every term holds in the Minimal profile unless its definition names an optional 
 
 | Term | Definition | Section |
 | --- | --- | --- |
-| Game module | The game module is the developer's GameModule, whose Describe returns the game profile and whose New returns a session object. | "Engine runtime" |
+| Game module | The game module is the Engine registration whose Describe returns the game profile and whose New constructs a fresh session object from the developer's factory. | "Engine runtime" |
 | Session object | The session object is the GameSession a game module returns, a standalone, host-independent simulation whose state lives in the generated state container of its state schema. | "Portable session object, client prediction and state synchronization" |
 | Session context | The session context is the whole capability set of a session object: the queries Roster, Groups, Inventory, Entitlements, Progression(player) and Variant(player, experimentId) and the fixed list of commands. | "Portable session object, client prediction and state synchronization" |
 | State schema | The state schema is the authored per-game source of entity types, ordered fields, ownerSeat, tags, correction metric, thresholds and delta layout. | "Portable session object, client prediction and state synchronization" |

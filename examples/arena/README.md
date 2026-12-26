@@ -2,17 +2,28 @@
 
 Collect stars in a six-player room. Steer with the arrow keys, WASD, or by dragging across the arena. Each star adds one to the current game score. Leaving clears the score. No account or persistent points are created.
 
+## One-file backend
+
+[main.go](main.go) implements the [session interface](../../pkg/session/session.go) and registers a new session factory with [Engine](../../services/engine/module.go). Each room has its own ships and stars. [game/game.go](game/game.go) contains the deterministic rules shared with the Wasm prediction build.
+
+1. Set the ID, build, schema hash, player limit and tick rate in the registration. The build exports [profile.json](profile.json) from that registration for Inspector. Regenerate it with `dispat run generate --package star-skiff --since all` after changing those values.
+2. Initialize the session in `Init`, create a ship on `OnJoin` and release its seat on `OnLeave`. Engine calls `End` when the room closes.
+3. Decode the latest input for each seat in `OnInput`. Advance the game in `Tick`. Return a snapshot in `Commit`. The host serializes these callbacks and supplies the roster, camera IDs, worker ID and owner epoch.
+4. Build the game image. Reuse the stock Inspector and Socket images across games. The [Compose file](compose.yaml) selects the game package through `GAME_DIR` and mounts the exported profile and browser files read-only.
+
+This example implements the native JSON session path and browser movement prediction. The full [game module contract](../../specs/mme/SPEC.md#1114-game-module-interface) also describes snapshot restore, upgrades and portable server runners.
+
 ## Regional Compose game
 
 From the repository root, after installing the workspace dependencies, run
 
 ```sh
-dispat run build --package star-skiff --since all
+dispat run build --package service-host,star-skiff --since all
 dispat run start --since all
 dispat run smoke --since all
 ```
 
-The [Dockerfile](Dockerfile) builds three non-root images with a shared Go binary and distinct service entry points. The [Compose project](compose.yaml) starts seven containers. Only the two Socket HTTP ports are published, both on loopback. Change them with `MME_US_PORT` and `MME_EU_PORT` before starting Compose and running the smoke test.
+The [shared Dockerfile](../../services/Dockerfile) builds two stock images and one game image. Once the stock images are available, use `dispat run build --package star-skiff --since all` for game changes. The [Compose project](compose.yaml) starts seven containers. Only the two Socket HTTP ports are published, both on loopback. Change them with `MME_US_PORT` and `MME_EU_PORT` before starting Compose and running the smoke test.
 
 | Local shard | Browser | Minimal client | Kafka engine inbox |
 | --- | --- | --- | --- |
@@ -58,9 +69,9 @@ Inspector uses the session ID as the Kafka record key or Pub/Sub ordering key. E
 
 The compiled [game module](web/skiff.wasm), [Wasm session runner](../../engine/wasm/README.md) and [TypeScript client](../../clients/typescript/README.md) ship with the example. The native server and TinyGo module compile the same [movement, bounds, star and pickup rules](game/game.go). The client runs movement locally at 30 Hz. Each snapshot replaces the predicted position and the runner replays up to 32 unacknowledged movement steps. The server owns pickups and scores.
 
-Edit [the game](browser/game.ts) and [the guest demo](browser/demo.ts) in TypeScript. Run `dispat run generate --package star-skiff --since all` at the repository root before rebuilding the Go binary or Docker images. Both embed the compiled modules from `web/`.
+Edit [the game](browser/game.ts) and [the guest demo](browser/demo.ts) in TypeScript. Run `dispat run generate --package star-skiff --since all` at the repository root to update `web/`. Reload the browser to pick up the mounted files.
 
-From the repository root, `dispat run generate --package typescript-client --since all` rebuilds the browser client. `dispat run build --package wasm-engine --since all` compiles the game with a pinned TinyGo Docker image on linux/amd64. Override `TINYGO_IMAGE` to choose another compatible image. Run `dispat run tests --package wasm-engine --since all` with Node installed to compare 600 native and Wasm ticks. Rebuild the containers after changing embedded files.
+From the repository root, `dispat run generate --package typescript-client --since all` rebuilds the browser client. `dispat run build --package wasm-engine --since all` compiles the game with a pinned TinyGo Docker image on linux/amd64. Override `TINYGO_IMAGE` to choose another compatible image. Run `dispat run tests --package wasm-engine --since all` with Node installed to compare 600 native and Wasm ticks. Rebuild the stock Socket image after changing its embedded client or session runner.
 
 ## Local game with optional video
 
@@ -80,4 +91,4 @@ Media uses Pion WebRTC. Each participating player sends one VP8/Opus stream to E
 
 `-engines` starts 1–64 independent Kit Engine workers inside one process. Each worker has a 30 Hz loop and a budget of 12 units. A room costs one unit plus one per joined pilot. Inspector places new sessions on the least loaded eligible worker. A growing room that reaches its worker's limit moves as a unit under the room lock, retaining its session, pilots, game state and streams. A stale worker skips the room. When no worker fits, the join fails. Each player has one pending snapshot slot so a slow connection cannot block simulation.
 
-The [lobby](lobby.go), [gateway](control.go), [simulation](simulation.go) and [media relay](media.go) implement the playable subset of the [service contracts](../../services/README.md). Workers share memory. This example demonstrates local placement and migration only. Restarting clears all rooms and invalidates the ephemeral signing key.
+The shared [lobby](../../services/host/lobby.go), [gateway](../../services/host/control.go), [simulation loop](../../services/host/simulation.go) and [media relay](../../services/host/media.go) implement the playable subset of the [service contracts](../../services/README.md). Workers share memory. This example demonstrates local placement and migration only. Restarting clears all rooms and invalidates the ephemeral signing key.

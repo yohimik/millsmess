@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"context"
@@ -17,7 +17,24 @@ func (e *regionalEngine) PlaceSession(ctx context.Context, m *c.PlaceSession) er
 	if m.ExpiresAt <= now() || string(m.RegionID) != e.region || string(m.Data.EngineID) != e.id || m.Data.Mode != "allocate" {
 		return engine.ErrRejected
 	}
-	return e.handoff.Place(ctx, string(m.Data.SessionID), string(m.Data.RoomID), string(m.MessageID))
+	p := m.Data.Profile
+	if string(p.GameID) != e.profile.GameID || string(p.GameBuild) != e.profile.GameBuild || p.TickRate != int64(e.profile.TickRate) || p.SendRate != p.TickRate || p.SimulationEncoding != "json" || p.MaxPlayers < 1 || p.MaxPlayers > int64(e.profile.MaxPlayers) {
+		return engine.ErrRejected
+	}
+	// A queue retry confirms the same allocation without recreating its state.
+	code := string(m.Data.RoomID)
+	e.mu.Lock()
+	r := e.runtime.rooms[code]
+	if r == nil {
+		r = &room{code: code, limit: int(p.MaxPlayers), game: e.module.New(), pendingUntil: time.Now().Add(10 * time.Minute)}
+		e.runtime.rooms[code] = r
+		reserveSession(e.worker, r, m.Data.SessionID)
+	}
+	e.mu.Unlock()
+	if r.session != m.Data.SessionID || r.limit != int(p.MaxPlayers) {
+		return engine.ErrRejected
+	}
+	return e.handoff.Place(ctx, string(m.Data.SessionID), code, string(m.MessageID))
 }
 
 func (e *regionalEngine) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
@@ -58,18 +75,17 @@ func (w *worker) link(ctx context.Context, r *http.Request, conn socket.Stream) 
 	p.Expiry = time.Now().Add(7 * 24 * time.Hour)
 	w.mu.Lock()
 	code := string(m.Data.RoomID)
-	rGame := w.arena.rooms[code]
-	if rGame == nil {
-		rGame = &room{code: code, owner: p.Player, limit: seats}
-		for i := range rGame.stars {
-			rGame.stars[i] = star(i)
-		}
-		w.arena.rooms[code] = rGame
-		reserveSession(w, rGame, m.Data.SessionID)
+	rGame := w.runtime.rooms[code]
+	if rGame == nil || rGame.session != m.Data.SessionID {
+		w.mu.Unlock()
+		return
 	}
 	p.room = rGame
 	rGame.mu.Lock()
 	err = w.SyncRoomMember(context.WithValue(ctx, peerKey{}, p), &m)
+	if err == nil && rGame.owner == "" {
+		rGame.owner = p.Player
+	}
 	rGame.mu.Unlock()
 	w.mu.Unlock()
 	if err == nil {

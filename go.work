@@ -15,4 +15,5 @@ use (
 	./pkg/bus
 	./pkg/contracts
 	./pkg/ports
+	./pkg/session
 )

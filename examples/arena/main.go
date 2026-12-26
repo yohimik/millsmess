@@ -1,162 +1,78 @@
-// Star Skiff runs the three Kit services together for local play.
+// Star Skiff's backend. The prediction build uses the same game rules.
 package main
 
 import (
-	"context"
-	"embed"
-	"errors"
-	"flag"
-	"fmt"
-	"io/fs"
-	"log"
-	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
-	"time"
+	"encoding/binary"
+	"encoding/json"
 
-	browser "github.com/staringfun/millsmess/clients/typescript"
-	"github.com/staringfun/millsmess/engine/wasm"
-	"github.com/staringfun/millsmess/examples/web"
-	"github.com/staringfun/millsmess/pkg/adapters/dgrrws"
-	"github.com/staringfun/millsmess/pkg/adapters/guestapi"
-	"github.com/staringfun/millsmess/pkg/adapters/pion"
-	"github.com/staringfun/millsmess/pkg/adapters/ws"
-	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/staringfun/millsmess/examples/arena/game"
+	"github.com/staringfun/millsmess/pkg/session"
 	"github.com/staringfun/millsmess/services/engine"
-	"github.com/staringfun/millsmess/services/inspector"
-	"github.com/staringfun/millsmess/services/socket"
+	"github.com/staringfun/millsmess/services/host"
 )
 
-//go:embed web/*
-var assets embed.FS
-
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := run(ctx, os.Args[1:]); err != nil {
-		log.Fatal(err)
-	}
+	host.Main(engine.Register(session.Profile{
+		GameID: "skiff", GameBuild: "v1", SchemaHash: "34adc980baff17247afb09a277f4d480",
+		MaxPlayers: 6, TickRate: 30,
+	}, func() session.Session { return &skiff{} }))
 }
 
-func run(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("arena", flag.ContinueOnError)
-	role := flags.String("role", "local", "local, socket, inspector or engine")
-	check := flags.Bool("healthcheck", false, "check server readiness")
-	addr := flags.String("listen", "127.0.0.1:8080", "HTTP address")
-	nodes := flags.Int("engines", 2, "independent in-process Engine workers")
-	video := flags.Bool("video", false, "allow optional WebRTC video chat")
-	if err := flags.Parse(args); err != nil {
-		return err
+type ship struct {
+	session.Player
+	X, Y, Score int
+	tx, ty      int
+}
+
+type skiff struct {
+	ships [6]*ship
+	stars [10][2]int64
+}
+
+func (s *skiff) Init() {
+	for i := range s.stars {
+		s.stars[i] = game.Star(i)
 	}
-	if *check {
-		return healthcheck(*addr)
+}
+func (s *skiff) OnJoin(p session.Player) {
+	x, y := 360+(p.Seat%3)*120, 200+(p.Seat/3)*130
+	s.ships[p.Seat] = &ship{Player: p, X: x, Y: y, tx: x, ty: y}
+}
+func (s *skiff) OnLeave(seat int) { s.ships[seat] = nil }
+func (s *skiff) OnInput(seat int, _, _ int64, data []byte) {
+	if len(data) != 4 {
+		return
 	}
-	log.Printf("Star Skiff %s http://%s", *role, *addr)
-	if *role != "local" {
-		handler, stop, err := cluster(ctx, environment(*role))
-		if err != nil {
-			return err
+	p := s.ships[seat]
+	p.tx, p.ty = game.Target(int(binary.BigEndian.Uint16(data)), int(binary.BigEndian.Uint16(data[2:])))
+}
+func (s *skiff) Tick(tick int64) {
+	for _, p := range s.ships {
+		if p == nil {
+			continue
 		}
-		defer stop()
-		return listen(ctx, *addr, handler)
-	}
-	return serve(ctx, *addr, *nodes, *video)
-}
-
-func serve(ctx context.Context, addr string, n int, video bool) error {
-	app, err := newArena(ctx, n, video)
-	if err != nil {
-		return err
-	}
-	defer app.close()
-	return listen(ctx, addr, app.handler())
-}
-func listen(ctx context.Context, addr string, handler http.Handler) error {
-	server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second}
-	done := context.AfterFunc(ctx, func() { server.Close() })
-	defer done()
-	err := server.ListenAndServe()
-	if errors.Is(err, http.ErrServerClosed) {
-		return nil
-	}
-	return err
-}
-
-type webSocket interface {
-	ports.Acceptor
-	ports.Dialer
-}
-
-func webSocketTransport() (webSocket, error) {
-	switch os.Getenv("WS_DRIVER") {
-	case "", "coder":
-		return ws.Transport{}, nil
-	case "dgrr":
-		return dgrrws.Transport{}, nil
-	default:
-		return nil, errors.New("WS_DRIVER must be coder or dgrr")
-	}
-}
-
-func newArena(ctx context.Context, n int, video bool) (*arena, error) {
-	if n < 1 || n > 64 {
-		return nil, fmt.Errorf("engines must be between 1 and 64")
-	}
-	transport, err := webSocketTransport()
-	if err != nil {
-		return nil, err
-	}
-	a := &arena{region: "local", listener: transport, api: guestapi.GraphQL{}, media: pion.Relay{}, rooms: map[string]*room{}, online: map[string]*peer{}, video: video}
-	a.Guests = inspector.NewGuests([32]byte{})
-	if a.ins, err = inspector.New(ctx, a); err != nil {
-		return nil, err
-	}
-	if a.sock, err = socket.New(ctx, &gateway{arena: a}); err != nil {
-		a.close()
-		return nil, err
-	}
-	for i := range n {
-		w := &worker{id: fmt.Sprintf("node-%d", i+1), arena: a}
-		if w.service, err = engine.New(ctx, w); err != nil {
-			a.close()
-			return nil, err
+		p.X, p.Y = game.Step(p.X, p.Y, p.tx, p.ty)
+		for i, star := range s.stars {
+			if game.Hit(p.X, p.Y, int(star[0]), int(star[1])) {
+				p.Score++
+				s.stars[i] = game.Star(i + int(tick) + 11)
+			}
 		}
-		a.workers = append(a.workers, w)
-		go w.run()
 	}
-	return a, nil
 }
-func (a *arena) close() {
-	for _, w := range a.workers {
-		w.service.Stop()
+func (s *skiff) Commit(v session.View) []byte {
+	players := make([]ship, 0, len(v.Players))
+	for _, member := range v.Players {
+		p := *s.ships[member.Seat]
+		p.Player = member
+		players = append(players, p)
 	}
-	if a.sock != nil {
-		a.sock.Stop()
-	}
-	a.ins.Stop()
+	data, _ := json.Marshal(struct {
+		Node    string
+		Epoch   int64
+		Players []ship
+		Stars   [10][2]int64
+	}{v.Node, v.Epoch, players, s.stars})
+	return data
 }
-func (a *arena) handler() http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /graphql", a.PublicAPI(a.api, a.ins))
-	mux.HandleFunc("GET /ws", a.sock.Gateway(a.listener, a.play))
-	mountWeb(mux, a.region)
-	return mux
-}
-func mountWeb(mux *http.ServeMux, region string) {
-	mux.HandleFunc("GET /region", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(region)) })
-	mux.HandleFunc("GET /session.js", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/javascript")
-		w.Write(wasm.Module)
-	})
-	mux.HandleFunc("GET /client.js", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/javascript")
-		w.Write(browser.Module)
-	})
-	mux.HandleFunc("GET /demo", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Write(web.Page)
-	})
-	web, _ := fs.Sub(assets, "web")
-	mux.Handle("/", http.FileServerFS(web))
-}
+func (s *skiff) End() {}

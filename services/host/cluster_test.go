@@ -1,4 +1,4 @@
-package main
+package host
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -26,6 +28,10 @@ import (
 
 func testService(t *testing.T, cfg config) string {
 	t.Helper()
+	cfg.profile = testGame.Describe()
+	if cfg.role == "engine" {
+		cfg.module = testGame
+	}
 	h, stop, err := cluster(t.Context(), cfg)
 	check(t, err)
 	t.Cleanup(stop)
@@ -48,7 +54,7 @@ func TestPubSubRegionalStack(t *testing.T) {
 	srv := pstest.NewServer()
 	t.Cleanup(func() { srv.Close() })
 	t.Setenv("PUBSUB_EMULATOR_HOST", srv.Addr)
-	const project = "skiff-test"
+	const project = "counter-test"
 	ctx := t.Context()
 	client, err := pubsub.NewClient(ctx, project)
 	check(t, err)
@@ -72,6 +78,12 @@ func TestPubSubRegionalStack(t *testing.T) {
 
 func exerciseRegions(t *testing.T, cfg config) {
 	t.Helper()
+	dir := t.TempDir()
+	for _, file := range []string{"index.html", "game.js", "demo.js", "counter.wasm"} {
+		check(t, os.WriteFile(filepath.Join(dir, file), []byte(file), 0644))
+	}
+	t.Setenv("WEB_DIR", dir)
+	t.Setenv("DEMO_PAGE", filepath.Join(dir, "index.html"))
 	ins := testService(t, cfg)
 	urls := map[string]string{}
 	for _, region := range []string{"us", "eu"} {
@@ -79,7 +91,7 @@ func exerciseRegions(t *testing.T, cfg config) {
 		cfg.role = "engine"
 		eng := testService(t, cfg)
 		urls[region] = testService(t, config{role: "socket", region: region, inspector: ins, engine: "ws" + eng[4:]})
-		for _, path := range []string{"/", "/client.js", "/session.js", "/game.js", "/demo", "/demo.js", "/region", "/skiff.wasm"} {
+		for _, path := range []string{"/", "/client.js", "/session.js", "/game.js", "/demo", "/demo.js", "/region", "/counter.wasm"} {
 			resp, err := http.Get(urls[region] + path)
 			check(t, err)
 			b, err := io.ReadAll(resp.Body)
@@ -92,7 +104,7 @@ func exerciseRegions(t *testing.T, cfg config) {
 	}
 	for region, url := range urls {
 		host := guest(t, url)
-		code := host.query("CreateRoom", object{"gameId": "skiff", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
+		code := host.query("CreateRoom", object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
 		if result := host.query("StartSession", object{"roomId": code, "idempotencyKey": id()}); result["engineId"] != region+"-1" {
 			t.Fatal(result)
 		}
@@ -141,7 +153,7 @@ func TestInvalidRuntime(t *testing.T) {
 			t.Fatal(cfg)
 		}
 	}
-	if run(t.Context(), []string{"-role", "bad"}) == nil || run(t.Context(), []string{"-listen", "invalid", "-healthcheck"}) == nil {
+	if testRun(t.Context(), []string{"-role", "bad"}) == nil || testRun(t.Context(), []string{"-listen", "invalid", "-healthcheck"}) == nil {
 		t.Fatal("invalid options")
 	}
 	h := httptest.NewServer(http.NotFoundHandler())
@@ -163,7 +175,7 @@ func TestInvalidRuntime(t *testing.T) {
 	if g.Connect(ctx, nil) != denied {
 		t.Fatal("already connected")
 	}
-	w := &regionalEngine{worker: &worker{arena: &arena{}}}
+	w := &regionalEngine{worker: &worker{runtime: &runtime{}}}
 	if w.PlaceSession(ctx, &c.PlaceSession{}) != engine.ErrRejected || w.SyncRoomMember(ctx, &c.SyncRoomMember{}) != engine.ErrRejected {
 		t.Fatal("expired command")
 	}
@@ -177,12 +189,12 @@ func TestInvalidRuntime(t *testing.T) {
 	t.Setenv("ENGINE_URL", "ws://localhost")
 	ctx, stop := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer stop()
-	check(t, run(ctx, []string{"-role", "socket", "-listen", "127.0.0.1:0"}))
+	check(t, testRun(ctx, []string{"-role", "socket", "-listen", "127.0.0.1:0"}))
 }
 
 func TestPrivatePlacementBoundary(t *testing.T) {
-	a := testArena(t)
-	b := &placement{arena: a}
+	a := testRuntime(t)
+	b := &placement{runtime: a}
 	srv := httptest.NewServer(b)
 	defer srv.Close()
 	caller := &peer{connection: id()}
@@ -221,7 +233,7 @@ func TestHandoffFailures(t *testing.T) {
 	defer rc.Close()
 	store := redisstore.Open(db.Addr())
 
-	w := &regionalEngine{worker: &worker{arena: &arena{region: "us", handoff: store}}}
+	w := &regionalEngine{worker: &worker{runtime: &runtime{region: "us", handoff: store}}}
 	role := c.Role("player")
 	member := &c.SyncRoomMember{RegionID: "us", ExpiresAt: stamp(time.Now().Add(time.Minute)), Data: c.SyncRoomMemberData{Role: &role, Action: "join", RoomID: "unknown"}}
 	if w.SyncRoomMember(ctx, member) != engine.ErrRejected {
@@ -258,6 +270,7 @@ func TestHandoffFailures(t *testing.T) {
 	cancel()
 	for _, role := range []string{"inspector", "engine"} {
 		cfg.role = role
+		cfg.module = testGame
 		cfg.region = "us"
 		if _, _, err := cluster(cancelled, cfg); err == nil {
 			t.Fatal("cancelled startup")
@@ -267,10 +280,40 @@ func TestHandoffFailures(t *testing.T) {
 
 func TestWebSocketDriver(t *testing.T) {
 	t.Setenv("WS_DRIVER", "unknown")
-	if _, err := newArena(t.Context(), 1, false); err == nil {
+	if _, err := testLocal(t.Context(), 1, false); err == nil {
 		t.Fatal("invalid local driver accepted")
 	}
 	if _, _, err := cluster(t.Context(), config{role: "socket", region: "us"}); err == nil {
 		t.Fatal("invalid cluster driver accepted")
+	}
+}
+
+func TestAllocationRetryAndExpiry(t *testing.T) {
+	db := miniredis.RunT(t)
+	store := redisstore.Open(db.Addr())
+	defer store.Close()
+	a := &runtime{module: testGame, profile: testGame.Describe(), region: "us", handoff: store, rooms: map[string]*room{}}
+	w := &regionalEngine{worker: &worker{id: "us-1", runtime: a}}
+	m := &c.PlaceSession{RegionID: "us", MessageID: id(), ExpiresAt: stamp(time.Now().Add(time.Minute)),
+		Data: c.PlaceSessionData{RoomID: "room", SessionID: id(), EngineID: "us-1", Mode: "allocate", Profile: c.GameProfile{
+			GameID: "counter", GameBuild: "different", TickRate: 30, SendRate: 30, SimulationEncoding: "json", MaxPlayers: 2}}}
+	if w.PlaceSession(t.Context(), m) != engine.ErrRejected {
+		t.Fatal("unregistered build")
+	}
+	m.Data.Profile.GameBuild = "test"
+	check(t, w.PlaceSession(t.Context(), m))
+	r := a.rooms["room"]
+	game := r.game.(*counter)
+	check(t, w.PlaceSession(t.Context(), m))
+	if r.game != game || w.load != 1 || r.limit != 2 {
+		t.Fatal("duplicate allocation")
+	}
+	m.Data.SessionID = id()
+	if w.PlaceSession(t.Context(), m) != engine.ErrRejected {
+		t.Fatal("session replaced")
+	}
+	w.expire(time.Now().Add(11 * time.Minute))
+	if !game.ended || len(a.rooms) != 0 || w.load != 0 {
+		t.Fatal("orphaned placement")
 	}
 }
