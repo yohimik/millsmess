@@ -58,6 +58,7 @@ services:
       <<: &backends
         REDIS_ADDR: redis:6379
         KAFKA_ADDR: kafka:9092
+      WS_DRIVER: ${WS_DRIVER:-coder}
       REGION: us
     depends_on: *storage
 
@@ -68,6 +69,7 @@ services:
     pull_policy: never
     environment:
       <<: *backends
+      WS_DRIVER: ${WS_DRIVER:-coder}
       REGION: eu
 
   inspector:
@@ -82,6 +84,7 @@ services:
     image: millsmess/socket:skiff
     build: { context: ../.., dockerfile: examples/arena/Dockerfile, target: socket }
     environment:
+      WS_DRIVER: ${WS_DRIVER:-coder}
       REGION: us
       INSPECTOR_URL: http://inspector:8080
       ENGINE_URL: ws://engine-us:8080
@@ -95,6 +98,7 @@ services:
     image: millsmess/socket:skiff
     pull_policy: never
     environment:
+      WS_DRIVER: ${WS_DRIVER:-coder}
       REGION: eu
       INSPECTOR_URL: http://inspector:8080
       ENGINE_URL: ws://engine-eu:8080

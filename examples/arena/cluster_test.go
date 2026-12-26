@@ -44,6 +44,7 @@ func TestRegionalStack(t *testing.T) {
 }
 
 func TestPubSubRegionalStack(t *testing.T) {
+	t.Setenv("WS_DRIVER", "dgrr")
 	srv := pstest.NewServer()
 	t.Cleanup(func() { srv.Close() })
 	t.Setenv("PUBSUB_EMULATOR_HOST", srv.Addr)
@@ -261,5 +262,15 @@ func TestHandoffFailures(t *testing.T) {
 		if _, _, err := cluster(cancelled, cfg); err == nil {
 			t.Fatal("cancelled startup")
 		}
+	}
+}
+
+func TestWebSocketDriver(t *testing.T) {
+	t.Setenv("WS_DRIVER", "unknown")
+	if _, err := newArena(t.Context(), 1, false); err == nil {
+		t.Fatal("invalid local driver accepted")
+	}
+	if _, _, err := cluster(t.Context(), config{role: "socket", region: "us"}); err == nil {
+		t.Fatal("invalid cluster driver accepted")
 	}
 }

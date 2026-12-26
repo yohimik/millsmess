@@ -56,7 +56,7 @@ Edit the TypeScript sources for scripts and the [EventCatalog configuration](eve
 
 ## Build and test with Dispat
 
-[dispat.yaml](dispat.yaml) defines one fixed release group for all 20 packages. The first target is `1.0.0-rc.0`. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
+[dispat.yaml](dispat.yaml) defines one fixed release group for all 22 packages. The first target is `1.0.0-rc.0`. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
 
 From the repository root run
 
@@ -76,7 +76,7 @@ Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml)
 | `contracts-js`, `typescript-client` | Validate the JS wire package and build the [Node and browser SDK](clients/typescript) |
 | `wasm-engine` | Compile the [session runner](engine/wasm) and game module and compare 600 ticks with the native game |
 | `go-libraries` | Build and test shared [Go packages](pkg) including the generated Kit bus |
-| `adapter-*` | Build and test each of the eight [adapter modules](pkg/README.md#go-adapters) independently |
+| `adapter-*` | Build and test each of the ten [adapter modules](pkg/README.md#go-adapters) independently |
 | `engine`, `inspector`, `socket` | Build and test the three [service packages](services) |
 | `star-skiff` | Test the integrated game and build its three Docker images |
 

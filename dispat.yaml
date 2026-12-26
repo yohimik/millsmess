@@ -19,6 +19,7 @@ initials:
   typescript-client: 0.0.0
   wasm-engine: 0.0.0
   go-libraries: 0.0.0
+  adapter-dgrrws: 0.0.0
   adapter-gcpubsub: 0.0.0
   adapter-guestapi: 0.0.0
   adapter-kafka: 0.0.0
@@ -26,6 +27,7 @@ initials:
   adapter-pion: 0.0.0
   adapter-placement: 0.0.0
   adapter-redisstore: 0.0.0
+  adapter-tcpserver: 0.0.0
   adapter-ws: 0.0.0
   engine: 0.0.0
   inspector: 0.0.0
@@ -48,11 +50,14 @@ dependencies:
   engine: &go-deps [{provider: go-libraries, keep: true}]
   inspector: *go-deps
   socket: *go-deps
+  adapter-dgrrws: [go-libraries]
   adapter-guestapi: [go-libraries]
   adapter-native: [go-libraries]
   adapter-pion: [go-libraries]
+  adapter-tcpserver: [go-libraries]
   adapter-ws: [go-libraries]
   star-skiff:
+    - {provider: adapter-dgrrws, keep: true}
     - {provider: adapter-gcpubsub, keep: true}
     - {provider: adapter-guestapi, keep: true}
     - {provider: adapter-kafka, keep: true}
@@ -60,6 +65,7 @@ dependencies:
     - {provider: adapter-pion, keep: true}
     - {provider: adapter-placement, keep: true}
     - {provider: adapter-redisstore, keep: true}
+    - {provider: adapter-tcpserver, keep: true}
     - {provider: adapter-ws, keep: true}
     - {provider: typescript-client, keep: true}
     - {provider: wasm-engine, keep: true}
@@ -148,6 +154,11 @@ packages:
       check: env GOWORK=off go mod tidy -diff
     flow: *verify
 
+  adapter-dgrrws:
+    path: pkg/adapters/dgrrws
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
   adapter-gcpubsub:
     path: pkg/adapters/gcpubsub
     versionGroup: millsmess
@@ -180,6 +191,11 @@ packages:
     flow: *verify
   adapter-redisstore:
     path: pkg/adapters/redisstore
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+  adapter-tcpserver:
+    path: pkg/adapters/tcpserver
     versionGroup: millsmess
     scripts: *module
     flow: *verify

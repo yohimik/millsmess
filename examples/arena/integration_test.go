@@ -134,7 +134,17 @@ func (p client) state(ack c.Counter, n int) snapshot {
 		}
 	}
 }
+
 func TestGuestGame(t *testing.T) {
+	for _, driver := range []string{"coder", "dgrr"} {
+		t.Run(driver, func(t *testing.T) {
+			t.Setenv("WS_DRIVER", driver)
+			testGuestGame(t)
+		})
+	}
+}
+
+func testGuestGame(t *testing.T) {
 	a := testArena(t)
 	server := httptest.NewServer(a.handler())
 	defer server.Close()
@@ -159,6 +169,15 @@ func TestGuestGame(t *testing.T) {
 }
 
 func TestRefuseInvalidClients(t *testing.T) {
+	for _, driver := range []string{"coder", "dgrr"} {
+		t.Run(driver, func(t *testing.T) {
+			t.Setenv("WS_DRIVER", driver)
+			testRefuseInvalidClients(t)
+		})
+	}
+}
+
+func testRefuseInvalidClients(t *testing.T) {
 	s := httptest.NewServer(testArena(t).handler())
 	defer s.Close()
 	response, err := http.Get(s.URL + "/ws")

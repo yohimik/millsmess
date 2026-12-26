@@ -16,7 +16,6 @@ import (
 	"github.com/staringfun/millsmess/pkg/adapters/kafka"
 	placementhttp "github.com/staringfun/millsmess/pkg/adapters/placement"
 	"github.com/staringfun/millsmess/pkg/adapters/redisstore"
-	"github.com/staringfun/millsmess/pkg/adapters/ws"
 	"github.com/staringfun/millsmess/pkg/ports"
 	"github.com/staringfun/millsmess/services/engine"
 	"github.com/staringfun/millsmess/services/inspector"
@@ -81,7 +80,10 @@ func cluster(parent context.Context, cfg config) (http.Handler, func(), error) {
 	var db ports.Handoff
 	var broker ports.Queue
 	var stopped atomic.Bool
-	transport := ws.Transport{}
+	transport, err := webSocketTransport()
+	if err != nil {
+		return fail(err)
+	}
 	if cfg.role != "inspector" && ((cfg.role != "socket" && cfg.role != "engine") || (cfg.region != "us" && cfg.region != "eu")) {
 		return fail(invalid)
 	}

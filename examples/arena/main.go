@@ -18,9 +18,11 @@ import (
 	browser "github.com/staringfun/millsmess/clients/typescript"
 	"github.com/staringfun/millsmess/engine/wasm"
 	"github.com/staringfun/millsmess/examples/web"
+	"github.com/staringfun/millsmess/pkg/adapters/dgrrws"
 	"github.com/staringfun/millsmess/pkg/adapters/guestapi"
 	"github.com/staringfun/millsmess/pkg/adapters/pion"
 	"github.com/staringfun/millsmess/pkg/adapters/ws"
+	"github.com/staringfun/millsmess/pkg/ports"
 	"github.com/staringfun/millsmess/services/engine"
 	"github.com/staringfun/millsmess/services/inspector"
 	"github.com/staringfun/millsmess/services/socket"
@@ -81,13 +83,32 @@ func listen(ctx context.Context, addr string, handler http.Handler) error {
 	return err
 }
 
+type webSocket interface {
+	ports.Acceptor
+	ports.Dialer
+}
+
+func webSocketTransport() (webSocket, error) {
+	switch os.Getenv("WS_DRIVER") {
+	case "", "coder":
+		return ws.Transport{}, nil
+	case "dgrr":
+		return dgrrws.Transport{}, nil
+	default:
+		return nil, errors.New("WS_DRIVER must be coder or dgrr")
+	}
+}
+
 func newArena(ctx context.Context, n int, video bool) (*arena, error) {
 	if n < 1 || n > 64 {
 		return nil, fmt.Errorf("engines must be between 1 and 64")
 	}
-	a := &arena{region: "local", listener: ws.Transport{}, api: guestapi.GraphQL{}, media: pion.Relay{}, rooms: map[string]*room{}, online: map[string]*peer{}, video: video}
+	transport, err := webSocketTransport()
+	if err != nil {
+		return nil, err
+	}
+	a := &arena{region: "local", listener: transport, api: guestapi.GraphQL{}, media: pion.Relay{}, rooms: map[string]*room{}, online: map[string]*peer{}, video: video}
 	a.Guests = inspector.NewGuests([32]byte{})
-	var err error
 	if a.ins, err = inspector.New(ctx, a); err != nil {
 		return nil, err
 	}

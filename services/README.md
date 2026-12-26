@@ -53,7 +53,7 @@ Implement the [Go interfaces](../pkg/ports) and select drivers at startup. [Star
 | --- | --- |
 | [Inspector](inspector/guest.go) | Temporary guest GraphQL issuance, throttling, signing and private token verification. A zero key generates a new process key. |
 | [Socket](socket/gateway.go) | Same-origin WebSocket upgrade, protocol selection and bounded binary frames. The example requires a token before room controls. |
-| [Engine](engine/native.go) | Opt-in gnet TCP records and UDP datagrams. The example implements placement, attachment, simulation and WebRTC handlers. |
+| [Engine](engine/native.go) | Opt-in TCP records with gnet or tcpserver, plus UDP datagrams with gnet. See [transport selection](../pkg/README.md#transport-selection). The example implements placement, attachment, simulation and WebRTC handlers. |
 
 The default handlers for other catalog operations are scaffolding. The Compose example uses Kafka or Google Cloud Pub/Sub for placement and membership and Redis for temporary handoff state. REST, durable recovery, recording uploads and optional services remain outside this implementation. TCP and UDP are framing adapters. Keep them private until a secure transport and admission layer is configured. The game opens neither native listener.
 

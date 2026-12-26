@@ -25,6 +25,17 @@ Inspector publishes `PlaceSession` and `SyncRoomMember` to the regional Kafka to
 
 This development topology uses plaintext internal transports and ephemeral state. It has no multi-host failover or durable recovery. Restarting Inspector invalidates outstanding guest tokens. Use `dispat run stop --since all` to stop the game. Other games can define their own images, services and private networks beside their own source.
 
+## WebSocket driver
+
+Star Skiff defaults to `WS_DRIVER=coder`. To use [dgrr WebSocket](../../pkg/adapters/dgrrws) for the public Socket endpoint and private Engine link on both shards, run the following after building the images.
+
+```sh
+WS_DRIVER=dgrr dispat run start --since all
+dispat run smoke --since all
+```
+
+For the in-process game, run `WS_DRIVER=dgrr dispat run video --since all`. Clients use the same guest token, URLs and `mme.v1` subprotocol with either driver. Star Skiff keeps native TCP and UDP listeners disabled.
+
 ## Google Cloud Pub/Sub
 
 The default stack uses Kafka. The [Pub/Sub overlay](compose.pubsub.yaml) removes Kafka from startup and selects the [Google Cloud adapter](../../pkg/adapters/gcpubsub) for Inspector and both Engines. The regional routes, Redis handoff and Socket clients stay the same.
