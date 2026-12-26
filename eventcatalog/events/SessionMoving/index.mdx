@@ -1,0 +1,55 @@
+---
+{
+  "id": "SessionMoving",
+  "name": "SessionMoving",
+  "version": "1.0.0",
+  "summary": "Pause attachments for a whole-session move.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Pause attachments for a whole-session move.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | client | Session |
+
+## Handling
+
+Freeze at the final snapshot tick. A client missing its redirect can request GetSessionTicket after five seconds.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "SessionMoving",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "sessionId": "sessionId-example",
+    "claimId": "claimId-example",
+    "freezeTick": "1"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Capacity and recovery
+
+- [Move a growing session](/docs/flows/GrowingRoom/1.0.0) — A compatible target claims the whole session and restores its roster.
+- [Recover a missing redirect](/docs/flows/LostRedirect/1.0.0) — A seated player can request a new ticket when the move notification is lost.
+- [Drain a retiring Engine](/docs/flows/EngineDrain/1.0.0) — Inspector excludes the draining node before assigning a migration target.

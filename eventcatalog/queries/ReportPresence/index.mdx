@@ -1,0 +1,65 @@
+---
+{
+  "id": "ReportPresence",
+  "name": "ReportPresence",
+  "version": "1.0.0",
+  "summary": "Bind a control generation or renew memberships.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Bind a control generation or renew memberships.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Socket | Inspector | Placement |
+
+## Query result
+
+Connection generation and room outcomes. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+The first accepted report establishes the connection generation. Refuse a banned principal or an excess connection before allowing room commands. For renew and closed, match both the connection ID and generation. Ignore stale closes.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "ReportPresence",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "connectionId": "connectionId-example",
+    "socketId": "socketId-example",
+    "roomIds": [],
+    "state": "connected"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Guest access
+
+- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
+- [Expire a connection](/docs/flows/TokenExpiry/1.0.0) — Socket warns the client, then closes the connection at expiry.
+- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.
+
+### Capacity and recovery
+
+- [Lose a connection while keeping a seat](/docs/flows/ConnectionLoss/1.0.0) — Other guests in the room can see a disconnect while the seat remains reserved.
+- [Resume an existing seat](/docs/flows/ResumeSeat/1.0.0) — A new control connection can recover a suspended attachment.

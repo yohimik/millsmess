@@ -1,0 +1,52 @@
+---
+{
+  "id": "SessionSnapshot",
+  "name": "SessionSnapshot",
+  "version": "1.0.0",
+  "summary": "Restore lockstep state at a known tick.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Restore lockstep state at a known tick.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | client | Simulation |
+
+## Handling
+
+Validate the digest and schema before resuming the ordered tick stream.
+
+Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
+
+## Example
+
+```json
+{
+  "lane": "reliable-unordered",
+  "kind": "SessionSnapshot",
+  "generation": "1",
+  "sequence": "1",
+  "tick": "42",
+  "data": {
+    "snapshot": "AQID",
+    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Session and gameplay
+
+- [Repair a divergent lockstep client](/docs/flows/LockstepRepair/1.0.0) — The Engine compares digests at the same tick and restores the client from a snapshot.

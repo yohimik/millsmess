@@ -1,65 +1,89 @@
-<img src="public/logo.svg" alt="Mills Mess" width="80" align="right" />
+# Editing the EventCatalog docs
 
-# EventCatalog contributor guide
+Start with [the domain overview](content/Architecture.md) and [the flow index](domains/MME/index.mdx#sequence-diagrams). This catalog documents Socket, Inspector and Engine. The [full specification](../specs/mme/SPEC.md) also covers registration through Profiles. This three-service catalog covers play without registration.
 
-Run workspace commands from the repository root with pnpm. See the root README for prerequisites and local preview.
+## Guest access
 
-## Authoring layout
+[Inspector’s public schema](contracts/inspector.graphql) defines temporary guest token issuance at HTTPS `POST /graphql` when registration is unavailable. The [IssueGuestToken example](contracts/examples/IssueGuestToken.json) has no arguments. The client sends only the resulting guest token in `Connect.data`. Socket forwards it to Inspector through the private `VerifyToken` call.
 
-| Source | Purpose |
-| --- | --- |
-| `contracts/schema.json` | Canonical Draft 7 named definitions and complete message envelopes |
-| `contracts/messages.json` | Message type/version, producers, consumers, channel, semantics and reply |
-| `contracts/channels.json` | Transport and broker delivery contracts |
-| `contracts/stores.json` | PostgreSQL, Redis, checkpoint/journal and ClickHouse responsibilities |
-| `contracts/flows.json` | Linked EventCatalog workflow steps |
-| `contracts/matchmaking-presets.json` | Five validated built-in strategy presets |
-| `contracts/recording-presets.json` | Mandatory events, audio-only and audio/video policies |
-| `content/*.md` | Domain, service and entity narrative; source for generated MDX |
-| `scripts/generate.mjs` | Deterministic catalog/schema/Go/JS/route materialization |
-| `scripts/validate.mjs` | Contract and relationship gates |
-| `generated/files.json` | Inventory of generated artifacts |
+Guest identities can own rooms and join as players or viewers. `SetRoomRole` and `RoomMemberChanged` refer to participation in one room. Room roles do not change a guest’s identity.
 
-EventCatalog v4 channel relationships live on service sends/receives pointers; deprecated per-message channels frontmatter is not emitted, so the upstream migration cannot rewrite authored output. Teams use the current teams/<id>.mdx layout.
+## Message kinds
 
-Generated folders are `domains`, `services`, `channels`, `commands`, `events`, `queries`, `flows`, `entities`, `containers`, `teams`, `contracts/examples` and generated binding **source files**. Edit their authored sources, then run `pnpm generate`. Package manifests, Go binding tests and tooling are hand-maintained, not overwritten by generation.
+- Queries cover HTTP request–response calls, including writes. A relay keeps one operation name across both hops. Each query documents its inline result. The GraphQL document for token issuance remains a mutation.
+- Commands ask a queue consumer or a connected peer to act. Events carry state changes, signaling and simulation frames.
+- [DeleteAccount](queries/DeleteAccount/index.mdx) is an Inspector write query. The [deletion flow](flows/AccountDeletion/index.mdx) shows how the caller is verified and disconnected.
+- One message can support related actions on the same route. Each action has a closed payload schema. The JS validator checks it and TypeScript narrows by `action`. In Go, fields absent from some actions use pointers. Validate the selected action against its schema at the boundary.
 
-The generator writes only inside this catalog. It never writes to `../libs`, copies backend implementations, contacts a broker or publishes a package. Generation adapts the old schema-to-Go writer and pub/sub routing metadata concept, using ESM, strict local references, optional fields, named enums, explicit message identity and a standalone route manifest. The old source only had Go generators; JavaScript/TypeScript generation and runtime structural validation are added here.
+## Data stores
 
-## Go and JavaScript consumers
+Each service owns its database. The [access matrix](domains/MME/index.mdx#data-stores) links to candidate databases, entity keys, fields, indexes and expiry rules.
 
-`generated/go` is a compilable Go module containing structs, scalar/enum definitions and message constants. `generated/js` is a private workspace package, `@millsmess/contracts`, exporting `parseMessage`, `validateMessage`, `routes`, `messageTypes` and declarations. Both derive from the same source schema. Decimal string epochs/counters preserve values beyond JS's safe integer range. Optional Go fields use pointers so absence and zero remain distinct.
+- [Socket connections](containers/SocketDatabase/index.mdx) are an expiring projection of live transports.
+- [Inspector guests and rooms](containers/InspectorDatabase/index.mdx) hold installation-wide guest state and regional rooms.
+- [Engine recovery](containers/EngineDatabase/index.mdx) holds snapshots, seats and journals. Optional [recording files](containers/RecordingObjects/index.mdx) go directly to object storage. Engine has no history database. [Statistics](../specs/mme/SPEC.md#16-statistics-service) owns match history and can use ClickHouse.
+- [Placement and fencing](containers/CoordinationStore/index.mdx) expose only the operations Inspector and Engine need across databases. [Service queues](containers/ServiceStreams/index.mdx) carry messages.
 
-JavaScript example:
+Edit [stores.json](contracts/stores.json) to change ownership and access. Each record lists the entity, key, fields and lifetime. The generator derives the service read and write links from these entries.
 
-```js
+## Change a contract
+
+1. Edit [core.ts](contracts/core.ts) for service descriptions, entities, fields, routes and handling rules. A trailing `?` makes a field optional. Use named references for nested records. Each hop lists the sender, receiver and channel in order.
+2. Update [channels](contracts/channels.json) or [storage](contracts/stores.json) if the route changes. Clients and operators are external participants. Only Socket, Inspector and Engine have service pages.
+3. Edit [flows.ts](contracts/flows.ts) for interactions. Each step becomes a linked workflow step and a Mermaid arrow. Use a null message and a short note for a store operation or a response. Every query hop needs a corresponding response in reverse order. Source and Target represent two Engine instances. Every route must appear in at least one flow.
+4. Edit [the Markdown sources](content/) for the overview and service pages. Run the following from the repository root.
+
+```sh
+pnpm generate
+pnpm check
+pnpm test
+pnpm --dir eventcatalog test:types
+pnpm test:go
+pnpm test:services
+pnpm build
+```
+
+The four generation commands own separate outputs. Each can run from the repository root. Add `--check` to compare files without writing them.
+
+| Command | Source | Outputs |
+| --- | --- | --- |
+| `pnpm generate:catalog` | [Catalog generator](scripts/generate.ts) | [Site config](eventcatalog.config.ts), MDX, examples, schemas, registry, routes and [catalog inventory](generated/files.json) |
+| `pnpm generate:go` | [Go generator](generators/go/index.ts) | [Go contracts](../pkg/contracts), embedded schema and round-trip fixtures |
+| `pnpm generate:js` | [JS generator](generators/javascript/index.ts) | [ESM validators, schema and types](generated/js) |
+| `pnpm generate:services` | [Service generator](generators/services/index.ts) | [Kit bus](../pkg/bus) and a concrete topic and subscriber per inbound service message |
+
+The binding generators read the [shared model](scripts/model.ts). Only the catalog generator removes obsolete inventory entries. The service generator preserves handwritten handlers. See [the Go service guide](../services/README.md) for examples.
+
+## Read the diagrams
+
+A solid arrow names a control message or a simulation frame. An open arrow names queued work. A dashed arrow describes an unnamed response or state change. Each message page lists the routes, handling rules, an example and its schema.
+
+* A protected request starts at Socket. Inspector verifies the credential, authorizes the operation and owns the membership decision.
+* A queue delivery can repeat or arrive early. The Engine checks the committed player fence and the current owner epoch. A placement reply references the original request.
+* Inspector sends one `DeliverProjection` to an addressed Socket. Socket unwraps the client message, checks the audience and forwards over control. The inner message keeps its own envelope.
+* An Engine move preserves the session ID and advances the owner epoch. If placement fails, the current Engine keeps existing seats and refuses new admissions until capacity returns.
+
+## Use the bindings
+
+The private [JavaScript package](generated/js/) exports ESM validators, route metadata and TypeScript declarations. Pass the receiving channel to restrict dispatch. The caller still checks the sender, lease, expiry and current state. Socket delegates access token verification to Inspector.
+
+```ts
 import { parseMessage } from '@millsmess/contracts';
-const message = parseMessage(receivedText);
-if (message.type === 'GameInput') {
-  // Authenticate transport identity, tenant, epoch, channel and role before dispatch.
-  const exactEpoch = BigInt(message.data.ownerEpoch);
+
+const work = parseMessage(receivedText, 'EngineInbox');
+if ('type' in work && work.type === 'SyncRoomMember' && work.data.action === 'join') {
+  await checkMembership(work.data.playerId, work.fence, work.ownerEpoch);
 }
 ```
 
-The JS entry is ESM targeting Node 24 or a browser bundler supporting JSON import attributes. Structural validation uses Ajv; it does not validate authorization, signatures, semantic tick windows or transport framing. `parseMessage` has a 256 KiB hard parser cap; transport ingress must impose smaller negotiated limits before buffering. Go consumers validate schema/constraints at trust boundaries separately. Go JSON unmarshalling alone neither enforces enums nor rejects missing required fields.
+[Go bindings](../pkg/contracts/contracts.go) provide JSON-tagged structs, enums and message constants. Validate input against the schema at trust boundaries. Go uses pointers for optional fields, so a missing seat differs from seat zero. Both languages preserve counters as decimal strings. The Go tests decode every example into its generated type and compare the resulting JSON with the original. Set `GO=/absolute/path/to/go` if Go is outside PATH.
 
-Current generation supports local named refs, closed objects, arrays, strings, exact bounded integers, booleans, enums and validation-only conditional constraints. Unsupported structural types/references fail the generator; don't silently replace a new union/map with `any`. Version 1.0.0 is intentionally the only generation target. Adding another version requires extending the generator and compatibility suite while retaining old versioned schemas/packages.
+## Scope
 
-## Change workflow
+Each message has a sender and a receiver in the three-service deployment, including its clients and operators. The catalog excludes events that require an external consumer. Engine reads `recording.enabled` only at startup. The three services can save encrypted audio, video and gameplay event files. History and playback queries require Statistics and are outside this catalog. Experiments, optional service integrations, game extensions and process-local operator and handoff protocols are outside these flows.
 
-1. Update schemas, message relationships/semantics and prose together. Closed wire objects mean adding a field still needs a newly negotiated version after release.
-2. Run `pnpm generate`, `pnpm check`, `pnpm test`, `pnpm --dir eventcatalog test:types`, `pnpm test:go` and `pnpm build` from root.
-3. Review generated diffs, inspect linked pages/flows, and update negative/conformance fixtures for new invariants. Never equate compile-time types with authority validation.
-4. Run `dispat compute --check` and `dispat run tests --since all` to exercise all library packages in dependency order. A fresh repository without HEAD can use the disposable fixture check instead.
+Bindings cover the guest token request and result, control messages, queued work and simulation frames with a JSON representation. The [Engine transport notes](content/Engine.md) describe binary media packets. Transport adapters handle packet limits and WebRTC.
 
-Dispat config in the repository root defines catalog → Go bindings and catalog → JS bindings as explicit generation dependencies (`keep: true`). The manifest names and initial baselines are declared, with Go-compatible future tag paths. Checks can run now; release execution is deliberately blocked because registry destinations, license, credentials and release policy are outside this catalog-only task. A future publication workflow must build/check the exact versioned artifacts and publish through CI, not an ad-hoc local release.
+## CI
 
-## Upgrade EventCatalog
-
-Verify the current npm registry version, update the exact dependency with pnpm, review the lockfile, then run the full catalog build and inspect the rendered domain/services/flows. Keep `nodeLinker: hoisted`: EventCatalog's embedded Astro app is linked through `.eventcatalog-core`. The upstream CLI may internally invoke `npx astro`; workspace dependency installation, scripts and lockfile remain pnpm-managed.
-
-Some upstream optional authentication/markdown dependencies currently have peer-version warnings. This static catalog does not enable authentication or enterprise custom pages. Do not add peer overrides without testing the resulting EventCatalog build. The lockfile includes explicit fresh-release exceptions for the latest EventCatalog core and its linter.
-
-## Branding
-
-The source mark is `public/logo.svg`: one black ball with a white keyline, holding two smaller balls offset toward its lower right, a larger one in #121212 and a smaller one in #0B0B0B. `pnpm --dir eventcatalog brand` regenerates the PNG fallback, SVG/ICO/PNG favicons, Apple/Android touch icons and Open Graph social image. The catalog and both READMEs use this same mark.
+The [workspace configuration](../dispat.yaml) uses Dispat 1.11.0-rc.19 with pretty output locally. The [workflow](../.github/workflows/catalog.yml) requests JSON for CI and runs package tests before builds. `pnpm --dir eventcatalog test:dispat` exercises the RC plan, dependency graph, regeneration and tests in a disposable Git repository.

@@ -1,0 +1,11 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "../web",
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "types": []
+  },
+  "include": ["*.ts"]
+}

@@ -1,0 +1,56 @@
+---
+{
+  "id": "DeleteAccount",
+  "name": "DeleteAccount",
+  "version": "1.0.0",
+  "summary": "Delete the authenticated guest’s account data and revoke access.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Delete the authenticated guest’s account data and revoke access.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
+| Socket | Inspector | Placement |
+
+## Query result
+
+Deletion confirmed and token revoked. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Send POST /account/delete through Socket or use the verified connection. Inspector uses the verified caller only. Remove expiring guest data and quota, preserve existing claim redirects and revoke the token across regions until expiry. Return the deletion result before closing bound connections. A temporary guest has no registered profile. This operation never deletes a member profile.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "DeleteAccount",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "idempotencyKey": "idempotencyKey-example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Guest access
+
+- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.

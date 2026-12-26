@@ -1,0 +1,85 @@
+---
+{
+  "id": "SessionPressure",
+  "name": "SessionPressure",
+  "version": "1.0.0",
+  "summary": "Offer a growing session to compatible Engines.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Offer a growing session to compatible Engines.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | Engine | Fleet |
+| Engine | Inspector | Fleet |
+
+## Handling
+
+The source records an offer before broadcasting. A target checks projected capacity including media. The first valid claim in the session index wins.
+
+Delivery can repeat or arrive out of order. Check expiry, the authoritative record and any applicable fence before acting. Reuse the message ID for retries.
+
+## Example
+
+```json
+{
+  "messageId": "offerId-example",
+  "type": "SessionPressure",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "regionId-example",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "sessionId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "ownerEpoch": "1",
+  "data": {
+    "sessionId": "sessionId-example",
+    "offerId": "offerId-example",
+    "sourceEngineId": "sourceEngineId-example",
+    "weight": "1",
+    "projectedWeight": "1",
+    "growth": "1",
+    "capacityUnits": 1,
+    "egressMbps": 1,
+    "mediaUnits": 0,
+    "memoryBytes": "1",
+    "relayAllocations": 0,
+    "snapshotBytes": "1",
+    "durabilityClass": "durabilityClass-example",
+    "excluded": [],
+    "offerUntil": "2026-09-08T12:00:10.000Z",
+    "gameId": "gameId-example",
+    "gameBuild": "gameBuild-example",
+    "artifactKind": "artifactKind-example",
+    "transports": [
+      "transports-example"
+    ],
+    "mediaCapabilities": [],
+    "capacityClass": "capacityClass-example",
+    "maxTickRate": 1,
+    "extensions": []
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Capacity and recovery
+
+- [Move a growing session](/docs/flows/GrowingRoom/1.0.0) — A compatible target claims the whole session and restores its roster.
+- [Keep a growing room running at capacity](/docs/flows/CapacityWait/1.0.0) — Existing players continue when no target can absorb the whole session.
+- [Abort a move before handover](/docs/flows/MoveAborted/1.0.0) — If the reservation no longer fits, the source keeps the lease and the roster.

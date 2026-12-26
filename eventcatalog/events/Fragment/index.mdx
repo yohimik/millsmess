@@ -1,0 +1,56 @@
+---
+{
+  "id": "Fragment",
+  "name": "Fragment",
+  "version": "1.0.0",
+  "summary": "Reassemble one oversized inner frame.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Reassemble one oversized inner frame.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Simulation |
+| Engine | client | Simulation |
+
+## Handling
+
+Buffer one group per attachment. Discard an older incomplete group and ignore duplicate indexes. Concatenate in index order before decoding the inner header. JSON fragmentation is limited to secure UDP.
+
+Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
+
+## Example
+
+```json
+{
+  "lane": "reliable-unordered",
+  "kind": "Fragment",
+  "generation": "1",
+  "sequence": "1",
+  "tick": "42",
+  "data": {
+    "groupId": 0,
+    "fragmentIndex": 0,
+    "fragmentCount": 2,
+    "bytes": "AQID"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Session and gameplay
+
+- [Reassemble an oversized frame](/docs/flows/FrameReassembly/1.0.0) — The receiver buffers one fragment group per attachment.
+- [Repair a divergent lockstep client](/docs/flows/LockstepRepair/1.0.0) — The Engine compares digests at the same tick and restores the client from a snapshot.

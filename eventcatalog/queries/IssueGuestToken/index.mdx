@@ -1,0 +1,54 @@
+---
+{
+  "id": "IssueGuestToken",
+  "name": "IssueGuestToken",
+  "version": "1.0.0",
+  "summary": "Request a temporary guest token without registration.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Request a temporary guest token without registration.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Inspector | GraphQL |
+
+## Query result
+
+Temporary player ID, token and expiry. Return GraphQL data or errors in the same HTTPS response.
+
+## Handling
+
+Available when the registration service is absent or unreachable. Check the issuance limit, choose a fresh random player ID and sign a guest token. Accept no identity, username or role from the caller. Create no account or guest record. A failed request grants no access.
+
+Send the named operation to Inspector over HTTPS at `POST /graphql`. This mutation takes no arguments. Never log tokens.
+
+```graphql
+mutation IssueGuestToken { issueGuestToken { playerId token expiresAt } }
+```
+
+## Example
+
+```json
+{
+  "operationName": "IssueGuestToken",
+  "query": "mutation IssueGuestToken { issueGuestToken { playerId token expiresAt } }"
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Guest access
+
+- [Get a temporary guest token](/docs/flows/GuestToken/1.0.0) — When registration is unavailable, Inspector signs a guest token without creating an account.
+- [Refuse temporary access](/docs/flows/GuestTokenRefused/1.0.0) — Inspector checks the issuance limit before signing a guest token.

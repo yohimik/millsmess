@@ -1,0 +1,64 @@
+---
+{
+  "id": "JoinRoom",
+  "name": "JoinRoom",
+  "version": "1.0.0",
+  "summary": "Bind the caller to a room and reserve a seat if active.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Bind the caller to a room and reserve a seat if active.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
+| Socket | Inspector | Placement |
+
+## Query result
+
+Room revision, encoding and ticket when active. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Check encoding (binary by default), capacity and blocks before committing. A running session requires the fenced SyncRoomMember join. Issue a ticket only after commit.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "JoinRoom",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "idempotencyKey": "idempotencyKey-example",
+    "roomId": "roomId-example",
+    "role": "player"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Join and attach to a live session](/docs/flows/JoinAndAttach/1.0.0) — A queued join announces intent. The committed fence grants the seat.
+- [Reject a join before taking a seat](/docs/flows/AdmissionRefused/1.0.0) — Inspector enforces quota and room policy before publishing work.
+- [Block and unblock a participant](/docs/flows/RoomBlock/1.0.0) — A room block removes membership and prevents a new join until cleared.
+
+### Capacity and recovery
+
+- [Keep a growing room running at capacity](/docs/flows/CapacityWait/1.0.0) — Existing players continue when no target can absorb the whole session.

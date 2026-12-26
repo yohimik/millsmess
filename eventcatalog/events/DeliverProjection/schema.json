@@ -1,0 +1,126 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "DeliverProjection",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "messageId": {
+      "$ref": "#/$defs/ID"
+    },
+    "type": {
+      "type": "string",
+      "const": "DeliverProjection"
+    },
+    "version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "occurredAt": {
+      "$ref": "#/$defs/Timestamp"
+    },
+    "correlationId": {
+      "$ref": "#/$defs/ID"
+    },
+    "regionId": {
+      "$ref": "#/$defs/ID"
+    },
+    "producerId": {
+      "$ref": "#/$defs/ID"
+    },
+    "producerIncarnation": {
+      "$ref": "#/$defs/Counter"
+    },
+    "key": {
+      "$ref": "#/$defs/ID"
+    },
+    "hop": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3
+    },
+    "expiresAt": {
+      "$ref": "#/$defs/Timestamp"
+    },
+    "data": {
+      "$ref": "#/$defs/DeliverProjectionData"
+    }
+  },
+  "required": [
+    "messageId",
+    "type",
+    "version",
+    "occurredAt",
+    "correlationId",
+    "regionId",
+    "producerId",
+    "producerIncarnation",
+    "key",
+    "hop",
+    "expiresAt",
+    "data"
+  ],
+  "$defs": {
+    "Bytes": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 349528,
+      "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
+    },
+    "Counter": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 19,
+      "pattern": "^(0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6][0-9]{0}|9223372036854775807)$"
+    },
+    "DeliverProjectionData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "socketId": {
+          "$ref": "#/$defs/ID"
+        },
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "projectionType": {
+          "type": "string",
+          "enum": [
+            "RoomState",
+            "RoomMemberChanged",
+            "PresenceChanged",
+            "AttachRedirect"
+          ]
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "body": {
+          "$ref": "#/$defs/Bytes"
+        }
+      },
+      "required": [
+        "socketId",
+        "roomId",
+        "projectionType",
+        "revision",
+        "body"
+      ]
+    },
+    "ID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "Timestamp": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-5][0-9]\\.[0-9]{3}Z$",
+      "format": "date-time"
+    }
+  }
+}

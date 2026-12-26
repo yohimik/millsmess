@@ -1,0 +1,56 @@
+---
+{
+  "id": "InspectorDatabase",
+  "name": "Inspector guests and rooms",
+  "container_type": "database",
+  "summary": "Inspector owns temporary guest state, credentials, quotas and room policy. Every region uses the same authority for a given guest. Room IDs and directory entries belong to the region hosting play.",
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Inspector owns temporary guest state, credentials, quotas and room policy. Every region uses the same authority for a given guest. Room IDs and directory entries belong to the region hosting play.
+
+## Access
+
+| Owner | Read | Write |
+| --- | --- | --- |
+| Inspector | [Inspector](/docs/services/Inspector/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0) |
+
+## Database options
+
+Valkey or Redis with expiring hash fields, sorted sets and atomic procedures. Keep the principal namespace installation-wide and the room directory regional.
+
+## Replication and failover
+
+In production, each regional room shard has a primary and at least one replica in separate failure domains. Guest, quota and revocation shards use one installation-wide primary per shard with at least one standby in the writer region. All regions check the same primary. Return `retryable-unavailable` if it is unreachable. The volatile ban list stays process-local.
+
+## Entities and keys
+
+| Entity | Key | Fields and lookups | Lifetime and updates |
+| --- | --- | --- | --- |
+| Guest | `{profile:P}:meta` | P is the temporary playerId. Store username, role and issue time on first successful connection. Token issuance creates no account. | Guest credential lifetime, normally 7 days. |
+| Control binding | `{profile:P}:conns` | Generation counter and a field per connectionId containing Socket identity and generation. Ignore stale closures. | Guest lifetime. Renew connection fields every 20 seconds for 60 seconds. |
+| Quota | `{profile:P}:quota` | Fields owned:R and joined:R for confirmed rooms, reservations and rate counters. Route every region to the same P. | 24 hours from write. Reservations last 30 seconds and rate fields 60 seconds. |
+| Request result | `{profile:P}:idempotency` | Operation type and idempotencyKey map to payload hash, state, minted IDs and result without secrets. | 10 minutes after completion. |
+| Revocation | `{profile:P}:revoked` | DeleteAccount leaves a marker for P so the deleted guest cannot reuse a signed credential. | Until the original credential expires. |
+| Key ring | `{auth}:keys` | Key ID maps to issuer, protected key material and validity times. Each region uses the installation signing set and local relay secret. | Longest credential lifetime plus rotation period and one hour. Refresh on rotation. |
+| Room | `{room:R}:meta` | R is roomId. Store ownerProfileId, gameId, gameBuild, regionId, limits, visibility, state, revision and current sessionId. | 24 hours idle, one hour in traceless mode. |
+| Membership | `{room:R}:members` | Field per playerId with role, seat, connection binding, sagaMessageId and sagaFence. Inspector writes under the player lock. | 60 seconds, renewed every 20 seconds. Add the resume window for seated players. Bound by room expiry. |
+| Room block | `{room:R}:blocks` | Up to 256 playerId fields with block deadline and revision. | Each field expires by its deadline or room expiry. |
+| Room listing | `{region:G}:directory` | G is regionId. Public roomId maps to game, free capacity, state, sessionId and revision for ListRooms. | Refresh the directory every 60 seconds or sooner. Fields expire with rooms. |
+| Socket registry | `{region:G}:sockets` | Field per socketId with private delivery address, state and connection count from SocketHeartbeat. | 60 seconds. Renew every 20 seconds. |
+| Reconciliation | `{region:G}:sagas` | Sorted set of playerId scored by earliest pending saga deadline. | 60 seconds with regional renewal. |
+| Walk cursor | `{region:G}:reconcile` | Mutex holder and reconciliation cursors for G. | 5 seconds. |
+
+## Consistency and retention
+
+The optional temporary ban list lives only in Inspector process memory and clears on restart. A deletion marker is separate from a ban. Engine checks committed membership through the coordination procedures. It cannot browse rooms, guest data or signing keys.
+
+## Related entities
+
+[Room](/docs/entities/Room/1.0.0)
+
+<NodeGraph />

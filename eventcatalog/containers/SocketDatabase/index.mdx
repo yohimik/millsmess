@@ -1,0 +1,40 @@
+---
+{
+  "id": "SocketDatabase",
+  "name": "Socket connections",
+  "container_type": "database",
+  "summary": "Socket projects live control connections into its regional database. The live transport in memory is authoritative. Inspector receives presence reports through the API.",
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Socket projects live control connections into its regional database. The live transport in memory is authoritative. Inspector receives presence reports through the API.
+
+## Access
+
+| Owner | Read | Write |
+| --- | --- | --- |
+| Socket | None | [Socket](/docs/services/Socket/1.0.0) |
+
+## Database options
+
+Valkey or Redis with expiring hashes. Socket writes only its own connections and rebuilds the projection from live connections after a loss.
+
+## Replication and failover
+
+In production, use a primary and at least one replica per shard in separate failure domains in the Socket region. After failover, refresh from live connections. A replica cannot restore a closed transport.
+
+## Entities and keys
+
+| Entity | Key | Fields and lookups | Lifetime and updates |
+| --- | --- | --- | --- |
+| Connection | `{conn:C}` | One hash per opaque connectionId C. Store socketId, playerId, control generation, state and acknowledged attachments. | 60 seconds. Renew every 20 seconds and mark closed on disconnect. A reconnect receives a new ID. |
+
+## Consistency and retention
+
+Never store the bearer token. No service reads the projection to verify identity, resume gameplay or choose a destination. Store an attachment only after `AttachAck`.
+
+<NodeGraph />

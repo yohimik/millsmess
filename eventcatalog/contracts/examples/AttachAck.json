@@ -1,0 +1,31 @@
+{
+  "messageId": "messageId-example",
+  "type": "AttachAck",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "requestId": "requestId-example",
+    "protocol": 1,
+    "ownerEpoch": "1",
+    "generation": "1",
+    "serverTick": "1",
+    "tickRate": 60,
+    "sendRate": 30,
+    "simulationEncoding": "binary",
+    "lanes": [
+      {
+        "lane": "reliable-ordered",
+        "mtu": 1200,
+        "transport": "websocket"
+      }
+    ],
+    "snapshotSchemaHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "syncModel": "server-authoritative",
+    "role": "predicted",
+    "seed": "1",
+    "roster": [],
+    "options": "AQID",
+    "resumeToken": "example"
+  }
+}

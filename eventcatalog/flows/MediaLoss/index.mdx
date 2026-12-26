@@ -1,0 +1,131 @@
+---
+{
+  "id": "MediaLoss",
+  "name": "Recover video after packet loss",
+  "summary": "A receiver requests a fresh keyframe through the Engine.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "MediaCapabilities",
+      "message": {
+        "id": "MediaCapabilities",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "MediaCapabilities",
+      "message": {
+        "id": "MediaCapabilities",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "SetTrackPublication — publish",
+      "message": {
+        "id": "SetTrackPublication",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "SetSubscriptions",
+      "message": {
+        "id": "SetSubscriptions",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "TrackChanged — added",
+      "message": {
+        "id": "TrackChanged",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "KeyframeRequest",
+      "message": {
+        "id": "KeyframeRequest",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "KeyframeRequest",
+      "message": {
+        "id": "KeyframeRequest",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Send fresh video frame",
+      "service": {
+        "id": "Engine",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "Forward authorized video",
+      "actor": {
+        "name": "Peer"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+A receiver requests a fresh keyframe through the Engine.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Player as Player
+    participant Engine as Engine
+    participant Peer as Peer
+    Player->>Engine: MediaCapabilities
+    Peer->>Engine: MediaCapabilities
+    Player->>Engine: SetTrackPublication — publish
+    Peer->>Engine: SetSubscriptions
+    Engine->>Peer: TrackChanged — added
+    Peer->>Engine: KeyframeRequest
+    Engine->>Player: KeyframeRequest
+    Player-->>Engine: Send fresh video frame
+    Engine-->>Peer: Forward authorized video
+```
+
+This path uses the binary media adapter. The Engine selects compatible codecs, checks the subscription and combines repeated requests. A receiver can respond to a client-originated or Engine-originated loss report.
+
+<NodeGraph />

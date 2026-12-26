@@ -2,20 +2,22 @@
 {
   "id": "Room",
   "name": "Room",
+  "summary": "Inspector keeps the lobby, its owner and membership across successive sessions. Membership alone does not grant a seat.",
+  "schemaPath": "schema.json",
   "version": "1.0.0",
   "owners": [
     "platform"
-  ],
-  "summary": "Canonical Room contract.",
-  "schemaPath": "schema.json"
+  ]
 }
 ---
 
-A durable lobby groups players before and between sessions. Core atomically owns revision, capacity, membership and one-nonterminal-session uniqueness. A room may also act as the trusted party roster referenced by matchmaking; policy defines leader and consent, held in Core's authorization records.
+Inspector keeps the lobby, its owner and membership across successive sessions. Membership alone does not grant a seat.
 
-Open permits joins under policy, locked prevents incompatible lobby changes during allocation, and closed is terminal. Session membership is separate from room membership. Losing a Socket connection changes presence only; room leave and session leave are explicit operations or server-governed expiry actions.
+## Storage
 
-Large rooms require bounded projections/pagination within the control envelope budget before deployment. The schema maximum is an absolute bound, not a default broadcast size.
-
+| Store | Owner | Read | Write |
+| --- | --- | --- | --- |
+| [Inspector guests and rooms](/docs/containers/InspectorDatabase/1.0.0) | Inspector | [Inspector](/docs/services/Inspector/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0) |
+| [Placement and fencing](/docs/containers/CoordinationStore/1.0.0) | Shared | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) |
 
 <SchemaViewer />

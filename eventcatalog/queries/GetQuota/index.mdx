@@ -1,0 +1,54 @@
+---
+{
+  "id": "GetQuota",
+  "name": "GetQuota",
+  "version": "1.0.0",
+  "summary": "Get the caller’s current room limits and usage.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Get the caller’s current room limits and usage.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
+| Socket | Inspector | Placement |
+
+## Query result
+
+Effective limits and current usage. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Use GET /quota or the verified connection. Count reservations across connections and regions.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "GetQuota",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {}
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Reject a join before taking a seat](/docs/flows/AdmissionRefused/1.0.0) — Inspector enforces quota and room policy before publishing work.

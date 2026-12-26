@@ -1,0 +1,60 @@
+---
+{
+  "id": "SetRoomRole",
+  "name": "SetRoomRole",
+  "version": "1.0.0",
+  "summary": "Change a guest’s role in the room.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Change a guest’s role in the room.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
+| Socket | Inspector | Placement |
+
+## Query result
+
+Updated room revision. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Verify owner rights and revision. Apply a role change in a running session through SyncRoomMember with action regroup.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "SetRoomRole",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "idempotencyKey": "idempotencyKey-example",
+    "roomId": "roomId-example",
+    "playerId": "playerId-example",
+    "role": "player",
+    "expectedRevision": "1"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Change a player to a spectator](/docs/flows/RoomRole/1.0.0) — The room owner changes a role and the Engine applies the committed fence.

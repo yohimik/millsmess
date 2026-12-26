@@ -1,0 +1,58 @@
+---
+{
+  "id": "RoomMemberChanged",
+  "name": "RoomMemberChanged",
+  "version": "1.0.0",
+  "summary": "Refresh the visible roster after a membership change.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Refresh the visible roster after a membership change.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Socket | client | Control |
+
+## Handling
+
+Restrict fanout to room participants. Fetch GetRoom if revisions skip or arrive out of order.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+Inspector wraps this control message in **DeliverProjection** on the Socket topic. Socket forwards the inner message only.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "RoomMemberChanged",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "roomId": "roomId-example",
+    "playerId": "playerId-example",
+    "revision": "1",
+    "action": "joined",
+    "role": "player"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Change a player to a spectator](/docs/flows/RoomRole/1.0.0) — The room owner changes a role and the Engine applies the committed fence.
+- [Leave a room and release ownership](/docs/flows/RoomExit/1.0.0) — Leaving ends membership. The owner can close the room after play ends.

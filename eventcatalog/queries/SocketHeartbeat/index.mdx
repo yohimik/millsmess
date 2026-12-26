@@ -1,0 +1,57 @@
+---
+{
+  "id": "SocketHeartbeat",
+  "name": "SocketHeartbeat",
+  "version": "1.0.0",
+  "summary": "Refresh a Socket instance and its private delivery address.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Refresh a Socket instance and its private delivery address.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Socket | Inspector | Placement |
+
+## Query result
+
+Socket registration renewed. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Refresh every twenty seconds. An expired instance cannot receive new projection traffic.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "SocketHeartbeat",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "socketId": "socketId-example",
+    "deliveryAddress": "example",
+    "mode": "traceless"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Guest access
+
+- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.

@@ -1,0 +1,52 @@
+---
+{
+  "id": "SetSubscriptions",
+  "name": "SetSubscriptions",
+  "version": "1.0.0",
+  "summary": "Select media tracks for this attachment.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Select media tracks for this attachment.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Session |
+
+## Handling
+
+Intersect requested tracks with the visibility and mute matrix. Subscribing cannot widen access.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "SetSubscriptions",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "trackIds": []
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Media
+
+- [Publish, subscribe and remove a track](/docs/flows/TrackLifecycle/1.0.0) — The Engine filters subscriptions against visibility, mute and bandwidth rules.
+- [Recover video after packet loss](/docs/flows/MediaLoss/1.0.0) — A receiver requests a fresh keyframe through the Engine.

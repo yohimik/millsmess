@@ -1,46 +1,75 @@
 <img src="eventcatalog/public/logo.svg" alt="Mills Mess" width="96" align="right" />
 
-# Mills Mess architecture catalog
+# Mills Mess Engine
 
-The new catalog for an open, session-based multiplayer backend. This repository currently contains **EventCatalog and its contract tooling** and, under [specs/mme](specs/mme/README.md), the draft **Mills Mess Engine specification** that the catalog will be rewritten to match once it is approved. It does not implement or deploy any backend service.
+This repository contains the [draft specification](specs/mme/README.md), [EventCatalog documentation](eventcatalog/domains/MME/index.mdx) and generated wire types. The catalog covers guest play with Socket, Inspector and Engine. The [Go service packages](services/README.md) use Kit and generated subscribers. [Star Skiff](examples/arena/README.md) runs all three in Docker or in one local process.
 
-- Core, Socket and Media Engine retain the old project's service boundaries.
-- Regional clusters, horizontal session placement, durable authority and fencing.
-- Audio, video and game channels over WSS, WebRTC and secure native UDP; HTTP/2/3 reserved for later.
-- Planned engine maintenance waits for current sessions to finish; crash recovery is explicitly game-policy dependent.
-- Matchmaking presets: FIFO, skill, latency, party-balanced and weighted.
-- Mandatory timestamped event recordings for every session, with optional attached audio/video and scoped playback.
-- Live statistics, seasonal leaderboards and rewards: PostgreSQL authority, optional Redis live projections, ClickHouse analytics.
-- JSON Schema contracts with examples, Go structs, JavaScript validators/TypeScript declarations, Dispat checks and CI.
+| Service | Responsibility |
+| --- | --- |
+| [Socket](eventcatalog/content/Socket.md) | Accept token-only WebSocket connections and REST calls, relay room updates and carry gateway traffic. |
+| [Inspector](eventcatalog/content/Inspector.md) | Sign and verify guest tokens, check access and place sessions. |
+| [Engine](eventcatalog/content/Engine.md) | Run the simulation, attach players, route media, record when enabled and move growing sessions. |
 
-## Run
+Only [Profiles](specs/mme/profiles.graphql) registers guests and members. The [full credential flows](specs/mme/SPEC.md#47-credential-issuance) show how Profiles obtains signed tokens from Inspector.
 
-Use Node 24 (see `.nvmrc`), pnpm 11.15.0 and Go 1.24+ for binding tests. Dispat 1.8.2 is used for library orchestration.
+When Profiles is absent or unreachable, request [temporary guest access](eventcatalog/flows/GuestToken/index.mdx) from [Inspector](eventcatalog/contracts/inspector.graphql) without registration. Use the returned token to [connect to Socket](eventcatalog/flows/VerifyConnection/index.mdx). The [three-service diagrams](eventcatalog/domains/MME/index.mdx#sequence-diagrams) cover guest access, admission, gameplay and recovery. Engine can upload [recording files](eventcatalog/containers/RecordingObjects/index.mdx) to object storage. The optional [Statistics service](specs/mme/SPEC.md#16-statistics-service) owns the match history database and can use ClickHouse.
+
+HTTP calls appear as queries, including writes. The [DeleteAccount flow](eventcatalog/flows/AccountDeletion/index.mdx) shows how Inspector removes the verified guest’s data and closes active connections.
+
+## Play Star Skiff
+
+Each game owns its Compose project. To launch the [Star Skiff stack](examples/arena/compose.yaml) with two regional Socket and Engine pairs, shared Inspector, Redis and Kafka, run
+
+```sh
+cd examples/arena
+docker compose up --build -d --wait
+node smoke.ts
+```
+
+Open [US](http://127.0.0.1:8080/) or [EU](http://127.0.0.1:8081/). Both shards run locally. [The small web demo](http://127.0.0.1:8080/demo) uses the same [TypeScript client](clients/typescript/README.md) as the game. Stop this stack with `docker compose down` from the same directory.
+
+For opt-in video chat, run `go run ./examples/arena -listen 127.0.0.1:8090 -engines 2 -video` from the repository root and open [the single-process game](http://127.0.0.1:8090). See [implementation status](services/README.md) for what works today.
+
+## Run EventCatalog
+
+Use [Node 24.18.0](.nvmrc), pnpm 11.15.0 and Go 1.26 or newer. The workspace pins EventCatalog 5.25.0. Run these commands from the repository root.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the local address printed by EventCatalog. The full architecture is under **Mills Mess Engine**; **Media Engine** details restart/transport behavior, **MatchPolicy** describes strategies, and **LeaderboardDefinition** explains statistics/storage.
+Open the address printed by EventCatalog and select **Mills Mess Engine** under **Domains**. To build the static catalog in `eventcatalog/dist`, run `pnpm build` and then `pnpm preview`.
+
+## TypeScript scripts
+
+Node 24 runs the TypeScript scripts directly. Run `pnpm typecheck` to check the generators, build tools, browser examples and tests in strict mode. The [game](examples/arena/browser/game.ts) and [guest demo](examples/arena/browser/demo.ts) compile with `pnpm build:web`. Run `pnpm check` to detect stale generated files.
+
+Edit the TypeScript sources for scripts and the [EventCatalog configuration](eventcatalog/eventcatalog.config.ts). The JavaScript files are generated for browsers, EventCatalog and package consumers.
+
+## Build and test with Dispat
+
+[dispat.yaml](dispat.yaml) defines one fixed release group for all 12 packages. The first target is `1.0.0-rc.0`. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
+
+Install the CLI used by CI with `go install github.com/yohimik/dispat/services/dispat@v1.11.0-rc.19`. Make sure the Go bin directory is on your PATH. From the repository root, after installing the pnpm workspace, run
 
 ```sh
-pnpm generate                 # materialize authored contracts and prose
-pnpm check                    # schemas, references, examples and generation drift
-pnpm test                     # JS wire validation and negative contracts
-pnpm --dir eventcatalog test:types
-pnpm test:go                  # compile and wire-test generated Go
-pnpm build                    # verified static catalog in eventcatalog/dist
-pnpm preview
-
 dispat compute --check
-dispat run tests --since all  # needs at least one commit in the repository
+dispat status --strict
+dispat run tests --since all
+dispat run build --since all
 ```
 
-`GO=/absolute/path/to/go pnpm test:go` supports Go installations outside PATH. `pnpm --dir eventcatalog test:dispat` checks the Dispat graph/suite in a disposable Git fixture, including before the first repository commit.
+Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml) requests JSON explicitly. The full build uses Docker for TinyGo and the game images. The release guard keeps publication disabled.
 
-See [catalog contributor guide](eventcatalog/README.md), [architecture](eventcatalog/domains/MME/index.mdx), [matchmaking](eventcatalog/entities/MatchPolicy/index.mdx), and [leaderboards](eventcatalog/entities/LeaderboardDefinition/index.mdx).
+| Dispat packages | Responsibility |
+| --- | --- |
+| `eventcatalog` | Validate the model and build the documentation site |
+| `generator-go`, `generator-js`, `generator-services` | Generate [Go contracts](pkg/contracts), [JS contracts](eventcatalog/generated/js) and [concrete service bindings](eventcatalog/generators/services) |
+| `contracts-js`, `typescript-client` | Validate the JS wire package and build the [browser SDK](clients/typescript) |
+| `wasm-engine` | Compile the [session runner](engine/wasm) and game module and compare 600 ticks with the native game |
+| `go-libraries` | Build and test shared [Go packages](pkg) including the generated Kit bus |
+| `engine`, `inspector`, `socket` | Build and test the three [service packages](services) |
+| `star-skiff` | Test the integrated game and build its three Docker images |
 
-EventCatalog is pinned to **4.10.12**, the latest npm release verified on 2026-09-08. All direct dependencies and the pnpm lockfile are pinned. pnpm uses a hoisted layout because EventCatalog links its embedded Astro application into a build directory; isolated executable shims break through that link. No npm/yarn lockfile is used.
-
-“Production” here describes the implementation contracts and operational acceptance gates. Runtime restart, scale and latency guarantees require the documented deployment fault/load tests. CI verifies this catalog and generated bindings; it does not claim those runtime guarantees or publish anything. A software distribution license and registry release policy have not been selected in this catalog-only change.
+To refresh the catalog and its three generators, use `dispat run generate --since all`. Add `--package generator-services` to refresh only the bus and service subscribers. `pnpm generate` also rebuilds the TypeScript artifacts. `pnpm check` verifies generated outputs without changing them. See the [contributor guide](eventcatalog/README.md) for individual generator commands.

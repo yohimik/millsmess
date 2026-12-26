@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="960" viewBox="0 0 1320 960" role="img" aria-labelledby="title description">
+  <title id="title">Mills Mess Engine service responsibilities</title>
+  <desc id="description">Clients register only at Profiles. If Profiles is unavailable, clients can request temporary guest tokens from Inspector. Clients connect to Socket with a token. Inspector signs and verifies profile tokens and coordinates sessions. Engine runs games, streams to Theater, sends results to Statistics and uploads encrypted recording files when enabled at startup. Statistics owns the history database and playback authorization. Profiles manages identity and claims. Payment supplies purchase grants to Inventory. Feed uses Statistics and Social.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse"><path d="M0 0 8 4 0 8Z" fill="#546b83"/></marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #152f47 }
+      .name { font-size: 24px; font-weight: bold }
+      .body { font-size: 19px }
+      .core { fill: #fff }
+      .flow { font-size: 17px; font-weight: bold; fill: #425b74 }
+      .edge { stroke: #546b83; stroke-width: 2; fill: none; marker-end: url(#arrow) }
+      .icon { stroke-width: 2.2; fill: none; stroke-linejoin: round; stroke-linecap: round }
+    </style>
+  </defs>
+  <rect width="1320" height="960" fill="#f7f9fc"/>
+  <text x="44" y="39" font-size="16" font-weight="bold" letter-spacing="2.4" fill="#236e76">MILLS MESS ENGINE</text>
+  <text x="42" y="86" font-size="40" font-weight="bold">Service responsibilities</text>
+  <g font-size="18" font-weight="bold">
+    <rect x="673" y="64" width="19" height="19" rx="4" fill="#173c60"/><text x="703" y="80">Required service</text>
+    <rect x="882" y="64" width="19" height="19" rx="4" fill="#e1f5f1" stroke="#148278" stroke-width="2"/><text x="912" y="80">Optional service</text>
+    <rect x="1092" y="64" width="19" height="19" rx="4" fill="#fff1d9" stroke="#b37a22" stroke-width="2"/><text x="1122" y="80">Infrastructure</text>
+  </g>
+  <path d="M44 110H1276" stroke="#cad6e0"/>
+  <rect x="44" y="136" width="354" height="52" rx="26" fill="#e4ecf5"/>
+  <text x="221" y="169" font-size="20" font-weight="bold" text-anchor="middle">Client</text>
+  <path class="edge" d="M221 188V250"/>
+  <text class="flow" x="236" y="224">Connect with token</text>
+  <path class="edge" d="M44 162H22V487H165Q173 474 181 487H382V505"/>
+  <text class="flow" x="44" y="473">Registration</text>
+  <path class="edge" d="M395 175H429V225H639V250"/>
+  <text class="flow" x="654" y="231">Temporary guest token</text>
+  <path class="edge" d="M398 162H1057V250"/>
+  <text class="flow" x="728" y="150" text-anchor="middle">Direct game transport after admission</text>
+  <text x="728" y="192" font-size="17" text-anchor="middle">The play region selects Socket and Engine.</text>
+  <g transform="translate(44 252)">
+    <rect width="354" height="175" rx="15" fill="#173c60" stroke="#173c60" stroke-width="1.6"/>
+    <g class="icon" stroke="#8ce9dc" transform="translate(19 17) scale(0.9)"><path d="M12 5H5v22h7M19 5h7v22h-7M9 16h14m-5-5 5 5-5 5"/></g>
+    <text class="name core" x="59" y="40">Socket</text>
+    <text class="body core" x="20" y="79"><tspan x="20" dy="0">Public API and routing</tspan><tspan x="20" dy="26">Connections and rate limits</tspan><tspan x="20" dy="26">Game relay and client updates</tspan></text>
+  </g>
+  <g transform="translate(462 252)">
+    <rect width="354" height="175" rx="15" fill="#173c60" stroke="#173c60" stroke-width="1.6"/>
+    <g class="icon" stroke="#8ce9dc" transform="translate(19 17) scale(0.9)"><path d="M16 3 5 7v8c0 6 5 11 11 14 6-3 11-8 11-14V7Z M10 15l4 4 8-8"/></g>
+    <text class="name core" x="59" y="40">Inspector</text>
+    <text class="body core" x="20" y="79"><tspan x="20" dy="0">Signs and verifies profile tokens</tspan><tspan x="20" dy="26">Rooms, access, quotas and tickets</tspan><tspan x="20" dy="26">Session placement and leases</tspan></text>
+  </g>
+  <g transform="translate(880 252)">
+    <rect width="354" height="175" rx="15" fill="#173c60" stroke="#173c60" stroke-width="1.6"/>
+    <g class="icon" stroke="#8ce9dc" transform="translate(19 17) scale(0.9)"><rect x="6" y="6" width="20" height="20" rx="4"/><path d="M12 2v4m8-4v4m-8 20v4m8-4v4M2 12h4m-4 8h4m20-8h4m-4 8h4M12 12h8v8h-8Z"/></g>
+    <text class="name core" x="59" y="40">Engine</text>
+    <text class="body core" x="20" y="79"><tspan x="20" dy="0">Simulation, seats and media</tspan><tspan x="20" dy="26">Moves growing sessions as a unit</tspan><tspan x="20" dy="26">Uploads recording files</tspan></text>
+  </g>
+  <path class="edge" d="M401 339H459" marker-start="url(#arrow)"/>
+  <path class="edge" d="M819 339H877" marker-start="url(#arrow)"/>
+  <path class="edge" d="M173 429V505"/>
+  <text class="flow" x="188" y="473">Billing requests</text>
+  <path class="edge" d="M516 430V505" marker-start="url(#arrow)"/>
+  <text class="flow" x="531" y="473">Tokens and identity</text>
+  <path class="edge" d="M939 429V466H755V505"/>
+  <text class="flow" x="768" y="456">Session results</text>
+  <path class="edge" d="M1060 429V505"/>
+  <text class="flow" x="1075" y="473">Live streams</text>
+  <path class="edge" d="M1236 338H1276V801H1247"/>
+  <text class="flow" transform="translate(1300 650) rotate(-90)" text-anchor="middle">Encrypted recording files</text>
+  <g transform="translate(44 508)">
+    <rect width="264" height="155" rx="15" fill="#e8f7f4" stroke="#48a79d" stroke-width="1.6"/>
+    <g class="icon" stroke="#08786f" transform="translate(19 17) scale(0.9)"><rect x="2" y="6" width="28" height="20" rx="4"/><path d="M2 12h28M7 20h6"/></g>
+    <text class="name" x="59" y="40">Payment</text>
+    <text class="body" x="20" y="74"><tspan x="20" dy="0">Prices and subscriptions</tspan><tspan x="20" dy="26">by market and currency</tspan><tspan x="20" dy="26">Sales and entitlements</tspan></text>
+  </g>
+  <g transform="translate(356 508)">
+    <rect width="264" height="155" rx="15" fill="#e8f7f4" stroke="#48a79d" stroke-width="1.6"/>
+    <g class="icon" stroke="#08786f" transform="translate(19 17) scale(0.9)"><circle cx="16" cy="10" r="6"/><path d="M5 28v-2a11 8 0 0 1 22 0v2Z"/></g>
+    <text class="name" x="59" y="40">Profiles</text>
+    <text class="body" x="20" y="74"><tspan x="20" dy="0">All user registration</tspan><tspan x="20" dy="26">Roles and durable bans</tspan><tspan x="20" dy="26">Guest claims and audits</tspan></text>
+  </g>
+  <g transform="translate(668 508)">
+    <rect width="264" height="155" rx="15" fill="#e8f7f4" stroke="#48a79d" stroke-width="1.6"/>
+    <g class="icon" stroke="#08786f" transform="translate(19 17) scale(0.9)"><path d="M4 4v23h25M10 21v-7m8 7V6m8 15V11"/></g>
+    <text class="name" x="59" y="40">Statistics</text>
+    <text class="body" x="20" y="74"><tspan x="20" dy="0">Points with Profiles</tspan><tspan x="20" dy="26">History and playback</tspan><tspan x="20" dy="26">Progression and ranks</tspan></text>
+  </g>
+  <g transform="translate(980 508)">
+    <rect width="264" height="155" rx="15" fill="#e8f7f4" stroke="#48a79d" stroke-width="1.6"/>
+    <g class="icon" stroke="#08786f" transform="translate(19 17) scale(0.9)"><rect x="2" y="5" width="28" height="20" rx="4"/><path d="m13 10 8 5-8 5ZM11 29h10"/></g>
+    <text class="name" x="59" y="40">Theater</text>
+    <text class="body" x="20" y="74"><tspan x="20" dy="0">Distributes live media</tspan><tspan x="20" dy="26">and events to viewers</tspan><tspan x="20" dy="26">without adding players</tspan></text>
+  </g>
+  <path class="edge" d="M622 581H665"/>
+  <path class="edge" d="M173 665V730"/>
+  <text class="flow" x="188" y="705">Grants and refunds</text>
+  <path class="edge" d="M473 728V666"/>
+  <text class="flow" x="488" y="705">Member lookup</text>
+  <path class="edge" d="M755 665V730"/>
+  <text class="flow" x="770" y="705">Progression and ranks</text>
+  <g transform="translate(44 733)">
+    <rect width="264" height="155" rx="15" fill="#e8f7f4" stroke="#48a79d" stroke-width="1.6"/>
+    <g class="icon" stroke="#08786f" transform="translate(19 17) scale(0.9)"><path d="m16 2 13 7v14l-13 7-13-7V9Zm0 28V16L3 9m13 7 13-7M9 6l13 7v6"/></g>
+    <text class="name" x="59" y="40">Inventory</text>
+    <text class="body" x="20" y="74"><tspan x="20" dy="0">Item definitions, grants,</tspan><tspan x="20" dy="26">consumption, revocation</tspan><tspan x="20" dy="26">and balances</tspan></text>
+  </g>
+  <g transform="translate(356 733)">
+    <rect width="264" height="155" rx="15" fill="#e8f7f4" stroke="#48a79d" stroke-width="1.6"/>
+    <g class="icon" stroke="#08786f" transform="translate(19 17) scale(0.9)"><path d="M3 5h20v15H11l-6 5v-5H3ZM11 24h10l6 5v-5h2V11h-2M9 11h8m-8 4h5"/></g>
+    <text class="name" x="59" y="40">Social</text>
+    <text class="body" x="20" y="74"><tspan x="20" dy="0">Friends, privacy and</tspan><tspan x="20" dy="26">presence, direct chats</tspan><tspan x="20" dy="26">and room invitations</tspan></text>
+  </g>
+  <g transform="translate(668 733)">
+    <rect width="264" height="155" rx="15" fill="#e8f7f4" stroke="#48a79d" stroke-width="1.6"/>
+    <g class="icon" stroke="#08786f" transform="translate(19 17) scale(0.9)"><rect x="4" y="4" width="24" height="24" rx="3"/><path d="M10 10h12m-12 6h12m-12 6h7"/></g>
+    <text class="name" x="59" y="40">Feed</text>
+    <text class="body" x="20" y="74"><tspan x="20" dy="0">Personal updates and</tspan><tspan x="20" dy="26">friends’ achievements</tspan><tspan x="20" dy="26">and ranking changes</tspan></text>
+  </g>
+  <g transform="translate(980 733)">
+    <rect width="264" height="155" rx="15" fill="#fff1d9" stroke="#c08c37" stroke-width="1.6"/>
+    <g class="icon" stroke="#955811" transform="translate(19 17) scale(0.9)"><ellipse cx="16" cy="7" rx="12" ry="5"/><path d="M4 7v18a12 5 0 0 0 24 0V7M4 16a12 5 0 0 0 24 0"/></g>
+    <text class="name" x="59" y="40">Object storage</text>
+    <text class="body" x="20" y="74"><tspan x="20" dy="0">Media and events by</tspan><tspan x="20" dy="26">room, session, user</tspan><tspan x="20" dy="26">and object index</tspan></text>
+  </g>
+  <path class="edge" d="M666 811H623"/>
+  <path d="M44 912H1276" stroke="#cad6e0"/>
+  <text x="44" y="941" font-size="17" fill="#425b74">Only Profiles registers users. When Profiles is unavailable, Inspector signs and verifies guest tokens without registration.</text>
+</svg>

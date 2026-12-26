@@ -1,0 +1,84 @@
+---
+{
+  "id": "SyncRoomMember",
+  "name": "SyncRoomMember",
+  "version": "1.0.0",
+  "summary": "Apply a fenced membership change on the Engine.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Apply a fenced membership change on the Engine.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Inspector | Engine | EngineInbox |
+
+## Handling
+
+Park pending work for up to six seconds. Apply join, admit or regroup only at the committed role and fence. For leave, verify the removal against the room entry or tombstone. Ignore superseded fences. A delayed leave cannot remove a newer seat.
+
+Delivery can repeat or arrive out of order. Check expiry, the authoritative record and any applicable fence before acting. Reuse the message ID for retries.
+
+## Actions
+
+| action | Other data fields |
+| --- | --- |
+| join, admit, regroup | sessionId, roomId, playerId, connectionId, controlGeneration, role |
+| leave | sessionId, roomId, playerId, connectionId, controlGeneration, reason |
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "SyncRoomMember",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "regionId-example",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "playerId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "ownerEpoch": "1",
+  "sagaId": "messageId-example",
+  "fence": "1",
+  "data": {
+    "sessionId": "sessionId-example",
+    "roomId": "roomId-example",
+    "playerId": "playerId-example",
+    "connectionId": "connectionId-example",
+    "controlGeneration": "1",
+    "action": "join",
+    "role": "player"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Guest access
+
+- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.
+
+### Rooms and admission
+
+- [Join and attach to a live session](/docs/flows/JoinAndAttach/1.0.0) — A queued join announces intent. The committed fence grants the seat.
+- [Change a player to a spectator](/docs/flows/RoomRole/1.0.0) — The room owner changes a role and the Engine applies the committed fence.
+- [Block and unblock a participant](/docs/flows/RoomBlock/1.0.0) — A room block removes membership and prevents a new join until cleared.
+- [Leave a room and release ownership](/docs/flows/RoomExit/1.0.0) — Leaving ends membership. The owner can close the room after play ends.
+
+### Capacity and recovery
+
+- [Recover a missing redirect](/docs/flows/LostRedirect/1.0.0) — A seated player can request a new ticket when the move notification is lost.

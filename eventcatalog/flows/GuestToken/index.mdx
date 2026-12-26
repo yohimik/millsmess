@@ -1,0 +1,70 @@
+---
+{
+  "id": "GuestToken",
+  "name": "Get a temporary guest token",
+  "summary": "When registration is unavailable, Inspector signs a guest token without creating an account.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "IssueGuestToken",
+      "message": {
+        "id": "IssueGuestToken",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "Check availability and rate limit",
+      "service": {
+        "id": "Inspector",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Choose temporary player ID and sign guest token",
+      "service": {
+        "id": "Inspector",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Return token, player ID and expiry",
+      "actor": {
+        "name": "Client"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+When registration is unavailable, Inspector signs a guest token without creating an account.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Inspector as Inspector
+    client->>Inspector: IssueGuestToken
+    Inspector-->>Inspector: Check availability and rate limit
+    Inspector-->>Inspector: Choose temporary player ID and sign guest token
+    Inspector-->>client: Return token, player ID and expiry
+```
+
+The client explicitly requests temporary access. No username, proof or player ID is accepted. Inspector assigns a fresh pseudonymous player ID. Only a later successful connection creates expiring presence and gameplay state.
+
+<NodeGraph />

@@ -3,65 +3,56 @@
   "id": "Connect",
   "name": "Connect",
   "version": "1.0.0",
-  "summary": "Authenticate a control connection and negotiate capabilities.",
+  "summary": "Open a Socket connection with a guest token issued by Inspector.",
+  "schemaPath": "schema.json",
   "owners": [
     "platform"
-  ],
-  "schemaPath": "schema.json"
+  ]
 }
 ---
 
-<!-- Generated from contracts/messages.json; edit that source. -->
+Open a Socket connection with a guest token issued by Inspector.
 
-Authenticate a control connection and negotiate capabilities.
+## Route
 
-## Responsibility
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
 
-Producer: **client**. Consumer: **Socket**. Delivery: **ephemeral**. Channel: **ClientControl**.
+## Handling
 
-## Preconditions and effects
+Forward the token to Inspector through VerifyToken. Only an accepted connected presence report after successful verification grants access. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity.
 
-First application frame within 5 seconds; pre-auth frame and connection quotas apply. Socket validates identity and selects a protocol intersection.
-
-## Ordering and idempotency
-
-Authenticated request or connection + message type + caller. The trusted receiver derives identity from credentials and rejects tenant/region/cluster mismatches.
-
-See the domain delivery contract for replay windows, payload-hash conflicts and admission expiry.
-
-## Failure handling
-
-Reject invalid, unauthorized, expired or unsupported requests with CommandResult. Use the same idempotency key after a lost response; transient retries use bounded exponential backoff and jitter. Credentials, SDP and tickets are never durable-broker messages.
-
-Success/reply contract: **Connected**. A rejected request uses **CommandResult** with a stable error code.
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
 ## Example
 
-Synthetic values only. JSON Schema validates structural constraints; cross-field invariants are described above.
-
 ```json
 {
-  "messageId": "message-id-example",
+  "messageId": "messageId-example",
   "type": "Connect",
   "version": "1.0.0",
-  "occurredAt": "2026-09-08T12:00:00Z",
-  "tenantId": "tenant-id-example",
-  "regionId": "region-id-example",
-  "clusterId": "cluster-id-example",
-  "correlationId": "correlation-id-example",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
   "data": {
-    "accessToken": "example",
-    "capabilities": {
-      "transports": [],
-      "kinds": [],
-      "codecs": [],
-      "protocolVersions": []
-    }
-  },
-  "idempotencyKey": "idempotency-key-example"
+    "token": "synthetic-token"
+  }
 }
 ```
 
 <SchemaViewer />
 
 <NodeGraph />
+
+## Sequence diagrams
+
+### Guest access
+
+- [Connect and disconnect](/docs/flows/GuestConnection/1.0.0) — The client supplies a guest token to Connect and ends the connection with Disconnect.
+- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
+- [Refuse an invalid token](/docs/flows/ConnectionRefused/1.0.0) — Socket closes the connection before creating presence.
+- [Expire a connection](/docs/flows/TokenExpiry/1.0.0) — Socket warns the client, then closes the connection at expiry.
+
+### Capacity and recovery
+
+- [Resume an existing seat](/docs/flows/ResumeSeat/1.0.0) — A new control connection can recover a suspended attachment.

@@ -1,0 +1,57 @@
+---
+{
+  "id": "CloseRoom",
+  "name": "CloseRoom",
+  "version": "1.0.0",
+  "summary": "Close a room after the active session finishes.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Close a room after the active session finishes.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
+| Socket | Inspector | Placement |
+
+## Query result
+
+Closed room revision. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Release reservations and room quotas. Never reassign the same room ID to a later room.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "CloseRoom",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "idempotencyKey": "idempotencyKey-example",
+    "roomId": "roomId-example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Leave a room and release ownership](/docs/flows/RoomExit/1.0.0) — Leaving ends membership. The owner can close the room after play ends.

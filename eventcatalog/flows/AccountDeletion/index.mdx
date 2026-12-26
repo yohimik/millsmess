@@ -1,0 +1,193 @@
+---
+{
+  "id": "AccountDeletion",
+  "name": "Delete a guest account",
+  "summary": "Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "DeleteAccount — POST /account/delete",
+      "message": {
+        "id": "DeleteAccount",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "VerifyToken — Bearer token",
+      "message": {
+        "id": "VerifyToken",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Verified guest",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "DeleteAccount — Verified caller only",
+      "message": {
+        "id": "DeleteAccount",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Revoke until expiry and remove guest data",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "SyncRoomMember — leave if playing",
+      "message": {
+        "id": "SyncRoomMember",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Commit removal at the current fence",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Deletion confirmed",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "Deletion confirmed",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "CloseConnections — Revoke active bindings",
+      "message": {
+        "id": "CloseConnections",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "Close accepted",
+      "service": {
+        "id": "Inspector",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "Close matching streams",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "13"
+      }
+    },
+    {
+      "id": "13",
+      "title": "ReportPresence — Closed",
+      "message": {
+        "id": "ReportPresence",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "14"
+      }
+    },
+    {
+      "id": "14",
+      "title": "Closure recorded",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Socket as Socket
+    participant Inspector as Inspector
+    participant InspectorDatabase as Inspector guests and rooms
+    participant Engine as Engine
+    participant CoordinationStore as Placement and fencing
+    client->>Socket: DeleteAccount — POST /account/delete
+    Socket->>Inspector: VerifyToken — Bearer token
+    Inspector-->>Socket: Verified guest
+    Socket->>Inspector: DeleteAccount — Verified caller only
+    Inspector-->>InspectorDatabase: Revoke until expiry and remove guest data
+    Inspector-)Engine: SyncRoomMember — leave if playing
+    Inspector-->>CoordinationStore: Commit removal at the current fence
+    Inspector-->>Socket: Deletion confirmed
+    Socket-->>client: Deletion confirmed
+    Inspector->>Socket: CloseConnections — Revoke active bindings
+    Socket-->>Inspector: Close accepted
+    Socket-->>client: Close matching streams
+    Socket->>Inspector: ReportPresence — Closed
+    Inspector-->>Socket: Closure recorded
+```
+
+The request carries an idempotency key and no target ID. Inspector removes the guest’s expiring data, including quota, and preserves existing claim redirects. The client discards the token on success. A stale token fails verification before any deletion. Member profiles are outside this operation.
+
+<NodeGraph />

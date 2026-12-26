@@ -1,0 +1,95 @@
+---
+{
+  "id": "LockstepRepair",
+  "name": "Repair a divergent lockstep client",
+  "summary": "The Engine compares digests at the same tick and restores the client from a snapshot.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "TickFrame",
+      "message": {
+        "id": "TickFrame",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "DigestReport",
+      "message": {
+        "id": "DigestReport",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Desync",
+      "message": {
+        "id": "Desync",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Fragment — Reassemble oversized snapshot",
+      "message": {
+        "id": "Fragment",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "SessionSnapshot — Decode restored inner frame",
+      "message": {
+        "id": "SessionSnapshot",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "TickFrame — Resume ordered input",
+      "message": {
+        "id": "TickFrame",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+The Engine compares digests at the same tick and restores the client from a snapshot.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Engine as Engine
+    participant client as Client
+    Engine->>client: TickFrame
+    client->>Engine: DigestReport
+    Engine->>client: Desync
+    Engine->>client: Fragment — Reassemble oversized snapshot
+    Engine->>client: SessionSnapshot — Decode restored inner frame
+    Engine->>client: TickFrame — Resume ordered input
+```
+
+Pause prediction on Desync. A large snapshot can travel as fragments in either direction on transports that support them. Reassemble and check the digest before replay. A late join can start at the snapshot step.
+
+<NodeGraph />

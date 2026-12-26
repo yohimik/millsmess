@@ -1,0 +1,20 @@
+---
+{
+  "id": "EngineInbox",
+  "name": "Engine inbox",
+  "protocols": [
+    "stream"
+  ],
+  "deliveryGuarantee": "at-least-once",
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+An Engine consumes its own inbox. Delivery is unordered. Verify placement, epoch and committed player fences against the coordination store before applying work.
+
+Delivery uses [Service queues](/docs/containers/ServiceStreams/1.0.0).
+
+<NodeGraph />

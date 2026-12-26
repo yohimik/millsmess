@@ -1,0 +1,120 @@
+---
+{
+  "id": "TrackLifecycle",
+  "name": "Publish, subscribe and remove a track",
+  "summary": "The Engine filters subscriptions against visibility, mute and bandwidth rules.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "SetTrackPublication — publish",
+      "message": {
+        "id": "SetTrackPublication",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "SetSubscriptions",
+      "message": {
+        "id": "SetSubscriptions",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "TrackChanged — added",
+      "message": {
+        "id": "TrackChanged",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "LayerRequest",
+      "message": {
+        "id": "LayerRequest",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "SetTrackPublication — publish over quota",
+      "message": {
+        "id": "SetTrackPublication",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "MediaNotice — Track refused",
+      "message": {
+        "id": "MediaNotice",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "SetTrackPublication — unpublish",
+      "message": {
+        "id": "SetTrackPublication",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "TrackChanged — removed",
+      "message": {
+        "id": "TrackChanged",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+The Engine filters subscriptions against visibility, mute and bandwidth rules.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Player as Player
+    participant Engine as Engine
+    participant Peer as Peer
+    Player->>Engine: SetTrackPublication — publish
+    Peer->>Engine: SetSubscriptions
+    Engine->>Peer: TrackChanged — added
+    Engine->>Player: LayerRequest
+    Player->>Engine: SetTrackPublication — publish over quota
+    Engine->>Player: MediaNotice — Track refused
+    Player->>Engine: SetTrackPublication — unpublish
+    Engine->>Peer: TrackChanged — removed
+```
+
+A refused track produces a private notice. Other media and the simulation continue. Unpublishing ends every matching subscription and releases the budget.
+
+<NodeGraph />

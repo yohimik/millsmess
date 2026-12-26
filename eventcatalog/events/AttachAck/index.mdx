@@ -1,0 +1,78 @@
+---
+{
+  "id": "AttachAck",
+  "name": "AttachAck",
+  "version": "1.0.0",
+  "summary": "Establish a generation, clock and recovery token.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Establish a generation, clock and recovery token.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | client | Session |
+
+## Handling
+
+Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "AttachAck",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "requestId": "requestId-example",
+    "protocol": 1,
+    "ownerEpoch": "1",
+    "generation": "1",
+    "serverTick": "1",
+    "tickRate": 60,
+    "sendRate": 30,
+    "simulationEncoding": "binary",
+    "lanes": [
+      {
+        "lane": "reliable-ordered",
+        "mtu": 1200,
+        "transport": "websocket"
+      }
+    ],
+    "snapshotSchemaHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "syncModel": "server-authoritative",
+    "role": "predicted",
+    "seed": "1",
+    "roster": [],
+    "options": "AQID",
+    "resumeToken": "example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Join and attach to a live session](/docs/flows/JoinAndAttach/1.0.0) — A queued join announces intent. The committed fence grants the seat.
+
+### Capacity and recovery
+
+- [Move a growing session](/docs/flows/GrowingRoom/1.0.0) — A compatible target claims the whole session and restores its roster.
+- [Resume an existing seat](/docs/flows/ResumeSeat/1.0.0) — A new control connection can recover a suspended attachment.
+- [Recover a missing redirect](/docs/flows/LostRedirect/1.0.0) — A seated player can request a new ticket when the move notification is lost.

@@ -1,0 +1,617 @@
+---
+{
+  "id": "Engine",
+  "name": "Engine",
+  "summary": "Runs the authoritative simulation, manages attachments and media, and moves whole sessions under pressure.",
+  "sends": [
+    {
+      "id": "PlacementReply",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "InspectorWork",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "MigrateSession",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Placement",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "ReportSessionResult",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Placement",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SessionPressure",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Fleet",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "MigrationClaimed",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "EngineInbox",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SessionMoved",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "InspectorWork",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "AttachAck",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "Detach",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "HostEvents",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "Desync",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SessionMoving",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SessionRoster",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SessionEnded",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "ChatMessage",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "WebRTCSignal",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "TrackChanged",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "MediaNotice",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "LayerRequest",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "KeyframeRequest",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "StateUpdate",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Simulation",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "TickFrame",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Simulation",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SessionSnapshot",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Simulation",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "Fragment",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Simulation",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ],
+  "receives": [
+    {
+      "id": "SyncRoomMember",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "EngineInbox",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "PlaceSession",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "EngineInbox",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "Drain",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "EngineInbox",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SessionPressure",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Fleet",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "ClaimAssigned",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "EngineInbox",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "CapacityAvailable",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Fleet",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "MigrationClaimed",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "EngineInbox",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "Attach",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "Detach",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SendChat",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "WebRTCSignal",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "CreateGroup",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "MoveToGroup",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "DissolveGroup",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SetMute",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SetVisibility",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "Kick",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "EndSession",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "TransferHost",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SetTrackPublication",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SetSubscriptions",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "KeyframeRequest",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "MediaCapabilities",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "InputFrame",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Simulation",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "DigestReport",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Simulation",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "Fragment",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Simulation",
+          "version": "1.0.0"
+        }
+      ]
+    }
+  ],
+  "readsFrom": [
+    {
+      "id": "EngineDatabase",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CoordinationStore",
+      "version": "1.0.0"
+    },
+    {
+      "id": "ServiceStreams",
+      "version": "1.0.0"
+    },
+    {
+      "id": "RecordingObjects",
+      "version": "1.0.0"
+    }
+  ],
+  "writesTo": [
+    {
+      "id": "EngineDatabase",
+      "version": "1.0.0"
+    },
+    {
+      "id": "CoordinationStore",
+      "version": "1.0.0"
+    },
+    {
+      "id": "ServiceStreams",
+      "version": "1.0.0"
+    },
+    {
+      "id": "RecordingObjects",
+      "version": "1.0.0"
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+One Engine holds a session lease at a time. The owner verifies the committed saga, ticket and epoch before attaching a player. It runs the game in RAM, applies accepted inputs at tick boundaries and sends state at the negotiated rate.
+
+## Capacity and recovery
+
+Charge player and viewer growth, media fanout, memory and relay traffic. When capacity runs short, move a whole eligible session. Recheck the target reservation before freezing. A superseded owner stops writing. After a crash an adopter restores committed state under a newer epoch.
+
+## Media
+
+Enforce the mute matrix and visibility before forwarding media. WebRTC uses RTP. For clients without RTP, the Engine exchanges two binary packet types even when the game uses JSON simulation. Each packet fits 1200 bytes including headers.
+
+| Packet | Lane | Handling |
+| --- | --- | --- |
+| `AudioFrame` | Unreliable sequenced | Carry the track ID, codec timestamp and 20 ms of audio. On an ordered stream, keep only the newest queued frame per track. |
+| `VideoChunk` | Reliable unordered | Identify the track, layer, frame, timestamp, keyframe flag and chunk index and count. Discard incomplete frames after the jitter window and request a keyframe. |
+
+## Recording files
+
+Engine reads `recording.enabled` at startup. It defaults to `false`. Changing it requires an Engine restart. Traceless mode rejects enabled recording. A room, game profile or placement call cannot change it.
+
+A background worker uploads encrypted audio, video and permitted gameplay event batches to `/roomid/sessionid/userid/index.format`. One metadata object per session preserves upload indexes and checksums across moves. Storage delays never block simulation. Capture adds no client notification or gameplay event.
+
+Engine has no history database. The recovery database expires with the session. The three-service deployment offers no match listing, playback grants or recording management API.
+
+
+## Data stores
+
+| Store | Owner | Read | Write |
+| --- | --- | --- | --- |
+| [Engine recovery](/docs/containers/EngineDatabase/1.0.0) | Engine | [Engine](/docs/services/Engine/1.0.0) | [Engine](/docs/services/Engine/1.0.0) |
+| [Placement and fencing](/docs/containers/CoordinationStore/1.0.0) | Shared | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) |
+| [Service queues](/docs/containers/ServiceStreams/1.0.0) | Shared | [Socket](/docs/services/Socket/1.0.0), [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) |
+| [Recording files](/docs/containers/RecordingObjects/1.0.0) | Engine | [Engine](/docs/services/Engine/1.0.0) | [Engine](/docs/services/Engine/1.0.0) |
+
+## Sequence diagrams
+
+### Guest access
+
+- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.
+
+### Rooms and admission
+
+- [Open a room and start a session](/docs/flows/RoomPlacement/1.0.0) — Reserve one compatible owner for a room in the selected region.
+- [Join and attach to a live session](/docs/flows/JoinAndAttach/1.0.0) — A queued join announces intent. The committed fence grants the seat.
+- [Recover from a refused placement](/docs/flows/PlacementRefused/1.0.0) — A failed allocation releases the reservation and reopens the room.
+- [Change a player to a spectator](/docs/flows/RoomRole/1.0.0) — The room owner changes a role and the Engine applies the committed fence.
+- [Block and unblock a participant](/docs/flows/RoomBlock/1.0.0) — A room block removes membership and prevents a new join until cleared.
+- [Leave a room and release ownership](/docs/flows/RoomExit/1.0.0) — Leaving ends membership. The owner can close the room after play ends.
+
+### Session and gameplay
+
+- [Reassemble an oversized frame](/docs/flows/FrameReassembly/1.0.0) — The receiver buffers one fragment group per attachment.
+- [Change groups and transfer host controls](/docs/flows/SessionGroups/1.0.0) — The Engine applies authorized host decisions at a tick boundary.
+- [Deliver chat and enforce a mute](/docs/flows/SessionChat/1.0.0) — Only eligible group participants receive messages from an active attachment.
+- [Recover a missing state baseline](/docs/flows/SimulationRepair/1.0.0) — A client requests a full update when a delta cannot be applied.
+- [Repair a divergent lockstep client](/docs/flows/LockstepRepair/1.0.0) — The Engine compares digests at the same tick and restores the client from a snapshot.
+- [End a match](/docs/flows/FinishSession/1.0.0) — Inspector accepts the final result once and makes the room available again.
+
+### Capacity and recovery
+
+- [Lose a connection while keeping a seat](/docs/flows/ConnectionLoss/1.0.0) — Other guests in the room can see a disconnect while the seat remains reserved.
+- [Move a growing session](/docs/flows/GrowingRoom/1.0.0) — A compatible target claims the whole session and restores its roster.
+- [Resume an existing seat](/docs/flows/ResumeSeat/1.0.0) — A new control connection can recover a suspended attachment.
+- [Keep a growing room running at capacity](/docs/flows/CapacityWait/1.0.0) — Existing players continue when no target can absorb the whole session.
+- [Abort a move before handover](/docs/flows/MoveAborted/1.0.0) — If the reservation no longer fits, the source keeps the lease and the roster.
+- [Recover a missing redirect](/docs/flows/LostRedirect/1.0.0) — A seated player can request a new ticket when the move notification is lost.
+- [Drain a retiring Engine](/docs/flows/EngineDrain/1.0.0) — Inspector excludes the draining node before assigning a migration target.
+- [Recover after an Engine crash](/docs/flows/EngineRecovery/1.0.0) — An adopter restores committed state after the former lease expires.
+
+### Media
+
+- [Negotiate a WebRTC connection](/docs/flows/MediaSignaling/1.0.0) — Socket relays signaling while the Engine authorizes the peer.
+- [Publish, subscribe and remove a track](/docs/flows/TrackLifecycle/1.0.0) — The Engine filters subscriptions against visibility, mute and bandwidth rules.
+- [Recover video after packet loss](/docs/flows/MediaLoss/1.0.0) — A receiver requests a fresh keyframe through the Engine.
+
+<NodeGraph />

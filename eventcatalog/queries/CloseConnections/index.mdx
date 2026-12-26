@@ -1,0 +1,57 @@
+---
+{
+  "id": "CloseConnections",
+  "name": "CloseConnections",
+  "version": "1.0.0",
+  "summary": "Disconnect a revoked or temporarily banned principal.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Disconnect a revoked or temporarily banned principal.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Inspector | Socket | Placement |
+
+## Query result
+
+Close request accepted. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Only Inspector may request a close. Socket closes matching local connections and leaves direct attachments to the membership removal path.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "CloseConnections",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "socketId": "socketId-example",
+    "playerId": "playerId-example",
+    "reason": "revoked"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Guest access
+
+- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.

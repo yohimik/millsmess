@@ -1,0 +1,17 @@
+---
+{
+  "id": "GraphQL",
+  "name": "Temporary guest access",
+  "protocols": [
+    "https"
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+When registration is unavailable, the client explicitly requests a guest token from Inspector over HTTPS at `POST /graphql`. The mutation has no arguments. Inspector signs a temporary identity without registering it. Never log the token.
+
+<NodeGraph />

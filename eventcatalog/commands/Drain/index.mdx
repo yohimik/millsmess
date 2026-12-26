@@ -1,0 +1,58 @@
+---
+{
+  "id": "Drain",
+  "name": "Drain",
+  "version": "1.0.0",
+  "summary": "Finish or migrate the sessions of a draining Engine.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Finish or migrate the sessions of a draining Engine.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Inspector | Engine | EngineInbox |
+
+## Handling
+
+Stop accepting placements. Drain open media segments and finish a claimed move before a planned handoff.
+
+Delivery can repeat or arrive out of order. Check expiry, the authoritative record and any applicable fence before acting. Reuse the message ID for retries.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "Drain",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "regionId-example",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "engineId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "data": {
+    "engineId": "engineId-example",
+    "deadline": "2026-09-08T12:00:10.000Z"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Capacity and recovery
+
+- [Drain a retiring Engine](/docs/flows/EngineDrain/1.0.0) — Inspector excludes the draining node before assigning a migration target.

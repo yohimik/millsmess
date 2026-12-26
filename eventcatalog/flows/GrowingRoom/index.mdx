@@ -1,0 +1,208 @@
+---
+{
+  "id": "GrowingRoom",
+  "name": "Move a growing session",
+  "summary": "A compatible target claims the whole session and restores its roster.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "Record a ten-second offer",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "SessionPressure",
+      "message": {
+        "id": "SessionPressure",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Reserve projected capacity and win claim",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "MigrationClaimed",
+      "message": {
+        "id": "MigrationClaimed",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Mark ready",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "SessionMoving",
+      "message": {
+        "id": "SessionMoving",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Freeze and commit fenced snapshot",
+      "container": {
+        "id": "EngineDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Hand over lease",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "Acquire next epoch",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "Restore snapshot and roster",
+      "container": {
+        "id": "EngineDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "SessionMoved",
+      "message": {
+        "id": "SessionMoved",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "DeliverProjection",
+      "message": {
+        "id": "DeliverProjection",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "13"
+      }
+    },
+    {
+      "id": "13",
+      "title": "AttachRedirect",
+      "message": {
+        "id": "AttachRedirect",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "14"
+      }
+    },
+    {
+      "id": "14",
+      "title": "Attach",
+      "message": {
+        "id": "Attach",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "15"
+      }
+    },
+    {
+      "id": "15",
+      "title": "AttachAck",
+      "message": {
+        "id": "AttachAck",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+A compatible target claims the whole session and restores its roster.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Source as Source Engine
+    participant CoordinationStore as Placement and fencing
+    participant Target as Target Engine
+    participant client as Client
+    participant EngineDatabase as Engine recovery
+    participant Inspector as Inspector
+    participant Socket as Socket
+    Source-->>CoordinationStore: Record a ten-second offer
+    Source-)Target: SessionPressure
+    Target-->>CoordinationStore: Reserve projected capacity and win claim
+    Target-)Source: MigrationClaimed
+    Target-->>CoordinationStore: Mark ready
+    Source->>client: SessionMoving
+    Source-->>EngineDatabase: Freeze and commit fenced snapshot
+    Source-->>CoordinationStore: Hand over lease
+    Target-->>CoordinationStore: Acquire next epoch
+    Target-->>EngineDatabase: Restore snapshot and roster
+    Target-)Inspector: SessionMoved
+    Inspector-)Socket: DeliverProjection
+    Socket->>client: AttachRedirect
+    client->>Target: Attach
+    Target->>client: AttachAck
+```
+
+The two Engine lifelines are different instances. The target must still fit at freeze. If no eligible target can take the session, keep the current owner and existing seats. New joins receive capacity-exhausted with a 30-second retry hint. CapacityAvailable triggers a fresh offer.
+
+<NodeGraph />

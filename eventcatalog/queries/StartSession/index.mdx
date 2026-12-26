@@ -1,0 +1,58 @@
+---
+{
+  "id": "StartSession",
+  "name": "StartSession",
+  "version": "1.0.0",
+  "summary": "Start the room’s single active session.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Start the room’s single active session.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
+| Socket | Inspector | Placement |
+
+## Query result
+
+Session ID and placement status. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Lock the room, reserve capacity and enqueue PlaceSession. Compensate a refused placement before clearing the pending session.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "StartSession",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "idempotencyKey": "idempotencyKey-example",
+    "roomId": "roomId-example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Open a room and start a session](/docs/flows/RoomPlacement/1.0.0) — Reserve one compatible owner for a room in the selected region.
+- [Recover from a refused placement](/docs/flows/PlacementRefused/1.0.0) — A failed allocation releases the reservation and reopens the room.

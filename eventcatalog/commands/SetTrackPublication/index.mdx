@@ -1,0 +1,62 @@
+---
+{
+  "id": "SetTrackPublication",
+  "name": "SetTrackPublication",
+  "version": "1.0.0",
+  "summary": "Publish or withdraw a media track.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Publish or withdraw a media track.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Session |
+
+## Handling
+
+Publishing checks codec support and budget. Withdrawing removes dependent subscriptions and releases the budget.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Actions
+
+| action | Other data fields |
+| --- | --- |
+| publish | trackId, kind, codec |
+| unpublish | trackId |
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "SetTrackPublication",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "action": "publish",
+    "trackId": "trackId-example",
+    "kind": "audio",
+    "codec": "codec-example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Media
+
+- [Publish, subscribe and remove a track](/docs/flows/TrackLifecycle/1.0.0) — The Engine filters subscriptions against visibility, mute and bandwidth rules.
+- [Recover video after packet loss](/docs/flows/MediaLoss/1.0.0) — A receiver requests a fresh keyframe through the Engine.

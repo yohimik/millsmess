@@ -1,0 +1,56 @@
+---
+{
+  "id": "DrainEngine",
+  "name": "DrainEngine",
+  "version": "1.0.0",
+  "summary": "Stop placement on a retiring node.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Stop placement on a retiring node.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| operator | Inspector | Placement |
+
+## Query result
+
+Drain request accepted. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+The operator asks Inspector to exclude the Engine and enqueue a drain for its current incarnation.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "DrainEngine",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "engineId": "engineId-example",
+    "budgetSeconds": 1
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Capacity and recovery
+
+- [Drain a retiring Engine](/docs/flows/EngineDrain/1.0.0) — Inspector excludes the draining node before assigning a migration target.

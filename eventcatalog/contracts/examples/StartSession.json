@@ -1,15 +1,11 @@
 {
-  "messageId": "message-id-example",
+  "messageId": "messageId-example",
   "type": "StartSession",
   "version": "1.0.0",
-  "occurredAt": "2026-09-08T12:00:00Z",
-  "tenantId": "tenant-id-example",
-  "regionId": "region-id-example",
-  "clusterId": "cluster-id-example",
-  "correlationId": "correlation-id-example",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
   "data": {
-    "roomId": "room-id-example",
-    "expectedRevision": "1"
-  },
-  "idempotencyKey": "idempotency-key-example"
+    "idempotencyKey": "idempotencyKey-example",
+    "roomId": "roomId-example"
+  }
 }

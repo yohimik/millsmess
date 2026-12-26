@@ -1,0 +1,20 @@
+{
+  "messageId": "messageId-example",
+  "type": "Attach",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "protocol": 1,
+    "supported": [
+      1
+    ],
+    "schemaHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "clientBuild": "clientBuild-example",
+    "simulationEncodings": [
+      "binary"
+    ],
+    "nextInputSequence": "1",
+    "ticket": "synthetic-ticket"
+  }
+}

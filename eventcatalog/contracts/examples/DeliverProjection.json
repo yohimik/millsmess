@@ -1,0 +1,20 @@
+{
+  "messageId": "messageId-example",
+  "type": "DeliverProjection",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "regionId-example",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "roomId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "data": {
+    "socketId": "socketId-example",
+    "roomId": "roomId-example",
+    "projectionType": "RoomState",
+    "revision": "1",
+    "body": "eyJtZXNzYWdlSWQiOiJtZXNzYWdlSWQtZXhhbXBsZSIsInR5cGUiOiJSb29tU3RhdGUiLCJ2ZXJzaW9uIjoiMS4wLjAiLCJvY2N1cnJlZEF0IjoiMjAyNi0wOS0wOFQxMjowMDowMC4wMDBaIiwiY29ycmVsYXRpb25JZCI6ImNvcnJlbGF0aW9uSWQtZXhhbXBsZSIsImRhdGEiOnsicm9vbSI6eyJyb29tSWQiOiJyb29tSWQtZXhhbXBsZSIsInByb2ZpbGVJZCI6InByb2ZpbGVJZC1leGFtcGxlIiwib3duZXJQcm9maWxlSWQiOiJvd25lclByb2ZpbGVJZC1leGFtcGxlIiwicmVnaW9uSWQiOiJyZWdpb25JZC1leGFtcGxlIiwiZ2FtZUlkIjoiZ2FtZUlkLWV4YW1wbGUiLCJzZXR0aW5ncyI6eyJ2aXNpYmlsaXR5IjoicHVibGljIiwibWF4UGxheWVycyI6MTYsIm1heFNwZWN0YXRvcnMiOjB9LCJzdGF0ZSI6Im9wZW4iLCJyZXZpc2lvbiI6IjEifX19"
+  }
+}

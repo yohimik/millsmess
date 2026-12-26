@@ -1,0 +1,78 @@
+---
+{
+  "id": "RoomState",
+  "name": "RoomState",
+  "version": "1.0.0",
+  "summary": "Refresh a room view and the Socket routing cache.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Refresh a room view and the Socket routing cache.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Socket | client | Control |
+
+## Handling
+
+Apply only a newer revision. A cached holder helps route resume attempts but cannot give a client authority.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+Inspector wraps this control message in **DeliverProjection** on the Socket topic. Socket forwards the inner message only.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "RoomState",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "room": {
+      "roomId": "roomId-example",
+      "profileId": "profileId-example",
+      "ownerProfileId": "ownerProfileId-example",
+      "regionId": "regionId-example",
+      "gameId": "gameId-example",
+      "settings": {
+        "visibility": "public",
+        "maxPlayers": 16,
+        "maxSpectators": 0
+      },
+      "state": "open",
+      "revision": "1"
+    }
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Open a room and start a session](/docs/flows/RoomPlacement/1.0.0) — Reserve one compatible owner for a room in the selected region.
+- [Edit room settings and resolve a conflict](/docs/flows/RoomSettings/1.0.0) — The owner refreshes a stale revision before making a new write.
+- [Recover from a refused placement](/docs/flows/PlacementRefused/1.0.0) — A failed allocation releases the reservation and reopens the room.
+- [Leave a room and release ownership](/docs/flows/RoomExit/1.0.0) — Leaving ends membership. The owner can close the room after play ends.
+
+### Session and gameplay
+
+- [End a match](/docs/flows/FinishSession/1.0.0) — Inspector accepts the final result once and makes the room available again.
+
+### Capacity and recovery
+
+- [Resume an existing seat](/docs/flows/ResumeSeat/1.0.0) — A new control connection can recover a suspended attachment.
+- [Recover after an Engine crash](/docs/flows/EngineRecovery/1.0.0) — An adopter restores committed state after the former lease expires.

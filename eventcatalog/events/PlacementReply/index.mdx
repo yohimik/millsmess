@@ -1,0 +1,66 @@
+---
+{
+  "id": "PlacementReply",
+  "name": "PlacementReply",
+  "version": "1.0.0",
+  "summary": "Report the outcome of an Engine placement.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Report the outcome of an Engine placement.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | Inspector | InspectorWork |
+
+## Handling
+
+Inspector verifies the holder and epoch against the session index. Release the reservation on a refused allocation.
+
+Delivery can repeat or arrive out of order. Check expiry, the authoritative record and any applicable fence before acting. Reuse the message ID for retries.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "PlacementReply",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "regionId-example",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "sessionId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "ownerEpoch": "1",
+  "data": {
+    "requestId": "requestId-example",
+    "sessionId": "sessionId-example",
+    "engineId": "engineId-example",
+    "accepted": true
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Open a room and start a session](/docs/flows/RoomPlacement/1.0.0) — Reserve one compatible owner for a room in the selected region.
+- [Recover from a refused placement](/docs/flows/PlacementRefused/1.0.0) — A failed allocation releases the reservation and reopens the room.
+
+### Capacity and recovery
+
+- [Recover after an Engine crash](/docs/flows/EngineRecovery/1.0.0) — An adopter restores committed state after the former lease expires.

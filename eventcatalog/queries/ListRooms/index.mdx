@@ -1,0 +1,56 @@
+---
+{
+  "id": "ListRooms",
+  "name": "ListRooms",
+  "version": "1.0.0",
+  "summary": "Browse public rooms in the connected region.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Browse public rooms in the connected region.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
+| Socket | Inspector | Placement |
+
+## Query result
+
+Page of visible rooms. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+The directory may lag. Only the authoritative join checks capacity and room state.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "ListRooms",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "limit": 1
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Find a region and inspect a room](/docs/flows/RoomDiscovery/1.0.0) — The client selects a regional Socket and checks the current room before joining.

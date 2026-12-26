@@ -1,0 +1,44 @@
+---
+{
+  "id": "ServiceStreams",
+  "name": "Service queues",
+  "container_type": "database",
+  "summary": "The regional transport carries queued messages between services. Read means consume and acknowledge a bound queue. Write means publish to a permitted topic.",
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+The regional transport carries queued messages between services. Read means consume and acknowledge a bound queue. Write means publish to a permitted topic.
+
+## Access
+
+| Owner | Read | Write |
+| --- | --- | --- |
+| Shared | [Socket](/docs/services/Socket/1.0.0), [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) |
+
+## Database options
+
+Valkey Streams or Redis Streams with consumer groups in a dedicated transport namespace. Use the same delivery contract with a configured broker.
+
+## Replication and failover
+
+In production, place a primary and at least one replica per stream shard in separate failure domains within each region. Entries, consumer groups, pending deliveries and dead letters replicate asynchronously. Failover can lose accepted messages or acknowledgements. Rebind missing queues, retry with the original message ID and verify authoritative state. Adding replicas creates no new consumers or fan-out deliveries.
+
+## Entities and keys
+
+| Entity | Key | Fields and lookups | Lifetime and updates |
+| --- | --- | --- | --- |
+| Inspector work | `{bus:G:inspector}:stream` | Engines publish replies. The inspector group distributes work among Inspector instances in region G. | Trim entries to 10 minutes. |
+| Engine inbox | `{bus:G:engine:E}:stream` | Address one engineId E. Only its bound queue consumes the work. | Trim entries to 10 minutes. |
+| Fleet hints | `{bus:G:fleet}:stream` | Fan out regional offers to one group per participating Inspector and Engine queue. | Trim entries to 60 seconds. |
+| Socket delivery | `{bus:G:socket:S}:stream` | Inspector publishes projections for socketId S. Only that Socket consumes and acknowledges its queue. | Trim entries to 60 seconds. |
+| Dead letters | `{bus:G:topic}:dead:Q` | The adapter isolates failed messages by topic and queue or consumer group Q. | 24 hours, one hour in traceless mode. |
+
+## Consistency and retention
+
+Stream entry IDs identify deliveries. Retain the messageId for retries and recheck fences, epochs and revisions. Queue access grants no access to service data.
+
+<NodeGraph />

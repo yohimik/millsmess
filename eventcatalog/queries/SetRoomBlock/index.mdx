@@ -1,0 +1,59 @@
+---
+{
+  "id": "SetRoomBlock",
+  "name": "SetRoomBlock",
+  "version": "1.0.0",
+  "summary": "Block or unblock a player in one room.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Block or unblock a player in one room.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
+| Socket | Inspector | Placement |
+
+## Query result
+
+Updated room revision. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Require the room owner. Setting blocked to true removes current membership and prevents re-entry. Setting it to false clears the block without restoring membership. Blocks expire with the room.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "SetRoomBlock",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "idempotencyKey": "idempotencyKey-example",
+    "roomId": "roomId-example",
+    "playerId": "playerId-example",
+    "blocked": false
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Block and unblock a participant](/docs/flows/RoomBlock/1.0.0) — A room block removes membership and prevents a new join until cleared.

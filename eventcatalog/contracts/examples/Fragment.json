@@ -1,0 +1,13 @@
+{
+  "lane": "reliable-unordered",
+  "kind": "Fragment",
+  "generation": "1",
+  "sequence": "1",
+  "tick": "42",
+  "data": {
+    "groupId": 0,
+    "fragmentIndex": 0,
+    "fragmentCount": 2,
+    "bytes": "AQID"
+  }
+}

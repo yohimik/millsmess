@@ -1,4 +1,6 @@
 packages:
+  - clients/typescript
+  - engine/wasm
   - eventcatalog
   - eventcatalog/generated/js
 allowBuilds:
@@ -7,8 +9,8 @@ allowBuilds:
   vue-demi: true
   '@scarf/scarf': false
 minimumReleaseAgeExclude:
-  - '@eventcatalog/core@4.10.12'
-  - '@eventcatalog/linter@1.1.19'
+  - '@eventcatalog/core@5.25.0'
+  - '@eventcatalog/linter@1.7.0'
 # EventCatalog links its embedded Astro app's node_modules into a build directory.
 # Hoisting keeps executable paths valid through that link (isolated pnpm shims do not).
 nodeLinker: hoisted

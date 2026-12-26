@@ -1,0 +1,69 @@
+---
+{
+  "id": "Attach",
+  "name": "Attach",
+  "version": "1.0.0",
+  "summary": "Attach over a direct transport or the Socket gateway.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Attach over a direct transport or the Socket gateway.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Session |
+
+## Handling
+
+Present a ticket, a resume token or both. Verify the saga before allocating transport state. A resume rotates the generation and token.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+Reply message **AttachAck**.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "Attach",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "protocol": 1,
+    "supported": [
+      1
+    ],
+    "schemaHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "clientBuild": "clientBuild-example",
+    "simulationEncodings": [
+      "binary"
+    ],
+    "nextInputSequence": "1",
+    "ticket": "synthetic-ticket"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Join and attach to a live session](/docs/flows/JoinAndAttach/1.0.0) — A queued join announces intent. The committed fence grants the seat.
+
+### Capacity and recovery
+
+- [Move a growing session](/docs/flows/GrowingRoom/1.0.0) — A compatible target claims the whole session and restores its roster.
+- [Resume an existing seat](/docs/flows/ResumeSeat/1.0.0) — A new control connection can recover a suspended attachment.
+- [Recover a missing redirect](/docs/flows/LostRedirect/1.0.0) — A seated player can request a new ticket when the move notification is lost.

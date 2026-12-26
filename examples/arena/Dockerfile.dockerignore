@@ -1,0 +1,13 @@
+**
+!go.mod
+!go.sum
+!services/**
+!clients/typescript/embed.go
+!clients/typescript/dist/index.js
+!pkg/**
+!engine/wasm/embed.go
+!engine/wasm/dist/index.js
+!examples/arena/**
+!examples/web/**
+**/*_test.go
+**/node_modules

@@ -18,29 +18,11 @@
     "occurredAt": {
       "$ref": "#/$defs/Timestamp"
     },
-    "tenantId": {
-      "$ref": "#/$defs/ID"
-    },
-    "regionId": {
-      "$ref": "#/$defs/ID"
-    },
-    "clusterId": {
-      "$ref": "#/$defs/ID"
-    },
     "correlationId": {
       "$ref": "#/$defs/ID"
     },
     "data": {
       "$ref": "#/$defs/SessionEndedData"
-    },
-    "aggregateId": {
-      "$ref": "#/$defs/ID"
-    },
-    "aggregateRevision": {
-      "$ref": "#/$defs/Counter"
-    },
-    "causationId": {
-      "$ref": "#/$defs/ID"
     }
   },
   "required": [
@@ -48,75 +30,48 @@
     "type",
     "version",
     "occurredAt",
-    "tenantId",
-    "regionId",
-    "clusterId",
     "correlationId",
-    "data",
-    "aggregateId",
-    "aggregateRevision",
-    "causationId"
+    "data"
   ],
   "$defs": {
-    "Counter": {
-      "type": "string",
-      "pattern": "^(0|[1-9][0-9]{0,18})$",
-      "description": "Nonnegative decimal counter, at most 19 digits. String on JSON to preserve precision in JavaScript; compare numerically."
-    },
     "Digest": {
       "type": "string",
-      "pattern": "^[a-f0-9]{64}$"
-    },
-    "EndReason": {
-      "type": "string",
-      "enum": [
-        "completed",
-        "empty-timeout",
-        "lifetime-limit",
-        "operator-terminated",
-        "owner-lost",
-        "recovery-failed"
-      ]
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^[0-9a-f]{32}$"
     },
     "ID": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$",
-      "maxLength": 128
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     },
     "SessionEndedData": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "sessionId": {
-          "$ref": "#/$defs/ID"
-        },
-        "ownerEpoch": {
-          "$ref": "#/$defs/Counter"
-        },
-        "reason": {
-          "$ref": "#/$defs/EndReason"
-        },
-        "finalTick": {
-          "$ref": "#/$defs/Counter"
+        "finalState": {
+          "type": "string",
+          "enum": [
+            "ended",
+            "failed",
+            "faulted"
+          ]
         },
         "resultDigest": {
           "$ref": "#/$defs/Digest"
-        },
-        "endedAt": {
-          "$ref": "#/$defs/Timestamp"
         }
       },
       "required": [
-        "sessionId",
-        "ownerEpoch",
-        "reason",
-        "finalTick",
-        "resultDigest",
-        "endedAt"
+        "finalState",
+        "resultDigest"
       ]
     },
     "Timestamp": {
       "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-5][0-9]\\.[0-9]{3}Z$",
       "format": "date-time"
     }
   }

@@ -1,0 +1,23 @@
+---
+{
+  "id": "SessionPlayer",
+  "name": "SessionPlayer",
+  "summary": "An admitted player or viewer. A reconnect replaces the attachment generation while preserving the seat.",
+  "schemaPath": "schema.json",
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+An admitted player or viewer. A reconnect replaces the attachment generation while preserving the seat.
+
+## Storage
+
+| Store | Owner | Read | Write |
+| --- | --- | --- | --- |
+| [Engine recovery](/docs/containers/EngineDatabase/1.0.0) | Engine | [Engine](/docs/services/Engine/1.0.0) | [Engine](/docs/services/Engine/1.0.0) |
+| [Placement and fencing](/docs/containers/CoordinationStore/1.0.0) | Shared | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) |
+
+<SchemaViewer />

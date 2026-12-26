@@ -1,0 +1,51 @@
+---
+{
+  "id": "TickFrame",
+  "name": "TickFrame",
+  "version": "1.0.0",
+  "summary": "Release ordered lockstep inputs for a tick.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Release ordered lockstep inputs for a tick.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | client | Simulation |
+
+## Handling
+
+Advance the runner only with the authoritative input set for the next tick.
+
+Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
+
+## Example
+
+```json
+{
+  "lane": "reliable-ordered",
+  "kind": "TickFrame",
+  "generation": "1",
+  "sequence": "1",
+  "tick": "42",
+  "data": {
+    "inputs": "AQID"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Session and gameplay
+
+- [Repair a divergent lockstep client](/docs/flows/LockstepRepair/1.0.0) — The Engine compares digests at the same tick and restores the client from a snapshot.

@@ -1,0 +1,53 @@
+---
+{
+  "id": "SetMute",
+  "name": "SetMute",
+  "version": "1.0.0",
+  "summary": "Change the server-enforced mute matrix.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Change the server-enforced mute matrix.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Session |
+
+## Handling
+
+Require an active host attachment and a grant in hostControls. Apply once at the tick boundary and expose only authorized host events.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "SetMute",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "playerId": "playerId-example",
+    "medium": "text",
+    "muted": false
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Session and gameplay
+
+- [Deliver chat and enforce a mute](/docs/flows/SessionChat/1.0.0) — Only eligible group participants receive messages from an active attachment.

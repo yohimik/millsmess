@@ -1,0 +1,120 @@
+---
+{
+  "id": "SessionGroups",
+  "name": "Change groups and transfer host controls",
+  "summary": "The Engine applies authorized host decisions at a tick boundary.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "CreateGroup",
+      "message": {
+        "id": "CreateGroup",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "MoveToGroup — Move a participant",
+      "message": {
+        "id": "MoveToGroup",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "SetVisibility — Restrict participant visibility",
+      "message": {
+        "id": "SetVisibility",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "HostEvents",
+      "message": {
+        "id": "HostEvents",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "SessionRoster",
+      "message": {
+        "id": "SessionRoster",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "DissolveGroup",
+      "message": {
+        "id": "DissolveGroup",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "TransferHost — Choose the next host",
+      "message": {
+        "id": "TransferHost",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "SessionRoster — Updated host",
+      "message": {
+        "id": "SessionRoster",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+The Engine applies authorized host decisions at a tick boundary.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Owner as Owner
+    participant Engine as Engine
+    participant Player as Player
+    Owner->>Engine: CreateGroup
+    Owner->>Engine: MoveToGroup — Move a participant
+    Owner->>Engine: SetVisibility — Restrict participant visibility
+    Engine->>Player: HostEvents
+    Engine->>Player: SessionRoster
+    Owner->>Engine: DissolveGroup
+    Owner->>Engine: TransferHost — Choose the next host
+    Engine->>Player: SessionRoster — Updated host
+```
+
+Each command requires the matching host grant. The Engine refuses unauthorized requests before changing routing. Clients replay visible host events at the authoritative tick. Dissolving a group resets its routing.
+
+<NodeGraph />

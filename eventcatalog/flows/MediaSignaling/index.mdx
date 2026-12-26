@@ -1,0 +1,120 @@
+---
+{
+  "id": "MediaSignaling",
+  "name": "Negotiate a WebRTC connection",
+  "summary": "Socket relays signaling while the Engine authorizes the peer.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "WebRTCSignal — description with offer and ticket",
+      "message": {
+        "id": "WebRTCSignal",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "WebRTCSignal — description",
+      "message": {
+        "id": "WebRTCSignal",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "WebRTCSignal — description with answer",
+      "message": {
+        "id": "WebRTCSignal",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "WebRTCSignal — description",
+      "message": {
+        "id": "WebRTCSignal",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "WebRTCSignal — candidate",
+      "message": {
+        "id": "WebRTCSignal",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "WebRTCSignal — candidate",
+      "message": {
+        "id": "WebRTCSignal",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "WebRTCSignal — candidate",
+      "message": {
+        "id": "WebRTCSignal",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "WebRTCSignal — candidate",
+      "message": {
+        "id": "WebRTCSignal",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Socket relays signaling while the Engine authorizes the peer.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Socket as Socket
+    participant Engine as Engine
+    client->>Socket: WebRTCSignal — description with offer and ticket
+    Socket->>Engine: WebRTCSignal — description
+    Engine->>Socket: WebRTCSignal — description with answer
+    Socket->>client: WebRTCSignal — description
+    client->>Socket: WebRTCSignal — candidate
+    Socket->>Engine: WebRTCSignal — candidate
+    Engine->>Socket: WebRTCSignal — candidate
+    Socket->>client: WebRTCSignal — candidate
+```
+
+An invalid first ticket stops negotiation. Later candidates belong to the same signaling stream. Socket never logs descriptions or candidate addresses. Media packets flow between the client and the Engine.
+
+<NodeGraph />

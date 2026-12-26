@@ -1,0 +1,51 @@
+---
+{
+  "id": "Kick",
+  "name": "Kick",
+  "version": "1.0.0",
+  "summary": "End a participant’s current seat.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+End a participant’s current seat.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Session |
+
+## Handling
+
+Require an active host attachment and a grant in hostControls. Apply once at the tick boundary and expose only authorized host events.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "Kick",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "playerId": "playerId-example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Block and unblock a participant](/docs/flows/RoomBlock/1.0.0) — A room block removes membership and prevents a new join until cleared.

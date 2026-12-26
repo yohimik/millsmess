@@ -1,0 +1,10 @@
+{
+  "lane": "reliable-ordered",
+  "kind": "TickFrame",
+  "generation": "1",
+  "sequence": "1",
+  "tick": "42",
+  "data": {
+    "inputs": "AQID"
+  }
+}

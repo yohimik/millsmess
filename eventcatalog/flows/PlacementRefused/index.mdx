@@ -1,0 +1,170 @@
+---
+{
+  "id": "PlacementRefused",
+  "name": "Recover from a refused placement",
+  "summary": "A failed allocation releases the reservation and reopens the room.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "StartSession",
+      "message": {
+        "id": "StartSession",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "StartSession",
+      "message": {
+        "id": "StartSession",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Lock room for placement",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Reserve capacity",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "PlaceSession",
+      "message": {
+        "id": "PlaceSession",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "PlacementReply — Refused",
+      "message": {
+        "id": "PlacementReply",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Release reservation",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Clear pending session",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "Placement refused",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "Placement refused",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "DeliverProjection",
+      "message": {
+        "id": "DeliverProjection",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "RoomState",
+      "message": {
+        "id": "RoomState",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+A failed allocation releases the reservation and reopens the room.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Socket as Socket
+    participant Inspector as Inspector
+    participant InspectorDatabase as Inspector guests and rooms
+    participant CoordinationStore as Placement and fencing
+    participant Engine as Engine
+    client->>Socket: StartSession
+    Socket->>Inspector: StartSession
+    Inspector-->>InspectorDatabase: Lock room for placement
+    Inspector-->>CoordinationStore: Reserve capacity
+    Inspector-)Engine: PlaceSession
+    Engine-)Inspector: PlacementReply — Refused
+    Inspector-->>CoordinationStore: Release reservation
+    Inspector-->>InspectorDatabase: Clear pending session
+    Inspector-->>Socket: Placement refused
+    Socket-->>client: Placement refused
+    Inspector-)Socket: DeliverProjection
+    Socket->>client: RoomState
+```
+
+A duplicate refusal cannot release a newer reservation. Inspector first verifies the placement request and epoch. If a reply is lost, the reconciler checks the Engine lease before compensating.
+
+<NodeGraph />

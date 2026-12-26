@@ -1,0 +1,51 @@
+---
+{
+  "id": "DigestReport",
+  "name": "DigestReport",
+  "version": "1.0.0",
+  "summary": "Report a lockstep state digest.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Report a lockstep state digest.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Simulation |
+
+## Handling
+
+Compare at the same tick and request a snapshot on divergence.
+
+Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
+
+## Example
+
+```json
+{
+  "lane": "reliable-ordered",
+  "kind": "DigestReport",
+  "generation": "1",
+  "sequence": "1",
+  "tick": "42",
+  "data": {
+    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Session and gameplay
+
+- [Repair a divergent lockstep client](/docs/flows/LockstepRepair/1.0.0) — The Engine compares digests at the same tick and restores the client from a snapshot.

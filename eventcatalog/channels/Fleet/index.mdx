@@ -1,0 +1,19 @@
+---
+{
+  "id": "Fleet",
+  "name": "Regional fleet hints",
+  "protocols": [
+    "stream"
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Every Engine and Inspector has its own queue. Offers expire after ten seconds. Consumers may miss hints and must verify claims in the session index.
+
+Delivery uses [Service queues](/docs/containers/ServiceStreams/1.0.0).
+
+<NodeGraph />

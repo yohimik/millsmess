@@ -1,0 +1,148 @@
+---
+{
+  "id": "FinishSession",
+  "name": "End a match",
+  "summary": "Inspector accepts the final result once and makes the room available again.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "EndSession",
+      "message": {
+        "id": "EndSession",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "ReportSessionResult",
+      "message": {
+        "id": "ReportSessionResult",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Verify epoch",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Clear active session",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Result accepted",
+      "service": {
+        "id": "Engine",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "SessionEnded",
+      "message": {
+        "id": "SessionEnded",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Detach",
+      "message": {
+        "id": "Detach",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Release lease and delete recovery keys atomically",
+      "container": {
+        "id": "EngineDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "DeliverProjection",
+      "message": {
+        "id": "DeliverProjection",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "RoomState",
+      "message": {
+        "id": "RoomState",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Inspector accepts the final result once and makes the room available again.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Engine as Engine
+    participant Inspector as Inspector
+    participant CoordinationStore as Placement and fencing
+    participant InspectorDatabase as Inspector guests and rooms
+    participant EngineDatabase as Engine recovery
+    participant Socket as Socket
+    client->>Engine: EndSession
+    Engine->>Inspector: ReportSessionResult
+    Inspector-->>CoordinationStore: Verify epoch
+    Inspector-->>InspectorDatabase: Clear active session
+    Inspector-->>Engine: Result accepted
+    Engine->>client: SessionEnded
+    Engine->>client: Detach
+    Engine-->>EngineDatabase: Release lease and delete recovery keys atomically
+    Inspector-)Socket: DeliverProjection
+    Socket->>client: RoomState
+```
+
+The same steps apply with recording enabled or disabled. If enabled at Engine startup, a background worker seals audio, video and gameplay events independently of the result. A repeated report cannot end the match twice.
+
+<NodeGraph />

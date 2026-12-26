@@ -1,0 +1,17 @@
+{
+  "messageId": "messageId-example",
+  "type": "Drain",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "regionId-example",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "engineId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "data": {
+    "engineId": "engineId-example",
+    "deadline": "2026-09-08T12:00:10.000Z"
+  }
+}

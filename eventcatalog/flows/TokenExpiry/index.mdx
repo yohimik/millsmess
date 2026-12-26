@@ -1,0 +1,118 @@
+---
+{
+  "id": "TokenExpiry",
+  "name": "Expire a connection",
+  "summary": "Socket warns the client, then closes the connection at expiry.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "CredentialExpiring",
+      "message": {
+        "id": "CredentialExpiring",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "Close at expiry",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "ReportPresence — Closed",
+      "message": {
+        "id": "ReportPresence",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Closure recorded",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Connect — Token only",
+      "message": {
+        "id": "Connect",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "VerifyToken",
+      "message": {
+        "id": "VerifyToken",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Token expired",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Reject reconnect",
+      "actor": {
+        "name": "Client"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Socket warns the client, then closes the connection at expiry.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Socket as Socket
+    participant client as Client
+    participant Inspector as Inspector
+    Socket->>client: CredentialExpiring
+    Socket-->>client: Close at expiry
+    Socket->>Inspector: ReportPresence — Closed
+    Inspector-->>Socket: Closure recorded
+    client->>Socket: Connect — Token only
+    Socket->>Inspector: VerifyToken
+    Inspector-->>Socket: Token expired
+    Socket-->>client: Reject reconnect
+```
+
+The client can disconnect and reconnect with a valid token before the deadline. If the deadline passes, Socket closes the gateway streams. An expired token cannot resume a connection.
+
+<NodeGraph />

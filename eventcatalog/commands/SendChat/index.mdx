@@ -1,0 +1,52 @@
+---
+{
+  "id": "SendChat",
+  "name": "SendChat",
+  "version": "1.0.0",
+  "summary": "Send a text message to a session group.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Send a text message to a session group.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Session |
+
+## Handling
+
+The Engine checks membership, rate and text mute rules before sending to eligible receivers.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "SendChat",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "groupId": "groupId-example",
+    "text": "example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Session and gameplay
+
+- [Deliver chat and enforce a mute](/docs/flows/SessionChat/1.0.0) — Only eligible group participants receive messages from an active attachment.

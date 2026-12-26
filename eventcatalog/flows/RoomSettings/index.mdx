@@ -1,0 +1,202 @@
+---
+{
+  "id": "RoomSettings",
+  "name": "Edit room settings and resolve a conflict",
+  "summary": "The owner refreshes a stale revision before making a new write.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "UpdateRoom — Old revision",
+      "message": {
+        "id": "UpdateRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "UpdateRoom",
+      "message": {
+        "id": "UpdateRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Revision conflict",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Refresh the view",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "GetRoom",
+      "message": {
+        "id": "GetRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "GetRoom",
+      "message": {
+        "id": "GetRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Current room",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Latest revision",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "UpdateRoom — New edit",
+      "message": {
+        "id": "UpdateRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "UpdateRoom",
+      "message": {
+        "id": "UpdateRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "Check write grant and revision",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "Updated revision",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "13"
+      }
+    },
+    {
+      "id": "13",
+      "title": "Updated revision",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "14"
+      }
+    },
+    {
+      "id": "14",
+      "title": "DeliverProjection",
+      "message": {
+        "id": "DeliverProjection",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "15"
+      }
+    },
+    {
+      "id": "15",
+      "title": "RoomState",
+      "message": {
+        "id": "RoomState",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+The owner refreshes a stale revision before making a new write.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Socket as Socket
+    participant Inspector as Inspector
+    participant InspectorDatabase as Inspector guests and rooms
+    client->>Socket: UpdateRoom — Old revision
+    Socket->>Inspector: UpdateRoom
+    Inspector-->>Socket: Revision conflict
+    Socket-->>client: Refresh the view
+    client->>Socket: GetRoom
+    Socket->>Inspector: GetRoom
+    Inspector-->>Socket: Current room
+    Socket-->>client: Latest revision
+    client->>Socket: UpdateRoom — New edit
+    Socket->>Inspector: UpdateRoom
+    Inspector-->>InspectorDatabase: Check write grant and revision
+    Inspector-->>Socket: Updated revision
+    Socket-->>client: Updated revision
+    Inspector-)Socket: DeliverProjection
+    Socket->>client: RoomState
+```
+
+Read access allows the caller to inspect the room. A write requires owner permission. A stale revision leaves state unchanged. A retry of the original request retains its idempotency key. A revised edit uses a new key.
+
+<NodeGraph />

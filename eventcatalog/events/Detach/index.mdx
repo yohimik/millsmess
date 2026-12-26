@@ -1,0 +1,61 @@
+---
+{
+  "id": "Detach",
+  "name": "Detach",
+  "version": "1.0.0",
+  "summary": "Close one attachment.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Close one attachment.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Session |
+| Engine | client | Session |
+
+## Handling
+
+A transport loss can retain a seat for the resume window. A committed leave is terminal.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "Detach",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "reason": "reason-example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Block and unblock a participant](/docs/flows/RoomBlock/1.0.0) — A room block removes membership and prevents a new join until cleared.
+- [Leave a room and release ownership](/docs/flows/RoomExit/1.0.0) — Leaving ends membership. The owner can close the room after play ends.
+
+### Session and gameplay
+
+- [End a match](/docs/flows/FinishSession/1.0.0) — Inspector accepts the final result once and makes the room available again.
+
+### Capacity and recovery
+
+- [Lose a connection while keeping a seat](/docs/flows/ConnectionLoss/1.0.0) — Other guests in the room can see a disconnect while the seat remains reserved.

@@ -1,0 +1,41 @@
+---
+{
+  "id": "RecordingObjects",
+  "name": "Recording files",
+  "container_type": "objectStore",
+  "summary": "Engine workers write encrypted audio, video and gameplay events only when recording is enabled in standard mode. Changing recording.enabled requires an Engine restart.",
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Engine workers write encrypted audio, video and gameplay events only when recording is enabled in standard mode. Changing recording.enabled requires an Engine restart.
+
+## Access
+
+| Owner | Read | Write |
+| --- | --- | --- |
+| Engine | [Engine](/docs/services/Engine/1.0.0) | [Engine](/docs/services/Engine/1.0.0) |
+
+## Database options
+
+Amazon S3, an S3-compatible object store or a shared filesystem accessible to the recording workers. Use conditional updates for file metadata and keep the bucket private.
+
+## Replication and failover
+
+Keep files and their metadata in the source region. Use redundant object storage across failure domains or a replicated filesystem in production. Preserve conditional revisions during failover. A single-host filesystem and the local upload spool have no replica guarantee. Missing data leaves a gap.
+
+## Entities and keys
+
+| Entity | Key | Fields and lookups | Lifetime and updates |
+| --- | --- | --- | --- |
+| Encrypted part or event batch | `/roomid/sessionid/userid/index.format` | Preserve opaque ID bytes and case. Use the publisher for media, the visible actor for events and the room owner for match-wide events. Use lowercase extensions such as webm or json. | Default media retention is 7 days. Gameplay events normally last 30 days. |
+| File manifest | `roomId, sessionId` | One metadata object alongside the files. It tracks the owner epoch, revision, reserved indexes, object keys, checksums, timestamps, wrapped key and gaps for this capture only. | Update conditionally. Delete at metadata expiry, normally 30 days. |
+
+## Consistency and retention
+
+Allocate a zero-based decimal index in the manifest for each room, session and user across all scopes, tracks and formats. Moves continue the same allocation. Retry with the same bytes and path. Validate checksums. Engine has no history database or user lookup. The three services expose no history or playback queries.
+
+<NodeGraph />

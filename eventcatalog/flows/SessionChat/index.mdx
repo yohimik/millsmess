@@ -1,0 +1,96 @@
+---
+{
+  "id": "SessionChat",
+  "name": "Deliver chat and enforce a mute",
+  "summary": "Only eligible group participants receive messages from an active attachment.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "SendChat",
+      "message": {
+        "id": "SendChat",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "ChatMessage",
+      "message": {
+        "id": "ChatMessage",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "SetMute — Mute text for the sender",
+      "message": {
+        "id": "SetMute",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "HostEvents",
+      "message": {
+        "id": "HostEvents",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "SendChat",
+      "message": {
+        "id": "SendChat",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "Refuse muted message",
+      "actor": {
+        "name": "Player"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Only eligible group participants receive messages from an active attachment.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Player as Player
+    participant Engine as Engine
+    participant Peer as Peer
+    participant Owner as Owner
+    Player->>Engine: SendChat
+    Engine->>Peer: ChatMessage
+    Owner->>Engine: SetMute — Mute text for the sender
+    Engine->>Player: HostEvents
+    Player->>Engine: SendChat
+    Engine-->>Player: Refuse muted message
+```
+
+The Engine derives the sender from the attachment. A mute applies to the selected medium. An unauthorized delivery produces no chat event and no stored conversation.
+
+<NodeGraph />

@@ -1,0 +1,57 @@
+---
+{
+  "id": "MigrateSession",
+  "name": "MigrateSession",
+  "version": "1.0.0",
+  "summary": "Request a target before a planned Engine shutdown.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Request a target before a planned Engine shutdown.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | Inspector | Placement |
+
+## Query result
+
+Migration request status. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Inspector verifies the source incarnation. If there is no capacity the current owner retains its lease and continues running.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "MigrateSession",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "sessionId": "sessionId-example",
+    "engineId": "engineId-example",
+    "epoch": "1"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Capacity and recovery
+
+- [Drain a retiring Engine](/docs/flows/EngineDrain/1.0.0) — Inspector excludes the draining node before assigning a migration target.

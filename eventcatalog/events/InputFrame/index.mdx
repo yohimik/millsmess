@@ -1,0 +1,60 @@
+---
+{
+  "id": "InputFrame",
+  "name": "InputFrame",
+  "version": "1.0.0",
+  "summary": "Submit redundant inputs or acknowledge state.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Submit redundant inputs or acknowledge state.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Simulation |
+
+## Handling
+
+Apply each in-window sequence once. An empty entries array acknowledges state without supplying input.
+
+Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
+
+## Example
+
+```json
+{
+  "lane": "unreliable-sequenced",
+  "kind": "InputFrame",
+  "generation": "1",
+  "sequence": "1",
+  "tick": "42",
+  "ack": {
+    "ackSequence": "1",
+    "ackBits": 0
+  },
+  "data": {
+    "entries": [],
+    "resync": false
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Join and attach to a live session](/docs/flows/JoinAndAttach/1.0.0) — A queued join announces intent. The committed fence grants the seat.
+
+### Session and gameplay
+
+- [Recover a missing state baseline](/docs/flows/SimulationRepair/1.0.0) — A client requests a full update when a delta cannot be applied.

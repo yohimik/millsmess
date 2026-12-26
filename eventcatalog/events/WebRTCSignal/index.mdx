@@ -1,0 +1,62 @@
+---
+{
+  "id": "WebRTCSignal",
+  "name": "WebRTCSignal",
+  "version": "1.0.0",
+  "summary": "Relay a WebRTC description or an ICE candidate.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Relay a WebRTC description or an ICE candidate.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Session |
+| Socket | Engine | Session |
+| Engine | Socket | Session |
+| Socket | client | Session |
+
+## Handling
+
+Verify the ticket on the opening description before binding the stream. Relay later descriptions and candidates only on that stream. Never log peer addresses.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Actions
+
+| action | Other data fields |
+| --- | --- |
+| description | description, ticket (optional) |
+| candidate | candidate |
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "WebRTCSignal",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "action": "description",
+    "description": "example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Media
+
+- [Negotiate a WebRTC connection](/docs/flows/MediaSignaling/1.0.0) — Socket relays signaling while the Engine authorizes the peer.

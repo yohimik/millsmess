@@ -1,45 +1,121 @@
 [
   {
-    "id": "RegionalState",
-    "name": "Regional PostgreSQL authority",
+    "id": "SocketDatabase",
+    "name": "Socket connections",
     "container_type": "database",
-    "description": "PostgreSQL is the authority for identities, rooms, session leases, allocation reservations, match tickets/proposals, durable results, statistics and leaderboard revisions. Core owns writes. Unique constraints + row locks/CAS or SERIALIZABLE retries protect invariants; plain read-then-write at READ COMMITTED is insufficient. Co-locate transactionally related room/session/queue records. Persist outbox/inbox in the same database. Connection pools, query limits, PITR backup and tested failover are required.",
-    "technology": "PostgreSQL",
-    "authoritative": true
+    "owner": "Socket",
+    "readers": [],
+    "writers": ["Socket"],
+    "description": "Socket projects live control connections into its regional database. The live transport in memory is authoritative. Inspector receives presence reports through the API.",
+    "technology": "Valkey or Redis with expiring hashes. Socket writes only its own connections and rebuilds the projection from live connections after a loss.",
+    "replication": "In production, use a primary and at least one replica per shard in separate failure domains in the Socket region. After failover, refresh from live connections. A replica cannot restore a closed transport.",
+    "records": [
+      ["Connection", "{conn:C}", "One hash per opaque connectionId C. Store socketId, playerId, control generation, state and acknowledged attachments.", "60 seconds. Renew every 20 seconds and mark closed on disconnect. A reconnect receives a new ID."]
+    ],
+    "rules": "Never store the bearer token. No service reads the projection to verify identity, resume gameplay or choose a destination. Store an attachment only after `AttachAck`."
   },
   {
-    "id": "ConnectionCache",
-    "name": "Connection and projection cache",
-    "container_type": "cache",
-    "description": "Optional Redis-compatible regional cache for Socket token hashes/generations, subscriptions, presence and replaceable projections. It is not the room, ticket or session authority. Cache failure forces reauthentication/resync; Core state rebuilds projections. TTL per entry, tenant key namespace, bounded memory and eviction policy are mandatory. Session leases never depend on a cache lock.",
-    "technology": "Redis (optional)"
+    "id": "InspectorDatabase",
+    "name": "Inspector guests and rooms",
+    "container_type": "database",
+    "owner": "Inspector",
+    "readers": ["Inspector"],
+    "writers": ["Inspector"],
+    "entities": ["Room"],
+    "description": "Inspector owns temporary guest state, credentials, quotas and room policy. Every region uses the same authority for a given guest. Room IDs and directory entries belong to the region hosting play.",
+    "technology": "Valkey or Redis with expiring hash fields, sorted sets and atomic procedures. Keep the principal namespace installation-wide and the room directory regional.",
+    "replication": "In production, each regional room shard has a primary and at least one replica in separate failure domains. Guest, quota and revocation shards use one installation-wide primary per shard with at least one standby in the writer region. All regions check the same primary. Return `retryable-unavailable` if it is unreachable. The volatile ban list stays process-local.",
+    "records": [
+      ["Guest", "{profile:P}:meta", "P is the temporary playerId. Store username, role and issue time on first successful connection. Token issuance creates no account.", "Guest credential lifetime, normally 7 days."],
+      ["Control binding", "{profile:P}:conns", "Generation counter and a field per connectionId containing Socket identity and generation. Ignore stale closures.", "Guest lifetime. Renew connection fields every 20 seconds for 60 seconds."],
+      ["Quota", "{profile:P}:quota", "Fields owned:R and joined:R for confirmed rooms, reservations and rate counters. Route every region to the same P.", "24 hours from write. Reservations last 30 seconds and rate fields 60 seconds."],
+      ["Request result", "{profile:P}:idempotency", "Operation type and idempotencyKey map to payload hash, state, minted IDs and result without secrets.", "10 minutes after completion."],
+      ["Revocation", "{profile:P}:revoked", "DeleteAccount leaves a marker for P so the deleted guest cannot reuse a signed credential.", "Until the original credential expires."],
+      ["Key ring", "{auth}:keys", "Key ID maps to issuer, protected key material and validity times. Each region uses the installation signing set and local relay secret.", "Longest credential lifetime plus rotation period and one hour. Refresh on rotation."],
+      ["Room", "{room:R}:meta", "R is roomId. Store ownerProfileId, gameId, gameBuild, regionId, limits, visibility, state, revision and current sessionId.", "24 hours idle, one hour in traceless mode."],
+      ["Membership", "{room:R}:members", "Field per playerId with role, seat, connection binding, sagaMessageId and sagaFence. Inspector writes under the player lock.", "60 seconds, renewed every 20 seconds. Add the resume window for seated players. Bound by room expiry."],
+      ["Room block", "{room:R}:blocks", "Up to 256 playerId fields with block deadline and revision.", "Each field expires by its deadline or room expiry."],
+      ["Room listing", "{region:G}:directory", "G is regionId. Public roomId maps to game, free capacity, state, sessionId and revision for ListRooms.", "Refresh the directory every 60 seconds or sooner. Fields expire with rooms."],
+      ["Socket registry", "{region:G}:sockets", "Field per socketId with private delivery address, state and connection count from SocketHeartbeat.", "60 seconds. Renew every 20 seconds."],
+      ["Reconciliation", "{region:G}:sagas", "Sorted set of playerId scored by earliest pending saga deadline.", "60 seconds with regional renewal."],
+      ["Walk cursor", "{region:G}:reconcile", "Mutex holder and reconciliation cursors for G.", "5 seconds."]
+    ],
+    "rules": "The optional temporary ban list lives only in Inspector process memory and clears on restart. A deletion marker is separate from a ban. Engine checks committed membership through the coordination procedures. It cannot browse rooms, guest data or signing keys."
   },
   {
-    "id": "Checkpoints",
-    "name": "Checkpoint objects and runtime journal",
+    "id": "EngineDatabase",
+    "name": "Engine recovery",
+    "container_type": "database",
+    "owner": "Engine",
+    "readers": ["Engine"],
+    "writers": ["Engine"],
+    "entities": ["Session", "SessionPlayer"],
+    "description": "The current Engine runs the simulation in RAM. Its regional database holds recovery data for other Engine instances taking over the same sessionId.",
+    "technology": "Valkey or Redis with binary values, hashes, streams and single-tag procedures. Store recovery data on the same primary and routing tag as the session index and lease.",
+    "replication": "In production, place the primary and at least one replica of each session shard in separate failure domains within the room region. Ownership writes wait up to 500 ms by default for one replica acknowledgement. A failover can still lose a write. Recheck the holder, incarnation and epoch on the current primary before writing. A replica never runs the simulation.",
+    "records": [
+      ["Snapshot", "{session:S}:snapshot", "S is sessionId. Latest committed snapshot envelope with tick and revision, at most 320 KiB stored.", "Replace at snapshot commit."],
+      ["Recovery journal", "{session:S}:journal", "Ordered stream of accepted input batches and host events for snapshot-and-journal sessions.", "Trim covered entries at snapshot commit."],
+      ["Seat", "{session:S}:players", "Seat maps to playerId, resumeTokenDigest and attachment generation. Store no raw resume token.", "Replace on seat or attachment change."]
+    ],
+    "rules": "All three keys expire with the session index, ten minutes after the last owner write. A clean lease release deletes them atomically. Check holder, incarnation and epoch inside each write. Commit the snapshot, index revision and journal trim together. A move changes the owner and epoch while retaining S. Engine uses this database only for live session recovery. It holds no match history, media index or playback grants."
+  },
+  {
+    "id": "CoordinationStore",
+    "name": "Placement and fencing",
+    "container_type": "database",
+    "readers": ["Inspector", "Engine"],
+    "writers": ["Inspector", "Engine"],
+    "entities": ["Room", "Session", "SessionPlayer"],
+    "description": "Inspector and Engine exchange placement and admission decisions through scoped database procedures. Socket uses service calls. The procedures operate on the original tagged keys in the owning databases.",
+    "technology": "Valkey or Redis with primary reads and atomic procedures per routing tag. This logical view requires no additional database or replicated copy. Route room, player, engine and region tags to Inspector and session tags to Engine.",
+    "replication": "These procedures use the replicas of the Inspector and Engine databases. They have no independent replica set. Read the current primary for admission and ownership decisions. Retry a failed transition with the same identity and verify its fence after promotion.",
+    "records": [
+      ["Membership check", "{room:R}:members", "Engine may verify one player’s committed role, seat and fence under lock. Only Inspector changes membership.", "Same field and expiry as the Inspector room."],
+      ["Player lock", "{player:P}:lock", "P is playerId. Both services acquire and release by holder, incarnation, fence and sagaId.", "5 seconds, never renewed."],
+      ["Fence", "{player:P}:fence", "Monotonic counter advanced by lock acquisition. Reject stale work.", "10 minutes from acquisition."],
+      ["Admission saga", "{player:P}:sagas", "Inspector writes up to 64 fields by messageId with fence, action, state, roomId, sessionId, connection and deadline. Engine verifies the result.", "10 minutes per field from last write."],
+      ["Engine node", "{engine:E}:meta", "E is engineId. Engine registers incarnation, status and capacity and sends heartbeats. Inspector can mark a node draining.", "15 seconds. Renew every 5 seconds."],
+      ["Reservation", "{engine:E}:reservations", "Field per sessionId for units, memoryBytes and confirmation. Reserve projected growth before moving a session.", "30 seconds per reservation, reset on confirmation and bounded by node expiry."],
+      ["Placement hint", "{region:G}:engines", "Sorted set of engineId scored by free units in region G. Recheck capacity on the chosen node.", "60 seconds, refreshed by heartbeat and reconciliation."],
+      ["Session lookup", "{region:G}:sessions", "Field per sessionId with roomId and engineId for reconciliation.", "60 seconds with renewal. Remove stale fields during reconciliation."],
+      ["Placement", "{session:S}:index", "Inspector creates placement for sessionId S. Engine advances owner, incarnation, epoch, state, tick and snapshot revision. Claimants may update only the claim.", "10 minutes from last owner write. Pressure offers last 10 seconds."],
+      ["Ownership", "{session:S}:lease", "Engine ID, incarnation and epoch must match the index. Inspector or adopter creates the lease and the current owner renews it.", "15 seconds. Renew every 5 seconds."]
+    ],
+    "rules": "Allow only the documented checks and transitions. Inspector cannot read snapshot bytes, journal entries or seat secrets. Keep each tag atomic. Across tags reserve, commit or compensate and reconcile expired work. A delayed queue message grants no authority."
+  },
+  {
+    "id": "ServiceStreams",
+    "name": "Service queues",
+    "container_type": "database",
+    "readers": ["Socket", "Inspector", "Engine"],
+    "writers": ["Inspector", "Engine"],
+    "description": "The regional transport carries queued messages between services. Read means consume and acknowledge a bound queue. Write means publish to a permitted topic.",
+    "technology": "Valkey Streams or Redis Streams with consumer groups in a dedicated transport namespace. Use the same delivery contract with a configured broker.",
+    "replication": "In production, place a primary and at least one replica per stream shard in separate failure domains within each region. Entries, consumer groups, pending deliveries and dead letters replicate asynchronously. Failover can lose accepted messages or acknowledgements. Rebind missing queues, retry with the original message ID and verify authoritative state. Adding replicas creates no new consumers or fan-out deliveries.",
+    "records": [
+      ["Inspector work", "{bus:G:inspector}:stream", "Engines publish replies. The inspector group distributes work among Inspector instances in region G.", "Trim entries to 10 minutes."],
+      ["Engine inbox", "{bus:G:engine:E}:stream", "Address one engineId E. Only its bound queue consumes the work.", "Trim entries to 10 minutes."],
+      ["Fleet hints", "{bus:G:fleet}:stream", "Fan out regional offers to one group per participating Inspector and Engine queue.", "Trim entries to 60 seconds."],
+      ["Socket delivery", "{bus:G:socket:S}:stream", "Inspector publishes projections for socketId S. Only that Socket consumes and acknowledges its queue.", "Trim entries to 60 seconds."],
+      ["Dead letters", "{bus:G:topic}:dead:Q", "The adapter isolates failed messages by topic and queue or consumer group Q.", "24 hours, one hour in traceless mode."]
+    ],
+    "rules": "Stream entry IDs identify deliveries. Retain the messageId for retries and recheck fences, epochs and revisions. Queue access grants no access to service data."
+  },
+  {
+    "id": "RecordingObjects",
+    "name": "Recording files",
     "container_type": "objectStore",
-    "description": "Object storage contains immutable, checksummed game checkpoints/final result blobs. A durable, fenced ordered journal holds accepted game inputs, checkpoint manifests and result/outbox intents. Media Engine writes its own session namespace; Core reads manifests for recovery. The adapter must enforce token CAS and atomic durable record boundaries; object-store eventual listing is not a manifest. Retain checkpoint/log windows long enough for declared recovery; garbage-collect orphan objects safely."
-  },
-  {
-    "id": "LiveRankings",
-    "name": "Live leaderboard projection",
-    "container_type": "cache",
-    "description": "Optional Redis projection owned by Core. PostgreSQL holds authoritative scores and per-entry revision. Apply absolute score updates only if revision increases, never blind ZINCRBY from a redelivered event. Scores are fixed-point decimal strings; values beyond exact double precision need sortable fixed-width lexicographic members or PostgreSQL reads, not Redis double scores. Rebuild in a new namespace to a watermark and atomically switch; return freshness when lagging.",
-    "technology": "Redis (optional)"
-  },
-  {
-    "id": "AnalyticsWarehouse",
-    "name": "ClickHouse analytical history",
-    "container_type": "dataWarehouse",
-    "description": "ClickHouse stores session facts, cumulative sample history and settled result versions for analytical queries. Core ingestion workers project asynchronously; no fourth service is introduced. ReplacingMergeTree replacement happens during merges and is not a uniqueness constraint. Queries must explicitly select the latest record per semantic key/revision (argMax/FINAL as appropriate) before aggregating. Raw duplicate inserts must never inflate settled totals. No admission, lease, reward or live rank authority depends on ClickHouse availability.",
-    "technology": "ClickHouse"
-  },
-  {
-    "id": "SessionRecordings",
-    "name": "Mandatory session timeline and optional media archive",
-    "container_type": "objectStore",
-    "technology": "Durable regional append journal + private object storage",
-    "authoritative": true,
-    "description": "Every admitted session has a timestamped event archive. Core PostgreSQL owns recording policy, per-source watermarks, event index and media manifests. Core/MediaEngine append immutable event batches and checksum-verified media segments to tenant/session namespaces through a fenced durable adapter. Default event retention 30 days, optional media 7 days; preserve metadata tombstones and configured holds. ClickHouse indexes/analyses copies and is never the sole recording copy. Encryption, scoped playback URLs, storage quotas, restore drills and explicit gap/completeness states are required."
+    "owner": "Engine",
+    "readers": ["Engine"],
+    "writers": ["Engine"],
+    "description": "Engine workers write encrypted audio, video and gameplay events only when recording is enabled in standard mode. Changing recording.enabled requires an Engine restart.",
+    "technology": "Amazon S3, an S3-compatible object store or a shared filesystem accessible to the recording workers. Use conditional updates for file metadata and keep the bucket private.",
+    "replication": "Keep files and their metadata in the source region. Use redundant object storage across failure domains or a replicated filesystem in production. Preserve conditional revisions during failover. A single-host filesystem and the local upload spool have no replica guarantee. Missing data leaves a gap.",
+    "records": [
+      ["Encrypted part or event batch", "/roomid/sessionid/userid/index.format", "Preserve opaque ID bytes and case. Use the publisher for media, the visible actor for events and the room owner for match-wide events. Use lowercase extensions such as webm or json.", "Default media retention is 7 days. Gameplay events normally last 30 days."],
+      ["File manifest", "roomId, sessionId", "One metadata object alongside the files. It tracks the owner epoch, revision, reserved indexes, object keys, checksums, timestamps, wrapped key and gaps for this capture only.", "Update conditionally. Delete at metadata expiry, normally 30 days."]
+    ],
+    "rules": "Allocate a zero-based decimal index in the manifest for each room, session and user across all scopes, tracks and formats. Moves continue the same allocation. Retry with the same bytes and path. Validate checksums. Engine has no history database or user lookup. The three services expose no history or playback queries."
   }
 ]

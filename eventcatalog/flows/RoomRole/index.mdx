@@ -1,0 +1,171 @@
+---
+{
+  "id": "RoomRole",
+  "name": "Change a player to a spectator",
+  "summary": "The room owner changes a role and the Engine applies the committed fence.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "SetRoomRole — Select spectator role",
+      "message": {
+        "id": "SetRoomRole",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "SetRoomRole",
+      "message": {
+        "id": "SetRoomRole",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Check owner, revision and viewer capacity",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "SyncRoomMember — regroup",
+      "message": {
+        "id": "SyncRoomMember",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Update role",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "Commit regroup fence",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Role updated",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Role updated",
+      "actor": {
+        "name": "Owner"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "Read committed role",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "SessionRoster",
+      "message": {
+        "id": "SessionRoster",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "DeliverProjection",
+      "message": {
+        "id": "DeliverProjection",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "RoomMemberChanged",
+      "message": {
+        "id": "RoomMemberChanged",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+The room owner changes a role and the Engine applies the committed fence.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Owner as Owner
+    participant Socket as Socket
+    participant Inspector as Inspector
+    participant InspectorDatabase as Inspector guests and rooms
+    participant Engine as Engine
+    participant CoordinationStore as Placement and fencing
+    participant Player as Player
+    Owner->>Socket: SetRoomRole — Select spectator role
+    Socket->>Inspector: SetRoomRole
+    Inspector-->>InspectorDatabase: Check owner, revision and viewer capacity
+    Inspector-)Engine: SyncRoomMember — regroup
+    Inspector-->>InspectorDatabase: Update role
+    Inspector-->>CoordinationStore: Commit regroup fence
+    Inspector-->>Socket: Role updated
+    Socket-->>Owner: Role updated
+    Engine-->>CoordinationStore: Read committed role
+    Engine->>Player: SessionRoster
+    Inspector-)Socket: DeliverProjection
+    Socket->>Owner: RoomMemberChanged
+```
+
+A failed publish leaves the existing role in force. The Engine waits for commit and ignores repeated or older fences. Ordinary views exclude hidden observers.
+
+<NodeGraph />

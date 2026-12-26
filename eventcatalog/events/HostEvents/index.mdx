@@ -1,0 +1,59 @@
+---
+{
+  "id": "HostEvents",
+  "name": "HostEvents",
+  "version": "1.0.0",
+  "summary": "Deliver visible host decisions before a state update.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Deliver visible host decisions before a state update.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | client | Session |
+
+## Handling
+
+Replay events at their authoritative ticks. Respect group visibility and apply rate changes before prediction.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "HostEvents",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "tick": "42",
+    "events": [
+      {
+        "tick": "42",
+        "kind": "kind-example",
+        "payload": "AQID"
+      }
+    ]
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Session and gameplay
+
+- [Change groups and transfer host controls](/docs/flows/SessionGroups/1.0.0) — The Engine applies authorized host decisions at a tick boundary.
+- [Deliver chat and enforce a mute](/docs/flows/SessionChat/1.0.0) — Only eligible group participants receive messages from an active attachment.

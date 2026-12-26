@@ -1,6 +1,7 @@
 .idea/
 .DS_Store
 node_modules/
+.pnpm-store/
 eventcatalog/.eventcatalog-core/
 eventcatalog/.astro/
 eventcatalog/.cache/

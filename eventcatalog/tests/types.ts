@@ -1,11 +1,52 @@
-import { parseMessage, type ChannelSpec, type Message } from '../generated/js/index.js';
-const message: Message = parseMessage('{}');
-if (message.type === 'GameInput') {
-  const exactEpoch: string = message.data.ownerEpoch;
-  // @ts-expect-error Counter is deliberately not a JS number.
-  const unsafeEpoch: number = message.data.ownerEpoch;
-  void exactEpoch; void unsafeEpoch;
+import { parseMessage, validateMessage, type AttachData, type LaneBinding, type Message, type GuestAccess, type ConnectData, type SyncRoomMemberData, type WebRTCSignalData } from '../generated/js/index.js';
+
+export function decode(text: string): Message {
+  const message = parseMessage(text);
+  if ('kind' in message) {
+    if (message.kind === 'InputFrame') {
+      const lane: 'unreliable-sequenced' = message.lane;
+      const back: number | undefined = message.data.entries.at(0)?.tickBack;
+      void lane; void back;
+    }
+  } else if ('operationName' in message) {
+    const operation: 'IssueGuestToken' = message.operationName;
+    void operation;
+  } else if (message.type === 'SessionMoved') {
+    const exactEpoch: string = message.ownerEpoch;
+    // @ts-expect-error Counters preserve values above the JS safe integer range.
+    const unsafeEpoch: number = message.ownerEpoch;
+    void exactEpoch; void unsafeEpoch;
+  }
+  return message;
 }
-const channel: ChannelSpec = { channelId:'game', kind:'game', transport:'udp', reliability:'unreliable-sequenced', codec:'v1', maxPayloadBytes:1000, maxRateHz:30 };
-// @ts-expect-error Planned transports are not supported capabilities.
-channel.transport = 'http3';
+
+declare const unknownInput: unknown;
+if (validateMessage(unknownInput, 'Control') && 'type' in unknownInput && unknownInput.type === 'JoinRoom') {
+  const room: string = unknownInput.data.roomId;
+  // @ts-expect-error The principal comes from connection context.
+  unknownInput.data.playerId = room;
+}
+declare const base: Omit<AttachData,'ticket'|'resumeToken'>;
+const resume: AttachData = {...base,resumeToken:'synthetic'};
+// @ts-expect-error At least one form of attachment authorization is required.
+const missing: AttachData = base;
+// @ts-expect-error Unsupported transport.
+const invalid: LaneBinding['transport'] = 'http3';
+
+declare const access: GuestAccess;
+const connect: ConnectData = { token: access.token };
+// @ts-expect-error A username cannot authenticate a connection.
+const usernameOnly: ConnectData = { username:'guest' };
+// @ts-expect-error Connect accepts no extra fields.
+const extra: ConnectData = { token: access.token, simulationEncodings:['json'] };
+
+declare const sync: SyncRoomMemberData;
+if (sync.action === 'leave') {
+  const reason: string = sync.reason;
+  // @ts-expect-error A leave cannot grant a role.
+  sync.role;
+  void reason;
+}
+const ice: WebRTCSignalData = {action:'candidate',candidate:'example'};
+// @ts-expect-error A candidate cannot bind a new peer with a ticket.
+const invalidIce: WebRTCSignalData = {...ice,ticket:'synthetic'};

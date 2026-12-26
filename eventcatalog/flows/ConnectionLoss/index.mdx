@@ -1,0 +1,124 @@
+---
+{
+  "id": "ConnectionLoss",
+  "name": "Lose a connection while keeping a seat",
+  "summary": "Other guests in the room can see a disconnect while the seat remains reserved.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "Detach — Suspend gameplay",
+      "message": {
+        "id": "Detach",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "Transport lost",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Mark connection closed",
+      "container": {
+        "id": "SocketDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "ReportPresence — Closed for this generation",
+      "message": {
+        "id": "ReportPresence",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Check generation and update presence",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "Closure recorded",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "DeliverProjection",
+      "message": {
+        "id": "DeliverProjection",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "PresenceChanged",
+      "message": {
+        "id": "PresenceChanged",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Other guests in the room can see a disconnect while the seat remains reserved.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Player as Player
+    participant Engine as Engine
+    participant Socket as Socket
+    participant SocketDatabase as Socket connections
+    participant Inspector as Inspector
+    participant InspectorDatabase as Inspector guests and rooms
+    participant Peer as Peer
+    Player->>Engine: Detach — Suspend gameplay
+    Player-->>Socket: Transport lost
+    Socket-->>SocketDatabase: Mark connection closed
+    Socket->>Inspector: ReportPresence — Closed for this generation
+    Inspector-->>InspectorDatabase: Check generation and update presence
+    Inspector-->>Socket: Closure recorded
+    Inspector-)Socket: DeliverProjection
+    Socket->>Peer: PresenceChanged
+```
+
+A voluntary attachment detach and the loss of a control connection are separate events. Socket reports a dropped transport even when the client cannot send Disconnect. Only a committed leave or expiry releases the seat. A newer connection supersedes a delayed close.
+
+<NodeGraph />

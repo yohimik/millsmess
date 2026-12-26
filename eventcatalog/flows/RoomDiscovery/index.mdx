@@ -1,0 +1,165 @@
+---
+{
+  "id": "RoomDiscovery",
+  "name": "Find a region and inspect a room",
+  "summary": "The client selects a regional Socket and checks the current room before joining.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "ListRegions",
+      "message": {
+        "id": "ListRegions",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "Regional endpoints",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "ListRooms — Public rooms in selected region",
+      "message": {
+        "id": "ListRooms",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "ListRooms",
+      "message": {
+        "id": "ListRooms",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Room directory",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "Room choices",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "GetRoom — Protected REST request",
+      "message": {
+        "id": "GetRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "VerifyToken — Bearer token",
+      "message": {
+        "id": "VerifyToken",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "Verified caller",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "GetRoom",
+      "message": {
+        "id": "GetRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "Authorized room view",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "Current revision",
+      "actor": {
+        "name": "Client"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+The client selects a regional Socket and checks the current room before joining.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Socket as Socket
+    participant Inspector as Inspector
+    client->>Socket: ListRegions
+    Socket-->>client: Regional endpoints
+    client->>Socket: ListRooms — Public rooms in selected region
+    Socket->>Inspector: ListRooms
+    Inspector-->>Socket: Room directory
+    Socket-->>client: Room choices
+    client->>Socket: GetRoom — Protected REST request
+    Socket->>Inspector: VerifyToken — Bearer token
+    Inspector-->>Socket: Verified caller
+    Socket->>Inspector: GetRoom
+    Inspector-->>Socket: Authorized room view
+    Socket-->>client: Current revision
+```
+
+ListRegions and public listings are available over REST. A protected REST request presents a bearer token. Socket verifies it through Inspector on every request without creating presence. A list entry is a hint. Inspector checks the current room on access.
+
+<NodeGraph />

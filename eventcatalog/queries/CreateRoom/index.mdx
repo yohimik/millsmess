@@ -1,0 +1,63 @@
+---
+{
+  "id": "CreateRoom",
+  "name": "CreateRoom",
+  "version": "1.0.0",
+  "summary": "Reserve ownership and create a room.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Reserve ownership and create a room.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
+| Socket | Inspector | Placement |
+
+## Query result
+
+Room ID and revision. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Inspector derives the owner from the caller. Reserve quota before creation and release it on failure.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "CreateRoom",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "idempotencyKey": "idempotencyKey-example",
+    "gameId": "gameId-example",
+    "regionId": "regionId-example",
+    "settings": {
+      "visibility": "public",
+      "maxPlayers": 16,
+      "maxSpectators": 0
+    }
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Open a room and start a session](/docs/flows/RoomPlacement/1.0.0) — Reserve one compatible owner for a room in the selected region.

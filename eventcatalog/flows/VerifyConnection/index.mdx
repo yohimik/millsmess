@@ -1,0 +1,253 @@
+---
+{
+  "id": "VerifyConnection",
+  "name": "Verify a guest and maintain presence",
+  "summary": "Socket checks the token with Inspector before binding any principal.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "SocketHeartbeat — Announce private address",
+      "message": {
+        "id": "SocketHeartbeat",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "Registration renewed",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Connect — Token only",
+      "message": {
+        "id": "Connect",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "VerifyToken",
+      "message": {
+        "id": "VerifyToken",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Verify signature, purpose and expiry",
+      "service": {
+        "id": "Inspector",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "Check revocation",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Verified guest identity",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "ReportPresence — Connected",
+      "message": {
+        "id": "ReportPresence",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "Bind guest and advance generation",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "Accept connection generation",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "Write expiring connection",
+      "container": {
+        "id": "SocketDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "Connection ready",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "13"
+      }
+    },
+    {
+      "id": "13",
+      "title": "ReportPresence — Renew current generation",
+      "message": {
+        "id": "ReportPresence",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "14"
+      }
+    },
+    {
+      "id": "14",
+      "title": "Generation renewed",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "15"
+      }
+    },
+    {
+      "id": "15",
+      "title": "Refresh connection expiry",
+      "container": {
+        "id": "SocketDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "16"
+      }
+    },
+    {
+      "id": "16",
+      "title": "Disconnect",
+      "message": {
+        "id": "Disconnect",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "17"
+      }
+    },
+    {
+      "id": "17",
+      "title": "Mark connection closed",
+      "container": {
+        "id": "SocketDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "18"
+      }
+    },
+    {
+      "id": "18",
+      "title": "ReportPresence — Closed",
+      "message": {
+        "id": "ReportPresence",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "19"
+      }
+    },
+    {
+      "id": "19",
+      "title": "Closure recorded",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Socket checks the token with Inspector before binding any principal.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Socket as Socket
+    participant Inspector as Inspector
+    participant client as Client
+    participant InspectorDatabase as Inspector guests and rooms
+    participant SocketDatabase as Socket connections
+    Socket->>Inspector: SocketHeartbeat — Announce private address
+    Inspector-->>Socket: Registration renewed
+    client->>Socket: Connect — Token only
+    Socket->>Inspector: VerifyToken
+    Inspector-->>Inspector: Verify signature, purpose and expiry
+    Inspector-->>InspectorDatabase: Check revocation
+    Inspector-->>Socket: Verified guest identity
+    Socket->>Inspector: ReportPresence — Connected
+    Inspector-->>InspectorDatabase: Bind guest and advance generation
+    Inspector-->>Socket: Accept connection generation
+    Socket-->>SocketDatabase: Write expiring connection
+    Socket-->>client: Connection ready
+    Socket->>Inspector: ReportPresence — Renew current generation
+    Inspector-->>Socket: Generation renewed
+    Socket-->>SocketDatabase: Refresh connection expiry
+    client->>Socket: Disconnect
+    Socket-->>SocketDatabase: Mark connection closed
+    Socket->>Inspector: ReportPresence — Closed
+    Inspector-->>Socket: Closure recorded
+```
+
+A valid token alone cannot bypass connection limits or a ban. Inspector must accept the connected report before Socket dispatches protected calls. Renewal keeps the binding alive. A delayed close cannot remove a newer generation.
+
+<NodeGraph />

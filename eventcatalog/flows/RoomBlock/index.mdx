@@ -1,0 +1,228 @@
+---
+{
+  "id": "RoomBlock",
+  "name": "Block and unblock a participant",
+  "summary": "A room block removes membership and prevents a new join until cleared.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "Kick — Host ends the seat",
+      "message": {
+        "id": "Kick",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "Detach",
+      "message": {
+        "id": "Detach",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "SetRoomBlock — blocked = true",
+      "message": {
+        "id": "SetRoomBlock",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "SetRoomBlock",
+      "message": {
+        "id": "SetRoomBlock",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "SyncRoomMember — leave because blocked",
+      "message": {
+        "id": "SyncRoomMember",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "Commit block and removal",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Player blocked",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Player blocked",
+      "actor": {
+        "name": "Owner"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "JoinRoom — Retry while blocked",
+      "message": {
+        "id": "JoinRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "JoinRoom",
+      "message": {
+        "id": "JoinRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "Blocked",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "Join refused",
+      "actor": {
+        "name": "Player"
+      },
+      "next_step": {
+        "id": "13"
+      }
+    },
+    {
+      "id": "13",
+      "title": "SetRoomBlock — blocked = false",
+      "message": {
+        "id": "SetRoomBlock",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "14"
+      }
+    },
+    {
+      "id": "14",
+      "title": "SetRoomBlock",
+      "message": {
+        "id": "SetRoomBlock",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "15"
+      }
+    },
+    {
+      "id": "15",
+      "title": "Remove room block",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "16"
+      }
+    },
+    {
+      "id": "16",
+      "title": "Block cleared",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "17"
+      }
+    },
+    {
+      "id": "17",
+      "title": "Block cleared",
+      "actor": {
+        "name": "Owner"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+A room block removes membership and prevents a new join until cleared.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Owner as Owner
+    participant Engine as Engine
+    participant Player as Player
+    participant Socket as Socket
+    participant Inspector as Inspector
+    participant InspectorDatabase as Inspector guests and rooms
+    Owner->>Engine: Kick — Host ends the seat
+    Engine->>Player: Detach
+    Owner->>Socket: SetRoomBlock — blocked = true
+    Socket->>Inspector: SetRoomBlock
+    Inspector-)Engine: SyncRoomMember — leave because blocked
+    Inspector-->>InspectorDatabase: Commit block and removal
+    Inspector-->>Socket: Player blocked
+    Socket-->>Owner: Player blocked
+    Player->>Socket: JoinRoom — Retry while blocked
+    Socket->>Inspector: JoinRoom
+    Inspector-->>Socket: Blocked
+    Socket-->>Player: Join refused
+    Owner->>Socket: SetRoomBlock — blocked = false
+    Socket->>Inspector: SetRoomBlock
+    Inspector-->>InspectorDatabase: Remove room block
+    Inspector-->>Socket: Block cleared
+    Socket-->>Owner: Block cleared
+```
+
+A kick ends the active seat. The room block independently prevents re-entry. Clearing the block does not restore membership or consume quota. All room blocks end when the room closes.
+
+<NodeGraph />

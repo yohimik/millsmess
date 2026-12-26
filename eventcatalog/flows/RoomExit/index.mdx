@@ -1,0 +1,230 @@
+---
+{
+  "id": "RoomExit",
+  "name": "Leave a room and release ownership",
+  "summary": "Leaving ends membership. The owner can close the room after play ends.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "LeaveRoom",
+      "message": {
+        "id": "LeaveRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "LeaveRoom",
+      "message": {
+        "id": "LeaveRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "SyncRoomMember — leave",
+      "message": {
+        "id": "SyncRoomMember",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Commit leave and release quota",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Membership ended",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "Membership ended",
+      "actor": {
+        "name": "Player"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Check removal fence",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Detach",
+      "message": {
+        "id": "Detach",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "DeliverProjection",
+      "message": {
+        "id": "DeliverProjection",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "RoomMemberChanged",
+      "message": {
+        "id": "RoomMemberChanged",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "CloseRoom — After the session ends",
+      "message": {
+        "id": "CloseRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "CloseRoom",
+      "message": {
+        "id": "CloseRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "13"
+      }
+    },
+    {
+      "id": "13",
+      "title": "Close room and release ownership",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "14"
+      }
+    },
+    {
+      "id": "14",
+      "title": "Room closed",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "15"
+      }
+    },
+    {
+      "id": "15",
+      "title": "Room closed",
+      "actor": {
+        "name": "Owner"
+      },
+      "next_step": {
+        "id": "16"
+      }
+    },
+    {
+      "id": "16",
+      "title": "DeliverProjection",
+      "message": {
+        "id": "DeliverProjection",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "17"
+      }
+    },
+    {
+      "id": "17",
+      "title": "RoomState",
+      "message": {
+        "id": "RoomState",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Leaving ends membership. The owner can close the room after play ends.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Player as Player
+    participant Socket as Socket
+    participant Inspector as Inspector
+    participant Engine as Engine
+    participant InspectorDatabase as Inspector guests and rooms
+    participant CoordinationStore as Placement and fencing
+    participant Owner as Owner
+    Player->>Socket: LeaveRoom
+    Socket->>Inspector: LeaveRoom
+    Inspector-)Engine: SyncRoomMember — leave
+    Inspector-->>InspectorDatabase: Commit leave and release quota
+    Inspector-->>Socket: Membership ended
+    Socket-->>Player: Membership ended
+    Engine-->>CoordinationStore: Check removal fence
+    Engine->>Player: Detach
+    Inspector-)Socket: DeliverProjection
+    Socket->>Owner: RoomMemberChanged
+    Owner->>Socket: CloseRoom — After the session ends
+    Socket->>Inspector: CloseRoom
+    Inspector-->>InspectorDatabase: Close room and release ownership
+    Inspector-->>Socket: Room closed
+    Socket-->>Owner: Room closed
+    Inspector-)Socket: DeliverProjection
+    Socket->>Owner: RoomState
+```
+
+A voluntary leave releases the seat and membership quota. A stale leave cannot displace a later join. CloseRoom waits for the active session to finish before releasing the ownership reservation.
+
+<NodeGraph />

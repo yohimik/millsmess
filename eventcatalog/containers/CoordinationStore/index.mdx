@@ -1,0 +1,53 @@
+---
+{
+  "id": "CoordinationStore",
+  "name": "Placement and fencing",
+  "container_type": "database",
+  "summary": "Inspector and Engine exchange placement and admission decisions through scoped database procedures. Socket uses service calls. The procedures operate on the original tagged keys in the owning databases.",
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Inspector and Engine exchange placement and admission decisions through scoped database procedures. Socket uses service calls. The procedures operate on the original tagged keys in the owning databases.
+
+## Access
+
+| Owner | Read | Write |
+| --- | --- | --- |
+| Shared | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) |
+
+## Database options
+
+Valkey or Redis with primary reads and atomic procedures per routing tag. This logical view requires no additional database or replicated copy. Route room, player, engine and region tags to Inspector and session tags to Engine.
+
+## Replication and failover
+
+These procedures use the replicas of the Inspector and Engine databases. They have no independent replica set. Read the current primary for admission and ownership decisions. Retry a failed transition with the same identity and verify its fence after promotion.
+
+## Entities and keys
+
+| Entity | Key | Fields and lookups | Lifetime and updates |
+| --- | --- | --- | --- |
+| Membership check | `{room:R}:members` | Engine may verify one player’s committed role, seat and fence under lock. Only Inspector changes membership. | Same field and expiry as the Inspector room. |
+| Player lock | `{player:P}:lock` | P is playerId. Both services acquire and release by holder, incarnation, fence and sagaId. | 5 seconds, never renewed. |
+| Fence | `{player:P}:fence` | Monotonic counter advanced by lock acquisition. Reject stale work. | 10 minutes from acquisition. |
+| Admission saga | `{player:P}:sagas` | Inspector writes up to 64 fields by messageId with fence, action, state, roomId, sessionId, connection and deadline. Engine verifies the result. | 10 minutes per field from last write. |
+| Engine node | `{engine:E}:meta` | E is engineId. Engine registers incarnation, status and capacity and sends heartbeats. Inspector can mark a node draining. | 15 seconds. Renew every 5 seconds. |
+| Reservation | `{engine:E}:reservations` | Field per sessionId for units, memoryBytes and confirmation. Reserve projected growth before moving a session. | 30 seconds per reservation, reset on confirmation and bounded by node expiry. |
+| Placement hint | `{region:G}:engines` | Sorted set of engineId scored by free units in region G. Recheck capacity on the chosen node. | 60 seconds, refreshed by heartbeat and reconciliation. |
+| Session lookup | `{region:G}:sessions` | Field per sessionId with roomId and engineId for reconciliation. | 60 seconds with renewal. Remove stale fields during reconciliation. |
+| Placement | `{session:S}:index` | Inspector creates placement for sessionId S. Engine advances owner, incarnation, epoch, state, tick and snapshot revision. Claimants may update only the claim. | 10 minutes from last owner write. Pressure offers last 10 seconds. |
+| Ownership | `{session:S}:lease` | Engine ID, incarnation and epoch must match the index. Inspector or adopter creates the lease and the current owner renews it. | 15 seconds. Renew every 5 seconds. |
+
+## Consistency and retention
+
+Allow only the documented checks and transitions. Inspector cannot read snapshot bytes, journal entries or seat secrets. Keep each tag atomic. Across tags reserve, commit or compensate and reconcile expired work. A delayed queue message grants no authority.
+
+## Related entities
+
+[Room](/docs/entities/Room/1.0.0), [Session](/docs/entities/Session/1.0.0), [SessionPlayer](/docs/entities/SessionPlayer/1.0.0)
+
+<NodeGraph />

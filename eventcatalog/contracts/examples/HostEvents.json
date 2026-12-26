@@ -1,0 +1,17 @@
+{
+  "messageId": "messageId-example",
+  "type": "HostEvents",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "tick": "42",
+    "events": [
+      {
+        "tick": "42",
+        "kind": "kind-example",
+        "payload": "AQID"
+      }
+    ]
+  }
+}

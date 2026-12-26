@@ -1,0 +1,19 @@
+{
+  "messageId": "messageId-example",
+  "type": "AttachRedirect",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "roomId": "roomId-example",
+    "sessionId": "sessionId-example",
+    "engineId": "engineId-example",
+    "ownerEpoch": "1",
+    "claimId": "claimId-example",
+    "ticket": "example",
+    "attachmentSecret": "AQID",
+    "addresses": [
+      "example"
+    ]
+  }
+}

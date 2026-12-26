@@ -1,0 +1,182 @@
+---
+{
+  "id": "JoinAndAttach",
+  "name": "Join and attach to a live session",
+  "summary": "A queued join announces intent. The committed fence grants the seat.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "JoinRoom",
+      "message": {
+        "id": "JoinRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "JoinRoom",
+      "message": {
+        "id": "JoinRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Acquire player lock and fence",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "SyncRoomMember — join",
+      "message": {
+        "id": "SyncRoomMember",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Reserve quota and commit membership",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "Commit saga and release player lock",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Issue ticket bound to the committed fence",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Return ticket",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "Attach",
+      "message": {
+        "id": "Attach",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "Check committed join, fence and lease",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "AttachAck",
+      "message": {
+        "id": "AttachAck",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "InputFrame",
+      "message": {
+        "id": "InputFrame",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "13"
+      }
+    },
+    {
+      "id": "13",
+      "title": "StateUpdate",
+      "message": {
+        "id": "StateUpdate",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+A queued join announces intent. The committed fence grants the seat.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Socket as Socket
+    participant Inspector as Inspector
+    participant CoordinationStore as Placement and fencing
+    participant Engine as Engine
+    participant InspectorDatabase as Inspector guests and rooms
+    client->>Socket: JoinRoom
+    Socket->>Inspector: JoinRoom
+    Inspector-->>CoordinationStore: Acquire player lock and fence
+    Inspector-)Engine: SyncRoomMember — join
+    Inspector-->>InspectorDatabase: Reserve quota and commit membership
+    Inspector-->>CoordinationStore: Commit saga and release player lock
+    Inspector-->>Socket: Issue ticket bound to the committed fence
+    Socket-->>client: Return ticket
+    client->>Engine: Attach
+    Engine-->>CoordinationStore: Check committed join, fence and lease
+    Engine->>client: AttachAck
+    client->>Engine: InputFrame
+    Engine->>client: StateUpdate
+```
+
+If SyncRoomMember arrives before commit, the Engine parks the join. On timeout it refuses the attachment with saga-incomplete. The client can repeat the original request.
+
+<NodeGraph />

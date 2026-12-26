@@ -1,0 +1,4 @@
+{
+  "operationName": "IssueGuestToken",
+  "query": "mutation IssueGuestToken { issueGuestToken { playerId token expiresAt } }"
+}

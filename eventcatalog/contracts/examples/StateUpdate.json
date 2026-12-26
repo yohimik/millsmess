@@ -1,0 +1,21 @@
+{
+  "lane": "reliable-unordered",
+  "kind": "StateUpdate",
+  "generation": "1",
+  "sequence": "1",
+  "tick": "42",
+  "ack": {
+    "ackSequence": "1",
+    "ackBits": 0,
+    "ackInputSequence": "1",
+    "inputLead": 0,
+    "droppedInputs": 0
+  },
+  "data": {
+    "interestClass": 0,
+    "baselineAge": 0,
+    "partIndex": 0,
+    "partCount": 1,
+    "payload": "AQID"
+  }
+}

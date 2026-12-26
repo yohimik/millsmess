@@ -3,54 +3,44 @@
   "id": "GetRoom",
   "name": "GetRoom",
   "version": "1.0.0",
-  "summary": "Read current lobby state for resynchronization.",
+  "summary": "Read the current authorized room view.",
+  "schemaPath": "schema.json",
   "owners": [
     "platform"
-  ],
-  "schemaPath": "schema.json"
+  ]
 }
 ---
 
-<!-- Generated from contracts/messages.json; edit that source. -->
+Read the current authorized room view.
 
-Read current lobby state for resynchronization.
+## Route
 
-## Responsibility
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
+| Socket | Inspector | Placement |
 
-Producer: **Socket, client**. Consumer: **Core**. Delivery: **request-response**. Channel: **ControlAPI**.
+## Query result
 
-## Preconditions and effects
+Authorized room view and revision. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
 
-Enforce membership or public-listing policy; private rooms must not be enumerable.
+## Handling
 
-## Ordering and idempotency
+Refresh a stale projection before editing settings. Hidden observers are excluded from ordinary views.
 
-Authenticated request or connection + message type + caller. The trusted receiver derives identity from credentials and rejects tenant/region/cluster mismatches.
-
-See the domain delivery contract for replay windows, payload-hash conflicts and admission expiry.
-
-## Failure handling
-
-Reject invalid, unauthorized, expired or unsupported requests with CommandResult. Use the same idempotency key after a lost response; transient retries use bounded exponential backoff and jitter. Credentials, SDP and tickets are never durable-broker messages.
-
-Success/reply contract: **RoomReturned**. A rejected request uses **CommandResult** with a stable error code.
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
 ## Example
 
-Synthetic values only. JSON Schema validates structural constraints; cross-field invariants are described above.
-
 ```json
 {
-  "messageId": "message-id-example",
+  "messageId": "messageId-example",
   "type": "GetRoom",
   "version": "1.0.0",
-  "occurredAt": "2026-09-08T12:00:00Z",
-  "tenantId": "tenant-id-example",
-  "regionId": "region-id-example",
-  "clusterId": "cluster-id-example",
-  "correlationId": "correlation-id-example",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
   "data": {
-    "roomId": "room-id-example"
+    "roomId": "roomId-example"
   }
 }
 ```
@@ -58,3 +48,10 @@ Synthetic values only. JSON Schema validates structural constraints; cross-field
 <SchemaViewer />
 
 <NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Find a region and inspect a room](/docs/flows/RoomDiscovery/1.0.0) — The client selects a regional Socket and checks the current room before joining.
+- [Edit room settings and resolve a conflict](/docs/flows/RoomSettings/1.0.0) — The owner refreshes a stale revision before making a new write.

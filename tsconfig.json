@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "NodeNext",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "strict": true,
+    "skipLibCheck": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "paths": { "/client.js": ["./clients/typescript/dist/index.d.ts"] }
+  },
+  "include": [
+    "scripts/**/*.ts", "specs/mme/*.ts", "examples/**/*.ts",
+    "eventcatalog/eventcatalog.config.ts", "eventcatalog/contracts/**/*.ts",
+    "eventcatalog/scripts/**/*.ts", "eventcatalog/generators/**/*.ts", "eventcatalog/tests/**/*.ts",
+    "engine/wasm/build.ts", "engine/wasm/tests/*.ts", "clients/typescript/tests/*.ts"
+  ]
+}

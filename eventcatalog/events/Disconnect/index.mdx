@@ -3,59 +3,52 @@
   "id": "Disconnect",
   "name": "Disconnect",
   "version": "1.0.0",
-  "summary": "Explain connection closure and retry policy.",
+  "summary": "Close the current connection.",
+  "schemaPath": "schema.json",
   "owners": [
     "platform"
-  ],
-  "schemaPath": "schema.json"
+  ]
 }
 ---
 
-<!-- Generated from contracts/messages.json; edit that source. -->
+Close the current connection.
 
-Explain connection closure and retry policy.
+## Route
 
-## Responsibility
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Control |
 
-Producer: **Socket**. Consumer: **client**. Delivery: **ephemeral**. Channel: **ClientControl**.
+## Handling
 
-## Preconditions and effects
+Socket closes the local streams and reports the current connection ID and generation as closed to Inspector. Use the same cleanup on transport loss or timeout. Repeated closes have no effect on a newer connection. Keep the identity and any resumable seat.
 
-Best effort before closing; absence of this frame is normal on process failure. Disconnect does not end a game session or immediately release membership.
-
-## Ordering and idempotency
-
-Authenticated request or connection + message type + caller. The trusted receiver derives identity from credentials and rejects tenant/region/cluster mismatches.
-
-See the domain delivery contract for replay windows, payload-hash conflicts and admission expiry.
-
-## Failure handling
-
-Reject invalid, unauthorized, expired or unsupported requests with CommandResult. Use the same idempotency key after a lost response; transient retries use bounded exponential backoff and jitter. Credentials, SDP and tickets are never durable-broker messages.
-
-An event is a fact or scoped reply; its receipt does not bypass authorization or ownership validation.
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
 ## Example
 
-Synthetic values only. JSON Schema validates structural constraints; cross-field invariants are described above.
-
 ```json
 {
-  "messageId": "message-id-example",
+  "messageId": "messageId-example",
   "type": "Disconnect",
   "version": "1.0.0",
-  "occurredAt": "2026-09-08T12:00:00Z",
-  "tenantId": "tenant-id-example",
-  "regionId": "region-id-example",
-  "clusterId": "cluster-id-example",
-  "correlationId": "correlation-id-example",
-  "data": {
-    "reason": "draining",
-    "retryAfterMs": 0
-  }
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {}
 }
 ```
 
 <SchemaViewer />
 
 <NodeGraph />
+
+## Sequence diagrams
+
+### Guest access
+
+- [Connect and disconnect](/docs/flows/GuestConnection/1.0.0) — The client supplies a guest token to Connect and ends the connection with Disconnect.
+- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
+
+### Capacity and recovery
+
+- [Resume an existing seat](/docs/flows/ResumeSeat/1.0.0) — A new control connection can recover a suspended attachment.

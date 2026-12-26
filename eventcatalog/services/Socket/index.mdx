@@ -2,98 +2,84 @@
 {
   "id": "Socket",
   "name": "Socket",
-  "version": "1.0.0",
-  "owners": [
-    "platform"
-  ],
-  "summary": "Horizontally scalable control connections, reconnect, signaling relay and authorized fanout.",
+  "summary": "Terminates the public WebSocket and REST API, routes calls and relays projections and game traffic.",
   "sends": [
     {
-      "id": "GetProfile",
+      "id": "SocketDraining",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ControlAPI",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "Connected",
+      "id": "CredentialExpiring",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ClientControl",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "ConnectionState",
+      "id": "VerifyToken",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ClientControl",
+          "id": "Placement",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "Disconnect",
+      "id": "ReportPresence",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ClientControl",
+          "id": "Placement",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "CreateRoom",
+      "id": "SocketHeartbeat",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ControlAPI",
+          "id": "Placement",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "JoinRoom",
+      "id": "DeleteAccount",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ControlAPI",
+          "id": "Placement",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "LeaveRoom",
+      "id": "GetQuota",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ControlAPI",
+          "id": "Placement",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "MatchRoom",
+      "id": "ListRooms",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "UpdateRoomPlayerData",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
+          "id": "Placement",
           "version": "1.0.0"
         }
       ]
@@ -103,7 +89,77 @@
       "version": "1.0.0",
       "to": [
         {
-          "id": "ControlAPI",
+          "id": "Placement",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "CreateRoom",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Placement",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "UpdateRoom",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Placement",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "CloseRoom",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Placement",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "JoinRoom",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Placement",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "LeaveRoom",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Placement",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SetRoomRole",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Placement",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "SetRoomBlock",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Placement",
           "version": "1.0.0"
         }
       ]
@@ -113,207 +169,67 @@
       "version": "1.0.0",
       "to": [
         {
-          "id": "ControlAPI",
+          "id": "Placement",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "RematchSession",
+      "id": "GetSessionTicket",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ControlAPI",
+          "id": "Placement",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "GetSession",
+      "id": "RoomState",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ControlAPI",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "JoinSession",
+      "id": "RoomMemberChanged",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ControlAPI",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "LeaveSession",
+      "id": "PresenceChanged",
       "version": "1.0.0",
       "to": [
         {
-          "id": "ControlAPI",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "NegotiateTransport",
+      "id": "AttachRedirect",
       "version": "1.0.0",
       "to": [
         {
-          "id": "MediaSignaling",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "AddIceCandidate",
+      "id": "WebRTCSignal",
       "version": "1.0.0",
       "to": [
         {
-          "id": "MediaSignaling",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "CommandResult",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "Reply",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "EnqueueMatch",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "GetMatchTicket",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "CancelMatch",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "AcceptMatch",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "GetPlayerStatistics",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "GetLeaderboard",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "SessionEventRecorded",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "SessionRecordingStream",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "GetSessionRecording",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "GetSessionEvents",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "StartMediaRecording",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "StopMediaRecording",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "GetRecordingPlayback",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "SessionEventStreamClosed",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "SessionRecordingStream",
+          "id": "Session",
           "version": "1.0.0"
         }
       ]
@@ -321,381 +237,191 @@
   ],
   "receives": [
     {
-      "id": "ProfileReturned",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "ProfileUpdated",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "RegionalEvents",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "AccessRevoked",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "RegionalEvents",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
       "id": "Connect",
       "version": "1.0.0",
       "from": [
         {
-          "id": "ClientControl",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "ResumeConnection",
+      "id": "Disconnect",
       "version": "1.0.0",
       "from": [
         {
-          "id": "ClientControl",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "RoomUpdated",
+      "id": "ListRegions",
       "version": "1.0.0",
       "from": [
         {
-          "id": "RegionalEvents",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "RoomReturned",
+      "id": "CloseConnections",
       "version": "1.0.0",
       "from": [
         {
-          "id": "ControlAPI",
+          "id": "Placement",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "SessionStarted",
+      "id": "DeleteAccount",
       "version": "1.0.0",
       "from": [
         {
-          "id": "RegionalEvents",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "SessionReturned",
+      "id": "GetQuota",
       "version": "1.0.0",
       "from": [
         {
-          "id": "ControlAPI",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "SessionAdmissionGranted",
+      "id": "ListRooms",
       "version": "1.0.0",
       "from": [
         {
-          "id": "ControlAPI",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "SessionMembershipChanged",
+      "id": "GetRoom",
       "version": "1.0.0",
       "from": [
         {
-          "id": "RegionalEvents",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "TransportNegotiated",
+      "id": "CreateRoom",
       "version": "1.0.0",
       "from": [
         {
-          "id": "MediaSignaling",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "IceCandidateDiscovered",
+      "id": "UpdateRoom",
       "version": "1.0.0",
       "from": [
         {
-          "id": "MediaSignaling",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "SessionOwnerLost",
+      "id": "CloseRoom",
       "version": "1.0.0",
       "from": [
         {
-          "id": "RegionalEvents",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "SessionRecovered",
+      "id": "JoinRoom",
       "version": "1.0.0",
       "from": [
         {
-          "id": "RegionalEvents",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "SessionEnded",
+      "id": "LeaveRoom",
       "version": "1.0.0",
       "from": [
         {
-          "id": "RegionalEvents",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "SessionFailed",
+      "id": "SetRoomRole",
       "version": "1.0.0",
       "from": [
         {
-          "id": "RegionalEvents",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "RegionAdmissionChanged",
+      "id": "SetRoomBlock",
       "version": "1.0.0",
       "from": [
         {
-          "id": "RegionalEvents",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "CommandResult",
+      "id": "StartSession",
       "version": "1.0.0",
       "from": [
         {
-          "id": "Reply",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "MatchTicketReturned",
+      "id": "GetSessionTicket",
       "version": "1.0.0",
       "from": [
         {
-          "id": "ControlAPI",
+          "id": "Control",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "MatchProposed",
+      "id": "DeliverProjection",
       "version": "1.0.0",
       "from": [
         {
-          "id": "RegionalEvents",
+          "id": "SocketTopic",
           "version": "1.0.0"
         }
       ]
     },
     {
-      "id": "MatchFound",
+      "id": "WebRTCSignal",
       "version": "1.0.0",
       "from": [
         {
-          "id": "RegionalEvents",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "MatchTicketClosed",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "RegionalEvents",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "PlayerStatisticsReturned",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "SessionResultSettled",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "StatisticsStream",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "PlayerStatisticsUpdated",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "StatisticsStream",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "LeaderboardReturned",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "LeaderboardUpdated",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "StatisticsStream",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "SubscribeStatistics",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "ClientControl",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "SeasonFinalized",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "StatisticsStream",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "LiveStatisticsUpdated",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "StatisticsStream",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "SessionRecordingReturned",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "SessionEventsReturned",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "MediaRecordingStarted",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "SessionRecordingStream",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "MediaRecordingGapDetected",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "SessionRecordingStream",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "MediaRecordingFinalized",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "SessionRecordingStream",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "RecordingPlaybackGranted",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "ControlAPI",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "SessionRecordingSealed",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "SessionRecordingStream",
+          "id": "Session",
           "version": "1.0.0"
         }
       ]
@@ -703,54 +429,95 @@
   ],
   "readsFrom": [
     {
-      "id": "ConnectionCache",
+      "id": "ServiceStreams",
       "version": "1.0.0"
     }
   ],
   "writesTo": [
     {
-      "id": "ConnectionCache",
-      "version": "1.0.0"
-    },
-    {
-      "id": "SessionRecordings",
+      "id": "SocketDatabase",
       "version": "1.0.0"
     }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
   ]
 }
 ---
 
-Socket is the public WSS control gateway. It authenticates connections, relays room/session commands to Core, forwards targeted media negotiation and fans out authorized projections. It does not own lobbies, game simulation or media transport state.
+Socket exposes WebSocket and REST over TLS. A guest presents an existing token. When registration is unavailable, the client can request a temporary token from Inspector before connecting. Socket never registers an identity, signs a token or verifies a signature locally.
 
 ## Connection lifecycle
 
-A new connection has five seconds to send Connect. Apply origin policy for browser clients, TLS, pre-auth connection limits, maximum frame size and per-principal quotas. After validation, Connected negotiates the protocol and returns an opaque, hashed-at-rest resume token. Socket never puts access tokens, SDP or tickets into the durable event bus.
+The WebSocket upgrade selects the control protocol. The first application command is `Connect`. Its data contains exactly one field.
 
-Use externally stored connection generations and resume-token hashes. On ResumeConnection, atomically consume/rotate the token and generation, revalidate authorization, query Core snapshots and reply ConnectionState. A replayed generation is rejected. The previous gateway learns that its generation is invalid through cache notification/periodic check; Core commands always recheck authority regardless.
+```json
+{ "token": "synthetic-token" }
+```
 
-Socket restart drops TCP connections but cannot delete canonical membership. Reconnect uses exponential backoff with full jitter (250 ms initial, 10 seconds maximum); use server retryAfterMs where present. Resume tokens last two minutes. Beyond that window authenticate again and retrieve authoritative state. A client needs no replay of every transient control update because ConnectionState and GetRoom/GetSession resynchronize the current state.
+| Operation | Socket behavior |
+| --- | --- |
+| `Connect` | Send the token to Inspector’s private `VerifyToken` endpoint. After verification, wait for an accepted `ReportPresence` with state `connected` before binding the guest and enabling access. |
+| `Disconnect` | Close gateway streams and report `closed` for this connection ID and generation. A lost transport or idle timeout triggers the same cleanup. |
 
-## Fanout and backpressure
+Reject a missing or blank token and all extra fields, including usernames and caller IDs. Invalid, expired, revoked or unsupported tokens grant no access. If Inspector cannot verify a token, close without creating presence. A reconnect always requires a valid guest token. A delayed close cannot end a newer connection.
 
-Regional lifecycle events reach every gateway that owns relevant connections. Use one subscription per gateway incarnation with explicit membership filtering, or a distributed fanout adapter with tracked subscription leases. Do not place all gateways in a single competing-consumer group and assume every connected client receives every event.
+## REST and gameplay
 
-Cap queues at 256 frames and 1 MiB per connection. Coalesce replaceable RoomUpdated projections to latest revision. If an essential reply cannot be delivered within the budget, close with slow-consumer and require resync. Presence notifications are best effort and never substitute for Core session membership. Room/member scopes are authenticated before subscription.
+Public discovery can run over REST before connection. For each protected REST request, forward the bearer token to Inspector. REST creates no connection generation. Never put tokens in URLs or logs.
 
-Media signaling goes directly to the discovered Media Engine owner over authenticated internal RPC; WSS clients may use Socket as relay. WebRTC data/media and native UDP use direct owner endpoints. A WSS game adapter may connect directly to Media Engine; if deployed through an L7 proxy, preserve session owner routing and frame budgets.
+`GET /quota` reads the caller’s limits through `GetQuota`. `POST /account/delete` sends the caller’s idempotency key to Inspector as `DeleteAccount`. Socket verifies the bearer token first. Neither query accepts a player ID.
 
-## Socket maintenance runbook
+The client declares simulation encodings with `JoinRoom` and `GetSessionTicket`. The default is binary only. The Engine negotiates the game protocol separately at `Attach`. An Engine ticket or resume token cannot authenticate a Socket connection.
 
-1. Remove this gateway from **new connection** routing; keep existing connections serving while replacement capacity becomes healthy.
-2. Send a best-effort Disconnect(draining) with randomized retry advice and close connections in bounded batches.
-3. Wait for active request handlers to commit or return a retryable outcome. Durable Core idempotency handles lost replies.
-4. Release only this gateway incarnation's cache/subscription leases. Do not mass-delete users' room/session records.
-5. Terminate after handlers drain; clients reconnect on another gateway and rehydrate. Existing direct media/game sessions continue.
+WebSocket ping and pong detect idle peers. During maintenance Socket sends `SocketDraining` so clients can reconnect before the deadline. The Engine keeps the seat through the resume window. Clients can repair missed room updates with `GetRoom`.
 
-Socket and Media Engine drains differ: Socket connections can be recreated; an active authoritative game runtime cannot be killed merely because a deployment timer expired.
 
-## Session recording
+## Data stores
 
-Append session-linked connection attach/resume/close observations to the mandatory session recorder using a gateway-incarnation stream and trusted timestamps. Capture before acknowledging the observed lifecycle effect; broker indexing is asynchronous after durable append. Core owns room/membership changes and records them once. Unexpected gateway loss is represented by the later observed timeout; do not invent an exact disconnect timestamp. No access tokens, resume credentials or SDP are recorded.
+| Store | Owner | Read | Write |
+| --- | --- | --- | --- |
+| [Socket connections](/docs/containers/SocketDatabase/1.0.0) | Socket | None | [Socket](/docs/services/Socket/1.0.0) |
+| [Service queues](/docs/containers/ServiceStreams/1.0.0) | Shared | [Socket](/docs/services/Socket/1.0.0), [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) |
 
+## Sequence diagrams
+
+### Guest access
+
+- [Connect and disconnect](/docs/flows/GuestConnection/1.0.0) — The client supplies a guest token to Connect and ends the connection with Disconnect.
+- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
+- [Refuse an invalid token](/docs/flows/ConnectionRefused/1.0.0) — Socket closes the connection before creating presence.
+- [Expire a connection](/docs/flows/TokenExpiry/1.0.0) — Socket warns the client, then closes the connection at expiry.
+- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.
+
+### Rooms and admission
+
+- [Open a room and start a session](/docs/flows/RoomPlacement/1.0.0) — Reserve one compatible owner for a room in the selected region.
+- [Join and attach to a live session](/docs/flows/JoinAndAttach/1.0.0) — A queued join announces intent. The committed fence grants the seat.
+- [Find a region and inspect a room](/docs/flows/RoomDiscovery/1.0.0) — The client selects a regional Socket and checks the current room before joining.
+- [Edit room settings and resolve a conflict](/docs/flows/RoomSettings/1.0.0) — The owner refreshes a stale revision before making a new write.
+- [Reject a join before taking a seat](/docs/flows/AdmissionRefused/1.0.0) — Inspector enforces quota and room policy before publishing work.
+- [Recover from a refused placement](/docs/flows/PlacementRefused/1.0.0) — A failed allocation releases the reservation and reopens the room.
+- [Change a player to a spectator](/docs/flows/RoomRole/1.0.0) — The room owner changes a role and the Engine applies the committed fence.
+- [Block and unblock a participant](/docs/flows/RoomBlock/1.0.0) — A room block removes membership and prevents a new join until cleared.
+- [Leave a room and release ownership](/docs/flows/RoomExit/1.0.0) — Leaving ends membership. The owner can close the room after play ends.
+
+### Session and gameplay
+
+- [End a match](/docs/flows/FinishSession/1.0.0) — Inspector accepts the final result once and makes the room available again.
+
+### Capacity and recovery
+
+- [Lose a connection while keeping a seat](/docs/flows/ConnectionLoss/1.0.0) — Other guests in the room can see a disconnect while the seat remains reserved.
+- [Move a growing session](/docs/flows/GrowingRoom/1.0.0) — A compatible target claims the whole session and restores its roster.
+- [Resume an existing seat](/docs/flows/ResumeSeat/1.0.0) — A new control connection can recover a suspended attachment.
+- [Keep a growing room running at capacity](/docs/flows/CapacityWait/1.0.0) — Existing players continue when no target can absorb the whole session.
+- [Recover a missing redirect](/docs/flows/LostRedirect/1.0.0) — A seated player can request a new ticket when the move notification is lost.
+- [Recover after an Engine crash](/docs/flows/EngineRecovery/1.0.0) — An adopter restores committed state after the former lease expires.
+
+### Media
+
+- [Negotiate a WebRTC connection](/docs/flows/MediaSignaling/1.0.0) — Socket relays signaling while the Engine authorizes the peer.
 
 <NodeGraph />

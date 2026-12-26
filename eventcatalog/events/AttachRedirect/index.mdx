@@ -1,0 +1,62 @@
+---
+{
+  "id": "AttachRedirect",
+  "name": "AttachRedirect",
+  "version": "1.0.0",
+  "summary": "Send a fresh ticket to one player after a move.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Send a fresh ticket to one player after a move.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Socket | client | Control |
+
+## Handling
+
+Scope the projection to the player. Reattach at the new epoch or use GetSessionTicket if the redirect is lost. Never log the secret.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+Inspector wraps this control message in **DeliverProjection** on the Socket topic. Socket forwards the inner message only.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "AttachRedirect",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "roomId": "roomId-example",
+    "sessionId": "sessionId-example",
+    "engineId": "engineId-example",
+    "ownerEpoch": "1",
+    "claimId": "claimId-example",
+    "ticket": "example",
+    "attachmentSecret": "AQID",
+    "addresses": [
+      "example"
+    ]
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Capacity and recovery
+
+- [Move a growing session](/docs/flows/GrowingRoom/1.0.0) — A compatible target claims the whole session and restores its roster.

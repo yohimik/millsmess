@@ -1,0 +1,207 @@
+---
+{
+  "id": "EngineDrain",
+  "name": "Drain a retiring Engine",
+  "summary": "Inspector excludes the draining node before assigning a migration target.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "DrainEngine",
+      "message": {
+        "id": "DrainEngine",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "Exclude node from placement",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Drain",
+      "message": {
+        "id": "Drain",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Drain accepted",
+      "actor": {
+        "name": "Operator"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "MigrateSession",
+      "message": {
+        "id": "MigrateSession",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "Reserve target and claim immediately",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Migration accepted",
+      "service": {
+        "id": "Engine",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "ClaimAssigned",
+      "message": {
+        "id": "ClaimAssigned",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "MigrationClaimed",
+      "message": {
+        "id": "MigrationClaimed",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "SessionMoving",
+      "message": {
+        "id": "SessionMoving",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "Freeze and commit fenced snapshot",
+      "container": {
+        "id": "EngineDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "Hand over lease",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "13"
+      }
+    },
+    {
+      "id": "13",
+      "title": "Acquire next epoch",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "14"
+      }
+    },
+    {
+      "id": "14",
+      "title": "Restore session",
+      "container": {
+        "id": "EngineDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "15"
+      }
+    },
+    {
+      "id": "15",
+      "title": "SessionMoved",
+      "message": {
+        "id": "SessionMoved",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Inspector excludes the draining node before assigning a migration target.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant operator as Operator
+    participant Inspector as Inspector
+    participant CoordinationStore as Placement and fencing
+    participant Source as Source Engine
+    participant Target as Target Engine
+    participant client as Client
+    participant EngineDatabase as Engine recovery
+    operator->>Inspector: DrainEngine
+    Inspector-->>CoordinationStore: Exclude node from placement
+    Inspector-)Source: Drain
+    Inspector-->>operator: Drain accepted
+    Source->>Inspector: MigrateSession
+    Inspector-->>CoordinationStore: Reserve target and claim immediately
+    Inspector-->>Source: Migration accepted
+    Inspector-)Target: ClaimAssigned
+    Target-)Source: MigrationClaimed
+    Source->>client: SessionMoving
+    Source-->>EngineDatabase: Freeze and commit fenced snapshot
+    Source-->>CoordinationStore: Hand over lease
+    Target-->>CoordinationStore: Acquire next epoch
+    Target-->>EngineDatabase: Restore session
+    Target-)Inspector: SessionMoved
+```
+
+A planned shutdown either waits for completion or requests a fenced handover. When no target fits, the source continues under its existing lease. A claimed move follows the same freeze and recovery protocol as a growing room.
+
+<NodeGraph />

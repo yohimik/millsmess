@@ -1,0 +1,4997 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://millsmess.invalid/contracts/core/1.0.0/schema.json",
+  "$defs": {
+    "ID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "Counter": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 19,
+      "pattern": "^(0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6][0-9]{0}|9223372036854775807)$"
+    },
+    "Digest": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "Timestamp": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-5][0-9]\\.[0-9]{3}Z$",
+      "format": "date-time"
+    },
+    "Bytes": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 349528,
+      "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
+    },
+    "Role": {
+      "type": "string",
+      "enum": [
+        "player",
+        "spectator",
+        "observer"
+      ]
+    },
+    "SimulationEncoding": {
+      "type": "string",
+      "enum": [
+        "binary",
+        "json"
+      ]
+    },
+    "Lane": {
+      "type": "string",
+      "enum": [
+        "reliable-ordered",
+        "reliable-unordered",
+        "unreliable-sequenced"
+      ]
+    },
+    "RoomSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "public",
+            "unlisted"
+          ]
+        },
+        "maxPlayers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "maxSpectators": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 256
+        }
+      },
+      "required": [
+        "visibility",
+        "maxPlayers",
+        "maxSpectators"
+      ]
+    },
+    "Room": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "profileId": {
+          "$ref": "#/$defs/ID"
+        },
+        "ownerProfileId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "gameId": {
+          "$ref": "#/$defs/ID"
+        },
+        "settings": {
+          "$ref": "#/$defs/RoomSettings"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "open",
+            "locked",
+            "closed"
+          ]
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "roomId",
+        "profileId",
+        "ownerProfileId",
+        "regionId",
+        "gameId",
+        "settings",
+        "state",
+        "revision"
+      ]
+    },
+    "GameProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gameId": {
+          "$ref": "#/$defs/ID"
+        },
+        "gameBuild": {
+          "$ref": "#/$defs/ID"
+        },
+        "simulationEncoding": {
+          "$ref": "#/$defs/SimulationEncoding"
+        },
+        "tickRate": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "sendRate": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "migratable": {
+          "type": "boolean"
+        },
+        "maxPlayers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        }
+      },
+      "required": [
+        "gameId",
+        "gameBuild",
+        "simulationEncoding",
+        "tickRate",
+        "sendRate",
+        "migratable",
+        "maxPlayers"
+      ]
+    },
+    "Session": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "engineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "ownerEpoch": {
+          "$ref": "#/$defs/Counter"
+        },
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "gameId": {
+          "$ref": "#/$defs/ID"
+        },
+        "gameBuild": {
+          "$ref": "#/$defs/ID"
+        },
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "allocating",
+            "loading",
+            "active",
+            "suspended",
+            "moving",
+            "ending",
+            "ended",
+            "failed",
+            "faulted"
+          ]
+        }
+      },
+      "required": [
+        "sessionId",
+        "engineId",
+        "ownerEpoch",
+        "roomId",
+        "gameId",
+        "gameBuild",
+        "tick",
+        "state"
+      ]
+    },
+    "SessionPlayer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "host": {
+          "type": "boolean"
+        },
+        "seat": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "viewerIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "joinedAtTick": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "playerId",
+        "role",
+        "host",
+        "generation",
+        "joinedAtTick"
+      ]
+    },
+    "LaneBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "$ref": "#/$defs/Lane"
+        },
+        "mtu": {
+          "type": "integer",
+          "minimum": 256,
+          "maximum": 65535
+        },
+        "transport": {
+          "type": "string",
+          "enum": [
+            "websocket",
+            "tcp",
+            "udp",
+            "webrtc-datachannel"
+          ]
+        }
+      },
+      "required": [
+        "lane",
+        "mtu",
+        "transport"
+      ]
+    },
+    "InputEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tickBack": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "payload": {
+          "$ref": "#/$defs/Bytes"
+        }
+      },
+      "required": [
+        "tickBack",
+        "payload"
+      ]
+    },
+    "Ack": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ackSequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "ackBits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "required": [
+        "ackSequence",
+        "ackBits"
+      ]
+    },
+    "StateAck": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ackSequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "ackBits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "ackInputSequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "inputLead": {
+          "type": "integer",
+          "minimum": -128,
+          "maximum": 127
+        },
+        "droppedInputs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        }
+      },
+      "required": [
+        "ackSequence",
+        "ackBits",
+        "ackInputSequence",
+        "inputLead",
+        "droppedInputs"
+      ]
+    },
+    "HostEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "kind": {
+          "$ref": "#/$defs/ID"
+        },
+        "payload": {
+          "$ref": "#/$defs/Bytes"
+        }
+      },
+      "required": [
+        "tick",
+        "kind",
+        "payload"
+      ]
+    },
+    "GuestAccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^\\S+$"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "playerId",
+        "token",
+        "expiresAt"
+      ]
+    },
+    "IssueGuestToken": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "operationName": {
+          "type": "string",
+          "const": "IssueGuestToken"
+        },
+        "query": {
+          "type": "string",
+          "const": "mutation IssueGuestToken { issueGuestToken { playerId token expiresAt } }"
+        }
+      },
+      "required": [
+        "operationName",
+        "query"
+      ]
+    },
+    "ConnectData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^\\S+$"
+        }
+      },
+      "required": [
+        "token"
+      ]
+    },
+    "Connect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "Connect"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/ConnectData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "DisconnectData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {},
+      "required": []
+    },
+    "Disconnect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "Disconnect"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/DisconnectData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "ListRegionsData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {},
+      "required": []
+    },
+    "ListRegions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "ListRegions"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/ListRegionsData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SocketDrainingData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deadline": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "deadline"
+      ]
+    },
+    "SocketDraining": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SocketDraining"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SocketDrainingData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "CredentialExpiringData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "expiresAt"
+      ]
+    },
+    "CredentialExpiring": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "CredentialExpiring"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/CredentialExpiringData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "VerifyTokenData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^\\S+$"
+        }
+      },
+      "required": [
+        "token"
+      ]
+    },
+    "VerifyToken": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "VerifyToken"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/VerifyTokenData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "ReportPresenceData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connectionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "socketId": {
+          "$ref": "#/$defs/ID"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "roomIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ID"
+          },
+          "minItems": 0,
+          "maxItems": 256
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "connected",
+            "renew",
+            "closed"
+          ]
+        }
+      },
+      "required": [
+        "connectionId",
+        "socketId",
+        "roomIds",
+        "state"
+      ]
+    },
+    "ReportPresence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "ReportPresence"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/ReportPresenceData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SocketHeartbeatData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "socketId": {
+          "$ref": "#/$defs/ID"
+        },
+        "deliveryAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "traceless",
+            "standard"
+          ]
+        }
+      },
+      "required": [
+        "socketId",
+        "deliveryAddress",
+        "mode"
+      ]
+    },
+    "SocketHeartbeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SocketHeartbeat"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SocketHeartbeatData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "CloseConnectionsData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "socketId": {
+          "$ref": "#/$defs/ID"
+        },
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "revoked",
+            "banned"
+          ]
+        }
+      },
+      "required": [
+        "socketId",
+        "playerId",
+        "reason"
+      ]
+    },
+    "CloseConnections": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "CloseConnections"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/CloseConnectionsData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "DeleteAccountData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "idempotencyKey"
+      ]
+    },
+    "DeleteAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "DeleteAccount"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/DeleteAccountData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "GetQuotaData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {},
+      "required": []
+    },
+    "GetQuota": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "GetQuota"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/GetQuotaData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "ListRoomsData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gameId": {
+          "$ref": "#/$defs/ID"
+        },
+        "cursor": {
+          "$ref": "#/$defs/ID"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "limit"
+      ]
+    },
+    "ListRooms": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "ListRooms"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/ListRoomsData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "GetRoomData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "roomId"
+      ]
+    },
+    "GetRoom": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "GetRoom"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/GetRoomData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "CreateRoomData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "$ref": "#/$defs/ID"
+        },
+        "gameId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "settings": {
+          "$ref": "#/$defs/RoomSettings"
+        }
+      },
+      "required": [
+        "idempotencyKey",
+        "gameId",
+        "regionId",
+        "settings"
+      ]
+    },
+    "CreateRoom": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "CreateRoom"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/CreateRoomData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "UpdateRoomData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "$ref": "#/$defs/ID"
+        },
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "settings": {
+          "$ref": "#/$defs/RoomSettings"
+        },
+        "expectedRevision": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "idempotencyKey",
+        "roomId",
+        "settings",
+        "expectedRevision"
+      ]
+    },
+    "UpdateRoom": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "UpdateRoom"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/UpdateRoomData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "CloseRoomData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "$ref": "#/$defs/ID"
+        },
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "idempotencyKey",
+        "roomId"
+      ]
+    },
+    "CloseRoom": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "CloseRoom"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/CloseRoomData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "JoinRoomData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "$ref": "#/$defs/ID"
+        },
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "simulationEncodings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SimulationEncoding"
+          },
+          "minItems": 1,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "idempotencyKey",
+        "roomId",
+        "role"
+      ]
+    },
+    "JoinRoom": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "JoinRoom"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/JoinRoomData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "LeaveRoomData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "$ref": "#/$defs/ID"
+        },
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "idempotencyKey",
+        "roomId"
+      ]
+    },
+    "LeaveRoom": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "LeaveRoom"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/LeaveRoomData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SetRoomRoleData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "$ref": "#/$defs/ID"
+        },
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "expectedRevision": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "idempotencyKey",
+        "roomId",
+        "playerId",
+        "role",
+        "expectedRevision"
+      ]
+    },
+    "SetRoomRole": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SetRoomRole"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SetRoomRoleData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SetRoomBlockData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "$ref": "#/$defs/ID"
+        },
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "blocked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "idempotencyKey",
+        "roomId",
+        "playerId",
+        "blocked"
+      ]
+    },
+    "SetRoomBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SetRoomBlock"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SetRoomBlockData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "StartSessionData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "$ref": "#/$defs/ID"
+        },
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "idempotencyKey",
+        "roomId"
+      ]
+    },
+    "StartSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "StartSession"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/StartSessionData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "GetSessionTicketData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "idempotencyKey": {
+          "$ref": "#/$defs/ID"
+        },
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "simulationEncodings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SimulationEncoding"
+          },
+          "minItems": 1,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "idempotencyKey",
+        "roomId"
+      ]
+    },
+    "GetSessionTicket": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "GetSessionTicket"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/GetSessionTicketData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SyncRoomMemberData": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sessionId": {
+              "$ref": "#/$defs/ID"
+            },
+            "roomId": {
+              "$ref": "#/$defs/ID"
+            },
+            "playerId": {
+              "$ref": "#/$defs/ID"
+            },
+            "connectionId": {
+              "$ref": "#/$defs/ID"
+            },
+            "controlGeneration": {
+              "$ref": "#/$defs/Counter"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "join",
+                "admit",
+                "regroup"
+              ]
+            },
+            "role": {
+              "$ref": "#/$defs/Role"
+            }
+          },
+          "required": [
+            "sessionId",
+            "roomId",
+            "playerId",
+            "connectionId",
+            "controlGeneration",
+            "action",
+            "role"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sessionId": {
+              "$ref": "#/$defs/ID"
+            },
+            "roomId": {
+              "$ref": "#/$defs/ID"
+            },
+            "playerId": {
+              "$ref": "#/$defs/ID"
+            },
+            "connectionId": {
+              "$ref": "#/$defs/ID"
+            },
+            "controlGeneration": {
+              "$ref": "#/$defs/Counter"
+            },
+            "action": {
+              "type": "string",
+              "const": "leave"
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "left",
+                "blocked",
+                "banned",
+                "revoked"
+              ]
+            }
+          },
+          "required": [
+            "sessionId",
+            "roomId",
+            "playerId",
+            "connectionId",
+            "controlGeneration",
+            "action",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "SyncRoomMember": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SyncRoomMember"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/ID"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "ownerEpoch": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sagaId": {
+          "$ref": "#/$defs/ID"
+        },
+        "fence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/SyncRoomMemberData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
+        "ownerEpoch",
+        "sagaId",
+        "fence",
+        "data"
+      ]
+    },
+    "PlaceSessionData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "engineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "allocate",
+            "adopt"
+          ]
+        },
+        "profile": {
+          "$ref": "#/$defs/GameProfile"
+        }
+      },
+      "required": [
+        "roomId",
+        "sessionId",
+        "engineId",
+        "mode",
+        "profile"
+      ]
+    },
+    "PlaceSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "PlaceSession"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/ID"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "ownerEpoch": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/PlaceSessionData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
+        "ownerEpoch",
+        "data"
+      ]
+    },
+    "PlacementReplyData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requestId": {
+          "$ref": "#/$defs/ID"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "engineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "accepted": {
+          "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "requestId",
+        "sessionId",
+        "engineId",
+        "accepted"
+      ]
+    },
+    "PlacementReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "PlacementReply"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/ID"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "ownerEpoch": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/PlacementReplyData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
+        "ownerEpoch",
+        "data"
+      ]
+    },
+    "DrainEngineData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "engineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "budgetSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        }
+      },
+      "required": [
+        "engineId",
+        "budgetSeconds"
+      ]
+    },
+    "DrainEngine": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "DrainEngine"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/DrainEngineData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "DrainData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "engineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "deadline": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "engineId",
+        "deadline"
+      ]
+    },
+    "Drain": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "Drain"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/ID"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "data": {
+          "$ref": "#/$defs/DrainData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
+        "data"
+      ]
+    },
+    "MigrateSessionData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "engineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "epoch": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "sessionId",
+        "engineId",
+        "epoch"
+      ]
+    },
+    "MigrateSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "MigrateSession"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/MigrateSessionData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "ReportSessionResultData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "engineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "epoch": {
+          "$ref": "#/$defs/Counter"
+        },
+        "finalState": {
+          "type": "string",
+          "enum": [
+            "ended",
+            "failed",
+            "faulted"
+          ]
+        },
+        "resultDigest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "sessionId",
+        "engineId",
+        "epoch",
+        "finalState",
+        "resultDigest"
+      ]
+    },
+    "ReportSessionResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "ReportSessionResult"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/ReportSessionResultData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SessionPressureData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "offerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "sourceEngineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "weight": {
+          "$ref": "#/$defs/Counter"
+        },
+        "projectedWeight": {
+          "$ref": "#/$defs/Counter"
+        },
+        "growth": {
+          "$ref": "#/$defs/Counter"
+        },
+        "capacityUnits": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        },
+        "egressMbps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "mediaUnits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "memoryBytes": {
+          "$ref": "#/$defs/Counter"
+        },
+        "relayAllocations": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "snapshotBytes": {
+          "$ref": "#/$defs/Counter"
+        },
+        "durabilityClass": {
+          "$ref": "#/$defs/ID"
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ID"
+          },
+          "minItems": 0,
+          "maxItems": 256
+        },
+        "offerUntil": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "gameId": {
+          "$ref": "#/$defs/ID"
+        },
+        "gameBuild": {
+          "$ref": "#/$defs/ID"
+        },
+        "artifactKind": {
+          "$ref": "#/$defs/ID"
+        },
+        "transports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ID"
+          },
+          "minItems": 1,
+          "maxItems": 4
+        },
+        "mediaCapabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ID"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "capacityClass": {
+          "$ref": "#/$defs/ID"
+        },
+        "maxTickRate": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "clusterId": {
+          "$ref": "#/$defs/ID"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ID"
+          },
+          "minItems": 0,
+          "maxItems": 64
+        }
+      },
+      "required": [
+        "sessionId",
+        "offerId",
+        "sourceEngineId",
+        "weight",
+        "projectedWeight",
+        "growth",
+        "capacityUnits",
+        "egressMbps",
+        "mediaUnits",
+        "memoryBytes",
+        "relayAllocations",
+        "snapshotBytes",
+        "durabilityClass",
+        "excluded",
+        "offerUntil",
+        "gameId",
+        "gameBuild",
+        "artifactKind",
+        "transports",
+        "mediaCapabilities",
+        "capacityClass",
+        "maxTickRate",
+        "extensions"
+      ]
+    },
+    "SessionPressure": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SessionPressure"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/ID"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "ownerEpoch": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/SessionPressureData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
+        "ownerEpoch",
+        "data"
+      ]
+    },
+    "ClaimAssignedData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "claimId": {
+          "$ref": "#/$defs/ID"
+        },
+        "sourceEngineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "targetEngineId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "sessionId",
+        "claimId",
+        "sourceEngineId",
+        "targetEngineId"
+      ]
+    },
+    "ClaimAssigned": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "ClaimAssigned"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/ID"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "ownerEpoch": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/ClaimAssignedData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
+        "ownerEpoch",
+        "data"
+      ]
+    },
+    "CapacityAvailableData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "engineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "capacityUnits": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000000
+        },
+        "egressMbps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "mediaUnits": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "memoryBytes": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "engineId",
+        "capacityUnits",
+        "egressMbps",
+        "mediaUnits",
+        "memoryBytes"
+      ]
+    },
+    "CapacityAvailable": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "CapacityAvailable"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/ID"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "data": {
+          "$ref": "#/$defs/CapacityAvailableData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
+        "data"
+      ]
+    },
+    "MigrationClaimedData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "claimId": {
+          "$ref": "#/$defs/ID"
+        },
+        "sourceEngineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "targetEngineId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "sessionId",
+        "claimId",
+        "sourceEngineId",
+        "targetEngineId"
+      ]
+    },
+    "MigrationClaimed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "MigrationClaimed"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/ID"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "ownerEpoch": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/MigrationClaimedData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
+        "ownerEpoch",
+        "data"
+      ]
+    },
+    "SessionMovedData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "claimId": {
+          "$ref": "#/$defs/ID"
+        },
+        "sourceEngineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "targetEngineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "resumedTick": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "sessionId",
+        "claimId",
+        "sourceEngineId",
+        "targetEngineId",
+        "resumedTick"
+      ]
+    },
+    "SessionMoved": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SessionMoved"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/ID"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "ownerEpoch": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/SessionMovedData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
+        "ownerEpoch",
+        "data"
+      ]
+    },
+    "RoomStateData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "room": {
+          "$ref": "#/$defs/Room"
+        },
+        "holderEngineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "ownerEpoch": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "room"
+      ]
+    },
+    "RoomState": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "RoomState"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/RoomStateData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "RoomMemberChangedData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "joined",
+            "left",
+            "updated"
+          ]
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        }
+      },
+      "required": [
+        "roomId",
+        "playerId",
+        "revision",
+        "action",
+        "role"
+      ]
+    },
+    "RoomMemberChanged": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "RoomMemberChanged"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/RoomMemberChangedData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "PresenceChangedData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "connected": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "roomId",
+        "playerId",
+        "revision",
+        "connected"
+      ]
+    },
+    "PresenceChanged": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "PresenceChanged"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/PresenceChangedData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "AttachRedirectData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "engineId": {
+          "$ref": "#/$defs/ID"
+        },
+        "ownerEpoch": {
+          "$ref": "#/$defs/Counter"
+        },
+        "claimId": {
+          "$ref": "#/$defs/ID"
+        },
+        "ticket": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "attachmentSecret": {
+          "$ref": "#/$defs/Bytes"
+        },
+        "addresses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "roomId",
+        "sessionId",
+        "engineId",
+        "ownerEpoch",
+        "claimId",
+        "ticket",
+        "attachmentSecret",
+        "addresses"
+      ]
+    },
+    "AttachRedirect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "AttachRedirect"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/AttachRedirectData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "DeliverProjectionData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "socketId": {
+          "$ref": "#/$defs/ID"
+        },
+        "roomId": {
+          "$ref": "#/$defs/ID"
+        },
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "projectionType": {
+          "type": "string",
+          "enum": [
+            "RoomState",
+            "RoomMemberChanged",
+            "PresenceChanged",
+            "AttachRedirect"
+          ]
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "body": {
+          "$ref": "#/$defs/Bytes"
+        }
+      },
+      "required": [
+        "socketId",
+        "roomId",
+        "projectionType",
+        "revision",
+        "body"
+      ]
+    },
+    "DeliverProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "DeliverProjection"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/ID"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "data": {
+          "$ref": "#/$defs/DeliverProjectionData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
+        "data"
+      ]
+    },
+    "AttachData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protocol": {
+          "type": "integer",
+          "const": 1
+        },
+        "supported": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "schemaHash": {
+          "$ref": "#/$defs/Digest"
+        },
+        "clientBuild": {
+          "$ref": "#/$defs/ID"
+        },
+        "simulationEncodings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SimulationEncoding"
+          },
+          "minItems": 1,
+          "maxItems": 2
+        },
+        "nextInputSequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "ticket": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "resumeToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "protocol",
+        "supported",
+        "schemaHash",
+        "clientBuild",
+        "simulationEncodings",
+        "nextInputSequence"
+      ],
+      "anyOf": [
+        {
+          "properties": {
+            "ticket": {}
+          },
+          "required": [
+            "ticket"
+          ]
+        },
+        {
+          "properties": {
+            "resumeToken": {}
+          },
+          "required": [
+            "resumeToken"
+          ]
+        }
+      ]
+    },
+    "Attach": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "Attach"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/AttachData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "AttachAckData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requestId": {
+          "$ref": "#/$defs/ID"
+        },
+        "protocol": {
+          "type": "integer",
+          "const": 1
+        },
+        "ownerEpoch": {
+          "$ref": "#/$defs/Counter"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "serverTick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "tickRate": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "sendRate": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "simulationEncoding": {
+          "$ref": "#/$defs/SimulationEncoding"
+        },
+        "lanes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LaneBinding"
+          },
+          "minItems": 1,
+          "maxItems": 3
+        },
+        "snapshotSchemaHash": {
+          "$ref": "#/$defs/Digest"
+        },
+        "syncModel": {
+          "type": "string",
+          "enum": [
+            "server-authoritative",
+            "lockstep"
+          ]
+        },
+        "role": {
+          "type": "string",
+          "const": "predicted"
+        },
+        "seed": {
+          "$ref": "#/$defs/Counter"
+        },
+        "roster": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionPlayer"
+          },
+          "minItems": 0,
+          "maxItems": 576
+        },
+        "options": {
+          "$ref": "#/$defs/Bytes"
+        },
+        "resumeToken": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "requestId",
+        "protocol",
+        "ownerEpoch",
+        "generation",
+        "serverTick",
+        "tickRate",
+        "sendRate",
+        "simulationEncoding",
+        "lanes",
+        "snapshotSchemaHash",
+        "syncModel",
+        "role",
+        "seed",
+        "roster",
+        "options",
+        "resumeToken"
+      ]
+    },
+    "AttachAck": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "AttachAck"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/AttachAckData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "DetachData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "reason"
+      ]
+    },
+    "Detach": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "Detach"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/DetachData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "HostEventsData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HostEvent"
+          },
+          "minItems": 1,
+          "maxItems": 256
+        }
+      },
+      "required": [
+        "tick",
+        "events"
+      ]
+    },
+    "HostEvents": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "HostEvents"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/HostEventsData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "DesyncData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "tick",
+        "digest"
+      ]
+    },
+    "Desync": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "Desync"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/DesyncData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SessionMovingData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "claimId": {
+          "$ref": "#/$defs/ID"
+        },
+        "freezeTick": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "sessionId",
+        "claimId",
+        "freezeTick"
+      ]
+    },
+    "SessionMoving": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SessionMoving"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SessionMovingData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SessionRosterData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "players": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionPlayer"
+          },
+          "minItems": 0,
+          "maxItems": 576
+        }
+      },
+      "required": [
+        "sessionId",
+        "revision",
+        "players"
+      ]
+    },
+    "SessionRoster": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SessionRoster"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SessionRosterData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SessionEndedData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "finalState": {
+          "type": "string",
+          "enum": [
+            "ended",
+            "failed",
+            "faulted"
+          ]
+        },
+        "resultDigest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "finalState",
+        "resultDigest"
+      ]
+    },
+    "SessionEnded": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SessionEnded"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SessionEndedData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SendChatData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groupId": {
+          "$ref": "#/$defs/ID"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "required": [
+        "groupId",
+        "text"
+      ]
+    },
+    "SendChat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SendChat"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SendChatData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "ChatMessageData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groupId": {
+          "$ref": "#/$defs/ID"
+        },
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "required": [
+        "groupId",
+        "playerId",
+        "text"
+      ]
+    },
+    "ChatMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "ChatMessage"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/ChatMessageData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "WebRTCSignalData": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "description"
+            },
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 49152
+            },
+            "ticket": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "action",
+            "description"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "candidate"
+            },
+            "candidate": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          "required": [
+            "action",
+            "candidate"
+          ]
+        }
+      ]
+    },
+    "WebRTCSignal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "WebRTCSignal"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/WebRTCSignalData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "CreateGroupData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groupId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "groupId"
+      ]
+    },
+    "CreateGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "CreateGroup"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/CreateGroupData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "MoveToGroupData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "groupId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "playerId",
+        "groupId"
+      ]
+    },
+    "MoveToGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "MoveToGroup"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/MoveToGroupData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "DissolveGroupData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groupId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "groupId"
+      ]
+    },
+    "DissolveGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "DissolveGroup"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/DissolveGroupData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SetMuteData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "medium": {
+          "type": "string",
+          "enum": [
+            "text",
+            "audio",
+            "video"
+          ]
+        },
+        "muted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "playerId",
+        "medium",
+        "muted"
+      ]
+    },
+    "SetMute": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SetMute"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SetMuteData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SetVisibilityData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "playerId",
+        "visible"
+      ]
+    },
+    "SetVisibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SetVisibility"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SetVisibilityData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "KickData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "playerId"
+      ]
+    },
+    "Kick": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "Kick"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/KickData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "EndSessionData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {},
+      "required": []
+    },
+    "EndSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "EndSession"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/EndSessionData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "TransferHostData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "playerId"
+      ]
+    },
+    "TransferHost": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "TransferHost"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/TransferHostData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SetTrackPublicationData": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "publish"
+            },
+            "trackId": {
+              "$ref": "#/$defs/ID"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "audio",
+                "video"
+              ]
+            },
+            "codec": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "action",
+            "trackId",
+            "kind",
+            "codec"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "unpublish"
+            },
+            "trackId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "action",
+            "trackId"
+          ]
+        }
+      ]
+    },
+    "SetTrackPublication": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SetTrackPublication"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SetTrackPublicationData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "SetSubscriptionsData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "trackIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ID"
+          },
+          "minItems": 0,
+          "maxItems": 256
+        }
+      },
+      "required": [
+        "trackIds"
+      ]
+    },
+    "SetSubscriptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "SetSubscriptions"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SetSubscriptionsData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "TrackChangedData": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "added"
+            },
+            "playerId": {
+              "$ref": "#/$defs/ID"
+            },
+            "trackId": {
+              "$ref": "#/$defs/ID"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "audio",
+                "video"
+              ]
+            },
+            "codec": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "action",
+            "playerId",
+            "trackId",
+            "kind",
+            "codec"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "removed"
+            },
+            "trackId": {
+              "$ref": "#/$defs/ID"
+            },
+            "reason": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "action",
+            "trackId",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "TrackChanged": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "TrackChanged"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/TrackChangedData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "MediaNoticeData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ID"
+        },
+        "trackId": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "code"
+      ]
+    },
+    "MediaNotice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "MediaNotice"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/MediaNoticeData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "LayerRequestData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "trackId": {
+          "$ref": "#/$defs/ID"
+        },
+        "layer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        }
+      },
+      "required": [
+        "trackId",
+        "layer"
+      ]
+    },
+    "LayerRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "LayerRequest"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/LayerRequestData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "KeyframeRequestData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "trackId": {
+          "$ref": "#/$defs/ID"
+        },
+        "layer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        }
+      },
+      "required": [
+        "trackId",
+        "layer"
+      ]
+    },
+    "KeyframeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "KeyframeRequest"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/KeyframeRequestData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "MediaCapabilitiesData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "audio": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ID"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "video": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ID"
+          },
+          "minItems": 0,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "audio",
+        "video"
+      ]
+    },
+    "MediaCapabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "MediaCapabilities"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/MediaCapabilitiesData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "InputFrameData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InputEntry"
+          },
+          "minItems": 0,
+          "maxItems": 6
+        },
+        "resync": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "entries",
+        "resync"
+      ]
+    },
+    "InputFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "type": "string",
+          "const": "unreliable-sequenced"
+        },
+        "kind": {
+          "type": "string",
+          "const": "InputFrame"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "ack": {
+          "$ref": "#/$defs/Ack"
+        },
+        "data": {
+          "$ref": "#/$defs/InputFrameData"
+        }
+      },
+      "required": [
+        "lane",
+        "kind",
+        "generation",
+        "sequence",
+        "tick",
+        "ack",
+        "data"
+      ]
+    },
+    "StateUpdateData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "interestClass": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "baselineAge": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "partIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "partCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        },
+        "payload": {
+          "$ref": "#/$defs/Bytes"
+        }
+      },
+      "required": [
+        "interestClass",
+        "baselineAge",
+        "partIndex",
+        "partCount",
+        "payload"
+      ]
+    },
+    "StateUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "type": "string",
+          "enum": [
+            "reliable-unordered",
+            "unreliable-sequenced"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "const": "StateUpdate"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "ack": {
+          "$ref": "#/$defs/StateAck"
+        },
+        "data": {
+          "$ref": "#/$defs/StateUpdateData"
+        }
+      },
+      "required": [
+        "lane",
+        "kind",
+        "generation",
+        "sequence",
+        "tick",
+        "ack",
+        "data"
+      ]
+    },
+    "TickFrameData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "$ref": "#/$defs/Bytes"
+        }
+      },
+      "required": [
+        "inputs"
+      ]
+    },
+    "TickFrame": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "type": "string",
+          "const": "reliable-ordered"
+        },
+        "kind": {
+          "type": "string",
+          "const": "TickFrame"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/TickFrameData"
+        }
+      },
+      "required": [
+        "lane",
+        "kind",
+        "generation",
+        "sequence",
+        "tick",
+        "data"
+      ]
+    },
+    "DigestReportData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "digest"
+      ]
+    },
+    "DigestReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "type": "string",
+          "const": "reliable-ordered"
+        },
+        "kind": {
+          "type": "string",
+          "const": "DigestReport"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/DigestReportData"
+        }
+      },
+      "required": [
+        "lane",
+        "kind",
+        "generation",
+        "sequence",
+        "tick",
+        "data"
+      ]
+    },
+    "SessionSnapshotData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "snapshot": {
+          "$ref": "#/$defs/Bytes"
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "required": [
+        "snapshot",
+        "digest"
+      ]
+    },
+    "SessionSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "type": "string",
+          "const": "reliable-unordered"
+        },
+        "kind": {
+          "type": "string",
+          "const": "SessionSnapshot"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/SessionSnapshotData"
+        }
+      },
+      "required": [
+        "lane",
+        "kind",
+        "generation",
+        "sequence",
+        "tick",
+        "data"
+      ]
+    },
+    "FragmentData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groupId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "fragmentIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65534
+        },
+        "fragmentCount": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 65535
+        },
+        "bytes": {
+          "$ref": "#/$defs/Bytes"
+        }
+      },
+      "required": [
+        "groupId",
+        "fragmentIndex",
+        "fragmentCount",
+        "bytes"
+      ]
+    },
+    "Fragment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "type": "string",
+          "const": "reliable-unordered"
+        },
+        "kind": {
+          "type": "string",
+          "const": "Fragment"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/FragmentData"
+        }
+      },
+      "required": [
+        "lane",
+        "kind",
+        "generation",
+        "sequence",
+        "tick",
+        "data"
+      ]
+    }
+  }
+}

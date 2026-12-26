@@ -1,0 +1,51 @@
+---
+{
+  "id": "CreateGroup",
+  "name": "CreateGroup",
+  "version": "1.0.0",
+  "summary": "Create a dynamic session group.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Create a dynamic session group.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Session |
+
+## Handling
+
+Require an active host attachment and a grant in hostControls. Apply once at the tick boundary and expose only authorized host events.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "CreateGroup",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "groupId": "groupId-example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Session and gameplay
+
+- [Change groups and transfer host controls](/docs/flows/SessionGroups/1.0.0) — The Engine applies authorized host decisions at a tick boundary.

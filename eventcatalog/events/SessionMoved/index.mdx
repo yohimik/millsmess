@@ -1,0 +1,64 @@
+---
+{
+  "id": "SessionMoved",
+  "name": "SessionMoved",
+  "version": "1.0.0",
+  "summary": "Confirm adoption after the target resumes ticking.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Confirm adoption after the target resumes ticking.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | Inspector | InspectorWork |
+
+## Handling
+
+Inspector checks the new holder and epoch before issuing fresh redirects. A stale delivery must never change routing.
+
+Delivery can repeat or arrive out of order. Check expiry, the authoritative record and any applicable fence before acting. Reuse the message ID for retries.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "SessionMoved",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "regionId-example",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "sessionId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "ownerEpoch": "1",
+  "data": {
+    "sessionId": "sessionId-example",
+    "claimId": "claimId-example",
+    "sourceEngineId": "sourceEngineId-example",
+    "targetEngineId": "targetEngineId-example",
+    "resumedTick": "1"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Capacity and recovery
+
+- [Move a growing session](/docs/flows/GrowingRoom/1.0.0) — A compatible target claims the whole session and restores its roster.
+- [Recover a missing redirect](/docs/flows/LostRedirect/1.0.0) — A seated player can request a new ticket when the move notification is lost.
+- [Drain a retiring Engine](/docs/flows/EngineDrain/1.0.0) — Inspector excludes the draining node before assigning a migration target.

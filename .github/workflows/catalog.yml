@@ -1,4 +1,4 @@
-name: EventCatalog and contracts
+name: Mills Mess packages
 on:
   pull_request:
   push:
@@ -30,10 +30,25 @@ jobs:
           cache: false
       - run: pnpm install --frozen-lockfile
       - name: Install pinned Dispat
-        run: go install github.com/yohimik/dispat/services/dispat@v1.8.2
-      - run: dispat compute --check
-      - run: dispat run tests --since all
-      - run: pnpm build
+        run: go install github.com/yohimik/dispat/services/dispat@v1.11.0-rc.19
+      - run: dispat compute --check --log-format json
+      - run: dispat status --strict --log-format json
+      - run: dispat run tests --since all --log-format json
+      - run: dispat run build --since all --log-format json
+      - name: Check generated artifacts
+        run: git diff --exit-code -- eventcatalog pkg services clients/typescript/dist engine/wasm/dist examples/arena/web
+      - name: Check Star Skiff configuration
+        working-directory: examples/arena
+        run: docker compose config --quiet
+      - name: Start Star Skiff
+        working-directory: examples/arena
+        run: docker compose up --no-build -d --wait --wait-timeout 180
+      - name: Verify Star Skiff on both regional pairs
+        run: dispat run smoke --since all --log-format json
+      - name: Shut down Star Skiff
+        if: always()
+        working-directory: examples/arena
+        run: docker compose down
       - name: Upload verified static catalog
         uses: actions/upload-artifact@v4
         with:

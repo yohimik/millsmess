@@ -1,0 +1,104 @@
+name: star-skiff
+
+x-service: &service
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  healthcheck:
+    test: ["CMD", "/mme", "-healthcheck"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+    start_period: 5s
+
+x-storage: &storage
+  redis: { condition: service_healthy }
+  kafka: { condition: service_healthy }
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_LOG_RETENTION_MS: "600000"
+      KAFKA_HEAP_OPTS: "-Xmx384m -Xms256m"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 15s
+
+  engine-us:
+    <<: *service
+    image: millsmess/engine:skiff
+    build: { context: ../.., dockerfile: examples/arena/Dockerfile, target: engine }
+    environment:
+      <<: &backends
+        REDIS_ADDR: redis:6379
+        KAFKA_ADDR: kafka:9092
+      REGION: us
+    depends_on: *storage
+
+  engine-eu:
+    <<: *service
+    image: millsmess/engine:skiff
+    depends_on: *storage
+    pull_policy: never
+    environment:
+      <<: *backends
+      REGION: eu
+
+  inspector:
+    <<: *service
+    image: millsmess/inspector:skiff
+    build: { context: ../.., dockerfile: examples/arena/Dockerfile, target: inspector }
+    environment: *backends
+    depends_on: *storage
+
+  socket-us:
+    <<: *service
+    image: millsmess/socket:skiff
+    build: { context: ../.., dockerfile: examples/arena/Dockerfile, target: socket }
+    environment:
+      REGION: us
+      INSPECTOR_URL: http://inspector:8080
+      ENGINE_URL: ws://engine-us:8080
+    depends_on:
+      inspector: { condition: service_healthy }
+      engine-us: { condition: service_healthy }
+    ports: ["127.0.0.1:${MME_US_PORT:-8080}:8080"]
+
+  socket-eu:
+    <<: *service
+    image: millsmess/socket:skiff
+    pull_policy: never
+    environment:
+      REGION: eu
+      INSPECTOR_URL: http://inspector:8080
+      ENGINE_URL: ws://engine-eu:8080
+    depends_on:
+      inspector: { condition: service_healthy }
+      engine-eu: { condition: service_healthy }
+    ports: ["127.0.0.1:${MME_EU_PORT:-8081}:8080"]

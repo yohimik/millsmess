@@ -1,0 +1,193 @@
+---
+{
+  "id": "LostRedirect",
+  "name": "Recover a missing redirect",
+  "summary": "A seated player can request a new ticket when the move notification is lost.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "SessionMoving",
+      "message": {
+        "id": "SessionMoving",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "GetSessionTicket — Redirect missing",
+      "message": {
+        "id": "GetSessionTicket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "GetSessionTicket",
+      "message": {
+        "id": "GetSessionTicket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "session-moving",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Retry after placement",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "SessionMoved",
+      "message": {
+        "id": "SessionMoved",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "GetSessionTicket",
+      "message": {
+        "id": "GetSessionTicket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "GetSessionTicket",
+      "message": {
+        "id": "GetSessionTicket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "SyncRoomMember — admit existing seat",
+      "message": {
+        "id": "SyncRoomMember",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "Commit admission fence",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "Ticket for new epoch",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "Return ticket",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "13"
+      }
+    },
+    {
+      "id": "13",
+      "title": "Attach",
+      "message": {
+        "id": "Attach",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "14"
+      }
+    },
+    {
+      "id": "14",
+      "title": "AttachAck",
+      "message": {
+        "id": "AttachAck",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+A seated player can request a new ticket when the move notification is lost.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Source as Source Engine
+    participant client as Client
+    participant Socket as Socket
+    participant Inspector as Inspector
+    participant Target as Target Engine
+    participant CoordinationStore as Placement and fencing
+    Source->>client: SessionMoving
+    client->>Socket: GetSessionTicket — Redirect missing
+    Socket->>Inspector: GetSessionTicket
+    Inspector-->>Socket: session-moving
+    Socket-->>client: Retry after placement
+    Target-)Inspector: SessionMoved
+    client->>Socket: GetSessionTicket
+    Socket->>Inspector: GetSessionTicket
+    Inspector-)Target: SyncRoomMember — admit existing seat
+    Inspector-->>CoordinationStore: Commit admission fence
+    Inspector-->>Socket: Ticket for new epoch
+    Socket-->>client: Return ticket
+    client->>Target: Attach
+    Target->>client: AttachAck
+```
+
+After five seconds without AttachRedirect, call GetSessionTicket. While the move is pending, retry session-moving. After adoption, use the new ticket and resume token. An expired seat requires normal admission.
+
+<NodeGraph />

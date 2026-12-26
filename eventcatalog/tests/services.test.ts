@@ -1,0 +1,42 @@
+import test from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { generateServices } from '../generators/services/index.ts';
+import { messages, services } from '../scripts/model.ts';
+
+test('Kit subscribers follow inbound routes and preserve handwritten handlers', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'mme-services-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await generateServices(dir);
+  const bus = join(dir, 'pkg', 'bus', 'bus_gen.go');
+  assert.match(await readFile(bus, 'utf8'), /package bus/);
+  await writeFile(bus, 'stale');
+  await assert.rejects(generateServices(dir, true), /bus_gen.go/);
+  await generateServices(dir);
+  for (const service of services) {
+    const code = await readFile(join(dir, 'services', service.toLowerCase(), 'service_gen.go'), 'utf8');
+    assert.doesNotMatch(code, /\bany\b|\bTopic\[/);
+    const inbound = messages.filter(m => m.hops.some(([, to]) => to === service)).map(m => m.id);
+    assert.deepEqual([...code.matchAll(/type (\w+)Topic struct/g)].map(m => m[1]), inbound);
+    assert.deepEqual([...code.matchAll(/func \(EmptyHandlers\) (\w+)\(/g)].map(m => m[1]), inbound);
+  }
+  const custom = join(dir, 'services', 'socket', 'custom.go');
+  const binding = join(dir, 'services', 'socket', 'service_gen.go');
+  await writeFile(custom, 'package socket\n');
+  await writeFile(binding, 'changed');
+  await assert.rejects(generateServices(dir, true), /Generated artifact/);
+  assert.equal(await readFile(binding, 'utf8'), 'changed');
+  await generateServices(dir);
+  await generateServices(dir, true);
+  assert.equal(await readFile(custom, 'utf8'), 'package socket\n');
+});
+
+test('the checked-in service bindings match the catalog', () => {
+  const script = fileURLToPath(new URL('../generators/services/index.ts', import.meta.url));
+  const result = execFileSync(process.execPath, [script, '--check'], { encoding: 'utf8' });
+  for (const service of services) assert.ok(result.includes(service + ': '));
+});

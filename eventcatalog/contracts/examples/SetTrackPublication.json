@@ -1,0 +1,13 @@
+{
+  "messageId": "messageId-example",
+  "type": "SetTrackPublication",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "action": "publish",
+    "trackId": "trackId-example",
+    "kind": "audio",
+    "codec": "codec-example"
+  }
+}

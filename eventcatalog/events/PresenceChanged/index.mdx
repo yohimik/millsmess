@@ -1,0 +1,56 @@
+---
+{
+  "id": "PresenceChanged",
+  "name": "PresenceChanged",
+  "version": "1.0.0",
+  "summary": "Show guests in the room a connectivity change.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Show guests in the room a connectivity change.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Socket | client | Control |
+
+## Handling
+
+A client may disconnect while retaining its seat. This update cannot add or remove a membership.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+Inspector wraps this control message in **DeliverProjection** on the Socket topic. Socket forwards the inner message only.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "PresenceChanged",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "roomId": "roomId-example",
+    "playerId": "playerId-example",
+    "revision": "1",
+    "connected": false
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Capacity and recovery
+
+- [Lose a connection while keeping a seat](/docs/flows/ConnectionLoss/1.0.0) — Other guests in the room can see a disconnect while the seat remains reserved.

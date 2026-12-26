@@ -1,0 +1,62 @@
+---
+{
+  "id": "ClaimAssigned",
+  "name": "ClaimAssigned",
+  "version": "1.0.0",
+  "summary": "Assign an unclaimed offer to a compatible target.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Assign an unclaimed offer to a compatible target.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Inspector | Engine | EngineInbox |
+
+## Handling
+
+After three seconds the reconciler can reserve capacity and claim on behalf of an Engine. The target checks the recorded claim before preparing.
+
+Delivery can repeat or arrive out of order. Check expiry, the authoritative record and any applicable fence before acting. Reuse the message ID for retries.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "ClaimAssigned",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "regionId-example",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "sessionId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "ownerEpoch": "1",
+  "data": {
+    "sessionId": "sessionId-example",
+    "claimId": "claimId-example",
+    "sourceEngineId": "sourceEngineId-example",
+    "targetEngineId": "targetEngineId-example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Capacity and recovery
+
+- [Keep a growing room running at capacity](/docs/flows/CapacityWait/1.0.0) — Existing players continue when no target can absorb the whole session.
+- [Drain a retiring Engine](/docs/flows/EngineDrain/1.0.0) — Inspector excludes the draining node before assigning a migration target.

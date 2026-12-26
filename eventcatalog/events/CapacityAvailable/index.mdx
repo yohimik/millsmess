@@ -1,0 +1,62 @@
+---
+{
+  "id": "CapacityAvailable",
+  "name": "CapacityAvailable",
+  "version": "1.0.0",
+  "summary": "Wake bound sessions when capacity becomes available.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Wake bound sessions when capacity becomes available.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Inspector | Engine | Fleet |
+| Inspector | Inspector | Fleet |
+
+## Handling
+
+Re-offer immediately or on the next backoff if the hint was lost. This signal never grants ownership.
+
+Delivery can repeat or arrive out of order. Check expiry, the authoritative record and any applicable fence before acting. Reuse the message ID for retries.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "CapacityAvailable",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "regionId-example",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "engineId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "data": {
+    "engineId": "engineId-example",
+    "capacityUnits": 1,
+    "egressMbps": 1,
+    "mediaUnits": 0,
+    "memoryBytes": "1"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Capacity and recovery
+
+- [Keep a growing room running at capacity](/docs/flows/CapacityWait/1.0.0) — Existing players continue when no target can absorb the whole session.

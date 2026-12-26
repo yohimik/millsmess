@@ -1,0 +1,53 @@
+---
+{
+  "id": "KeyframeRequest",
+  "name": "KeyframeRequest",
+  "version": "1.0.0",
+  "summary": "Request a decodable frame after loss.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Request a decodable frame after loss.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Session |
+| Engine | client | Session |
+
+## Handling
+
+Coalesce repeated requests and relay only for a currently authorized track.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "KeyframeRequest",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "trackId": "trackId-example",
+    "layer": 0
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Media
+
+- [Recover video after packet loss](/docs/flows/MediaLoss/1.0.0) — A receiver requests a fresh keyframe through the Engine.

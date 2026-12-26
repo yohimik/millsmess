@@ -1,0 +1,63 @@
+---
+{
+  "id": "TrackChanged",
+  "name": "TrackChanged",
+  "version": "1.0.0",
+  "summary": "Tell an authorized receiver when its track becomes available or ends.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Tell an authorized receiver when its track becomes available or ends.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | client | Session |
+
+## Handling
+
+Apply visibility and bandwidth limits before announcing a track. A removal ends decoding only for the matching publication.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Actions
+
+| action | Other data fields |
+| --- | --- |
+| added | playerId, trackId, kind, codec |
+| removed | trackId, reason |
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "TrackChanged",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "action": "added",
+    "playerId": "playerId-example",
+    "trackId": "trackId-example",
+    "kind": "audio",
+    "codec": "codec-example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Media
+
+- [Publish, subscribe and remove a track](/docs/flows/TrackLifecycle/1.0.0) — The Engine filters subscriptions against visibility, mute and bandwidth rules.
+- [Recover video after packet loss](/docs/flows/MediaLoss/1.0.0) — A receiver requests a fresh keyframe through the Engine.

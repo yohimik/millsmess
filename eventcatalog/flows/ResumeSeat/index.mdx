@@ -1,0 +1,181 @@
+---
+{
+  "id": "ResumeSeat",
+  "name": "Resume an existing seat",
+  "summary": "A new control connection can recover a suspended attachment.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "SocketDraining",
+      "message": {
+        "id": "SocketDraining",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "Disconnect",
+      "message": {
+        "id": "Disconnect",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "ReportPresence — Close the old generation",
+      "message": {
+        "id": "ReportPresence",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Closure recorded",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Connect — Token only",
+      "message": {
+        "id": "Connect",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "VerifyToken",
+      "message": {
+        "id": "VerifyToken",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Verified identity",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "ReportPresence — Register the new connection",
+      "message": {
+        "id": "ReportPresence",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "New generation accepted",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "DeliverProjection",
+      "message": {
+        "id": "DeliverProjection",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "RoomState",
+      "message": {
+        "id": "RoomState",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "12"
+      }
+    },
+    {
+      "id": "12",
+      "title": "Attach — Present resume token",
+      "message": {
+        "id": "Attach",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "13"
+      }
+    },
+    {
+      "id": "13",
+      "title": "AttachAck — Rotate generation and token",
+      "message": {
+        "id": "AttachAck",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+A new control connection can recover a suspended attachment.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Socket as Socket
+    participant client as Client
+    participant Inspector as Inspector
+    participant Engine as Engine
+    Socket->>client: SocketDraining
+    client->>Socket: Disconnect
+    Socket->>Inspector: ReportPresence — Close the old generation
+    Inspector-->>Socket: Closure recorded
+    client->>Socket: Connect — Token only
+    Socket->>Inspector: VerifyToken
+    Inspector-->>Socket: Verified identity
+    Socket->>Inspector: ReportPresence — Register the new connection
+    Inspector-->>Socket: New generation accepted
+    Inspector-)Socket: DeliverProjection
+    Socket->>client: RoomState
+    client->>Engine: Attach — Present resume token
+    Engine->>client: AttachAck — Rotate generation and token
+```
+
+A reconnect reuses the seat while its resume window remains open. On acceptance the Engine rotates the resume token and drops frames from the previous generation.
+
+<NodeGraph />

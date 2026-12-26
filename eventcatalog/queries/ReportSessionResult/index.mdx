@@ -1,0 +1,63 @@
+---
+{
+  "id": "ReportSessionResult",
+  "name": "ReportSessionResult",
+  "version": "1.0.0",
+  "summary": "Commit a terminal result at the current epoch.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Commit a terminal result at the current epoch.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | Inspector | Placement |
+
+## Query result
+
+Result accepted at the current epoch. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+Inspector rejects a stale epoch. Clear the active session once and retry the same final report after a timeout. No points are calculated.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "ReportSessionResult",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "sessionId": "sessionId-example",
+    "engineId": "engineId-example",
+    "epoch": "1",
+    "finalState": "ended",
+    "resultDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Session and gameplay
+
+- [End a match](/docs/flows/FinishSession/1.0.0) — Inspector accepts the final result once and makes the room available again.
+
+### Capacity and recovery
+
+- [Recover after an Engine crash](/docs/flows/EngineRecovery/1.0.0) — An adopter restores committed state after the former lease expires.

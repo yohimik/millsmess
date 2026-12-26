@@ -1,0 +1,158 @@
+---
+{
+  "id": "CapacityWait",
+  "name": "Keep a growing room running at capacity",
+  "summary": "Existing players continue when no target can absorb the whole session.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "SessionPressure — No compatible target",
+      "message": {
+        "id": "SessionPressure",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "JoinRoom",
+      "message": {
+        "id": "JoinRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "JoinRoom",
+      "message": {
+        "id": "JoinRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "capacity-exhausted",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Retry after 30 seconds",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "CapacityAvailable — Fleet notification",
+      "message": {
+        "id": "CapacityAvailable",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "CapacityAvailable — Wake other reconcilers",
+      "message": {
+        "id": "CapacityAvailable",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "SessionPressure — Fresh offer",
+      "message": {
+        "id": "SessionPressure",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "Reserve target and claim after delay",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "ClaimAssigned",
+      "message": {
+        "id": "ClaimAssigned",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "11"
+      }
+    },
+    {
+      "id": "11",
+      "title": "MigrationClaimed",
+      "message": {
+        "id": "MigrationClaimed",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Existing players continue when no target can absorb the whole session.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Source as Source Engine
+    participant Inspector as Inspector
+    participant client as Client
+    participant Socket as Socket
+    participant CoordinationStore as Placement and fencing
+    participant Target as Target Engine
+    Source-)Inspector: SessionPressure — No compatible target
+    client->>Socket: JoinRoom
+    Socket->>Inspector: JoinRoom
+    Inspector-->>Socket: capacity-exhausted
+    Socket-->>client: Retry after 30 seconds
+    Inspector-)Source: CapacityAvailable — Fleet notification
+    Inspector-)Inspector: CapacityAvailable — Wake other reconcilers
+    Source-)Inspector: SessionPressure — Fresh offer
+    Inspector-->>CoordinationStore: Reserve target and claim after delay
+    Inspector-)Target: ClaimAssigned
+    Target-)Source: MigrationClaimed
+```
+
+After three seconds Inspector can assign a compatible target on behalf of the fleet. If no target fits, new admissions receive capacity-exhausted with a 30-second retry hint. The source waits for capacity or retries after backoff.
+
+<NodeGraph />

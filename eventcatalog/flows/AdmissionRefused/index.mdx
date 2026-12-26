@@ -1,0 +1,131 @@
+---
+{
+  "id": "AdmissionRefused",
+  "name": "Reject a join before taking a seat",
+  "summary": "Inspector enforces quota and room policy before publishing work.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "GetQuota",
+      "message": {
+        "id": "GetQuota",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "GetQuota",
+      "message": {
+        "id": "GetQuota",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Current counts and limits",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Show quota",
+      "actor": {
+        "name": "Client"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "JoinRoom",
+      "message": {
+        "id": "JoinRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "JoinRoom",
+      "message": {
+        "id": "JoinRoom",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "Read policy, capacity and memberships",
+      "container": {
+        "id": "InspectorDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "Quota exhausted",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "Join refused",
+      "actor": {
+        "name": "Client"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Inspector enforces quota and room policy before publishing work.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Socket as Socket
+    participant Inspector as Inspector
+    participant InspectorDatabase as Inspector guests and rooms
+    client->>Socket: GetQuota
+    Socket->>Inspector: GetQuota
+    Inspector-->>Socket: Current counts and limits
+    Socket-->>client: Show quota
+    client->>Socket: JoinRoom
+    Socket->>Inspector: JoinRoom
+    Inspector-->>InspectorDatabase: Read policy, capacity and memberships
+    Inspector-->>Socket: Quota exhausted
+    Socket-->>client: Join refused
+```
+
+A full quota, locked room, room block, unsupported simulation encoding or missing grant stops the join before a player lock. No ticket, seat or room quota is allocated. The client can retry after the condition changes.
+
+<NodeGraph />

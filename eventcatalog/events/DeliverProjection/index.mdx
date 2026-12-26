@@ -1,0 +1,76 @@
+---
+{
+  "id": "DeliverProjection",
+  "name": "DeliverProjection",
+  "version": "1.0.0",
+  "summary": "Deliver an encoded room projection to one Socket.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Deliver an encoded room projection to one Socket.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Inspector | Socket | SocketTopic |
+
+## Handling
+
+Check the producer and destination before decoding the body. Deliver only to matching local room participants and honor any narrower player target.
+
+Delivery can repeat or arrive out of order. Check expiry, the authoritative record and any applicable fence before acting. Reuse the message ID for retries.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "DeliverProjection",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "regionId-example",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "roomId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "data": {
+    "socketId": "socketId-example",
+    "roomId": "roomId-example",
+    "projectionType": "RoomState",
+    "revision": "1",
+    "body": "eyJtZXNzYWdlSWQiOiJtZXNzYWdlSWQtZXhhbXBsZSIsInR5cGUiOiJSb29tU3RhdGUiLCJ2ZXJzaW9uIjoiMS4wLjAiLCJvY2N1cnJlZEF0IjoiMjAyNi0wOS0wOFQxMjowMDowMC4wMDBaIiwiY29ycmVsYXRpb25JZCI6ImNvcnJlbGF0aW9uSWQtZXhhbXBsZSIsImRhdGEiOnsicm9vbSI6eyJyb29tSWQiOiJyb29tSWQtZXhhbXBsZSIsInByb2ZpbGVJZCI6InByb2ZpbGVJZC1leGFtcGxlIiwib3duZXJQcm9maWxlSWQiOiJvd25lclByb2ZpbGVJZC1leGFtcGxlIiwicmVnaW9uSWQiOiJyZWdpb25JZC1leGFtcGxlIiwiZ2FtZUlkIjoiZ2FtZUlkLWV4YW1wbGUiLCJzZXR0aW5ncyI6eyJ2aXNpYmlsaXR5IjoicHVibGljIiwibWF4UGxheWVycyI6MTYsIm1heFNwZWN0YXRvcnMiOjB9LCJzdGF0ZSI6Im9wZW4iLCJyZXZpc2lvbiI6IjEifX19"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Open a room and start a session](/docs/flows/RoomPlacement/1.0.0) — Reserve one compatible owner for a room in the selected region.
+- [Edit room settings and resolve a conflict](/docs/flows/RoomSettings/1.0.0) — The owner refreshes a stale revision before making a new write.
+- [Recover from a refused placement](/docs/flows/PlacementRefused/1.0.0) — A failed allocation releases the reservation and reopens the room.
+- [Change a player to a spectator](/docs/flows/RoomRole/1.0.0) — The room owner changes a role and the Engine applies the committed fence.
+- [Leave a room and release ownership](/docs/flows/RoomExit/1.0.0) — Leaving ends membership. The owner can close the room after play ends.
+
+### Session and gameplay
+
+- [End a match](/docs/flows/FinishSession/1.0.0) — Inspector accepts the final result once and makes the room available again.
+
+### Capacity and recovery
+
+- [Lose a connection while keeping a seat](/docs/flows/ConnectionLoss/1.0.0) — Other guests in the room can see a disconnect while the seat remains reserved.
+- [Move a growing session](/docs/flows/GrowingRoom/1.0.0) — A compatible target claims the whole session and restores its roster.
+- [Resume an existing seat](/docs/flows/ResumeSeat/1.0.0) — A new control connection can recover a suspended attachment.
+- [Recover after an Engine crash](/docs/flows/EngineRecovery/1.0.0) — An adopter restores committed state after the former lease expires.

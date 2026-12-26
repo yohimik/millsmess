@@ -3,8 +3,8 @@
 tagFormat: specs/mme/v{version}
 
 scripts:
-  verify-spec: sh verify.sh
-  tests: sh test.sh
+  verify-spec: node verify.ts
+  tests: node --test test.ts
 
 # The specification has no dependency manifests. Its normative version markers
 # are literal text, so native auto-versioning updates exactly those markers.

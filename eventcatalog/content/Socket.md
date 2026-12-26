@@ -1,31 +1,26 @@
-Socket is the public WSS control gateway. It authenticates connections, relays room/session commands to Core, forwards targeted media negotiation and fans out authorized projections. It does not own lobbies, game simulation or media transport state.
+Socket exposes WebSocket and REST over TLS. A guest presents an existing token. When registration is unavailable, the client can request a temporary token from Inspector before connecting. Socket never registers an identity, signs a token or verifies a signature locally.
 
 ## Connection lifecycle
 
-A new connection has five seconds to send Connect. Apply origin policy for browser clients, TLS, pre-auth connection limits, maximum frame size and per-principal quotas. After validation, Connected negotiates the protocol and returns an opaque, hashed-at-rest resume token. Socket never puts access tokens, SDP or tickets into the durable event bus.
+The WebSocket upgrade selects the control protocol. The first application command is `Connect`. Its data contains exactly one field.
 
-Use externally stored connection generations and resume-token hashes. On ResumeConnection, atomically consume/rotate the token and generation, revalidate authorization, query Core snapshots and reply ConnectionState. A replayed generation is rejected. The previous gateway learns that its generation is invalid through cache notification/periodic check; Core commands always recheck authority regardless.
+```json
+{ "token": "synthetic-token" }
+```
 
-Socket restart drops TCP connections but cannot delete canonical membership. Reconnect uses exponential backoff with full jitter (250 ms initial, 10 seconds maximum); use server retryAfterMs where present. Resume tokens last two minutes. Beyond that window authenticate again and retrieve authoritative state. A client needs no replay of every transient control update because ConnectionState and GetRoom/GetSession resynchronize the current state.
+| Operation | Socket behavior |
+| --- | --- |
+| `Connect` | Send the token to Inspector’s private `VerifyToken` endpoint. After verification, wait for an accepted `ReportPresence` with state `connected` before binding the guest and enabling access. |
+| `Disconnect` | Close gateway streams and report `closed` for this connection ID and generation. A lost transport or idle timeout triggers the same cleanup. |
 
-## Fanout and backpressure
+Reject a missing or blank token and all extra fields, including usernames and caller IDs. Invalid, expired, revoked or unsupported tokens grant no access. If Inspector cannot verify a token, close without creating presence. A reconnect always requires a valid guest token. A delayed close cannot end a newer connection.
 
-Regional lifecycle events reach every gateway that owns relevant connections. Use one subscription per gateway incarnation with explicit membership filtering, or a distributed fanout adapter with tracked subscription leases. Do not place all gateways in a single competing-consumer group and assume every connected client receives every event.
+## REST and gameplay
 
-Cap queues at 256 frames and 1 MiB per connection. Coalesce replaceable RoomUpdated projections to latest revision. If an essential reply cannot be delivered within the budget, close with slow-consumer and require resync. Presence notifications are best effort and never substitute for Core session membership. Room/member scopes are authenticated before subscription.
+Public discovery can run over REST before connection. For each protected REST request, forward the bearer token to Inspector. REST creates no connection generation. Never put tokens in URLs or logs.
 
-Media signaling goes directly to the discovered Media Engine owner over authenticated internal RPC; WSS clients may use Socket as relay. WebRTC data/media and native UDP use direct owner endpoints. A WSS game adapter may connect directly to Media Engine; if deployed through an L7 proxy, preserve session owner routing and frame budgets.
+`GET /quota` reads the caller’s limits through `GetQuota`. `POST /account/delete` sends the caller’s idempotency key to Inspector as `DeleteAccount`. Socket verifies the bearer token first. Neither query accepts a player ID.
 
-## Socket maintenance runbook
+The client declares simulation encodings with `JoinRoom` and `GetSessionTicket`. The default is binary only. The Engine negotiates the game protocol separately at `Attach`. An Engine ticket or resume token cannot authenticate a Socket connection.
 
-1. Remove this gateway from **new connection** routing; keep existing connections serving while replacement capacity becomes healthy.
-2. Send a best-effort Disconnect(draining) with randomized retry advice and close connections in bounded batches.
-3. Wait for active request handlers to commit or return a retryable outcome. Durable Core idempotency handles lost replies.
-4. Release only this gateway incarnation's cache/subscription leases. Do not mass-delete users' room/session records.
-5. Terminate after handlers drain; clients reconnect on another gateway and rehydrate. Existing direct media/game sessions continue.
-
-Socket and Media Engine drains differ: Socket connections can be recreated; an active authoritative game runtime cannot be killed merely because a deployment timer expired.
-
-## Session recording
-
-Append session-linked connection attach/resume/close observations to the mandatory session recorder using a gateway-incarnation stream and trusted timestamps. Capture before acknowledging the observed lifecycle effect; broker indexing is asynchronous after durable append. Core owns room/membership changes and records them once. Unexpected gateway loss is represented by the later observed timeout; do not invent an exact disconnect timestamp. No access tokens, resume credentials or SDP are recorded.
+WebSocket ping and pong detect idle peers. During maintenance Socket sends `SocketDraining` so clients can reconnect before the deadline. The Engine keeps the seat through the resume window. Clients can repair missed room updates with `GetRoom`.

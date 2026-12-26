@@ -3,64 +3,47 @@
   "id": "EndSession",
   "name": "EndSession",
   "version": "1.0.0",
-  "summary": "Request a controlled end for the current session owner.",
+  "summary": "Ask the host to end the running session.",
+  "schemaPath": "schema.json",
   "owners": [
     "platform"
-  ],
-  "schemaPath": "schema.json"
+  ]
 }
 ---
 
-<!-- Generated from contracts/messages.json; edit that source. -->
+Ask the host to end the running session.
 
-Request a controlled end for the current session owner.
+## Route
 
-## Responsibility
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Engine | Session |
 
-Producer: **Core**. Consumer: **MediaEngine**. Delivery: **durable**. Channel: **EngineCommands**.
+## Handling
 
-## Preconditions and effects
+Require an active host attachment and a grant in hostControls. Apply once at the tick boundary and expose only authorized host events.
 
-Authorize operator or game policy upstream. Normal engine drain does not issue EndSession. Owner transitions once to ending, stops admission and drains final durable writes.
-
-## Ordering and idempotency
-
-Tenant + region + cluster + aggregate ID. Broker partition order is scoped to one aggregate; aggregateRevision is assigned by that aggregate owner, never by the client.
-
-Deduplicate by tenantId + producer authority + messageId; retain aggregate transitions and terminal settlement uniqueness beyond broker retention.
-
-## Failure handling
-
-Retry transient failures with jitter. Commit inbox deduplication and state/outbox together before ACK. Quarantine invalid/unsupported messages in a bounded DLQ with reason and alert; retain original identity on replay. Stale ownership is rejected, not retried blindly.
-
-Success/reply contract: **SessionEnded**. A rejected request uses **CommandResult** with a stable error code.
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
 ## Example
 
-Synthetic values only. JSON Schema validates structural constraints; cross-field invariants are described above.
-
 ```json
 {
-  "messageId": "message-id-example",
+  "messageId": "messageId-example",
   "type": "EndSession",
   "version": "1.0.0",
-  "occurredAt": "2026-09-08T12:00:00Z",
-  "tenantId": "tenant-id-example",
-  "regionId": "region-id-example",
-  "clusterId": "cluster-id-example",
-  "correlationId": "correlation-id-example",
-  "data": {
-    "sessionId": "session-id-example",
-    "ownerEpoch": "1",
-    "reason": "completed"
-  },
-  "idempotencyKey": "idempotency-key-example",
-  "aggregateId": "aggregate-id-example",
-  "aggregateRevision": "1",
-  "causationId": "causation-id-example"
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {}
 }
 ```
 
 <SchemaViewer />
 
 <NodeGraph />
+
+## Sequence diagrams
+
+### Session and gameplay
+
+- [End a match](/docs/flows/FinishSession/1.0.0) — Inspector accepts the final result once and makes the room available again.

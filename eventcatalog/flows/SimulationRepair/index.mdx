@@ -1,0 +1,83 @@
+---
+{
+  "id": "SimulationRepair",
+  "name": "Recover a missing state baseline",
+  "summary": "A client requests a full update when a delta cannot be applied.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "InputFrame",
+      "message": {
+        "id": "InputFrame",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "StateUpdate — Delta lacks local baseline",
+      "message": {
+        "id": "StateUpdate",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "InputFrame — Request resync",
+      "message": {
+        "id": "InputFrame",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "StateUpdate — Full baseline",
+      "message": {
+        "id": "StateUpdate",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "InputFrame — Acknowledge baseline",
+      "message": {
+        "id": "InputFrame",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+A client requests a full update when a delta cannot be applied.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Engine as Engine
+    client->>Engine: InputFrame
+    Engine->>client: StateUpdate — Delta lacks local baseline
+    client->>Engine: InputFrame — Request resync
+    Engine->>client: StateUpdate — Full baseline
+    client->>Engine: InputFrame — Acknowledge baseline
+```
+
+The Engine accepts an input sequence once. A missing baseline triggers resync. Full updates use the reliable unordered lane. The next input acknowledges the restored state.
+
+<NodeGraph />

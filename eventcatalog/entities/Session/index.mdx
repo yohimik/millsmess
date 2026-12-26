@@ -2,20 +2,22 @@
 {
   "id": "Session",
   "name": "Session",
+  "summary": "One run in a room. Exactly one Engine may advance the tick under the current lease and epoch.",
+  "schemaPath": "schema.json",
   "version": "1.0.0",
   "owners": [
     "platform"
-  ],
-  "summary": "Canonical Session contract.",
-  "schemaPath": "schema.json"
+  ]
 }
 ---
 
-A session has one tenant, region, cluster, game build and current owner epoch. Core owns its canonical revision/lifecycle; Media Engine owns simulation only during a valid lease. roomId links the durable lobby; identity of a session is never reused by rematch.
+One run in a room. Exactly one Engine may advance the tick under the current lease and epoch.
 
-Session states, transition preconditions and crash/drain behavior are specified in the domain and Media Engine pages. expires/endsBy is fixed at allocation from GameProfile.maxSessionSeconds. Startup time consumes that budget. The runtime must not extend it through late join, reconnect, drain or recovery.
+## Storage
 
-Terminal status and unique settlement survive log/checkpoint cleanup. A client cannot obtain authority by presenting a stale Session object; use GetSession, current membership and short-lived admission.
-
+| Store | Owner | Read | Write |
+| --- | --- | --- | --- |
+| [Engine recovery](/docs/containers/EngineDatabase/1.0.0) | Engine | [Engine](/docs/services/Engine/1.0.0) | [Engine](/docs/services/Engine/1.0.0) |
+| [Placement and fencing](/docs/containers/CoordinationStore/1.0.0) | Shared | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) |
 
 <SchemaViewer />

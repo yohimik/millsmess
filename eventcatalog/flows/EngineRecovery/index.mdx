@@ -1,0 +1,136 @@
+---
+{
+  "id": "EngineRecovery",
+  "name": "Recover after an Engine crash",
+  "summary": "An adopter restores committed state after the former lease expires.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "Confirm expired lease and reserve adopter",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "PlaceSession — Adopt",
+      "message": {
+        "id": "PlaceSession",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Acquire lease at newer epoch",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Restore snapshot, seats and journal",
+      "container": {
+        "id": "EngineDatabase",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "PlacementReply — Accepted at newer epoch",
+      "message": {
+        "id": "PlacementReply",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "DeliverProjection",
+      "message": {
+        "id": "DeliverProjection",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "7"
+      }
+    },
+    {
+      "id": "7",
+      "title": "RoomState",
+      "message": {
+        "id": "RoomState",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "8"
+      }
+    },
+    {
+      "id": "8",
+      "title": "ReportSessionResult — Stale epoch",
+      "message": {
+        "id": "ReportSessionResult",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "Reject stale result",
+      "service": {
+        "id": "Engine",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+An adopter restores committed state after the former lease expires.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Inspector as Inspector
+    participant CoordinationStore as Placement and fencing
+    participant Target as Target Engine
+    participant EngineDatabase as Engine recovery
+    participant Socket as Socket
+    participant client as Client
+    participant Source as Source Engine
+    Inspector-->>CoordinationStore: Confirm expired lease and reserve adopter
+    Inspector-)Target: PlaceSession — Adopt
+    Target-->>CoordinationStore: Acquire lease at newer epoch
+    Target-->>EngineDatabase: Restore snapshot, seats and journal
+    Target-)Inspector: PlacementReply — Accepted at newer epoch
+    Inspector-)Socket: DeliverProjection
+    Socket->>client: RoomState
+    Source->>Inspector: ReportSessionResult — Stale epoch
+    Inspector-->>Source: Reject stale result
+```
+
+The adopter verifies the snapshot and journal before ticking. A failed restore releases the lease for reconciliation. A late report from the former owner cannot finish the recovered session.
+
+<NodeGraph />

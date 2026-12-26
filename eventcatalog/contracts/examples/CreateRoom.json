@@ -1,17 +1,17 @@
 {
-  "messageId": "message-id-example",
+  "messageId": "messageId-example",
   "type": "CreateRoom",
   "version": "1.0.0",
-  "occurredAt": "2026-09-08T12:00:00Z",
-  "tenantId": "tenant-id-example",
-  "regionId": "region-id-example",
-  "clusterId": "cluster-id-example",
-  "correlationId": "correlation-id-example",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
   "data": {
-    "gameId": "game-id-example",
-    "regionId": "region-id-example",
-    "clusterId": "cluster-id-example",
-    "visibility": "public"
-  },
-  "idempotencyKey": "idempotency-key-example"
+    "idempotencyKey": "idempotencyKey-example",
+    "gameId": "gameId-example",
+    "regionId": "regionId-example",
+    "settings": {
+      "visibility": "public",
+      "maxPlayers": 16,
+      "maxSpectators": 0
+    }
+  }
 }

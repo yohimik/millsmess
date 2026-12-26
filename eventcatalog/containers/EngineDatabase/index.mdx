@@ -1,0 +1,46 @@
+---
+{
+  "id": "EngineDatabase",
+  "name": "Engine recovery",
+  "container_type": "database",
+  "summary": "The current Engine runs the simulation in RAM. Its regional database holds recovery data for other Engine instances taking over the same sessionId.",
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+The current Engine runs the simulation in RAM. Its regional database holds recovery data for other Engine instances taking over the same sessionId.
+
+## Access
+
+| Owner | Read | Write |
+| --- | --- | --- |
+| Engine | [Engine](/docs/services/Engine/1.0.0) | [Engine](/docs/services/Engine/1.0.0) |
+
+## Database options
+
+Valkey or Redis with binary values, hashes, streams and single-tag procedures. Store recovery data on the same primary and routing tag as the session index and lease.
+
+## Replication and failover
+
+In production, place the primary and at least one replica of each session shard in separate failure domains within the room region. Ownership writes wait up to 500 ms by default for one replica acknowledgement. A failover can still lose a write. Recheck the holder, incarnation and epoch on the current primary before writing. A replica never runs the simulation.
+
+## Entities and keys
+
+| Entity | Key | Fields and lookups | Lifetime and updates |
+| --- | --- | --- | --- |
+| Snapshot | `{session:S}:snapshot` | S is sessionId. Latest committed snapshot envelope with tick and revision, at most 320 KiB stored. | Replace at snapshot commit. |
+| Recovery journal | `{session:S}:journal` | Ordered stream of accepted input batches and host events for snapshot-and-journal sessions. | Trim covered entries at snapshot commit. |
+| Seat | `{session:S}:players` | Seat maps to playerId, resumeTokenDigest and attachment generation. Store no raw resume token. | Replace on seat or attachment change. |
+
+## Consistency and retention
+
+All three keys expire with the session index, ten minutes after the last owner write. A clean lease release deletes them atomically. Check holder, incarnation and epoch inside each write. Commit the snapshot, index revision and journal trim together. A move changes the owner and epoch while retaining S. Engine uses this database only for live session recovery. It holds no match history, media index or playback grants.
+
+## Related entities
+
+[Session](/docs/entities/Session/1.0.0), [SessionPlayer](/docs/entities/SessionPlayer/1.0.0)
+
+<NodeGraph />

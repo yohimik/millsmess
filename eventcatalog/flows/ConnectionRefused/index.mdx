@@ -1,0 +1,71 @@
+---
+{
+  "id": "ConnectionRefused",
+  "name": "Refuse an invalid token",
+  "summary": "Socket closes the connection before creating presence.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "Connect — Token only",
+      "message": {
+        "id": "Connect",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "VerifyToken",
+      "message": {
+        "id": "VerifyToken",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Reject token",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Close without a principal",
+      "actor": {
+        "name": "Client"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Socket closes the connection before creating presence.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Socket as Socket
+    participant Inspector as Inspector
+    client->>Socket: Connect — Token only
+    Socket->>Inspector: VerifyToken
+    Inspector-->>Socket: Reject token
+    Socket-->>client: Close without a principal
+```
+
+Socket rejects an absent token or unexpected data fields locally. Inspector rejects an invalid signature, wrong purpose, expired token, revocation or ban. If Inspector times out, Socket refuses access. None of these failures create a guest.
+
+<NodeGraph />

@@ -1,0 +1,23 @@
+{
+  "messageId": "messageId-example",
+  "type": "RoomState",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "room": {
+      "roomId": "roomId-example",
+      "profileId": "profileId-example",
+      "ownerProfileId": "ownerProfileId-example",
+      "regionId": "regionId-example",
+      "gameId": "gameId-example",
+      "settings": {
+        "visibility": "public",
+        "maxPlayers": 16,
+        "maxSpectators": 0
+      },
+      "state": "open",
+      "revision": "1"
+    }
+  }
+}

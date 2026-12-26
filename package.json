@@ -2,14 +2,33 @@
   "name": "millsmess-catalog-workspace",
   "private": true,
   "packageManager": "pnpm@11.15.0",
-  "engines": { "node": ">=24.0.0 <25" },
+  "engines": {
+    "node": ">=24.0.0 <25"
+  },
   "scripts": {
     "dev": "pnpm --dir eventcatalog dev",
-    "generate": "pnpm --dir eventcatalog generate",
-    "check": "pnpm --dir eventcatalog check",
-    "test": "pnpm --dir eventcatalog test",
+    "generate": "node scripts/tasks.ts generate",
+    "check": "node scripts/tasks.ts check",
+    "test": "node scripts/tasks.ts test",
     "test:go": "pnpm --dir eventcatalog test:go",
     "build": "pnpm --dir eventcatalog build",
-    "preview": "pnpm --dir eventcatalog preview"
+    "preview": "pnpm --dir eventcatalog preview",
+    "generate:services": "node eventcatalog/generators/services/index.ts",
+    "test:services": "node scripts/tasks.ts test:services",
+    "build:client": "node scripts/tasks.ts build:client",
+    "test:client": "node scripts/tasks.ts test:client",
+    "build:wasm": "node scripts/tasks.ts build:wasm",
+    "generate:go": "node eventcatalog/generators/go/index.ts",
+    "generate:js": "node eventcatalog/generators/javascript/index.ts",
+    "generate:catalog": "node eventcatalog/scripts/generate.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "build:web": "tsc -p examples/arena/browser/tsconfig.json",
+    "check:web": "node scripts/check-typescript.ts --web"
+  },
+  "version": "1.0.0-rc.0",
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "26.5.0",
+    "typescript": "7.1.2"
   }
 }

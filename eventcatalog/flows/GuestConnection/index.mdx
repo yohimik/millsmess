@@ -1,0 +1,47 @@
+---
+{
+  "id": "GuestConnection",
+  "name": "Connect and disconnect",
+  "summary": "The client supplies a guest token to Connect and ends the connection with Disconnect.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "Connect",
+      "message": {
+        "id": "Connect",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "Disconnect",
+      "message": {
+        "id": "Disconnect",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+The client supplies a guest token to Connect and ends the connection with Disconnect.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Socket as Socket
+    client->>Socket: Connect
+    client->>Socket: Disconnect
+```
+
+Connect accepts only the guest token returned by Inspector. A transport loss triggers the same cleanup as Disconnect. Closing a connection preserves a resumable seat.
+
+<NodeGraph />

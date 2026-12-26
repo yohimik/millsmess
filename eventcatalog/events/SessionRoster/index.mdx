@@ -1,0 +1,57 @@
+---
+{
+  "id": "SessionRoster",
+  "name": "SessionRoster",
+  "version": "1.0.0",
+  "summary": "Publish the visible roster to an attachment.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Publish the visible roster to an attachment.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | client | Session |
+
+## Handling
+
+Omit hidden observers and filter by visibility. Receiving a roster never grants host rights.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "SessionRoster",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "sessionId": "sessionId-example",
+    "revision": "1",
+    "players": []
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Rooms and admission
+
+- [Change a player to a spectator](/docs/flows/RoomRole/1.0.0) — The room owner changes a role and the Engine applies the committed fence.
+
+### Session and gameplay
+
+- [Change groups and transfer host controls](/docs/flows/SessionGroups/1.0.0) — The Engine applies authorized host decisions at a tick boundary.

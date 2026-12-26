@@ -1,0 +1,143 @@
+runtime: {type: os}
+logFormat: pretty
+concurrency: 2
+# Legacy docs(catalog) and chore(catalog) scopes predate the package rename.
+nonPackageScopes: [release, catalog]
+
+# The initial major change starts the group at 1.0.0. The RC channel and
+# counter come from the release-intent commit and subsequent package tags.
+versionGroups:
+  millsmess:
+    versioning: fixed
+
+initials:
+  eventcatalog: 0.0.0
+  generator-go: 0.0.0
+  generator-js: 0.0.0
+  generator-services: 0.0.0
+  contracts-js: 0.0.0
+  typescript-client: 0.0.0
+  wasm-engine: 0.0.0
+  go-libraries: 0.0.0
+  engine: 0.0.0
+  inspector: 0.0.0
+  socket: 0.0.0
+  star-skiff: 0.0.0
+
+scripts:
+  publication-disabled: node scripts/publication-disabled.ts
+run:
+  beforeAll: publication-disabled
+
+# Keep the code generation and Go build dependencies that have no package manifest.
+dependencies:
+  generator-go: [{provider: eventcatalog, keep: true}]
+  generator-js: [{provider: eventcatalog, keep: true}]
+  generator-services: [{provider: generator-go, keep: true}]
+  contracts-js: [{provider: generator-js, keep: true}]
+  typescript-client: [contracts-js, wasm-engine]
+  go-libraries: [{provider: generator-go, keep: true}, {provider: generator-services, keep: true}]
+  engine: &go-deps [{provider: go-libraries, keep: true}]
+  inspector: *go-deps
+  socket: *go-deps
+  star-skiff:
+    - {provider: typescript-client, keep: true}
+    - {provider: wasm-engine, keep: true}
+    - {provider: engine, keep: true}
+    - {provider: inspector, keep: true}
+    - {provider: socket, keep: true}
+
+packages:
+  eventcatalog:
+    path: eventcatalog
+    versionGroup: millsmess
+    ignore: [node_modules/**, dist/**, .eventcatalog-core/**, .astro/**, .cache/**]
+    scripts:
+      generate: node scripts/generate.ts
+      build: [node scripts/generate.ts, pnpm exec eventcatalog build]
+      tests: [node scripts/validate.ts, node scripts/generate.ts --check]
+    flow: &verify {build: build, test: tests}
+
+  generator-go:
+    path: eventcatalog/generators/go
+    versionGroup: millsmess
+    scripts: &generator
+      generate: node index.ts
+      build: node index.ts
+      tests: node index.ts --check
+    flow: *verify
+
+  generator-js:
+    path: eventcatalog/generators/javascript
+    versionGroup: millsmess
+    scripts: *generator
+    flow: *verify
+
+  generator-services:
+    path: eventcatalog/generators/services
+    versionGroup: millsmess
+    scripts:
+      generate: node index.ts
+      build: node index.ts
+      tests: pnpm --dir ../.. test:generator
+    flow: *verify
+
+  contracts-js:
+    path: eventcatalog/generated/js
+    versionGroup: millsmess
+    scripts:
+      build: pnpm --dir ../.. test:types
+      tests: [pnpm --dir ../.. test:contracts, pnpm --dir ../.. test:types]
+    flow: *verify
+
+  typescript-client:
+    path: clients/typescript
+    versionGroup: millsmess
+    scripts:
+      build: pnpm build
+      tests: [pnpm check, pnpm test]
+    flow: *verify
+
+  wasm-engine:
+    path: engine/wasm
+    versionGroup: millsmess
+    scripts:
+      build: [pnpm build, pnpm build:game]
+      tests: [pnpm check, pnpm test, go test -count=1 ../../examples/arena/game]
+    flow: *verify
+
+  go-libraries:
+    path: pkg
+    versionGroup: millsmess
+    scripts:
+      build: go build ./...
+      tests: go test -race ./...
+    flow: *verify
+
+  engine:
+    path: services/engine
+    versionGroup: millsmess
+    scripts: &go-service
+      build: go build .
+      tests: go test -race .
+    flow: *verify
+  inspector:
+    path: services/inspector
+    versionGroup: millsmess
+    scripts: *go-service
+    flow: *verify
+  socket:
+    path: services/socket
+    versionGroup: millsmess
+    scripts: *go-service
+    flow: *verify
+
+  star-skiff:
+    path: examples/arena
+    versionGroup: millsmess
+    scripts:
+      generate: pnpm --dir ../.. build:web
+      build: [pnpm --dir ../.. build:web, docker compose build]
+      tests: [pnpm --dir ../.. typecheck, pnpm --dir ../.. check:web, node --test ../../specs/mme/test.ts, node ../../scripts/test-services.ts]
+      smoke: node smoke.ts
+    flow: *verify

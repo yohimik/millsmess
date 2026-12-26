@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "IssueGuestToken",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "operationName": {
+      "type": "string",
+      "const": "IssueGuestToken"
+    },
+    "query": {
+      "type": "string",
+      "const": "mutation IssueGuestToken { issueGuestToken { playerId token expiresAt } }"
+    }
+  },
+  "required": [
+    "operationName",
+    "query"
+  ],
+  "$defs": {}
+}

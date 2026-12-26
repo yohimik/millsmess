@@ -1,0 +1,64 @@
+---
+{
+  "id": "MigrationClaimed",
+  "name": "MigrationClaimed",
+  "version": "1.0.0",
+  "summary": "Tell the source that a target claimed its offer.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Tell the source that a target claimed its offer.
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | Engine | EngineInbox |
+
+## Handling
+
+Verify the claim in the index. Wait for readiness and recheck the reservation before freezing the source.
+
+Delivery can repeat or arrive out of order. Check expiry, the authoritative record and any applicable fence before acting. Reuse the message ID for retries.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "MigrationClaimed",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "regionId-example",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "sessionId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "ownerEpoch": "1",
+  "data": {
+    "sessionId": "sessionId-example",
+    "claimId": "claimId-example",
+    "sourceEngineId": "sourceEngineId-example",
+    "targetEngineId": "targetEngineId-example"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Capacity and recovery
+
+- [Move a growing session](/docs/flows/GrowingRoom/1.0.0) — A compatible target claims the whole session and restores its roster.
+- [Keep a growing room running at capacity](/docs/flows/CapacityWait/1.0.0) — Existing players continue when no target can absorb the whole session.
+- [Abort a move before handover](/docs/flows/MoveAborted/1.0.0) — If the reservation no longer fits, the source keeps the lease and the roster.
+- [Drain a retiring Engine](/docs/flows/EngineDrain/1.0.0) — Inspector excludes the draining node before assigning a migration target.

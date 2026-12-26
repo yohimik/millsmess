@@ -1,0 +1,18 @@
+---
+{
+  "id": "Control",
+  "name": "Public control",
+  "protocols": [
+    "wss",
+    "https"
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Socket terminates TLS. WebSocket selects the control protocol during upgrade. Connect requires a token from Inspector and accepts no other data. Disconnect ends the current generation. A dropped connection triggers the same cleanup as Disconnect. REST maps supported request and reply operations to the same contracts without creating a connection generation.
+
+<NodeGraph />

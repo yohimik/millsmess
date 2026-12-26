@@ -1,0 +1,58 @@
+---
+{
+  "id": "GuestTokenRefused",
+  "name": "Refuse temporary access",
+  "summary": "Inspector checks the issuance limit before signing a guest token.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "IssueGuestToken",
+      "message": {
+        "id": "IssueGuestToken",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "Issuance limit reached",
+      "service": {
+        "id": "Inspector",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "rate-limited, no token",
+      "actor": {
+        "name": "Client"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Inspector checks the issuance limit before signing a guest token.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant client as Client
+    participant Inspector as Inspector
+    client->>Inspector: IssueGuestToken
+    Inspector-->>Inspector: Issuance limit reached
+    Inspector-->>client: rate-limited, no token
+```
+
+Wait before retrying after rate-limited. No token, account, connection or seat exists as a result of a refused request. A failed Connect never requests a replacement token automatically.
+
+<NodeGraph />

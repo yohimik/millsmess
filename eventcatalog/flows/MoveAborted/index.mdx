@@ -1,0 +1,97 @@
+---
+{
+  "id": "MoveAborted",
+  "name": "Abort a move before handover",
+  "summary": "If the reservation no longer fits, the source keeps the lease and the roster.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "SessionPressure",
+      "message": {
+        "id": "SessionPressure",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "MigrationClaimed",
+      "message": {
+        "id": "MigrationClaimed",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
+      "title": "Projected load now exceeds reservation",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "4"
+      }
+    },
+    {
+      "id": "4",
+      "title": "Release claim and reserved capacity",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "5"
+      }
+    },
+    {
+      "id": "5",
+      "title": "Confirm current lease and epoch",
+      "container": {
+        "id": "CoordinationStore",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "6"
+      }
+    },
+    {
+      "id": "6",
+      "title": "StateUpdate — Continue at the same epoch",
+      "message": {
+        "id": "StateUpdate",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+If the reservation no longer fits, the source keeps the lease and the roster.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Source as Source Engine
+    participant Target as Target Engine
+    participant CoordinationStore as Placement and fencing
+    participant client as Client
+    Source-)Target: SessionPressure
+    Target-)Source: MigrationClaimed
+    Target-->>CoordinationStore: Projected load now exceeds reservation
+    Target-->>CoordinationStore: Release claim and reserved capacity
+    Source-->>CoordinationStore: Confirm current lease and epoch
+    Source->>client: StateUpdate — Continue at the same epoch
+```
+
+Recheck projected load, media and memory at freeze. A failed check releases the target reservation. An expired offer or late claim cannot move the session. If the lease has already changed, the old owner must stop.
+
+<NodeGraph />

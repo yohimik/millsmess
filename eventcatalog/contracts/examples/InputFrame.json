@@ -1,0 +1,15 @@
+{
+  "lane": "unreliable-sequenced",
+  "kind": "InputFrame",
+  "generation": "1",
+  "sequence": "1",
+  "tick": "42",
+  "ack": {
+    "ackSequence": "1",
+    "ackBits": 0
+  },
+  "data": {
+    "entries": [],
+    "resync": false
+  }
+}
