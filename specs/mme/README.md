@@ -42,4 +42,4 @@ node verify.ts
 node --test test.ts
 ```
 
-Node 24 runs both TypeScript scripts directly. The verifier checks the version declarations, the license material, every relative link and every table-of-contents entry, and refuses symlinked inputs. During a build it also checks `DISPAT_NEW_VERSION`. The test suite runs the verifier against the committed folder and against disposable fixtures that must pass or fail.
+Node 26 runs both TypeScript scripts directly. The verifier checks the version declarations, the license material, every relative link and every table-of-contents entry, and refuses symlinked inputs. During a build it also checks `DISPAT_NEW_VERSION`. The test suite runs the verifier against the committed folder and against disposable fixtures that must pass or fail.

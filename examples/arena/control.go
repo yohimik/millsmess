@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"time"
 
+	"golang.org/x/time/rate"
+
 	c "github.com/staringfun/millsmess/pkg/contracts"
 	"github.com/staringfun/millsmess/services/socket"
-	"golang.org/x/time/rate"
 )
 
 type header struct {
@@ -76,7 +77,7 @@ func (a *arena) servePeer(parent context.Context, conn socket.Stream, p *peer) {
 		}
 		if p.link != nil {
 			defer p.link.Close()
-			relay(ctx, conn, *p.link, p.Expiry)
+			relay(ctx, conn, p.link, p.Expiry)
 			return
 		}
 		if !attached && p.attached {

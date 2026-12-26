@@ -34,23 +34,20 @@ Edit [stores.json](contracts/stores.json) to change ownership and access. Each r
 4. Edit [the Markdown sources](content/) for the overview and service pages. Run the following from the repository root.
 
 ```sh
-pnpm generate
-pnpm check
-pnpm test
-pnpm --dir eventcatalog test:types
-pnpm test:go
-pnpm test:services
-pnpm build
+dispat run generate --since all
+dispat run check --since all
+dispat run tests --since all
+dispat run build --package eventcatalog --since all
 ```
 
-The four generation commands own separate outputs. Each can run from the repository root. Add `--check` to compare files without writing them.
+The four catalog generation commands own separate outputs. Each can run from the repository root. Replace `generate` with `check` to compare files without writing them.
 
 | Command | Source | Outputs |
 | --- | --- | --- |
-| `pnpm generate:catalog` | [Catalog generator](scripts/generate.ts) | [Site config](eventcatalog.config.ts), MDX, examples, schemas, registry, routes and [catalog inventory](generated/files.json) |
-| `pnpm generate:go` | [Go generator](generators/go/index.ts) | [Go contracts](../pkg/contracts), embedded schema and round-trip fixtures |
-| `pnpm generate:js` | [JS generator](generators/javascript/index.ts) | [ESM validators, schema and types](generated/js) |
-| `pnpm generate:services` | [Service generator](generators/services/index.ts) | [Kit bus](../pkg/bus) and a concrete topic and subscriber per inbound service message |
+| `dispat run generate --package eventcatalog --since all` | [Catalog generator](scripts/generate.ts) | [Site config](eventcatalog.config.ts), MDX, examples, schemas, registry, routes and [catalog inventory](generated/files.json) |
+| `dispat run generate --package generator-go --since all` | [Go generator](generators/go/index.ts) | [Go contracts](../pkg/contracts), embedded schema and round-trip fixtures |
+| `dispat run generate --package generator-js --since all` | [JS generator](generators/javascript/index.ts) | [ESM validators, schema and types](generated/js) |
+| `dispat run generate --package generator-services --since all` | [Service generator](generators/services/index.ts) | [Kit bus](../pkg/bus) and a concrete topic and subscriber per inbound service message |
 
 The binding generators read the [shared model](scripts/model.ts). Only the catalog generator removes obsolete inventory entries. The service generator preserves handwritten handlers. See [the Go service guide](../services/README.md) for examples.
 
@@ -76,7 +73,7 @@ if ('type' in work && work.type === 'SyncRoomMember' && work.data.action === 'jo
 }
 ```
 
-[Go bindings](../pkg/contracts/contracts.go) provide JSON-tagged structs, enums and message constants. Validate input against the schema at trust boundaries. Go uses pointers for optional fields, so a missing seat differs from seat zero. Both languages preserve counters as decimal strings. The Go tests decode every example into its generated type and compare the resulting JSON with the original. Set `GO=/absolute/path/to/go` if Go is outside PATH.
+[Go bindings](../pkg/contracts/contracts.go) provide JSON-tagged structs, enums and message constants. Validate input against the schema at trust boundaries. Go uses pointers for optional fields, so a missing seat differs from seat zero. Both languages preserve counters as decimal strings. The Go tests decode every example into its generated type and compare the resulting JSON with the original.
 
 ## Scope
 
@@ -86,4 +83,4 @@ Bindings cover the guest token request and result, control messages, queued work
 
 ## CI
 
-The [workspace configuration](../dispat.yaml) uses Dispat 1.11.0-rc.19 with pretty output locally. The [workflow](../.github/workflows/catalog.yml) requests JSON for CI and runs package tests before builds. `pnpm --dir eventcatalog test:dispat` exercises the RC plan, dependency graph, regeneration and tests in a disposable Git repository.
+The [workspace configuration](../dispat.yaml) uses Dispat 1.11.0-rc.19 with pretty output locally. The [workflow](../.github/workflows/catalog.yml) requests JSON for CI and runs package tests before builds. `dispat run fixture --since all` exercises the RC plan, dependency graph, regeneration and tests in a disposable Git repository.

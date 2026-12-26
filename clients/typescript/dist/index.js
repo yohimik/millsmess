@@ -1,6 +1,10 @@
 const encode = new TextEncoder();
 const decode = new TextDecoder('utf-8', { fatal: true });
-const endpoint = (path, base) => new URL(path, base ?? location.href);
+function endpoint(path, base = globalThis.location?.href) {
+    if (!base)
+        throw Error('Missing baseURL outside the browser');
+    return new URL(path, base);
+}
 export async function issueGuestToken(options = {}) {
     const response = await fetch(endpoint('/graphql', options.baseURL), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

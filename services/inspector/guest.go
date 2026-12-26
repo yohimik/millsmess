@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -15,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/graphql-go/graphql"
 	c "github.com/staringfun/millsmess/pkg/contracts"
+	"github.com/staringfun/millsmess/pkg/ports"
 )
 
 // Guests implements temporary access only. No account is created on issuance.
@@ -86,41 +85,12 @@ func (g *Guests) allow(remote string) bool {
 	return g.requests[key] <= 60
 }
 
-// GraphQL mounts the public guest-only schema. VerifyToken stays on the private pool.
-func (g *Guests) GraphQL(s *Service) http.HandlerFunc {
-	text := graphql.NewNonNull(graphql.String)
-	access := graphql.NewObject(graphql.ObjectConfig{Name: "GuestAccess", Fields: graphql.Fields{
-		"playerId": {Type: graphql.NewNonNull(graphql.ID)}, "token": {Type: text}, "expiresAt": {Type: text},
-	}})
-	schema, err := graphql.NewSchema(graphql.SchemaConfig{
-		Query: graphql.NewObject(graphql.ObjectConfig{Name: "Query", Fields: graphql.Fields{
-			"guestTokenLifetimeSeconds": {Type: graphql.NewNonNull(graphql.Int), Resolve: func(graphql.ResolveParams) (any, error) { return int(lifetime / time.Second), nil }},
-		}}),
-		Mutation: graphql.NewObject(graphql.ObjectConfig{Name: "Mutation", Fields: graphql.Fields{
-			"issueGuestToken": {Type: graphql.NewNonNull(access), Resolve: func(p graphql.ResolveParams) (any, error) {
-				req := p.Context.Value(graphRequest{}).(*http.Request)
-				if !g.allow(req.RemoteAddr) {
-					return nil, errors.New("rate-limited")
-				}
-				result, err := s.IssueGuestToken.Call(p.Context, &c.IssueGuestToken{OperationName: "IssueGuestToken", Query: "mutation IssueGuestToken { issueGuestToken { playerId token expiresAt } }"})
-				return map[string]any{"playerId": string(result.PlayerID), "token": result.Token, "expiresAt": string(result.ExpiresAt)}, err
-			}},
-		}}),
-	})
-	if err != nil {
-		panic(err)
-	}
-	return func(w http.ResponseWriter, r *http.Request) {
-		var q c.IssueGuestToken
-		if r.Method != "POST" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&q) != nil {
-			http.Error(w, "invalid request", 400)
-			return
+// PublicAPI keeps issuance and rate limiting in Inspector. Verification stays private.
+func (g *Guests) PublicAPI(api ports.GuestAPI, s *Service) http.HandlerFunc {
+	return api.Handler(lifetime, func(ctx context.Context, remote string) (c.GuestAccess, error) {
+		if !g.allow(remote) {
+			return c.GuestAccess{}, errors.New("rate-limited")
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		result := graphql.Do(graphql.Params{Schema: schema, Context: context.WithValue(r.Context(), graphRequest{}, r), RequestString: q.Query, OperationName: q.OperationName})
-		json.NewEncoder(w).Encode(result)
-	}
+		return s.IssueGuestToken.Call(ctx, &c.IssueGuestToken{OperationName: "IssueGuestToken", Query: "mutation IssueGuestToken { issueGuestToken { playerId token expiresAt } }"})
+	})
 }
-
-type graphRequest struct{}

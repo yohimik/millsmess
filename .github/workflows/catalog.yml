@@ -26,29 +26,27 @@ jobs:
           cache: pnpm
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26.5'
+          go-version-file: go.mod
           cache: false
-      - run: pnpm install --frozen-lockfile
       - name: Install pinned Dispat
         run: go install github.com/yohimik/dispat/services/dispat@v1.11.0-rc.19
+      - run: dispat run deps --since all --log-format json
       - run: dispat compute --check --log-format json
       - run: dispat status --strict --log-format json
+      - run: dispat run check --since all --log-format json
       - run: dispat run tests --since all --log-format json
       - run: dispat run build --since all --log-format json
       - name: Check generated artifacts
-        run: git diff --exit-code -- eventcatalog pkg services clients/typescript/dist engine/wasm/dist examples/arena/web
+        run: git diff --exit-code -- go.mod go.sum go.work go.work.sum eventcatalog pkg services clients/typescript/dist engine/wasm/dist examples/arena/web
       - name: Check Star Skiff configuration
-        working-directory: examples/arena
-        run: docker compose config --quiet
+        run: dispat run config --since all --log-format json
       - name: Start Star Skiff
-        working-directory: examples/arena
-        run: docker compose up --no-build -d --wait --wait-timeout 180
+        run: dispat run start --since all --log-format json
       - name: Verify Star Skiff on both regional pairs
         run: dispat run smoke --since all --log-format json
       - name: Shut down Star Skiff
         if: always()
-        working-directory: examples/arena
-        run: docker compose down
+        run: dispat run stop --since all --log-format json
       - name: Upload verified static catalog
         uses: actions/upload-artifact@v4
         with:

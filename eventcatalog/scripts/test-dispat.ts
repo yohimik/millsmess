@@ -1,4 +1,4 @@
-import { cp, mkdtemp, rm, stat, symlink } from 'node:fs/promises';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -11,8 +11,8 @@ const dispat = (...args: string[]) => run('dispat', ...args, ...(process.env.CI 
 
 try {
   const skip = new Set(['node_modules', '.eventcatalog-core', '.eventcatalog', '.astro', '.cache', 'license.jwt']);
-  for (const name of ['dispat.yaml', 'package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml',
-    'tsconfig.json', 'specs', 'go.mod', 'go.sum', 'clients', 'engine', 'eventcatalog', 'examples', 'pkg', 'scripts', 'services']) {
+  for (const name of ['.gitignore', 'dispat.yaml', 'package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml',
+    'tsconfig.json', 'specs', 'go.mod', 'go.sum', 'go.work', 'go.work.sum', 'clients', 'engine', 'eventcatalog', 'examples', 'pkg', 'scripts', 'services']) {
     await cp(join(workspace, name), join(fixture, name), {
       recursive: true,
       filter: path => !skip.has(basename(path)) && path !== join(root, 'dist'),
@@ -22,13 +22,13 @@ try {
   run('git', 'add', '.');
   run('git', '-c', 'user.name=Dispat Test', '-c', 'user.email=test@example.invalid',
     'commit', '-qm', 'feat%rc!: exercise the initial candidate train');
-  for (const folder of ['', 'eventcatalog', 'clients/typescript', 'engine/wasm']) {
-    const source = join(workspace, folder, 'node_modules');
-    if (await stat(source).catch(() => undefined)) await symlink(source, join(fixture, folder, 'node_modules'), 'dir');
-  }
+  // The disposable checkout owns its dependencies. Sharing node_modules via
+  // symlinks lets pnpm's install checks reach the developer's workspace.
+  dispat('run', 'deps', '--since', 'all');
   dispat('compute', '--check');
   dispat('status', '--strict', '--require-release');
   dispat('run', 'generate', '--since', 'all');
+  dispat('run', 'check', '--since', 'all');
   run('git', 'diff', '--exit-code');
   dispat('run', 'tests', '--since', 'all');
 } finally {

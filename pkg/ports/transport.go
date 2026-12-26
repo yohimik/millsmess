@@ -1,0 +1,52 @@
+// Package ports defines transport boundaries without driver or service dependencies.
+package ports
+
+import (
+	"context"
+	"io"
+	"net"
+	"net/http"
+	"time"
+
+	c "github.com/staringfun/millsmess/pkg/contracts"
+)
+
+// Stream zero is control. Non-zero stream IDs are allocated by the client.
+type Stream interface {
+	Read(context.Context) (uint16, []byte, error)
+	Write(context.Context, uint16, []byte) error
+	Close()
+}
+
+type Acceptor interface {
+	Accept(context.Context, func(context.Context, Stream)) http.HandlerFunc
+}
+
+type Dialer interface {
+	Dial(context.Context, string, http.Header) (Stream, error)
+}
+
+type FrameHandler func(remote net.Addr, stream byte, frame []byte) []byte
+type Native interface {
+	Run(context.Context, FrameHandler, ...string) error
+}
+
+type GuestHandler func(context.Context, string) (c.GuestAccess, error)
+type GuestAPI interface {
+	Handler(time.Duration, GuestHandler) http.HandlerFunc
+}
+
+type Placement interface {
+	Call(ctx context.Context, connection string, message []byte) ([]byte, error)
+}
+
+// Media negotiates a publisher and returns an SDP answer.
+type Media interface {
+	Publish(context.Context, string) (Publication, string, error)
+}
+
+// Publication can add independent receive-only feeds to an existing stream.
+type Publication interface {
+	io.Closer
+	Subscribe(context.Context, string) (io.Closer, string, error)
+}

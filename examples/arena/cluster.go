@@ -2,17 +2,25 @@ package main
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"strings"
+	"sync/atomic"
 	"time"
 
-	"github.com/redis/go-redis/v9"
+	"github.com/staringfun/millsmess/pkg/adapters/gcpubsub"
+	"github.com/staringfun/millsmess/pkg/adapters/guestapi"
+	"github.com/staringfun/millsmess/pkg/adapters/kafka"
+	placementhttp "github.com/staringfun/millsmess/pkg/adapters/placement"
+	"github.com/staringfun/millsmess/pkg/adapters/redisstore"
+	"github.com/staringfun/millsmess/pkg/adapters/ws"
+	"github.com/staringfun/millsmess/pkg/ports"
 	"github.com/staringfun/millsmess/services/engine"
 	"github.com/staringfun/millsmess/services/inspector"
 	"github.com/staringfun/millsmess/services/socket"
-	"github.com/twmb/franz-go/pkg/kgo"
 )
 
 func healthcheck(addr string) error {
@@ -29,10 +37,34 @@ func healthcheck(addr string) error {
 
 func topic(region string) string { return "mme." + region + ".engine.node-1" }
 
-type config struct{ role, region, inspector, engine, redis, kafka string }
+type config struct{ role, region, inspector, engine, redis, kafka, queue, project string }
 
 func environment(role string) config {
-	return config{role, os.Getenv("REGION"), os.Getenv("INSPECTOR_URL"), os.Getenv("ENGINE_URL"), os.Getenv("REDIS_ADDR"), os.Getenv("KAFKA_ADDR")}
+	return config{
+		role: role, region: os.Getenv("REGION"), inspector: os.Getenv("INSPECTOR_URL"), engine: os.Getenv("ENGINE_URL"),
+		redis: os.Getenv("REDIS_ADDR"), kafka: os.Getenv("KAFKA_ADDR"), queue: os.Getenv("QUEUE_DRIVER"), project: os.Getenv("GOOGLE_CLOUD_PROJECT"),
+	}
+}
+
+func openQueue(ctx context.Context, cfg config) (ports.Queue, error) {
+	var inbox string
+	if cfg.role == "engine" {
+		inbox = topic(cfg.region)
+	}
+	switch cfg.queue {
+	case "", "kafka":
+		if cfg.kafka == "" {
+			return nil, invalid
+		}
+		return kafka.Open(strings.Split(cfg.kafka, ","), inbox)
+	case "pubsub":
+		if inbox != "" {
+			return gcpubsub.Open(ctx, cfg.project, inbox)
+		}
+		return gcpubsub.Open(ctx, cfg.project, "", topic("us"), topic("eu"))
+	default:
+		return nil, invalid
+	}
 }
 
 func cluster(parent context.Context, cfg config) (http.Handler, func(), error) {
@@ -46,8 +78,10 @@ func cluster(parent context.Context, cfg config) (http.Handler, func(), error) {
 	}
 	fail := func(err error) (http.Handler, func(), error) { closeAll(); return nil, nil, err }
 	mux := http.NewServeMux()
-	var db *redis.Client
-	var broker *kgo.Client
+	var db ports.Handoff
+	var broker ports.Queue
+	var stopped atomic.Bool
+	transport := ws.Transport{}
 	if cfg.role != "inspector" && ((cfg.role != "socket" && cfg.role != "engine") || (cfg.region != "us" && cfg.region != "eu")) {
 		return fail(invalid)
 	}
@@ -56,28 +90,23 @@ func cluster(parent context.Context, cfg config) (http.Handler, func(), error) {
 		if err != nil || base.Host == "" || cfg.engine == "" {
 			return fail(invalid)
 		}
-		svc, err := socket.New(ctx, &proxy{inspector: cfg.inspector + "/" + cfg.region, engine: cfg.engine})
+		svc, err := socket.New(ctx, &proxy{inspector: placementhttp.HTTP{Endpoint: cfg.inspector + "/" + cfg.region + "/placement", Client: http.DefaultClient}, dialer: transport, engine: cfg.engine})
 		if err != nil {
 			return fail(err)
 		}
 		closers = append(closers, svc.Stop)
 		app := &arena{sock: svc}
-		mux.HandleFunc("GET /ws", svc.Gateway(app.play))
+		mux.HandleFunc("GET /ws", svc.Gateway(transport, app.play))
 		mux.Handle("POST /graphql", httputil.NewSingleHostReverseProxy(base))
 		mountWeb(mux, cfg.region)
 	} else {
-		if cfg.redis == "" || cfg.kafka == "" {
+		if cfg.redis == "" {
 			return fail(invalid)
 		}
-		db = redis.NewClient(&redis.Options{Addr: cfg.redis, ContextTimeoutEnabled: true})
-		closers = append(closers, func() { db.Close() })
-		opts := []kgo.Opt{kgo.SeedBrokers(cfg.kafka), kgo.AllowAutoTopicCreation()}
-		if cfg.role == "engine" {
-			name := topic(cfg.region)
-			opts = append(opts, kgo.ConsumeTopics(name), kgo.ConsumerGroup(name), kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()))
-		}
+		db = redisstore.Open(cfg.redis)
+		closers = append(closers, db.Close)
 		var err error
-		broker, err = kgo.NewClient(opts...)
+		broker, err = openQueue(ctx, cfg)
 		if err != nil {
 			return fail(err)
 		}
@@ -87,11 +116,11 @@ func cluster(parent context.Context, cfg config) (http.Handler, func(), error) {
 			guests = inspector.NewGuests([32]byte{})
 		}
 		for _, region := range []string{"us", "eu"} {
-			q := &inbox{db: db, broker: broker, region: region}
-			a := &arena{region: region, queue: q, rooms: map[string]*room{}, online: map[string]*peer{}}
+			a := &arena{region: region, rooms: map[string]*room{}, online: map[string]*peer{}}
 			w := &worker{id: region + "-1", arena: a}
 			a.workers = []*worker{w}
 			if cfg.role == "inspector" {
+				a.commands = &inspector.EngineCommands{Topic: topic(region), Publisher: broker, Confirmations: db}
 				a.Guests = guests
 				a.ins, err = inspector.New(ctx, a)
 				if err != nil {
@@ -99,19 +128,28 @@ func cluster(parent context.Context, cfg config) (http.Handler, func(), error) {
 				}
 				closers = append(closers, a.ins.Stop)
 				if region == "us" {
-					mux.HandleFunc("POST /graphql", guests.GraphQL(a.ins))
+					mux.HandleFunc("POST /graphql", guests.PublicAPI(guestapi.GraphQL{}, a.ins))
 				}
 				mux.Handle("POST /"+region+"/placement", &placement{arena: a})
 			} else if region == cfg.region {
+				a.handoff = db
 				w.service, err = engine.New(ctx, &regionalEngine{worker: w})
 				if err != nil {
 					return fail(err)
 				}
 				closers = append(closers, w.service.Stop)
 				go w.run()
-				go q.consume(ctx, w.service)
+				done := make(chan struct{})
+				go func() {
+					defer close(done)
+					if err := w.service.ConsumeInbox(ctx, broker); err != nil && ctx.Err() == nil {
+						log.Printf("engine inbox stopped: %v", err)
+					}
+					stopped.Store(true)
+				}()
+				closers = append(closers, func() { <-done })
 				mux.HandleFunc("GET /session", func(out http.ResponseWriter, r *http.Request) {
-					socket.Accept(ctx, func(ctx context.Context, s socket.Stream) { w.link(ctx, r, s) })(out, r)
+					transport.Accept(ctx, func(ctx context.Context, s socket.Stream) { w.link(ctx, r, s) })(out, r)
 				})
 			}
 		}
@@ -119,7 +157,7 @@ func cluster(parent context.Context, cfg config) (http.Handler, func(), error) {
 	mux.HandleFunc("GET /healthz", func(out http.ResponseWriter, r *http.Request) {
 		probe, stop := context.WithTimeout(r.Context(), 2*time.Second)
 		defer stop()
-		if db != nil && (db.Ping(probe).Err() != nil || broker.Ping(probe) != nil) {
+		if db != nil && (stopped.Load() || db.Ping(probe) != nil || broker.Ping(probe) != nil) {
 			http.Error(out, "unavailable", 503)
 			return
 		}

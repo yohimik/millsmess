@@ -16,42 +16,49 @@ When Profiles is absent or unreachable, request [temporary guest access](eventca
 
 HTTP calls appear as queries, including writes. The [DeleteAccount flow](eventcatalog/flows/AccountDeletion/index.mdx) shows how Inspector removes the verified guest’s data and closes active connections.
 
+## Setup
+
+Use [Node 26.15.1 LTS](.nvmrc), pnpm 11.15.0, [Go 1.27.5](go.mod) and Docker Compose. Install the same Dispat CLI as CI with `go install github.com/yohimik/dispat/services/dispat@v1.11.0-rc.19` and add the Go bin directory to your PATH.
+
+Run `dispat run deps --since all` from the repository root. [Dispat](dispat.yaml) orchestrates the workspace. Its tasks call individual pnpm scripts, Go commands and Docker Compose.
+
 ## Play Star Skiff
 
 Each game owns its Compose project. To launch the [Star Skiff stack](examples/arena/compose.yaml) with two regional Socket and Engine pairs, shared Inspector, Redis and Kafka, run
 
 ```sh
-cd examples/arena
-docker compose up --build -d --wait
-node smoke.ts
+dispat run build --package star-skiff --since all
+dispat run start --since all
+dispat run smoke --since all
 ```
 
-Open [US](http://127.0.0.1:8080/) or [EU](http://127.0.0.1:8081/). Both shards run locally. [The small web demo](http://127.0.0.1:8080/demo) uses the same [TypeScript client](clients/typescript/README.md) as the game. Stop this stack with `docker compose down` from the same directory.
+Open [US](http://127.0.0.1:8080/) or [EU](http://127.0.0.1:8081/). Both shards run locally. [The small web demo](http://127.0.0.1:8080/demo) uses the same [TypeScript client](clients/typescript/README.md) as the game. Stop this stack with `dispat run stop --since all` from the same directory.
 
-For opt-in video chat, run `go run ./examples/arena -listen 127.0.0.1:8090 -engines 2 -video` from the repository root and open [the single-process game](http://127.0.0.1:8090). See [implementation status](services/README.md) for what works today.
+The [queue setup](examples/arena/README.md#google-cloud-pubsub) also supports Google Cloud Pub/Sub. See the [Go adapters](pkg/README.md) for the service interfaces.
+
+For opt-in video chat, run `dispat run video --since all` from the repository root and open [the single-process game](http://127.0.0.1:8090). See [implementation status](services/README.md) for what works today.
 
 ## Run EventCatalog
 
-Use [Node 24.18.0](.nvmrc), pnpm 11.15.0 and Go 1.26 or newer. The workspace pins EventCatalog 5.25.0. Run these commands from the repository root.
+Start EventCatalog 5.25.0 from the repository root.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm dev
+dispat run dev --since all
 ```
 
-Open the address printed by EventCatalog and select **Mills Mess Engine** under **Domains**. To build the static catalog in `eventcatalog/dist`, run `pnpm build` and then `pnpm preview`.
+Open the address printed by EventCatalog and select **Mills Mess Engine** under **Domains**. To build the static catalog in `eventcatalog/dist`, run `dispat run build --package eventcatalog --since all` and then `dispat run preview --since all`.
 
 ## TypeScript scripts
 
-Node 24 runs the TypeScript scripts directly. Run `pnpm typecheck` to check the generators, build tools, browser examples and tests in strict mode. The [game](examples/arena/browser/game.ts) and [guest demo](examples/arena/browser/demo.ts) compile with `pnpm build:web`. Run `pnpm check` to detect stale generated files.
+Node 26 runs the TypeScript scripts directly. Run `dispat run typecheck --since all` to check the generators, build tools, browser examples and tests in strict mode. The [game](examples/arena/browser/game.ts) and [guest demo](examples/arena/browser/demo.ts) compile with `dispat run generate --package star-skiff --since all`. Run `dispat run check --since all` to detect stale generated files.
 
 Edit the TypeScript sources for scripts and the [EventCatalog configuration](eventcatalog/eventcatalog.config.ts). The JavaScript files are generated for browsers, EventCatalog and package consumers.
 
 ## Build and test with Dispat
 
-[dispat.yaml](dispat.yaml) defines one fixed release group for all 12 packages. The first target is `1.0.0-rc.0`. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
+[dispat.yaml](dispat.yaml) defines one fixed release group for all 20 packages. The first target is `1.0.0-rc.0`. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
 
-Install the CLI used by CI with `go install github.com/yohimik/dispat/services/dispat@v1.11.0-rc.19`. Make sure the Go bin directory is on your PATH. From the repository root, after installing the pnpm workspace, run
+From the repository root run
 
 ```sh
 dispat compute --check
@@ -66,10 +73,11 @@ Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml)
 | --- | --- |
 | `eventcatalog` | Validate the model and build the documentation site |
 | `generator-go`, `generator-js`, `generator-services` | Generate [Go contracts](pkg/contracts), [JS contracts](eventcatalog/generated/js) and [concrete service bindings](eventcatalog/generators/services) |
-| `contracts-js`, `typescript-client` | Validate the JS wire package and build the [browser SDK](clients/typescript) |
+| `contracts-js`, `typescript-client` | Validate the JS wire package and build the [Node and browser SDK](clients/typescript) |
 | `wasm-engine` | Compile the [session runner](engine/wasm) and game module and compare 600 ticks with the native game |
 | `go-libraries` | Build and test shared [Go packages](pkg) including the generated Kit bus |
+| `adapter-*` | Build and test each of the eight [adapter modules](pkg/README.md#go-adapters) independently |
 | `engine`, `inspector`, `socket` | Build and test the three [service packages](services) |
 | `star-skiff` | Test the integrated game and build its three Docker images |
 
-To refresh the catalog and its three generators, use `dispat run generate --since all`. Add `--package generator-services` to refresh only the bus and service subscribers. `pnpm generate` also rebuilds the TypeScript artifacts. `pnpm check` verifies generated outputs without changing them. See the [contributor guide](eventcatalog/README.md) for individual generator commands.
+To refresh the catalog and its three generators, use `dispat run generate --since all`. Add `--package generator-services` to refresh only the bus and service subscribers. Full generation also rebuilds the TypeScript artifacts. `dispat run check --since all` verifies generated outputs without changing them. See the [contributor guide](eventcatalog/README.md) for individual generator commands.

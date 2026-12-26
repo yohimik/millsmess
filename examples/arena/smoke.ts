@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import {
   type StateUpdate,
-  MillsClient,
+  type MillsClient,
+  connect,
   issueGuestToken,
   WasmSessionRunner,
-} from '../../clients/typescript/dist/index.js';
+} from '../../clients/typescript/dist/node.js';
 
 const us = 'http://127.0.0.1:' + (process.env.MME_US_PORT || 8080);
 const eu = 'http://127.0.0.1:' + (process.env.MME_EU_PORT || 8081);
@@ -23,8 +24,8 @@ for (const [region, baseURL, other] of [
 ]) {
   const wasm = await WasmSessionRunner.load(baseURL + '/skiff.wasm');
   const state = Promise.withResolvers<StateUpdate>();
-  const client = await MillsClient.connect(token, { baseURL, onState: (frame) => state.resolve(frame) });
-  const foreign = await MillsClient.connect(token, { baseURL: other });
+  const client = await connect(token, { baseURL, onState: (frame) => state.resolve(frame) });
+  const foreign = await connect(token, { baseURL: other });
   try {
     const { roomId } = await client.createRoom({
       gameId: 'skiff',

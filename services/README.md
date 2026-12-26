@@ -6,7 +6,7 @@ All public message methods use concrete Go types. For example, `ConnectTopic.Pub
 
 ## Generate and extend a service
 
-Use Node 24.18, pnpm 11.15 and Go 1.26 or newer. From the repository root run `pnpm install --frozen-lockfile` and `pnpm generate`. The [service generator](../eventcatalog/generators/services/index.ts) reads the inbound hops in the [catalog model](../eventcatalog/contracts/core.ts). It writes `services/<name>/service_gen.go` and [pkg/bus/bus_gen.go](../pkg/bus/bus_gen.go). Edit the [bus template](../eventcatalog/generators/services/bus.go.tmpl) to change shared dispatch behavior. Use `pnpm generate:services` to refresh those files alone. Run `pnpm check` to detect drift.
+Use Node 26.15.1 LTS, pnpm 11.15 and Go 1.27.5. From the repository root run `dispat run deps --since all` and `dispat run generate --since all`. The [service generator](../eventcatalog/generators/services/index.ts) reads the inbound hops in the [catalog model](../eventcatalog/contracts/core.ts). It writes `services/<name>/service_gen.go` and [pkg/bus/bus_gen.go](../pkg/bus/bus_gen.go). Edit the [bus template](../eventcatalog/generators/services/bus.go.tmpl) to change shared dispatch behavior. Use `dispat run generate --package generator-services --since all` to refresh those files alone. Run `dispat run check --since all` to detect drift.
 
 Embed the generated `EmptyHandlers` in a separate Go file. Override the operations your application supports. This example demonstrates a typed subscriber for an internal consumer.
 
@@ -39,6 +39,14 @@ func start(ctx context.Context, apply func(context.Context, *c.InputFrame) error
 - For trusted in-process messages use `svc.InputFrame.Publish(ctx, frame)`. Publication runs subscribers synchronously and skips wire validation. `unsubscribe := svc.InputFrame.Subscribe(handler)` attaches another typed handler. Call `unsubscribe()` when finished.
 - Inspector uses concrete methods such as `svc.VerifyToken.Call(ctx, req)` and `ReplyVerifyToken(ctx, principal)` for a single inline result. See the [guest handlers](inspector/guest.go).
 
+## Adapter boundaries
+
+Implement the [Go interfaces](../pkg/ports) and select drivers at startup. [Star Skiff](../examples/arena/cluster.go) wires the production transports. The generated Kit dispatcher remains in process.
+
+- Inspector publishes typed [Engine commands](inspector/commands.go) through a publisher and waits for placement through a separate confirmation interface. The GraphQL adapter calls Inspector for guest access.
+- [Engine](engine/inbox.go) checks the trusted inbox route and catalog schema. Permanent rejections complete delivery. Storage errors request redelivery. A native listener accepts a frame handler and the Engine lifetime context.
+- Socket accepts a stream upgrader. The proxy uses a placement client and a private stream dialer. Session code sees only stream IDs and payloads.
+
 ## Implementation status
 
 | Package | Working paths |
@@ -47,10 +55,12 @@ func start(ctx context.Context, apply func(context.Context, *c.InputFrame) error
 | [Socket](socket/gateway.go) | Same-origin WebSocket upgrade, protocol selection and bounded binary frames. The example requires a token before room controls. |
 | [Engine](engine/native.go) | Opt-in gnet TCP records and UDP datagrams. The example implements placement, attachment, simulation and WebRTC handlers. |
 
-The default handlers for other catalog operations are scaffolding. The Compose example uses Kafka for placement and membership and Redis for temporary handoff state. REST, durable recovery, recording uploads and optional services remain outside this implementation. TCP and UDP are framing adapters. Keep them private until a secure transport and admission layer is configured. The game opens neither native listener.
+The default handlers for other catalog operations are scaffolding. The Compose example uses Kafka or Google Cloud Pub/Sub for placement and membership and Redis for temporary handoff state. REST, durable recovery, recording uploads and optional services remain outside this implementation. TCP and UDP are framing adapters. Keep them private until a secure transport and admission layer is configured. The game opens neither native listener.
 
 ## Test and measure coverage
 
-Run `pnpm test:services` from the root with local networking available. It checks generated files, tests the generator against a temporary directory, and runs the Go tests under the race detector. Integration tests use ephemeral ports for GraphQL, WebSocket, TCP, UDP and WebRTC. The media test sends synthetic packets and checks delivery and keyframe feedback without hardware.
+The [integration suite](integration) checks each adapter against the shared interfaces at compile time and exercises the generated bus across the three services.
 
-CI requires at least 95% lines, branches and functions in the service generator, plus 95% Go statement coverage **in each package** under `pkg/`, `services/` and `examples/`. The final table merges hits from every test binary by source block. Go's earlier per-binary percentages use the combined package set as their denominator. Browser assets and JS wire declarations are outside the Go metric. Run `pnpm test`, `pnpm --dir eventcatalog test:types` and `pnpm test:go` for the client and contract checks. `pnpm test:client` verifies the compiled client and tests it separately with a 95% threshold on lines, functions and branches.
+Run `dispat run tests --since all` from the root with local networking available. It checks generated files, tests the generator against a temporary directory, and runs the Go tests under the race detector. Integration tests use ephemeral ports for GraphQL, WebSocket, TCP, UDP and WebRTC. The media test sends synthetic packets and checks delivery and keyframe feedback without hardware.
+
+CI requires at least 95% lines, branches and functions in the service generator, plus 95% Go statement coverage **in each package** under `pkg/`, `services/` and `examples/`. The final table merges hits from every test binary by source block. Go's earlier per-binary percentages use the combined package set as their denominator. Browser assets and JS wire declarations are outside the Go metric. The same suite verifies the client, contract types and Wasm runner. The client also has 95% thresholds on lines, functions and branches.

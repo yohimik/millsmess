@@ -10,11 +10,18 @@ import (
 	"testing"
 	"time"
 
+	"cloud.google.com/go/pubsub/v2"
+	pb "cloud.google.com/go/pubsub/v2/apiv1/pubsubpb"
+	"cloud.google.com/go/pubsub/v2/pstest"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/services/socket"
 	"github.com/twmb/franz-go/pkg/kfake"
+
+	placementhttp "github.com/staringfun/millsmess/pkg/adapters/placement"
+	"github.com/staringfun/millsmess/pkg/adapters/redisstore"
+	"github.com/staringfun/millsmess/pkg/adapters/ws"
+	c "github.com/staringfun/millsmess/pkg/contracts"
+	"github.com/staringfun/millsmess/services/engine"
 )
 
 func testService(t *testing.T, cfg config) string {
@@ -33,7 +40,37 @@ func TestRegionalStack(t *testing.T) {
 	kafka, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(1, topic("us"), topic("eu")))
 	check(t, err)
 	t.Cleanup(kafka.Close)
-	cfg := config{role: "inspector", redis: db.Addr(), kafka: kafka.ListenAddrs()[0]}
+	exerciseRegions(t, config{role: "inspector", redis: db.Addr(), kafka: kafka.ListenAddrs()[0]})
+}
+
+func TestPubSubRegionalStack(t *testing.T) {
+	srv := pstest.NewServer()
+	t.Cleanup(func() { srv.Close() })
+	t.Setenv("PUBSUB_EMULATOR_HOST", srv.Addr)
+	const project = "skiff-test"
+	ctx := t.Context()
+	client, err := pubsub.NewClient(ctx, project)
+	check(t, err)
+	defer client.Close()
+	for _, region := range []string{"us", "eu"} {
+		id := topic(region)
+		target, err := client.TopicAdminClient.CreateTopic(ctx, &pb.Topic{Name: "projects/" + project + "/topics/" + id})
+		check(t, err)
+		_, err = client.SubscriptionAdminClient.CreateSubscription(ctx, &pb.Subscription{
+			Name: "projects/" + project + "/subscriptions/" + id, Topic: target.Name, EnableMessageOrdering: true,
+		})
+		check(t, err)
+	}
+	exerciseRegions(t, config{role: "inspector", redis: miniredis.RunT(t).Addr(), queue: "pubsub", project: project})
+	for _, m := range srv.Messages() {
+		if m.OrderingKey == "" {
+			t.Fatal("missing session ordering key")
+		}
+	}
+}
+
+func exerciseRegions(t *testing.T, cfg config) {
+	t.Helper()
 	ins := testService(t, cfg)
 	urls := map[string]string{}
 	for _, region := range []string{"us", "eu"} {
@@ -98,7 +135,7 @@ func TestRegionalStack(t *testing.T) {
 }
 
 func TestInvalidRuntime(t *testing.T) {
-	for _, cfg := range []config{{role: "socket", region: "us"}, {role: "engine", region: "us"}, {role: "engine", region: "unknown"}} {
+	for _, cfg := range []config{{role: "inspector", redis: "unused", queue: "typo"}, {role: "inspector", redis: "unused", queue: "pubsub"}, {role: "inspector", redis: "unused"}, {role: "socket", region: "us"}, {role: "engine", region: "us"}, {role: "engine", region: "unknown"}} {
 		if _, _, err := cluster(t.Context(), cfg); err == nil {
 			t.Fatal(cfg)
 		}
@@ -113,9 +150,9 @@ func TestInvalidRuntime(t *testing.T) {
 	}
 	p := &peer{}
 	ctx := context.WithValue(t.Context(), peerKey{}, p)
-	g := &proxy{inspector: h.URL}
-	if g.call(ctx, nil) != invalid || g.Disconnect(ctx, &c.Disconnect{}) != nil {
-		t.Fatal("malformed response")
+	g := &proxy{inspector: placementhttp.HTTP{Endpoint: h.URL, Client: http.DefaultClient}}
+	if g.call(ctx, nil) != capacity || g.Disconnect(ctx, &c.Disconnect{}) != nil {
+		t.Fatal("placement endpoint unavailable")
 	}
 	h.Close()
 	if g.call(ctx, nil) != capacity {
@@ -125,8 +162,8 @@ func TestInvalidRuntime(t *testing.T) {
 	if g.Connect(ctx, nil) != denied {
 		t.Fatal("already connected")
 	}
-	w := &regionalEngine{worker: &worker{arena: &arena{queue: &inbox{}}}}
-	if w.PlaceSession(ctx, &c.PlaceSession{}) != denied || w.SyncRoomMember(ctx, &c.SyncRoomMember{}) != denied {
+	w := &regionalEngine{worker: &worker{arena: &arena{}}}
+	if w.PlaceSession(ctx, &c.PlaceSession{}) != engine.ErrRejected || w.SyncRoomMember(ctx, &c.SyncRoomMember{}) != engine.ErrRejected {
 		t.Fatal("expired command")
 	}
 	cancelCtx, cancel := context.WithCancel(t.Context())
@@ -149,7 +186,7 @@ func TestPrivatePlacementBoundary(t *testing.T) {
 	defer srv.Close()
 	caller := &peer{connection: id()}
 	ctx := context.WithValue(t.Context(), peerKey{}, caller)
-	g := proxy{inspector: srv.URL}
+	g := proxy{inspector: placementhttp.HTTP{Endpoint: srv.URL, Client: http.DefaultClient}}
 	grant, err := a.ins.IssueGuestToken.Call(ctx, &c.IssueGuestToken{})
 	check(t, err)
 	verify := &c.VerifyToken{Type: "VerifyToken", Data: c.VerifyTokenData{Token: grant.Token}}
@@ -181,22 +218,23 @@ func TestHandoffFailures(t *testing.T) {
 	db := miniredis.RunT(t)
 	rc := redis.NewClient(&redis.Options{Addr: db.Addr()})
 	defer rc.Close()
-	q := &inbox{db: rc, region: "us"}
-	w := &regionalEngine{worker: &worker{arena: &arena{region: "us", queue: q}}}
+	store := redisstore.Open(db.Addr())
+
+	w := &regionalEngine{worker: &worker{arena: &arena{region: "us", handoff: store}}}
 	role := c.Role("player")
 	member := &c.SyncRoomMember{RegionID: "us", ExpiresAt: stamp(time.Now().Add(time.Minute)), Data: c.SyncRoomMemberData{Role: &role, Action: "join", RoomID: "unknown"}}
-	if w.SyncRoomMember(ctx, member) != denied {
+	if w.SyncRoomMember(ctx, member) != engine.ErrRejected {
 		t.Fatal("missing placement")
 	}
 	r := httptest.NewRequest("GET", "/session", nil)
-	w.link(ctx, r, socket.Stream{})
+	w.link(ctx, r, nil)
 	r.Header.Set("X-Mme-Connection", "demo")
 	r.Header.Set("X-Mme-Ticket", "demo")
 	check(t, rc.RPush(ctx, "admission:us:demo", "{}").Err())
-	w.link(ctx, r, socket.Stream{})
-	rc.Close()
-	w.link(ctx, r, socket.Stream{})
-	if _, err := socket.Dial(ctx, "http://127.0.0.1:0", nil); err == nil {
+	w.link(ctx, r, nil)
+	store.Close()
+	w.link(ctx, r, nil)
+	if _, err := (ws.Transport{}).Dial(ctx, "http://127.0.0.1:0", nil); err == nil {
 		t.Fatal("unreachable upstream")
 	}
 	if w.dispatch(ctx, &peer{}, header{}, 0, nil) != denied {

@@ -19,6 +19,14 @@ initials:
   typescript-client: 0.0.0
   wasm-engine: 0.0.0
   go-libraries: 0.0.0
+  adapter-gcpubsub: 0.0.0
+  adapter-guestapi: 0.0.0
+  adapter-kafka: 0.0.0
+  adapter-native: 0.0.0
+  adapter-pion: 0.0.0
+  adapter-placement: 0.0.0
+  adapter-redisstore: 0.0.0
+  adapter-ws: 0.0.0
   engine: 0.0.0
   inspector: 0.0.0
   socket: 0.0.0
@@ -40,7 +48,19 @@ dependencies:
   engine: &go-deps [{provider: go-libraries, keep: true}]
   inspector: *go-deps
   socket: *go-deps
+  adapter-guestapi: [go-libraries]
+  adapter-native: [go-libraries]
+  adapter-pion: [go-libraries]
+  adapter-ws: [go-libraries]
   star-skiff:
+    - {provider: adapter-gcpubsub, keep: true}
+    - {provider: adapter-guestapi, keep: true}
+    - {provider: adapter-kafka, keep: true}
+    - {provider: adapter-native, keep: true}
+    - {provider: adapter-pion, keep: true}
+    - {provider: adapter-placement, keep: true}
+    - {provider: adapter-redisstore, keep: true}
+    - {provider: adapter-ws, keep: true}
     - {provider: typescript-client, keep: true}
     - {provider: wasm-engine, keep: true}
     - {provider: engine, keep: true}
@@ -53,9 +73,15 @@ packages:
     versionGroup: millsmess
     ignore: [node_modules/**, dist/**, .eventcatalog-core/**, .astro/**, .cache/**]
     scripts:
+      deps: pnpm --dir .. install --frozen-lockfile
+      dev: pnpm dev
+      preview: pnpm preview
+      brand: pnpm brand
+      fixture: node scripts/test-dispat.ts
       generate: node scripts/generate.ts
-      build: [node scripts/generate.ts, pnpm exec eventcatalog build]
-      tests: [node scripts/validate.ts, node scripts/generate.ts --check]
+      build: [node scripts/generate.ts, pnpm build]
+      check: &catalog-check [node scripts/validate.ts, node scripts/generate.ts --check]
+      tests: *catalog-check
     flow: &verify {build: build, test: tests}
 
   generator-go:
@@ -64,6 +90,7 @@ packages:
     scripts: &generator
       generate: node index.ts
       build: node index.ts
+      check: node index.ts --check
       tests: node index.ts --check
     flow: *verify
 
@@ -79,6 +106,7 @@ packages:
     scripts:
       generate: node index.ts
       build: node index.ts
+      check: node index.ts --check
       tests: pnpm --dir ../.. test:generator
     flow: *verify
 
@@ -86,6 +114,7 @@ packages:
     path: eventcatalog/generated/js
     versionGroup: millsmess
     scripts:
+      check: pnpm --dir ../.. test:types
       build: pnpm --dir ../.. test:types
       tests: [pnpm --dir ../.. test:contracts, pnpm --dir ../.. test:types]
     flow: *verify
@@ -94,14 +123,18 @@ packages:
     path: clients/typescript
     versionGroup: millsmess
     scripts:
+      generate: pnpm build
       build: pnpm build
-      tests: [pnpm check, pnpm test]
+      check: pnpm check
+      tests: [pnpm check, pnpm test:node-types, pnpm test]
     flow: *verify
 
   wasm-engine:
     path: engine/wasm
     versionGroup: millsmess
     scripts:
+      generate: pnpm build
+      check: pnpm check
       build: [pnpm build, pnpm build:game]
       tests: [pnpm check, pnpm test, go test -count=1 ../../examples/arena/game]
     flow: *verify
@@ -109,9 +142,51 @@ packages:
   go-libraries:
     path: pkg
     versionGroup: millsmess
-    scripts:
-      build: go build ./...
-      tests: go test -race ./...
+    scripts: &module
+      build: env GOWORK=off go build -mod=readonly ./...
+      tests: env GOWORK=off go test -mod=readonly -race ./...
+      check: env GOWORK=off go mod tidy -diff
+    flow: *verify
+
+  adapter-gcpubsub:
+    path: pkg/adapters/gcpubsub
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+  adapter-guestapi:
+    path: pkg/adapters/guestapi
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+  adapter-kafka:
+    path: pkg/adapters/kafka
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+  adapter-native:
+    path: pkg/adapters/native
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+  adapter-pion:
+    path: pkg/adapters/pion
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+  adapter-placement:
+    path: pkg/adapters/placement
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+  adapter-redisstore:
+    path: pkg/adapters/redisstore
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+  adapter-ws:
+    path: pkg/adapters/ws
+    versionGroup: millsmess
+    scripts: *module
     flow: *verify
 
   engine:
@@ -136,8 +211,14 @@ packages:
     path: examples/arena
     versionGroup: millsmess
     scripts:
+      typecheck: pnpm --dir ../.. typecheck
+      check: [env GOWORK=off go mod tidy -diff, pnpm --dir ../.. typecheck, pnpm --dir ../.. check:web]
       generate: pnpm --dir ../.. build:web
       build: [pnpm --dir ../.. build:web, docker compose build]
       tests: [pnpm --dir ../.. typecheck, pnpm --dir ../.. check:web, node --test ../../specs/mme/test.ts, node ../../scripts/test-services.ts]
+      config: docker compose config --quiet
+      start: docker compose up --no-build -d --wait --wait-timeout 180
+      stop: docker compose down
+      video: go run . -listen 127.0.0.1:8090 -engines 2 -video
       smoke: node smoke.ts
     flow: *verify

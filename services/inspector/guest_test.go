@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/staringfun/millsmess/pkg/adapters/guestapi"
 	c "github.com/staringfun/millsmess/pkg/contracts"
 )
 
@@ -20,7 +21,7 @@ func TestGuest(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Stop()
-	http := g.GraphQL(s)
+	http := g.PublicAPI(guestapi.GraphQL{}, s)
 	post := func(body string) string {
 		w := httptest.NewRecorder()
 		http(w, httptest.NewRequest("POST", "/graphql", strings.NewReader(body)))

@@ -3,13 +3,37 @@
   "version": "1.0.0-rc.0",
   "private": true,
   "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./browser": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "check": "node ../../scripts/check-typescript.ts",
-    "test": "node --test --experimental-test-coverage --test-coverage-include=dist/index.js --test-coverage-lines=95 --test-coverage-branches=95 --test-coverage-functions=95 tests/*.test.ts"
+    "check": "node ../../scripts/check-typescript.ts --client",
+    "test": "node --test --experimental-test-coverage --test-coverage-include=dist/*.js --test-coverage-lines=95 --test-coverage-branches=95 --test-coverage-functions=95 tests/*.test.ts",
+    "test:node-types": "tsc -p tests/tsconfig.json"
   },
-  "dependencies": { "@millsmess/contracts": "workspace:*", "@millsmess/wasm-engine": "workspace:*" },
-  "devDependencies": { "typescript": "7.1.2" }
+  "dependencies": {
+    "@millsmess/contracts": "workspace:*",
+    "@millsmess/wasm-engine": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
+  },
+  "engines": {
+    "node": ">=26.15.1 <27"
+  }
 }

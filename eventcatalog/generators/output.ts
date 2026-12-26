@@ -9,7 +9,7 @@ export async function output(path: string, content: string, base = resolve(root,
     if (error.code !== 'ENOENT') throw error;
   });
   if (old === content) return;
-  if (check) throw Error('Generated artifact differs: ' + path + '. Run pnpm generate.');
+  if (check) throw Error('Generated artifact differs: ' + path + '. Run dispat run generate --since all.');
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, content);
 }

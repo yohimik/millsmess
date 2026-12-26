@@ -11,7 +11,7 @@ import (
 	"time"
 
 	c "github.com/staringfun/millsmess/pkg/contracts"
-
+	"github.com/staringfun/millsmess/pkg/ports"
 	"github.com/staringfun/millsmess/services/inspector"
 	"github.com/staringfun/millsmess/services/socket"
 )
@@ -28,11 +28,15 @@ func now() c.Timestamp              { return stamp(time.Now()) }
 type arena struct {
 	region string
 	*inspector.Guests
-	ins     *inspector.Service
-	sock    *socket.Service
-	workers []*worker
-	video   bool
-	queue   *inbox
+	ins      *inspector.Service
+	sock     *socket.Service
+	workers  []*worker
+	video    bool
+	media    ports.Media
+	listener ports.Acceptor
+	api      ports.GuestAPI
+	commands *inspector.EngineCommands
+	handoff  ports.Handoff
 	// Admission takes mu before a room lock. Simulation only takes the room lock.
 	mu     sync.Mutex
 	rooms  map[string]*room
@@ -53,7 +57,7 @@ type peer struct {
 	updates    chan []byte
 	output     any
 	media      conference
-	link       *socket.Stream
+	link       socket.Stream
 }
 type peerKey struct{}
 
@@ -160,9 +164,9 @@ func (a *arena) StartSession(ctx context.Context, q *c.StartSession) error {
 	msg := &c.PlaceSession{
 		MessageID: id(), CorrelationID: q.CorrelationID, Type: "PlaceSession", Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: session, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: "1",
 		Data: c.PlaceSessionData{RoomID: q.Data.RoomID, SessionID: session, EngineID: c.ID(w.id), Mode: "allocate", Profile: c.GameProfile{GameID: "skiff", GameBuild: "v1", SimulationEncoding: "json", TickRate: 30, SendRate: 30, Migratable: true, MaxPlayers: int64(r.limit)}}}
-	if a.queue != nil {
-		if err := a.queue.submit(ctx, session, msg); err != nil {
-			return err
+	if a.commands != nil {
+		if err := a.commands.PlaceSession(ctx, msg); err != nil {
+			return capacity
 		}
 		reserveSession(w, r, session)
 		p.output = map[string]any{"sessionId": session, "engineId": w.id}
@@ -215,9 +219,10 @@ func (a *arena) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 		MessageID: mid, CorrelationID: q.CorrelationID, Type: "SyncRoomMember", Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: p.Player, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: count(r.epoch), SagaID: mid, Fence: p.generation,
 		Data: c.SyncRoomMemberData{SessionID: r.session, RoomID: c.ID(r.code), PlayerID: p.Player, ConnectionID: p.connection, ControlGeneration: p.generation, Action: "join", Role: &q.Data.Role}}
 	var err error
-	if a.queue != nil {
-		err = a.queue.submit(ctx, r.session, msg)
-		if err == nil {
+	if a.commands != nil {
+		if a.commands.SyncRoomMember(ctx, msg) != nil {
+			err = capacity
+		} else {
 			reserveSeat(w, r, p)
 		}
 	} else {

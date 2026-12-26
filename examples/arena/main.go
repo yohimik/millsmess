@@ -18,6 +18,9 @@ import (
 	browser "github.com/staringfun/millsmess/clients/typescript"
 	"github.com/staringfun/millsmess/engine/wasm"
 	"github.com/staringfun/millsmess/examples/web"
+	"github.com/staringfun/millsmess/pkg/adapters/guestapi"
+	"github.com/staringfun/millsmess/pkg/adapters/pion"
+	"github.com/staringfun/millsmess/pkg/adapters/ws"
 	"github.com/staringfun/millsmess/services/engine"
 	"github.com/staringfun/millsmess/services/inspector"
 	"github.com/staringfun/millsmess/services/socket"
@@ -82,7 +85,7 @@ func newArena(ctx context.Context, n int, video bool) (*arena, error) {
 	if n < 1 || n > 64 {
 		return nil, fmt.Errorf("engines must be between 1 and 64")
 	}
-	a := &arena{region: "local", rooms: map[string]*room{}, online: map[string]*peer{}, video: video}
+	a := &arena{region: "local", listener: ws.Transport{}, api: guestapi.GraphQL{}, media: pion.Relay{}, rooms: map[string]*room{}, online: map[string]*peer{}, video: video}
 	a.Guests = inspector.NewGuests([32]byte{})
 	var err error
 	if a.ins, err = inspector.New(ctx, a); err != nil {
@@ -114,8 +117,8 @@ func (a *arena) close() {
 }
 func (a *arena) handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /graphql", a.GraphQL(a.ins))
-	mux.HandleFunc("GET /ws", a.sock.Gateway(a.play))
+	mux.HandleFunc("POST /graphql", a.PublicAPI(a.api, a.ins))
+	mux.HandleFunc("GET /ws", a.sock.Gateway(a.listener, a.play))
 	mountWeb(mux, a.region)
 	return mux
 }

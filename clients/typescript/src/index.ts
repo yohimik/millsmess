@@ -22,7 +22,10 @@ export interface Admission {
 
 const encode = new TextEncoder();
 const decode = new TextDecoder('utf-8', { fatal: true });
-const endpoint = (path: string, base?: string | URL) => new URL(path, base ?? location.href);
+function endpoint(path: string, base: string | URL | undefined = globalThis.location?.href) {
+  if (!base) throw Error('Missing baseURL outside the browser');
+  return new URL(path, base);
+}
 
 export async function issueGuestToken(options: Options = {}): Promise<GuestAccess> {
   const response = await fetch(endpoint('/graphql', options.baseURL), {

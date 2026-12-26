@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"github.com/staringfun/millsmess/pkg/adapters/ws"
 )
 
 func TestAbruptDisconnect(t *testing.T) {
@@ -18,7 +20,7 @@ func TestAbruptDisconnect(t *testing.T) {
 	}
 	defer s.Stop()
 	done := make(chan error, 1)
-	server := httptest.NewServer(s.Gateway(func(ctx context.Context, stream Stream) {
+	server := httptest.NewServer(s.Gateway(ws.Transport{}, func(ctx context.Context, stream Stream) {
 		_, _, err := stream.Read(ctx)
 		done <- err
 	}))

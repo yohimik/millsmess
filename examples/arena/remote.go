@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,7 +10,7 @@ import (
 	"time"
 
 	c "github.com/staringfun/millsmess/pkg/contracts"
-
+	"github.com/staringfun/millsmess/pkg/ports"
 	"github.com/staringfun/millsmess/services/inspector"
 	"github.com/staringfun/millsmess/services/socket"
 )
@@ -100,7 +99,9 @@ func (b *placement) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // The browser cannot supply the private connection ID or choose an upstream.
 type proxy struct {
 	socket.EmptyHandlers
-	inspector, engine string
+	inspector ports.Placement
+	dialer    ports.Dialer
+	engine    string
 }
 
 func (g *proxy) call(ctx context.Context, m any) error {
@@ -108,15 +109,12 @@ func (g *proxy) call(ctx context.Context, m any) error {
 	body, _ := json.Marshal(m)
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "POST", g.inspector+"/placement", bytes.NewReader(body))
-	req.Header.Set("X-Mme-Connection", string(p.connection))
-	resp, err := http.DefaultClient.Do(req)
+	raw, err := g.inspector.Call(ctx, string(p.connection), body)
 	if err != nil {
 		return capacity
 	}
-	defer resp.Body.Close()
 	var reply response
-	if json.NewDecoder(resp.Body).Decode(&reply) != nil {
+	if json.Unmarshal(raw, &reply) != nil {
 		return invalid
 	}
 	if reply.Error != "" {
@@ -162,11 +160,11 @@ func (g *proxy) JoinRoom(ctx context.Context, m *c.JoinRoom) error {
 	headers := http.Header{}
 	headers.Set("X-Mme-Connection", string(p.connection))
 	headers.Set("X-Mme-Ticket", ticket)
-	link, err := socket.Dial(ctx, g.engine+"/session", headers)
+	link, err := g.dialer.Dial(ctx, g.engine+"/session", headers)
 	if err != nil {
 		return capacity
 	}
-	p.link = &link
+	p.link = link
 	return nil
 }
 

@@ -1,15 +1,19 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-const packages = ['./pkg/...', './services/...', './examples/...'];
+const root = resolve(import.meta.dirname, '..');
+// Local directory wildcards stop at nested go.mod files. Import patterns
+// include the shared package and each adapter in the module graph.
+const library = 'github.com/staringfun/millsmess/pkg';
+const packages = [library + '/...', './services/...', './examples/...'];
 const dir = await mkdtemp(join(tmpdir(), 'mme-coverage-'));
 const profile = join(dir, 'coverage.out');
 try {
   execFileSync('go', ['test', '-race', '-count=1', '-covermode=atomic',
     '-coverpkg=' + packages.join(','), '-coverprofile=' + profile, ...packages],
-    { cwd: resolve(import.meta.dirname, '..'), stdio: 'inherit' });
+    { cwd: root, stdio: 'inherit' });
 
   // Imported packages are instrumented in multiple binaries. Count each block
   // once and credit a hit in any binary, including the integration tests.
@@ -35,6 +39,11 @@ try {
     totals.set(pkg, score);
   }
   if (!merged.total) throw Error('No statements measured');
+  for (const dir of await readdir(join(root, 'pkg/adapters'), { withFileTypes: true })) {
+    if (!dir.isDirectory()) continue;
+    const name = library + '/adapters/' + dir.name;
+    if (!totals.get(name)?.total) throw Error('Missing adapter coverage for ' + name);
+  }
   totals.set('Merged statement coverage', merged);
   for (const [pkg, { hits, total }] of totals) {
     if (!total) continue;

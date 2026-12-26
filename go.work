@@ -1,0 +1,14 @@
+go 1.27.5
+
+use (
+	.
+	./pkg
+	./pkg/adapters/gcpubsub
+	./pkg/adapters/guestapi
+	./pkg/adapters/kafka
+	./pkg/adapters/native
+	./pkg/adapters/pion
+	./pkg/adapters/placement
+	./pkg/adapters/redisstore
+	./pkg/adapters/ws
+)

@@ -21,11 +21,11 @@ The regional transport carries queued messages between services. Read means cons
 
 ## Database options
 
-Valkey Streams or Redis Streams with consumer groups in a dedicated transport namespace. Use the same delivery contract with a configured broker.
+The Star Skiff Engine inbox uses Kafka or Google Cloud Pub/Sub. Inspector publishes with the session ID as the ordering key. Kafka uses one consumer group per Engine topic. Pub/Sub uses an ordered pull subscription with the same ID as its topic. Other implementations may use Valkey Streams or Redis Streams with consumer groups.
 
 ## Replication and failover
 
-In production, place a primary and at least one replica per stream shard in separate failure domains within each region. Entries, consumer groups, pending deliveries and dead letters replicate asynchronously. Failover can lose accepted messages or acknowledgements. Rebind missing queues, retry with the original message ID and verify authoritative state. Adding replicas creates no new consumers or fan-out deliveries.
+The local Kafka broker has one replica. For production Kafka, use three replicas across failure domains per partition, a minimum of two in-sync replicas and acknowledgements from all in-sync replicas. Google Cloud manages Pub/Sub storage replication. For Valkey or Redis, place a primary and at least one replica per stream shard in separate failure domains within each region. Entries, consumer groups, pending deliveries and dead letters replicate asynchronously. Failover can lose accepted messages or acknowledgements. Rebind missing queues, retry with the original message ID and verify authoritative state. Adding replicas creates no new consumers or fan-out deliveries.
 
 ## Entities and keys
 

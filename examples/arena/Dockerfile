@@ -1,8 +1,8 @@
-FROM golang:1.26.12-trixie AS build
+FROM golang:1.27.5-trixie AS build
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY pkg/ pkg/
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY engine/wasm/embed.go engine/wasm/
 COPY engine/wasm/dist/index.js engine/wasm/dist/
 COPY services/ services/
@@ -14,6 +14,7 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /mme ./examples/arena
 
 FROM scratch AS base
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /mme /mme
 USER 65532:65532
 EXPOSE 8080
