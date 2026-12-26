@@ -84,11 +84,11 @@ func TestPubSubRegionalStack(t *testing.T) {
 func exerciseRegions(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
-	for _, file := range []string{"index.html", "game.js", "demo.js", "counter.wasm"} {
+	for _, file := range []string{"index.html", "demo.html", "counter.wasm"} {
 		check(t, os.WriteFile(filepath.Join(dir, file), []byte(file), 0644))
 	}
 	t.Setenv("WEB_DIR", dir)
-	t.Setenv("DEMO_PAGE", filepath.Join(dir, "index.html"))
+	t.Setenv("DEMO_PAGE", "")
 	t.Setenv("MILLSMESS_ENGINE_MAX_SESSIONS", "1")
 	app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv())
 	ins := testService(t, app, err)
@@ -101,13 +101,13 @@ func exerciseRegions(t *testing.T) {
 		t.Setenv("ENGINE_URL", "ws"+eng[4:])
 		app, err = socket.NewServer(t.Context(), socket.FromEnv())
 		urls[region] = testService(t, app, err)
-		for _, path := range []string{"/", "/client.js", "/session.js", "/game.js", "/demo", "/demo.js", "/region", "/counter.wasm"} {
+		for _, path := range []string{"/", "/client.js", "/session.js", "/demo", "/region", "/counter.wasm"} {
 			resp, err := http.Get(urls[region] + path)
 			check(t, err)
 			b, err := io.ReadAll(resp.Body)
 			resp.Body.Close()
 			check(t, err)
-			if resp.StatusCode != 200 || len(b) == 0 || path == "/region" && string(b) != region {
+			if resp.StatusCode != 200 || len(b) == 0 || path == "/region" && string(b) != region || path == "/demo" && string(b) != "demo.html" {
 				t.Fatal(region, path, resp.Status)
 			}
 		}

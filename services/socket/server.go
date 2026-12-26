@@ -87,7 +87,7 @@ func mountWeb(mux *http.ServeMux, cfg Config) {
 	}
 	demo := cfg.DemoPage
 	if demo == "" {
-		demo = filepath.Join("..", "web", "index.html")
+		demo = filepath.Join(dir, "demo.html")
 	}
 	mux.HandleFunc("GET /demo", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, demo) })
 	mux.Handle("/", http.FileServer(http.Dir(dir)))

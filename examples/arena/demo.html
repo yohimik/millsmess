@@ -1,5 +1,7 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mills Mess · Client example</title><link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}body{max-width:680px;margin:12vh auto;padding:24px;background:#071821;color:#e3f5ff;font:17px/1.6 system-ui}
@@ -7,9 +9,12 @@ a,small{color:#8cffc8}small{font:600 13px monospace;letter-spacing:2px}h1{font-s
 p{color:#b4cbd7}button{font:inherit;font-weight:600;cursor:pointer;padding:10px 18px;border:0;border-radius:10px;background:#8cffc8;color:#071821;margin:8px 8px 8px 0}
 button:disabled{opacity:.4;cursor:default}output{display:block;white-space:pre-wrap;background:#112934;padding:20px;border-radius:10px;margin:18px 0;font:15px/1.8 monospace}
 </style>
+<script type="module" src="/demo.ts"></script>
+</head>
+<body>
 <main><small>MILLS MESS / CLIENT EXAMPLE</small><h1>Guest connection</h1>
 <p>Request a temporary token, create a private Star Skiff room and watch live updates from Engine. No account is created.</p>
 <button id="start">Create room</button><button id="leave" disabled>Disconnect</button>
 <output id="status">Ready</output><a id="open" hidden target="_blank" rel="noopener">Join this room in Star Skiff ↗</a></main>
-<script type="importmap">{"imports":{"@millsmess/wasm-engine":"/session.js"}}</script>
-<script type="module" src="/demo.js"></script></html>
+</body>
+</html>

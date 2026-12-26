@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { WasmSessionRunner } from '../dist/index.js';
 
 test('Wasm runner replays pending movement and snaps to confirmed state', async (t) => {
-  const bytes = await readFile(new URL('../../../examples/arena/web/skiff.wasm', import.meta.url));
+  const bytes = await readFile(new URL('../../../examples/arena/public/skiff.wasm', import.meta.url));
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(bytes));
   const runner = await WasmSessionRunner.load('/skiff.wasm');
   runner.predict(0);

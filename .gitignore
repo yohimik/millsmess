@@ -6,6 +6,7 @@ eventcatalog/.eventcatalog-core/
 eventcatalog/.astro/
 eventcatalog/.cache/
 eventcatalog/dist/
+examples/arena/dist/
 eventcatalog/.eventcatalog/
 *.log
 .dispat/

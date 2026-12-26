@@ -1,6 +1,6 @@
 // Feed the same 600 ticks to the compiled module as the native Go replay test.
 import { readFile } from 'node:fs/promises';
-const bytes = await readFile(new URL('../web/skiff.wasm', import.meta.url));
+const bytes = await readFile(new URL('../public/skiff.wasm', import.meta.url));
 const { _initialize, step, star, hit } = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
 if (typeof _initialize !== 'function' || typeof step !== 'function' ||
     typeof star !== 'function' || typeof hit !== 'function') throw Error('Missing game exports');

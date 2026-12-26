@@ -1,6 +1,7 @@
 packages:
   - clients/typescript
   - engine/wasm
+  - examples/arena
   - eventcatalog
   - eventcatalog/generated/js
 allowBuilds:

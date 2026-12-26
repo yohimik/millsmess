@@ -15,7 +15,7 @@ try {
     'tsconfig.json', 'specs', 'go.mod', 'go.sum', 'go.work', 'go.work.sum', 'clients', 'engine', 'eventcatalog', 'examples', 'pkg', 'scripts', 'services', 'tests', 'internal']) {
     await cp(join(workspace, name), join(fixture, name), {
       recursive: true,
-      filter: path => !skip.has(basename(path)) && path !== join(root, 'dist'),
+      filter: path => !skip.has(basename(path)) && path !== join(root, 'dist') && path !== join(workspace, 'examples', 'arena', 'dist'),
     });
   }
   run('git', 'init', '-q');

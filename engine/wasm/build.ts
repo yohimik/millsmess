@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '../..');
-const output = join(root, 'examples/arena/web/skiff.wasm');
+const output = join(root, 'examples/arena/public/skiff.wasm');
 const image = process.env.TINYGO_IMAGE || 'tinygo/tinygo-dev@sha256:77121bc3ef664382a73257a6456432255a8c7797d56ddc5b935428eab722117d';
 const dir = await mkdtemp(join(tmpdir(), 'mme-wasm-'));
 try {

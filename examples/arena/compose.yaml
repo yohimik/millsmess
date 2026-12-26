@@ -83,12 +83,11 @@ services:
 
   socket-us:
     <<: *service
-    volumes: &browser ["./web:/web:ro", "../web/index.html:/demo.html:ro"]
+    volumes: &browser ["./dist:/web:ro"]
     image: millsmess/socket:1.0.0-rc.0
     environment:
       WS_DRIVER: ${WS_DRIVER:-coder}
       REGION: us
-      DEMO_PAGE: /demo.html
       INSPECTOR_URL: http://inspector:8080
       ENGINE_URL: ws://engine-us:8080
     depends_on:
@@ -104,7 +103,6 @@ services:
     environment:
       WS_DRIVER: ${WS_DRIVER:-coder}
       REGION: eu
-      DEMO_PAGE: /demo.html
       INSPECTOR_URL: http://inspector:8080
       ENGINE_URL: ws://engine-eu:8080
     depends_on:

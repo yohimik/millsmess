@@ -67,13 +67,23 @@ dispat run stop --since all
 
 Inspector uses the session ID as the Kafka record key or Pub/Sub ordering key. Engine commits Kafka offsets after processing the batch. Pub/Sub acknowledges completed commands and negatively acknowledges transient failures. Both transports can redeliver. The integration suite runs both regional pairs against local Kafka and Pub/Sub test servers without cloud credentials.
 
+## Vite frontend
+
+The [game](index.html) and [guest demo](demo.html) share this [Vite project](vite.config.ts). Each imports the workspace client in TypeScript. With Compose running, start the development server from the repository root in another terminal.
+
+```sh
+dispat run frontend --package star-skiff --since all
+```
+
+Open [the game](http://127.0.0.1:5173/) or [the demo](http://127.0.0.1:5173/demo). Edit [game.ts](game.ts), [demo.ts](demo.ts) or [style.css](style.css) for live updates. Vite proxies `/graphql`, `/region` and `/ws` to the US Socket on port 8080 by default. Set `MME_SOCKET_URL=http://127.0.0.1:8081` before starting Vite to use the EU shard, or use port 8090 with the local video game.
+
+Run `dispat run generate --package star-skiff --since all` to type-check the frontend, bundle both pages into `dist/` and export the game profile. Compose mounts that directory read-only into both Socket containers. The build copies [the compiled prediction module](public/skiff.wasm) to `/skiff.wasm`.
+
 ## Client prediction
 
-The compiled [game module](web/skiff.wasm), [Wasm session runner](../../engine/wasm/README.md) and [TypeScript client](../../clients/typescript/README.md) ship with the example. The native server and TinyGo module compile the same [movement, bounds, star and pickup rules](game/game.go). The client runs movement locally at 30 Hz. Each snapshot replaces the predicted position and the runner replays up to 32 unacknowledged movement steps. The server owns pickups and scores.
+The compiled [game module](public/skiff.wasm), [Wasm session runner](../../engine/wasm/README.md) and [TypeScript client](../../clients/typescript/README.md) ship with the example. The native server and TinyGo module compile the same [movement, bounds, star and pickup rules](game/game.go). The client runs movement locally at 30 Hz. Each snapshot replaces the predicted position and the runner replays up to 32 unacknowledged movement steps. The server owns pickups and scores.
 
-Edit [the game](browser/game.ts) and [the guest demo](browser/demo.ts) in TypeScript. Run `dispat run generate --package star-skiff --since all` at the repository root to update `web/`. Reload the browser to pick up the mounted files.
-
-From the repository root, `dispat run generate --package typescript-client --since all` rebuilds the browser client. `dispat run build --package wasm-engine --since all` compiles the game with a pinned TinyGo Docker image on linux/amd64. Override `TINYGO_IMAGE` to choose another compatible image. Run `dispat run tests --package wasm-engine --since all` with Node installed to compare 600 native and Wasm ticks. Rebuild the stock Socket image after changing its embedded client or session runner.
+From the repository root, `dispat run generate --package typescript-client --since all` rebuilds the browser client. `dispat run build --package wasm-engine --since all` compiles the game with a pinned TinyGo Docker image on linux/amd64. Override `TINYGO_IMAGE` to choose another compatible image. Run `dispat run tests --package wasm-engine --since all` with Node installed to compare 600 native and Wasm ticks. Regenerate Star Skiff after changing either dependency to refresh the Vite bundle.
 
 ## Local game with optional video
 

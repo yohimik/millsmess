@@ -283,17 +283,19 @@ packages:
 
   star-skiff:
     path: examples/arena
+    ignore: [node_modules/**, dist/**]
     versionGroup: millsmess
     scripts:
-      typecheck: pnpm --dir ../.. typecheck
-      check: [env GOWORK=off go mod tidy -diff, go test -run ^TestProfile$ ., pnpm --dir ../.. typecheck, pnpm --dir ../.. check:web]
-      generate: [pnpm --dir ../.. build:web, go run . -export-profile profile.json]
-      build: [pnpm --dir ../.. build:web, go run . -export-profile profile.json, docker compose build]
-      tests: [pnpm --dir ../.. typecheck, pnpm --dir ../.. check:web, node --test ../../specs/mme/test.ts, node ../../scripts/test-services.ts]
+      frontend: pnpm dev
+      typecheck: [pnpm --dir ../.. typecheck, pnpm typecheck]
+      check: [env GOWORK=off go mod tidy -diff, go test -run ^TestProfile$ ., pnpm --dir ../.. typecheck, pnpm typecheck]
+      generate: [pnpm build, go run . -export-profile profile.json]
+      build: [pnpm build, go run . -export-profile profile.json, docker compose build]
+      tests: [pnpm --dir ../.. typecheck, pnpm build, node --test ../../specs/mme/test.ts, node ../../scripts/test-services.ts]
       config: docker compose config --quiet
       start: docker compose up --no-build -d --wait --wait-timeout 180
       stop: docker compose down
-      video: go run -tags mme_dev . -listen 127.0.0.1:8090 -engines 2 -video
+      video: [pnpm build, env WEB_DIR=dist go run -tags mme_dev . -listen 127.0.0.1:8090 -engines 2 -video]
       integration: go test -race -count=1 -tags mme_dev ../../tests/integration/...
       smoke: node ../../tests/integration/smoke.ts
     flow: *verify

@@ -1,5 +1,4 @@
-// Generated from examples/arena/browser/game.ts. Edit the TypeScript source.
-import { MillsClient, issueGuestToken, WasmSessionRunner } from '/client.js';
+import { MillsClient, issueGuestToken, WasmSessionRunner } from '@millsmess/client/browser';
 interface Pilot {
   ID: string;
   Seat: number;

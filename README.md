@@ -54,7 +54,7 @@ Open the address printed by EventCatalog and select **Mills Mess Engine** under 
 
 ## TypeScript scripts
 
-Node 26 runs the TypeScript scripts directly. Run `dispat run typecheck --since all` to check the generators, build tools, browser examples and tests in strict mode. The [game](examples/arena/browser/game.ts) and [guest demo](examples/arena/browser/demo.ts) compile with `dispat run generate --package star-skiff --since all`. Run `dispat run check --since all` to detect stale generated files.
+Node 26 runs the TypeScript scripts directly. Run `dispat run typecheck --since all` to check the generators, build tools, browser examples and tests in strict mode. [Star Skiff](examples/arena) is one Vite project with TypeScript entries for [the game](examples/arena/game.ts) and [the guest demo](examples/arena/demo.ts). With the stack running, use `dispat run frontend --package star-skiff --since all` for [local development](examples/arena/README.md#vite-frontend). Build both pages with `dispat run generate --package star-skiff --since all`. Run `dispat run check --since all` to detect stale generated files.
 
 Edit the TypeScript sources for scripts and the [EventCatalog configuration](eventcatalog/eventcatalog.config.ts). The JavaScript files are generated for browsers, EventCatalog and package consumers.
 

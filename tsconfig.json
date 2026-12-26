@@ -8,8 +8,7 @@
     "skipLibCheck": true,
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
-    "noEmit": true,
-    "paths": { "/client.js": ["./clients/typescript/dist/index.d.ts"] }
+    "noEmit": true
   },
   "include": [
     "scripts/**/*.ts", "tests/**/*.ts", "specs/mme/*.ts", "examples/**/*.ts",

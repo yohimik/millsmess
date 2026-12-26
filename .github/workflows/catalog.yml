@@ -37,7 +37,7 @@ jobs:
       - run: dispat run tests --since all --log-format json
       - run: dispat run build --since all --log-format json
       - name: Check generated artifacts
-        run: git diff --exit-code -- go.mod go.sum go.work go.work.sum eventcatalog pkg services clients/typescript/dist engine/wasm/dist examples/arena/profile.json examples/arena/web
+        run: git diff --exit-code -- go.mod go.sum go.work go.work.sum eventcatalog pkg services clients/typescript/dist engine/wasm/dist examples/arena/profile.json examples/arena/public/skiff.wasm
       - name: Check Star Skiff configuration
         run: dispat run config --since all --log-format json
       - name: Start Star Skiff

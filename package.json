@@ -6,9 +6,7 @@
     "node": ">=26.15.1 <27"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json",
-    "build:web": "tsc -p examples/arena/browser/tsconfig.json",
-    "check:web": "node scripts/check-typescript.ts --web"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "version": "1.0.0-rc.0",
   "type": "module",

@@ -17,7 +17,7 @@ client.disconnect();
 
 ## Browser
 
-This workspace package uses the generated [wire contracts](../../eventcatalog/generated/js/index.d.ts) for TypeScript checking. Its browser module uses native fetch, WebSocket and WebAssembly. It re-exports `WasmSessionRunner` from the separate [Wasm engine](../../engine/wasm/README.md). Star Skiff serves the client at `/client.js` and maps `@millsmess/wasm-engine` to `/session.js` with a browser import map. See [the guest example](../../examples/arena/browser/demo.ts) for the full lifecycle and [the game](../../examples/arena/browser/game.ts) for input and media.
+This workspace package uses the generated [wire contracts](../../eventcatalog/generated/js/index.d.ts) for TypeScript checking. Its browser module uses native fetch, WebSocket and WebAssembly. It re-exports `WasmSessionRunner` from the separate [Wasm engine](../../engine/wasm/README.md). Star Skiff imports `@millsmess/client/browser` directly. Vite bundles the SDK and prediction runner for both pages. See [the guest example](../../examples/arena/demo.ts) for the full lifecycle and [the game](../../examples/arena/game.ts) for input and media.
 
 ```ts
 import { issueGuestToken, MillsClient, WasmSessionRunner } from '@millsmess/client/browser';

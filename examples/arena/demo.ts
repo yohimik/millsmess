@@ -1,5 +1,4 @@
-// Generated from examples/arena/browser/demo.ts. Edit the TypeScript source.
-import { MillsClient, issueGuestToken } from '/client.js';
+import { MillsClient, issueGuestToken } from '@millsmess/client/browser';
 function get(id: 'start' | 'leave'): HTMLButtonElement;
 function get(id: 'open'): HTMLAnchorElement;
 function get(id: 'status'): HTMLOutputElement;

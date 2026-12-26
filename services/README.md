@@ -8,7 +8,7 @@ All public message methods use concrete Go types. For example, `ConnectTopic.Pub
 
 Implement [session.Session](../pkg/session/session.go) and pass a profile and a factory to [engine.Register](engine/server.go). The entry point calls `engine.Main` with that registration. See [Star Skiff](../examples/arena/main.go) for a complete example. A factory must return a fresh object on every call. Engine creates and initializes it once on allocation, verifies the ticket before joining a seat, and retains the instance during local worker migration.
 
-[Inspector](inspector/cmd/inspector/main.go) and [Socket](socket/cmd/socket/main.go) have independent stock commands and [image targets](Dockerfile). Inspector reads a generated profile at startup. Socket serves optional files from `WEB_DIR` and the page at `DEMO_PAGE`. The Engine target builds the main package selected by `GAME_DIR`. Both stock binaries are independent of game code.
+[Inspector](inspector/cmd/inspector/main.go) and [Socket](socket/cmd/socket/main.go) have independent stock commands and [image targets](Dockerfile). Inspector reads a generated profile at startup. Socket serves static files from `WEB_DIR`. The `/demo` route serves `demo.html` in that directory unless `DEMO_PAGE` overrides it. The Engine target builds the main package selected by `GAME_DIR`. Both stock binaries are independent of game code.
 
 ## Embed a service
 
