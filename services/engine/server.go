@@ -109,8 +109,8 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 		return nil, err
 	}
 	id := region + "-1"
-	worker := sessionengine.NewPool(module, nil).NewWorker(id, limit)
-	n := &node{id: id, region: region, runner: worker, profile: module.Describe(), store: b.Store}
+	n := newPool(module, nil).newWorker(id, limit)
+	n.region, n.store = region, b.Store
 	svc, err := New(s.Context, n)
 	if err != nil {
 		s.Close()
@@ -121,7 +121,7 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 		s.Close()
 		return nil, err
 	}
-	go worker.Run(svc.Context())
+	go n.Run(svc.Context())
 	var stopped atomic.Bool
 	done := make(chan struct{})
 	go func() {

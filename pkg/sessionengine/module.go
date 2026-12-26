@@ -23,6 +23,10 @@ func Register(profile session.Profile, factory func() session.Session) Module {
 
 func (m Module) Describe() session.Profile { return m.profile }
 
+// NewRunner initializes a fresh session and runs it one step at a time.
+func (m Module) NewRunner() *Runner { return New(m.factory()) }
+
+// New returns an initialized game for callers that drive callbacks directly.
 func (m Module) New() session.Session {
 	s := m.factory()
 	s.Init()

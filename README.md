@@ -87,7 +87,7 @@ Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml)
 | `adapter-*` | Build and test each of the ten [adapter modules](pkg/README.md#go-adapters) independently |
 | `engine`, `inspector`, `socket` | Build and test the three [service packages](services) |
 | `go-session` | Define the [session interface and game profile](pkg/session) |
-| `go-sessionengine` | Run [live sessions](pkg/sessionengine), enforce session limits and move games between workers |
+| `go-sessionengine` | Drive [one game session](pkg/sessionengine/runner.go) through its callbacks and return each committed snapshot |
 | `star-skiff` | Test the integrated game, export the profile and build the game Engine image |
 
 To refresh the catalog and its three generators, use `dispat run generate --since all`. Add `--package generator-services` to refresh only the bus and service subscribers. Full generation also rebuilds the TypeScript artifacts. `dispat run check --since all` verifies generated outputs without changing them. See the [contributor guide](eventcatalog/README.md) for individual generator commands.

@@ -33,20 +33,20 @@ type admission struct {
 // localNode uses typed handlers without an external queue or handoff store.
 type localNode struct {
 	svc *Service
-	*node
+	*worker
 	pending *sync.Map
 }
 
 func (n *localNode) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
-	return n.runner.Allocate(string(m.Data.RoomID), m.Data.SessionID, int(m.Data.Profile.MaxPlayers))
+	return n.Allocate(string(m.Data.RoomID), m.Data.SessionID, int(m.Data.Profile.MaxPlayers))
 }
 
 func (n *localNode) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
 	if m.Data.Action == "leave" {
-		n.runner.CloseSession(m)
+		n.CloseSession(m)
 		return nil
 	}
-	if err := n.runner.Move(m); err != nil {
+	if err := n.Move(m); err != nil {
 		return err
 	}
 	key := string(m.Data.ConnectionID)
@@ -82,14 +82,14 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 	if video {
 		media = pion.Relay{}
 	}
-	pool := sessionengine.NewPool(module, media)
+	pool := newPool(module, media)
 	s := server.New(ctx)
 	var pending sync.Map
 	targets := make([]inspector.Target, 0, n)
 	for i := range n {
 		id := fmt.Sprintf("node-%d", i+1)
-		runner := pool.NewWorker(id, limit)
-		handler := &localNode{node: &node{runner: runner}, pending: &pending}
+		runner := pool.newWorker(id, limit)
+		handler := &localNode{worker: runner, pending: &pending}
 		svc, err := New(s.Context, handler)
 		if err != nil {
 			s.Close()

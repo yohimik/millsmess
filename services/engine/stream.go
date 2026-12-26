@@ -1,4 +1,4 @@
-package sessionengine
+package engine
 
 import (
 	"context"
@@ -15,12 +15,7 @@ type header struct {
 	MessageID, CorrelationID c.ID
 }
 
-// Receiver validates wire frames before invoking the typed session handlers.
-type Receiver interface {
-	Receive(context.Context, string, string, []byte) error
-}
-
-func (a *Pool) Serve(parent context.Context, node Receiver, conn ports.Stream, ticket string, m *c.SyncRoomMember) {
+func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, ticket string, m *c.SyncRoomMember) {
 	deadline, err := time.Parse(time.RFC3339, string(m.ExpiresAt))
 	if err != nil || time.Now().After(deadline) || ticket == "" {
 		return
@@ -87,7 +82,7 @@ func (a *Pool) Serve(parent context.Context, node Receiver, conn ports.Stream, t
 	}
 }
 
-func (a *Pool) dispatch(ctx context.Context, node Receiver, p *peer, h header, stream uint16, raw []byte) error {
+func (a *pool) dispatch(ctx context.Context, node *Service, p *peer, h header, stream uint16, raw []byte) error {
 	if !p.attached {
 		if h.Type != "Attach" {
 			return denied

@@ -53,7 +53,7 @@ dependencies:
   contracts-go: [{provider: generator-go, keep: true}]
   go-bus: [contracts-go, {provider: generator-services, keep: true}]
   go-ports: [contracts-go]
-  go-sessionengine: [contracts-go, go-ports, go-session]
+  go-sessionengine: [go-session]
   engine:
     - {provider: contracts-go, keep: true}
     - {provider: go-bus, keep: true}

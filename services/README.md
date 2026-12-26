@@ -14,7 +14,9 @@ Implement [session.Session](../pkg/session/session.go) and pass a profile and a 
 
 Use each service’s `NewServer` constructor with its own context and configuration. The returned server implements `http.Handler`. Call `Close` when that instance stops. The command entry points read environment variables and install signal handlers. Embedding applications can construct the configuration directly. See the [two-region integration test](../tests/integration/cluster_test.go).
 
-Engine uses [pkg/sessionengine](../pkg/sessionengine) for the live game pool. Set `engine.Config.MaxSessions` in an embedding application or `MILLSMESS_ENGINE_MAX_SESSIONS` in the image. Each worker accepts up to that many concurrent sessions, subject to the capacity class and remaining resource budgets. A slow room can have only one tick in flight. Other rooms keep ticking.
+Engine owns the [worker pool](engine/pool.go), [tick scheduling](engine/simulation.go), [attachment streams](engine/stream.go) and [WebRTC relay](engine/media.go). It creates one [session runner](../pkg/sessionengine/runner.go) per allocation. The runner applies input in roster order, calls the game’s tick and commit callbacks and returns the snapshot. Engine encodes and sends that snapshot to connected players.
+
+Set `engine.Config.MaxSessions` in an embedding application or `MILLSMESS_ENGINE_MAX_SESSIONS` in the image. Each worker accepts up to that many concurrent sessions, subject to the capacity class and remaining resource budgets. A slow room can have only one tick in flight. Other rooms keep ticking.
 
 ## Generate and extend a service
 
@@ -63,9 +65,9 @@ Implement the [Go interfaces](../pkg/ports) and select drivers at startup. Each 
 
 | Package | Working paths |
 | --- | --- |
-| [Inspector](inspector/guest.go) | Temporary guest GraphQL issuance, throttling, signing private token verification, rooms and placement. A zero key generates a new process key. |
+| [Inspector](inspector/guest.go) | Temporary guest GraphQL issuance, throttling, signing, private token verification, rooms and placement. A zero key generates a new process key. |
 | [Socket](socket/gateway.go) | Same-origin WebSocket upgrade, protocol selection and bounded binary frames. The example requires a token before room controls. |
-| [Engine](engine/native.go) | Opt-in TCP records with gnet or tcpserver, plus UDP datagrams with gnet. See [transport selection](../pkg/README.md#transport-selection). Engine imports [the session runner](../pkg/sessionengine) for attachment, simulation scheduling and WebRTC. |
+| [Engine](engine/native.go) | Opt-in TCP records with gnet or tcpserver, plus UDP datagrams with gnet. See [transport selection](../pkg/README.md#transport-selection). Engine manages worker capacity and migration, verifies attachment tickets, schedules the simulation and routes media. |
 
 The default handlers for other catalog operations are scaffolding. The Compose example uses Kafka or Google Cloud Pub/Sub for placement and membership and Redis for temporary handoff state. REST, durable recovery, recording uploads and optional services remain outside this implementation. TCP and UDP are framing adapters. Keep them private until a secure transport and admission layer is configured. The game opens neither native listener.
 

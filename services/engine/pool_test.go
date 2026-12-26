@@ -1,4 +1,4 @@
-package sessionengine
+package engine
 
 import (
 	"context"
@@ -9,18 +9,12 @@ import (
 
 	c "github.com/staringfun/millsmess/pkg/contracts"
 	"github.com/staringfun/millsmess/pkg/session"
+	"github.com/staringfun/millsmess/pkg/sessionengine"
 )
-
-func check(t *testing.T, err error) {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-}
 
 const hash = "0123456789abcdef0123456789abcdef"
 
-func testGame() Module {
+func testGame() sessionengine.Module {
 	return Register(session.Profile{GameID: "counter", GameBuild: "test", SchemaHash: hash, TickRate: 30, MaxPlayers: 8}, func() session.Session { return &counter{} })
 }
 
@@ -62,11 +56,11 @@ func (s *counter) End() { s.ended = true }
 
 func TestSimulation(t *testing.T) {
 	sim := &counter{}
-	r := &room{game: sim}
-	w := &Worker{}
+	r := &room{game: sessionengine.New(sim)}
+	w := &worker{}
 	r.node.Store(w)
-	r.step(&Worker{})
-	if r.tick != 0 {
+	r.step(&worker{})
+	if r.game.Tick() != 0 {
 		t.Fatal("wrong owner")
 	}
 	r.step(w)
@@ -79,6 +73,7 @@ func TestSimulation(t *testing.T) {
 		t.Fatal("unattached")
 	}
 	p.attached = true
+	r.game.Join(p.player.member())
 	m := &c.InputFrame{Generation: "1", Sequence: "2", Data: c.InputFrameData{Entries: []c.InputEntry{{Payload: "!"}}}}
 	if w.InputFrame(ctx, m) != invalid {
 		t.Fatal("bad payload")
@@ -88,7 +83,7 @@ func TestSimulation(t *testing.T) {
 	m.Sequence = "1"
 	m.Data.Entries[0].Payload = "AAAAAA=="
 	check(t, w.InputFrame(ctx, m))
-	if p.player.input != 2 || sim.n != 0 {
+	if r.game.Sequence(p.player.Seat) != 2 || sim.n != 0 {
 		t.Fatal("input applied outside tick or stale input accepted")
 	}
 	r.step(w)
@@ -115,7 +110,7 @@ func TestIndependentTicks(t *testing.T) {
 	entered := make(chan struct{}, 2)
 	resume := make(chan struct{})
 	module := Register(testGame().Describe(), func() session.Session { return &slowGame{entered: entered, resume: resume} })
-	worker := NewPool(module, nil).NewWorker("node", 2)
+	worker := newPool(module, nil).newWorker("node", 2)
 	check(t, worker.Allocate("left", "one", 1))
 	check(t, worker.Allocate("right", "two", 1))
 	ctx, cancel := context.WithCancel(t.Context())
@@ -133,9 +128,9 @@ func TestIndependentTicks(t *testing.T) {
 }
 
 func TestSessionSlots(t *testing.T) {
-	pool := NewPool(testGame(), nil)
-	w := pool.NewWorker("first", 1)
-	other := pool.NewWorker("other", 1)
+	pool := newPool(testGame(), nil)
+	w := pool.newWorker("first", 1)
+	other := pool.newWorker("other", 1)
 	var group sync.WaitGroup
 	for range 32 {
 		group.Go(func() {
@@ -153,7 +148,7 @@ func TestSessionSlots(t *testing.T) {
 	for _, room := range pool.rooms {
 		r = room
 	}
-	instance := r.game.(*counter)
+	instance := r.game
 	check(t, w.Allocate(r.code, r.session, 2))
 	if w.Allocate(r.code, id(), 2) != ErrRejected || r.game != instance {
 		t.Fatal("retry replaced live game")
@@ -175,7 +170,7 @@ func TestSessionSlots(t *testing.T) {
 	}
 	check(t, w.Allocate("new", "new", 1))
 	w.expire(time.Now().Add(11 * time.Minute))
-	if !instance.ended || len(pool.rooms) != 0 || w.sessions != 0 || other.sessions != 0 {
+	if instance.Step(session.View{}) != nil || len(pool.rooms) != 0 || w.sessions != 0 || other.sessions != 0 {
 		t.Fatal("leaked slots")
 	}
 	if other.Move(m) != ErrRejected {
@@ -184,21 +179,21 @@ func TestSessionSlots(t *testing.T) {
 }
 
 func TestPoolIsolation(t *testing.T) {
-	first := NewPool(testGame(), nil).NewWorker("node", 1)
-	second := NewPool(testGame(), nil).NewWorker("node", 2)
-	for _, w := range []*Worker{first, second} {
+	first := newPool(testGame(), nil).newWorker("node", 1)
+	second := newPool(testGame(), nil).newWorker("node", 2)
+	for _, w := range []*worker{first, second} {
 		check(t, w.Allocate("same", "session", 1))
 	}
 	first.expire(time.Now().Add(time.Hour))
-	if second.sessions != 1 || second.Pool.rooms["same"].game.(*counter).ended {
+	if second.sessions != 1 || second.pool.rooms["same"].game.Step(session.View{}) == nil {
 		t.Fatal("shared pool")
 	}
 	check(t, second.Allocate("second", "second", 1))
 }
 
 func TestInvalidAdmission(t *testing.T) {
-	a := NewPool(testGame(), nil)
-	w := a.NewWorker("node", 1)
+	a := newPool(testGame(), nil)
+	w := a.newWorker("node", 1)
 	m := &c.SyncRoomMember{}
 	ctx := t.Context()
 	a.Serve(ctx, nil, nil, "", m)
@@ -220,5 +215,5 @@ func TestInvalidAdmission(t *testing.T) {
 			t.Fatal("nonpositive session limit")
 		}
 	}()
-	a.NewWorker("zero", 0)
+	a.newWorker("zero", 0)
 }

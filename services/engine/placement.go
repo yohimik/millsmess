@@ -4,35 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"time"
 
 	c "github.com/staringfun/millsmess/pkg/contracts"
 	"github.com/staringfun/millsmess/pkg/ports"
-	"github.com/staringfun/millsmess/pkg/session"
-	"github.com/staringfun/millsmess/pkg/sessionengine"
 )
 
-type node struct {
-	EmptyHandlers
-	id, region string
-	profile    session.Profile
-	runner     *sessionengine.Worker
-	store      ports.Handoff
-}
-
-func (n *node) Attach(ctx context.Context, m *c.Attach) error { return n.runner.Attach(ctx, m) }
-
-func (n *node) InputFrame(ctx context.Context, m *c.InputFrame) error {
-	return n.runner.InputFrame(ctx, m)
-}
-
-func (n *node) WebRTCSignal(ctx context.Context, m *c.WebRTCSignal) error {
-	return n.runner.WebRTCSignal(ctx, m)
-}
-
-func now() c.Timestamp { return c.Timestamp(time.Now().UTC().Format("2006-01-02T15:04:05.000Z")) }
-
-func (e *node) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
+func (e *worker) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
 	if m.ExpiresAt <= now() || string(m.RegionID) != e.region || string(m.Data.EngineID) != e.id || m.Data.Mode != "allocate" {
 		return ErrRejected
 	}
@@ -41,8 +18,8 @@ func (e *node) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
 		return ErrRejected
 	}
 
-	err := e.runner.Allocate(string(m.Data.RoomID), m.Data.SessionID, int(p.MaxPlayers))
-	if err == sessionengine.ErrFull {
+	err := e.Allocate(string(m.Data.RoomID), m.Data.SessionID, int(p.MaxPlayers))
+	if err == ErrFull {
 		return e.store.Refuse(ctx, string(m.MessageID))
 	}
 	if err != nil {
@@ -51,13 +28,13 @@ func (e *node) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
 	return e.store.Place(ctx, string(m.Data.SessionID), string(m.Data.RoomID), string(m.MessageID))
 }
 
-func (e *node) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
+func (e *worker) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
 	d := m.Data
 	if m.ExpiresAt <= now() || string(m.RegionID) != e.region {
 		return ErrRejected
 	}
 	if d.Action == "leave" {
-		e.runner.CloseSession(m)
+		e.CloseSession(m)
 		return nil
 	}
 	if d.Action != "join" || d.Role == nil || *d.Role != "player" {
@@ -76,7 +53,7 @@ func (e *node) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
 
 // Only the private Socket link supplies the connection ID and expected ticket.
 // The client must still present that ticket in a valid Attach frame.
-func (w *node) link(ctx context.Context, svc *Service, r *http.Request, conn ports.Stream) {
+func (w *worker) link(ctx context.Context, svc *Service, r *http.Request, conn ports.Stream) {
 	key := r.Header.Get("X-Mme-Connection")
 	ticket := r.Header.Get("X-Mme-Ticket")
 	if key == "" || ticket == "" {
@@ -92,6 +69,6 @@ func (w *node) link(ctx context.Context, svc *Service, r *http.Request, conn por
 	}
 
 	if string(m.Data.ConnectionID) == key {
-		w.runner.Serve(ctx, svc, conn, ticket, &m)
+		w.Serve(ctx, svc, conn, ticket, &m)
 	}
 }

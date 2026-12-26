@@ -1,4 +1,4 @@
-package sessionengine
+package engine
 
 import (
 	"context"
@@ -31,7 +31,7 @@ type offer struct {
 	SDP    string `json:"sdp"`
 }
 
-func (w *Worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
+func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 	p := current(ctx)
 	d := msg.Data
 	var q offer

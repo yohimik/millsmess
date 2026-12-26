@@ -8,7 +8,6 @@ import (
 
 	c "github.com/staringfun/millsmess/pkg/contracts"
 	"github.com/staringfun/millsmess/pkg/ports"
-	"github.com/staringfun/millsmess/pkg/session"
 	"github.com/staringfun/millsmess/pkg/sessionengine"
 )
 
@@ -18,14 +17,6 @@ func check(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
-
-func testGame() sessionengine.Module {
-	return Register(session.Profile{GameID: "counter", GameBuild: "test", SchemaHash: "0123456789abcdef0123456789abcdef", TickRate: 30, MaxPlayers: 8}, func() session.Session { return &empty{} })
-}
-
-type empty struct{ session.Session }
-
-func (*empty) Init() {}
 
 type store struct {
 	ports.Handoff
@@ -45,7 +36,8 @@ func (s *store) Take(ctx context.Context, region, key string) ([]byte, error) {
 func TestPlacement(t *testing.T) {
 	db := &store{}
 	module := testGame()
-	w := &node{id: "us-1", region: "us", store: db, profile: module.Describe(), runner: sessionengine.NewPool(module, nil).NewWorker("us-1", 1)}
+	w := newPool(module, nil).newWorker("us-1", 1)
+	w.region, w.store = "us", db
 	ctx := t.Context()
 	if w.PlaceSession(ctx, &c.PlaceSession{}) != ErrRejected || w.SyncRoomMember(ctx, &c.SyncRoomMember{}) != ErrRejected {
 		t.Fatal("expired command")
