@@ -11,12 +11,13 @@ import (
 	"strconv"
 	"sync/atomic"
 
-	"github.com/staringfun/millsmess/internal/backends"
-	"github.com/staringfun/millsmess/internal/server"
-	"github.com/staringfun/millsmess/internal/transport"
-	"github.com/staringfun/millsmess/pkg/ports"
-	"github.com/staringfun/millsmess/pkg/session"
-	"github.com/staringfun/millsmess/pkg/sessionengine"
+	"github.com/yohimik/millsmess/internal/backends"
+	"github.com/yohimik/millsmess/internal/server"
+	"github.com/yohimik/millsmess/internal/transport"
+	"github.com/yohimik/millsmess/pkg/adapters/pion"
+	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/session"
+	"github.com/yohimik/millsmess/pkg/sessionengine"
 )
 
 // Register binds the native game to Engine without constructing a session.
@@ -47,13 +48,14 @@ func run(ctx context.Context, args []string, module sessionengine.Module) error 
 
 type BackendConfig = backends.Config
 type Config struct {
+	ICEAddr, ICEIP                  string
 	Region, WSDriver, CapacityClass string
 	MaxSessions                     int
 	Backends                        BackendConfig
 }
 
 func FromEnv() Config {
-	cfg := Config{Region: os.Getenv("REGION"), WSDriver: os.Getenv("WS_DRIVER"), CapacityClass: os.Getenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS"), Backends: backends.FromEnv()}
+	cfg := Config{ICEAddr: os.Getenv("MILLSMESS_ICE_ADDR"), ICEIP: os.Getenv("MILLSMESS_ICE_IP"), Region: os.Getenv("REGION"), WSDriver: os.Getenv("WS_DRIVER"), CapacityClass: os.Getenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS"), Backends: backends.FromEnv()}
 	if raw, set := os.LookupEnv("MILLSMESS_ENGINE_MAX_SESSIONS"); set {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n < 1 {
@@ -86,6 +88,19 @@ func (cfg Config) sessionLimit() (int, error) {
 	return n, nil
 }
 
+func (cfg Config) openMedia(s *server.Server) (ports.Media, error) {
+	addr := cfg.ICEAddr
+	if addr == "" {
+		addr = ":42000"
+	}
+	relay, closer, err := pion.Listen(addr, cfg.ICEIP)
+	if err != nil {
+		return nil, err
+	}
+	s.OnClose(func() { _ = closer.Close() })
+	return relay, nil
+}
+
 func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*server.Server, error) {
 	if err := module.Describe().Validate(); err != nil {
 		return nil, err
@@ -109,7 +124,15 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 		return nil, err
 	}
 	id := region + "-1"
-	n := newPool(module, nil).newWorker(id, limit)
+	var media ports.Media
+	if cfg.ICEAddr != "" || module.Describe().RTCInput {
+		media, err = cfg.openMedia(s)
+		if err != nil {
+			s.Close()
+			return nil, err
+		}
+	}
+	n := newPool(module, media).newWorker(id, limit)
 	n.region, n.store = region, b.Store
 	svc, err := New(s.Context, n)
 	if err != nil {
@@ -117,7 +140,7 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 		return nil, err
 	}
 	s.OnClose(svc.Stop)
-	if err = b.Store.RegisterLimit(s.Context, id, limit); err != nil {
+	if err = b.Store.Ping(s.Context); err != nil {
 		s.Close()
 		return nil, err
 	}
@@ -134,6 +157,36 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 	s.OnClose(func() { <-done })
 	s.HandleFunc("GET /session", func(out http.ResponseWriter, r *http.Request) {
 		ws.Accept(s.Context, func(ctx context.Context, conn ports.Stream) { n.link(ctx, svc, r, conn) })(out, r)
+	})
+	// Only this Engine can consume its regional handoffs.
+	s.HandleFunc("GET /"+region+"/capacity", func(out http.ResponseWriter, r *http.Request) {
+		if stopped.Load() || b.Store.Ping(r.Context()) != nil {
+			out.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = out.Write([]byte(strconv.Itoa(limit)))
+	})
+	s.HandleFunc("POST /"+region+"/placements/{message}", func(out http.ResponseWriter, r *http.Request) {
+		if stopped.Load() || b.Store.WaitPlaced(r.Context(), r.PathValue("message")) != nil {
+			out.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		out.WriteHeader(http.StatusNoContent)
+	})
+	// Private regional readiness and occupancy for the idle power controller.
+	s.HandleFunc("GET /occupancy", func(out http.ResponseWriter, r *http.Request) {
+		n.mu.Lock()
+		defer n.mu.Unlock()
+		if stopped.Load() {
+			out.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		for _, room := range n.pool.rooms {
+			if len(room.players) > 0 {
+				return
+			}
+		}
+		out.WriteHeader(http.StatusNoContent)
 	})
 	s.Health(func(ctx context.Context) bool { return !stopped.Load() && b.Ready(ctx) })
 	return s, nil

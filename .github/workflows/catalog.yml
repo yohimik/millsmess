@@ -1,55 +1,15 @@
-name: Mills Mess packages
+name: Tests
 on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: catalog-${{ github.ref }}
+  group: tests-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11.15.0
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: Install pinned Dispat
-        run: go install github.com/yohimik/dispat/services/dispat@v1.11.0-rc.19
-      - run: dispat run deps --since all --log-format json
-      - run: dispat compute --check --log-format json
-      - run: dispat status --strict --log-format json
-      - run: dispat run check --since all --log-format json
-      - run: dispat run tests --since all --log-format json
-      - run: dispat run build --since all --log-format json
-      - name: Check generated artifacts
-        run: git diff --exit-code -- go.mod go.sum go.work go.work.sum eventcatalog pkg services clients/typescript/dist engine/wasm/dist examples/arena/profile.json examples/arena/public/skiff.wasm
-      - name: Check Star Skiff configuration
-        run: dispat run config --since all --log-format json
-      - name: Start Star Skiff
-        run: dispat run start --since all --log-format json
-      - name: Verify Star Skiff on both regional pairs
-        run: dispat run smoke --since all --log-format json
-      - name: Shut down Star Skiff
-        if: always()
-        run: dispat run stop --since all --log-format json
-      - name: Upload verified static catalog
-        uses: actions/upload-artifact@v4
-        with:
-          name: millsmess-eventcatalog
-          path: eventcatalog/dist
-          if-no-files-found: error
+    uses: ./.github/workflows/verify.yml
+    with:
+      since: HEAD~1

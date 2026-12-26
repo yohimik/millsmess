@@ -8,6 +8,8 @@ import (
 
 // Profile describes a linked JSON simulation. The host sends one update per tick.
 type Profile struct {
+	MatchPairs bool   `json:"matchPairs,omitempty"`
+	RTCInput   bool   `json:"rtcInput,omitempty"`
 	GameID     string `json:"gameId"`
 	GameBuild  string `json:"gameBuild"`
 	SchemaHash string `json:"schemaHash"`

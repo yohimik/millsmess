@@ -1,3 +1,3 @@
-module github.com/staringfun/millsmess/pkg/contracts
+module github.com/yohimik/millsmess/pkg/contracts
 
 go 1.27.5

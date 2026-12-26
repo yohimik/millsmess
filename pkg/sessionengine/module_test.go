@@ -3,7 +3,7 @@ package sessionengine
 import (
 	"testing"
 
-	"github.com/staringfun/millsmess/pkg/session"
+	"github.com/yohimik/millsmess/pkg/session"
 )
 
 type testSession struct {

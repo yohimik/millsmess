@@ -28,7 +28,7 @@ Implement [session.Session](pkg/session/session.go) and register a profile and f
 
 ## Play Star Skiff
 
-Each game owns its Compose project. To launch the [Star Skiff stack](examples/arena/compose.yaml) with two regional Socket and Engine pairs, shared Inspector, Redis and Kafka, run
+Each game owns its Compose project. To launch the [Star Skiff stack](examples/arena/compose.yaml) with two regional Socket and Engine pairs, one Redis per region, a shared Inspector and Kafka, run
 
 ```sh
 dispat run build --package inspector,socket,star-skiff --since all
@@ -41,6 +41,10 @@ Open [US](http://127.0.0.1:8080/) or [EU](http://127.0.0.1:8081/). Both shards r
 The [queue setup](examples/arena/README.md#google-cloud-pubsub) also supports Google Cloud Pub/Sub. See the [Go adapters](pkg/README.md) for the service interfaces.
 
 For opt-in video chat, run `dispat run video --since all` from the repository root and open [the single-process game](http://127.0.0.1:8090). See [implementation status](services/README.md) for what works today.
+
+## Play the staring contest
+
+[Join the live game](https://staring-contest.millsmess.dev/) or [run it locally](examples/staring-contest/README.md). Select the same region on two devices. The game uses local MediaPipe detection, a shared Go and WebAssembly predictor and a Pion relay for video, audio and eye measurements. Recording is disabled.
 
 ## Run EventCatalog
 
@@ -62,7 +66,7 @@ Edit the TypeScript sources for scripts and the [EventCatalog configuration](eve
 
 See [Contributing](CONTRIBUTING.md) for module isolation and test conventions. Run `dispat run integration --since all` for the [cross-service suite](tests/integration).
 
-[dispat.yaml](dispat.yaml) defines one fixed release group for all 26 packages. The first target is `1.0.0-rc.0`. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
+[dispat.yaml](dispat.yaml) defines one fixed release group for all 29 packages. The first target is `1.0.0-rc.0`. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
 
 From the repository root run
 
@@ -73,7 +77,11 @@ dispat run tests --since all
 dispat run build --since all
 ```
 
-Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml) requests JSON explicitly. The full build uses Docker for TinyGo and the game images. The release guard keeps publication disabled.
+Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml) runs [parallel checks](.github/workflows/verify.yml) for packages selected by `HEAD~1` and their consumers with JSON logs. Unit, integration, coverage, both games, build and Terraform checks run on separate workers. Docker builds the game images and TinyGo modules.
+
+The manual [Release workflow](.github/workflows/release.yml) checks the Dispat plan on main. An empty plan skips every later job. Otherwise the same checks run with `--since all`. One job releases the tested revision with `dispat release`, tags the Go modules under their import paths, publishes the GitHub prerelease and deploys the [cloud game](infra/README.md). The JavaScript packages use exact versions and ship as release archives. They remain private on npm.
+
+Before the first tags exist, run `dispat run deps --since all` then set `export GOFLAGS="-overlay=$PWD/.dispat/workspace/overlay.json"` in the repository root for local tests. The generated overlay lets Go use the local modules in go.work. Consumers use the published versions directly.
 
 | Dispat packages | Responsibility |
 | --- | --- |
@@ -84,10 +92,12 @@ Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml)
 | `contracts-go` | Build and test the [Go wire types and schema](pkg/contracts) |
 | `go-bus` | Build and test the generated [in-process Kit dispatcher](pkg/bus) |
 | `go-ports` | Compile the [service and adapter interfaces](pkg/ports) |
-| `adapter-*` | Build and test each of the ten [adapter modules](pkg/README.md#go-adapters) independently |
+| `adapter-*` | Build and test each of the eleven [adapter modules](pkg/README.md#go-adapters) independently |
 | `engine`, `inspector`, `socket` | Build and test the three [service packages](services) |
 | `go-session` | Define the [session interface and game profile](pkg/session) |
 | `go-sessionengine` | Drive [one game session](pkg/sessionengine/runner.go) through its callbacks and return each committed snapshot |
+| `staring-contest` | Build and test the [staring contest](examples/staring-contest) and blink predictor |
+| `infra` | Plan and deploy the [Google Cloud sample](infra) |
 | `star-skiff` | Test the integrated game, export the profile and build the game Engine image |
 
 To refresh the catalog and its three generators, use `dispat run generate --since all`. Add `--package generator-services` to refresh only the bus and service subscribers. Full generation also rebuilds the TypeScript artifacts. `dispat run check --since all` verifies generated outputs without changing them. See the [contributor guide](eventcatalog/README.md) for individual generator commands.

@@ -1,3 +1,3 @@
-module github.com/staringfun/millsmess/pkg/adapters/placement
+module github.com/yohimik/millsmess/pkg/adapters/placement
 
 go 1.27.5

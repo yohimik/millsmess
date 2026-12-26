@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/staringfun/millsmess/pkg/adapters/guestapi"
-	c "github.com/staringfun/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/adapters/guestapi"
+	c "github.com/yohimik/millsmess/pkg/contracts"
 )
 
 func TestGuest(t *testing.T) {

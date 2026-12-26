@@ -10,3 +10,10 @@ examples/arena/dist/
 eventcatalog/.eventcatalog/
 *.log
 .dispat/
+examples/staring-contest/dist/
+infra/**/.terraform/
+infra/bootstrap/tfplan
+gha-creds-*.json
+infra/*.tfstate*
+infra/*.tfvars*
+infra/tfplan

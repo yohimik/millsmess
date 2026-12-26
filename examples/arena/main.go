@@ -5,9 +5,9 @@ import (
 	"encoding/binary"
 	"encoding/json"
 
-	"github.com/staringfun/millsmess/examples/arena/game"
-	"github.com/staringfun/millsmess/pkg/session"
-	"github.com/staringfun/millsmess/services/engine"
+	"github.com/yohimik/millsmess/examples/arena/game"
+	"github.com/yohimik/millsmess/pkg/session"
+	"github.com/yohimik/millsmess/services/engine"
 )
 
 func main() {

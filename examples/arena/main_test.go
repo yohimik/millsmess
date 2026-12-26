@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/staringfun/millsmess/pkg/session"
+	"github.com/yohimik/millsmess/pkg/session"
 )
 
 func TestProfile(t *testing.T) {

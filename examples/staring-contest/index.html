@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Don’t Blink! • Online staring contest</title>
+    <meta name="theme-color" content="#ffdf41" />
+    <link rel="icon" href="/eyes.svg" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/"
+        ><svg width="48" height="32" viewBox="0 0 48 32" aria-hidden="true">
+          <g fill="white" stroke="currentColor" stroke-width="2.6">
+            <ellipse cx="14" cy="16" rx="11" ry="14" />
+            <ellipse cx="34" cy="16" rx="11" ry="14" />
+          </g>
+          <g fill="currentColor">
+            <ellipse cx="17" cy="17" rx="5" ry="8" />
+            <ellipse cx="37" cy="17" rx="5" ry="8" />
+          </g></svg
+        >Staring Contest</a
+      >
+      <button id="help"><b>?</b> How to play</button>
+    </header>
+    <main>
+      <section id="home">
+        <img class="eyes" src="/eyes.svg" alt="" width="420" height="190" />
+        <h1>DON’T BLINK<span>!</span></h1>
+        <p class="lead">Two players. One stare. First to blink loses.</p>
+        <form>
+          <fieldset>
+            <legend>Choose your region</legend>
+            <label
+              ><input type="radio" name="region" value="us" checked /><span
+                ><i class="us"></i>United States</span
+              ></label
+            >
+            <label
+              ><input type="radio" name="region" value="eu" /><span><i class="eu"></i>Europe</span></label
+            >
+          </fieldset>
+          <button id="join" class="primary">
+            Join game
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M3 12h17m-7-7 7 7-7 7" />
+            </svg>
+          </button>
+          <p id="notice" role="status"></p>
+          <a id="cancel" hidden href="/">Cancel</a>
+          <p class="privacy">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            >
+              <rect x="1" y="5" width="12" height="10" rx="2" />
+              <path d="m13 9 5-3v8l-5-3z" /></svg
+            >Camera and mic required · No recording
+          </p>
+        </form>
+      </section>
+      <section id="room" hidden>
+        <div class="room-top"><span id="region"></span><button id="invite">Copy room link</button></div>
+        <h2 id="message" aria-live="polite">Allow camera &amp; mic</h2>
+        <p id="detail">Only one face in frame. Keep both eyes visible.</p>
+        <div class="screens">
+          <article>
+            <video autoplay muted playsinline id="self"></video>
+            <strong>You</strong><small id="status">Unverified</small>
+            <div id="progress" aria-label="Verification blinks"><i></i><i></i><i></i></div>
+          </article>
+          <em>VS</em>
+          <article>
+            <div id="waiting" class="waiting">Finding an opponent…</div>
+            <video autoplay playsinline id="remote"></video>
+            <strong>Opponent</strong><small id="other">Waiting</small>
+          </article>
+        </div>
+        <div class="actions">
+          <button id="audio" hidden>Play audio</button>
+          <button id="mic" disabled>Mute mic</button>
+          <button id="again" class="primary" hidden>Play again</button>
+          <a href="/">Leave game</a>
+        </div>
+      </section>
+    </main>
+    <dialog>
+      <h2>How to play</h2>
+      <ol>
+        <li>
+          Pick a region and join a stranger for a live video call. You can also share the room link while you
+          wait.
+        </li>
+        <li>
+          Allow camera and microphone access. Keep one face in frame and blink exactly three times, with at
+          most a quarter second between blinks. Then hold your eyes open.
+        </li>
+        <li>
+          When both players are ready, the clock starts. Blink, move too far away or leave the frame and you
+          lose. If your opponent leaves, you win and we’ll find another match.
+        </li>
+      </ol>
+      <p>
+        Face tracking runs on your device. Live audio and video go to your opponent through the game server.
+        The game makes no recordings. You can leave at any time.
+      </p>
+      <form method="dialog"><button class="primary">Got it</button></form>
+    </dialog>
+    <script type="module" src="/game.ts"></script>
+  </body>
+</html>

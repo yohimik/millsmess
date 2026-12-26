@@ -18,10 +18,10 @@ importers:
   clients/typescript:
     dependencies:
       '@millsmess/contracts':
-        specifier: workspace:*
+        specifier: 1.0.0-rc.0
         version: link:../../eventcatalog/generated/js
       '@millsmess/wasm-engine':
-        specifier: workspace:*
+        specifier: 1.0.0-rc.0
         version: link:../../engine/wasm
     devDependencies:
       typescript:
@@ -74,7 +74,29 @@ importers:
   examples/arena:
     dependencies:
       '@millsmess/client':
-        specifier: workspace:*
+        specifier: 1.0.0-rc.0
+        version: link:../../clients/typescript
+    devDependencies:
+      '@types/node':
+        specifier: 26.5.0
+        version: 26.5.0
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      vite:
+        specifier: 8.4.5
+        version: 8.4.5(@types/node@26.5.0)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  examples/staring-contest:
+    dependencies:
+      '@fontsource/anton':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@mediapipe/tasks-vision':
+        specifier: 1.5.0
+        version: 1.5.0
+      '@millsmess/client':
+        specifier: 1.0.0-rc.0
         version: link:../../clients/typescript
     devDependencies:
       '@types/node':
@@ -804,6 +826,9 @@ packages:
     peerDependencies:
       vue: '>=3.3.0'
 
+  '@fontsource/anton@6.0.0':
+    resolution: {integrity: sha512-tDtaRfby+KwubnqnTvbRBjRez1K69O2KULKBWTi1Qqn/6/lfmrNOM4uJJO/QvhffaRlXNnmGIYmNBlIn9m8maQ==}
+
   '@fontsource/inter@5.3.0':
     resolution: {integrity: sha512-RofMylZmjlJEfELXeNHFWBRcSs75rGU/6bV2S2jfnvv/3rPXPGe0LgUJTklcHZ9lM4OZmAVFhcJPnACfb91A3g==}
 
@@ -1263,6 +1288,9 @@ packages:
 
   '@mdx-js/mdx@3.1.1':
     resolution: {integrity: sha512-f6ZO2ifpwAQIpzGWaBQT2TXxPv6z3RBzQKpVftEWN78Vl/YweF1uwussDx8ECAXVtr3Rs89fKyG9YlzUs9DyGQ==}
+
+  '@mediapipe/tasks-vision@1.5.0':
+    resolution: {integrity: sha512-xO/MMBsBGxJAdFMWOh4B95tPC4sP1p7qIYL3M3Is69r/h7/Vc0dfYAj4+MQRXQDG8TwwPzflgldiH/2FGrX6EQ==}
 
   '@mermaid-js/layout-elk@0.2.3':
     resolution: {integrity: sha512-m46RVGfvKK1PSMdAFGDz2nksI4jusEkFxvf0lb48bYWmqLQxZpjtpruiw29MbOy9rlWJtuMf9EzG9fAF8CVZbg==}
@@ -7211,6 +7239,8 @@ snapshots:
       '@floating-ui/utils': 0.2.12
       vue: 3.5.48(typescript@5.9.3)
 
+  '@fontsource/anton@6.0.0': {}
+
   '@fontsource/inter@5.3.0': {}
 
   '@headlessui/react@2.2.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
@@ -7612,6 +7642,8 @@ snapshots:
       vfile: 6.0.3
     transitivePeerDependencies:
       - supports-color
+
+  '@mediapipe/tasks-vision@1.5.0': {}
 
   '@mermaid-js/layout-elk@0.2.3(mermaid@11.17.2)':
     dependencies:

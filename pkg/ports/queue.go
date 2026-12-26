@@ -30,8 +30,6 @@ type Confirmations interface {
 // Handoff holds expiring placement confirmations and one-use admission records.
 type Handoff interface {
 	Confirmations
-	RegisterLimit(ctx context.Context, engine string, limit int) error
-	SessionLimit(ctx context.Context, engine string) (int, error)
 	Refuse(ctx context.Context, message string) error
 	Place(ctx context.Context, session, room, message string) error
 	Room(ctx context.Context, session string) (string, error)

@@ -10,13 +10,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/staringfun/millsmess/internal/server"
-	"github.com/staringfun/millsmess/pkg/adapters/pion"
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/pkg/ports"
-	"github.com/staringfun/millsmess/pkg/sessionengine"
-	"github.com/staringfun/millsmess/services/inspector"
-	"github.com/staringfun/millsmess/services/socket"
+	"github.com/yohimik/millsmess/internal/server"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/sessionengine"
+	"github.com/yohimik/millsmess/services/inspector"
+	"github.com/yohimik/millsmess/services/socket"
 )
 
 func configure(flags *flag.FlagSet, ctx context.Context, module sessionengine.Module) func() (*server.Server, error) {
@@ -79,11 +78,19 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 		return nil, err
 	}
 	var media ports.Media
+	s := server.New(ctx)
+	video = video || module.Describe().RTCInput
 	if video {
-		media = pion.Relay{}
+		if cfg.ICEAddr == "" {
+			cfg.ICEAddr = ":0"
+		}
+		media, err = cfg.openMedia(s)
+		if err != nil {
+			s.Close()
+			return nil, err
+		}
 	}
 	pool := newPool(module, media)
-	s := server.New(ctx)
 	var pending sync.Map
 	targets := make([]inspector.Target, 0, n)
 	for i := range n {

@@ -9,12 +9,12 @@ import (
 	"os"
 	"path/filepath"
 
-	browser "github.com/staringfun/millsmess/clients/typescript"
-	"github.com/staringfun/millsmess/engine/wasm"
-	"github.com/staringfun/millsmess/internal/server"
-	"github.com/staringfun/millsmess/internal/transport"
-	placementhttp "github.com/staringfun/millsmess/pkg/adapters/placement"
-	"github.com/staringfun/millsmess/pkg/ports"
+	browser "github.com/yohimik/millsmess/clients/typescript"
+	"github.com/yohimik/millsmess/engine/wasm"
+	"github.com/yohimik/millsmess/internal/server"
+	"github.com/yohimik/millsmess/internal/transport"
+	placementhttp "github.com/yohimik/millsmess/pkg/adapters/placement"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 type Config struct {
@@ -42,7 +42,10 @@ func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 		return nil, err
 	}
 	p := &proxy{inspector: placementhttp.HTTP{Endpoint: ins + "/" + region + "/placement", Client: http.DefaultClient}, dialer: ws, engine: eng}
-	return start(ctx, cfg, ws, p, httputil.NewSingleHostReverseProxy(base), nil)
+	api := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
+		r.SetURL(base)
+	}}
+	return start(ctx, cfg, ws, p, api, nil)
 }
 
 func Local(ctx context.Context, cfg Config, placement ports.Placement, api http.Handler, session LocalSession) (*server.Server, error) {

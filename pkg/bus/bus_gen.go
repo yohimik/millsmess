@@ -10,9 +10,9 @@ import (
 	"sync"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
-	"github.com/staringfun/millsmess/pkg/contracts"
 	"github.com/yohimik/kit/pkg/pubsub"
 	"github.com/yohimik/kit/pkg/service"
+	"github.com/yohimik/millsmess/pkg/contracts"
 )
 
 var (

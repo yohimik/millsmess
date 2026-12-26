@@ -1,10 +1,10 @@
-module github.com/staringfun/millsmess/pkg/bus
+module github.com/yohimik/millsmess/pkg/bus
 
 go 1.27.5
 
 require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
-	github.com/staringfun/millsmess/pkg/contracts v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.0
 	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1
 	github.com/yohimik/kit/pkg/service v1.0.0-rc.3
 )
@@ -23,5 +23,3 @@ require (
 	golang.org/x/text v0.14.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
-
-replace github.com/staringfun/millsmess/pkg/contracts => ../contracts

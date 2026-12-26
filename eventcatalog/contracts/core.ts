@@ -137,7 +137,7 @@ command('Connect','public',{ token:accessToken },
   'Forward the token to Inspector through VerifyToken. Only an accepted connected presence report after successful verification grants access. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity.');
 event('Disconnect','public',{},
   'Close the current connection.', 'Socket closes the local streams and reports the current connection ID and generation as closed to Inspector. Use the same cleanup on transport loss or timeout. Repeated closes have no effect on a newer connection. Keep the identity and any resumable seat.');
-query('ListRegions','public',{},'List configured Socket regions.', 'Use the region in the invitation to find an existing room. A region choice never changes the identity.');
+query('ListRegions','public',{},'List configured regions and the default region.', 'One configured regional Inspector also serves as central. Socket serves its public directory before Connect. Choose another listed Socket to use that region’s Inspector and Engine. Never expose private service addresses. An invitation selects the room’s home region. Identity stays installation-wide.');
 event('SocketDraining',push,{ deadline:time },'Warn clients before Socket maintenance.', 'Reconnect through another Socket in the same region and rebind memberships before expiry.');
 event('CredentialExpiring',push,{ expiresAt:time },'Warn that the credential will expire soon.', 'Socket sends this notice five minutes before expiry. Expiry closes the connection and its gateway streams.');
 query('VerifyToken','placement',{ token:accessToken },'Ask Inspector to verify a guest token for WebSocket or REST.',
@@ -283,7 +283,7 @@ event('Fragment',both(routes.stream),{ groupId:int(0,4294967295), fragmentIndex:
 // Its reply belongs to that exchange and has no separate message ID in the catalog.
 const responses: Record<string, string> = {
   IssueGuestToken:'Temporary player ID, token and expiry',
-  ListRegions:'Regional endpoints',
+  ListRegions:'Default region ID, directory revision and public regional endpoints',
   VerifyToken:'Verified principal and expiry',
   ReportPresence:'Connection generation and room outcomes',
   SocketHeartbeat:'Socket registration renewed',

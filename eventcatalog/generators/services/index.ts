@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { output } from '../output.ts';
 import { root, messages, services } from '../../scripts/model.ts';
 
-const module = 'github.com/staringfun/millsmess';
+const module = 'github.com/yohimik/millsmess';
 const replies: Record<string, string> = { IssueGuestToken: 'contracts.GuestAccess', VerifyToken: 'Principal' };
 
 function reply(id: string, result: string) {

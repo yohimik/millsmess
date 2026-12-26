@@ -1,0 +1,135 @@
+name: staring-contest
+
+x-service: &service
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  healthcheck:
+    test: ["CMD", "/mme", "-healthcheck"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+    start_period: 5s
+
+networks:
+  redis-us: { internal: true }
+  redis-eu: { internal: true }
+
+x-storage: &storage
+  kafka: { condition: service_healthy }
+
+services:
+  redis-us: &redis
+    networks: [redis-us]
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  redis-eu:
+    <<: *redis
+    networks: [redis-eu]
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_LOG_RETENTION_MS: "600000"
+      KAFKA_HEAP_OPTS: "-Xmx384m -Xms256m"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 15s
+
+  engine-us:
+    <<: *service
+    image: millsmess/staring-contest:1.0.0-rc.0
+    build: { context: ../.., dockerfile: services/Dockerfile, target: engine, args: { GAME_DIR: examples/staring-contest } }
+    environment:
+      <<: &backends
+        KAFKA_ADDR: kafka:9092
+      WS_DRIVER: ${WS_DRIVER:-coder}
+      MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
+      REDIS_ADDR: redis-us:6379
+      REGION: us
+      MILLSMESS_ICE_ADDR: :42000
+      MILLSMESS_ICE_IP: ${STARE_ICE_IP:-127.0.0.1}
+    ports: ["42000:42000/tcp", "42000:42000/udp"]
+    networks: [default, redis-us]
+    depends_on:
+      <<: *storage
+      redis-us: { condition: service_healthy }
+
+  engine-eu:
+    <<: *service
+    image: millsmess/staring-contest:1.0.0-rc.0
+    networks: [default, redis-eu]
+    depends_on:
+      <<: *storage
+      redis-eu: { condition: service_healthy }
+    pull_policy: never
+    environment:
+      <<: *backends
+      WS_DRIVER: ${WS_DRIVER:-coder}
+      MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
+      REDIS_ADDR: redis-eu:6379
+      REGION: eu
+      MILLSMESS_ICE_ADDR: :42001
+      MILLSMESS_ICE_IP: ${STARE_ICE_IP:-127.0.0.1}
+    ports: ["42001:42001/tcp", "42001:42001/udp"]
+
+  inspector:
+    <<: *service
+    image: millsmess/inspector:1.0.0-rc.0
+    volumes: ["./profile.json:/profile.json:ro"]
+    environment:
+      <<: *backends
+      ENGINE_HTTP_US: http://engine-us:8080
+      ENGINE_HTTP_EU: http://engine-eu:8080
+    depends_on: *storage
+
+  socket-us:
+    <<: *service
+    volumes: &browser ["./dist:/web:ro"]
+    image: millsmess/socket:1.0.0-rc.0
+    environment:
+      WS_DRIVER: ${WS_DRIVER:-coder}
+      REGION: us
+      INSPECTOR_URL: http://inspector:8080
+      ENGINE_URL: ws://engine-us:8080
+    depends_on:
+      inspector: { condition: service_healthy }
+      engine-us: { condition: service_healthy }
+    ports: ["127.0.0.1:${STARE_US_PORT:-8180}:8080"]
+
+  socket-eu:
+    <<: *service
+    volumes: *browser
+    image: millsmess/socket:1.0.0-rc.0
+    pull_policy: never
+    environment:
+      WS_DRIVER: ${WS_DRIVER:-coder}
+      REGION: eu
+      INSPECTOR_URL: http://inspector:8080
+      ENGINE_URL: ws://engine-eu:8080
+    depends_on:
+      inspector: { condition: service_healthy }
+      engine-eu: { condition: service_healthy }
+    ports: ["127.0.0.1:${STARE_EU_PORT:-8181}:8080"]

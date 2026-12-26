@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	"github.com/staringfun/millsmess/pkg/adapters/ws"
-	"github.com/staringfun/millsmess/services/socket"
+	"github.com/yohimik/millsmess/pkg/adapters/ws"
+	"github.com/yohimik/millsmess/services/socket"
 )
 
 func TestAbruptDisconnect(t *testing.T) {

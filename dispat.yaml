@@ -1,6 +1,16 @@
 runtime: {type: os}
 logFormat: pretty
-concurrency: 2
+concurrency: [3, 1]
+autoVersion: {enabled: true, range: exact}
+tagFormat: "{name}/v{version}"
+commit:
+  enabled: true
+  push: true
+  force: false
+  include: [go.mod, package.json, pnpm-lock.yaml]
+  name: "github-actions[bot]"
+  email: "41898282+github-actions[bot]@users.noreply.github.com"
+github: {enabled: true, allPackages: false}
 # Legacy docs(catalog) and chore(catalog) scopes predate the package rename.
 nonPackageScopes: [release, catalog]
 
@@ -24,6 +34,7 @@ initials:
   go-session: 0.0.0
   go-sessionengine: 0.0.0
   adapter-dgrrws: 0.0.0
+  adapter-gce: 0.0.0
   adapter-gcpubsub: 0.0.0
   adapter-guestapi: 0.0.0
   adapter-kafka: 0.0.0
@@ -37,11 +48,14 @@ initials:
   inspector: 0.0.0
   socket: 0.0.0
   star-skiff: 0.0.0
+  staring-contest: 0.0.0
+  infra: 0.0.0
 
 scripts:
-  publication-disabled: node scripts/publication-disabled.ts
+  release-guard: node scripts/release-guard.ts
 run:
-  beforeAll: publication-disabled
+  allowBranch: main
+  beforeAll: release-guard
 
 # Keep the code generation and Go build dependencies that have no package manifest.
 dependencies:
@@ -65,15 +79,17 @@ dependencies:
     - {provider: adapter-dgrrws, keep: true}
     - {provider: go-session, keep: true}
     - {provider: go-sessionengine, keep: true}
+    - {provider: adapter-pion, keep: true}
     - {provider: adapter-native, keep: true}
     - {provider: adapter-tcpserver, keep: true}
   inspector:
+    - {provider: adapter-gce, keep: true}
     - {provider: contracts-go, keep: true}
     - {provider: go-bus, keep: true}
     - {provider: go-ports, keep: true}
     - {provider: adapter-kafka, keep: true}
     - {provider: adapter-gcpubsub, keep: true}
-    - {provider: adapter-redisstore, keep: true}
+    - {provider: adapter-placement, keep: true}
     - {provider: go-session, keep: true}
     - {provider: adapter-guestapi, keep: true}
   socket:
@@ -85,12 +101,12 @@ dependencies:
     - {provider: adapter-placement, keep: true}
     - {provider: typescript-client, keep: true}
     - {provider: wasm-engine, keep: true}
-  adapter-dgrrws: [contracts-go, go-bus, go-ports]
+  adapter-dgrrws: [go-bus, go-ports]
   adapter-guestapi: [contracts-go, go-ports]
-  adapter-native: [contracts-go, go-ports]
-  adapter-pion: [contracts-go, go-ports]
-  adapter-tcpserver: [contracts-go, go-ports]
-  adapter-ws: [contracts-go, go-bus, go-ports]
+  adapter-native: [go-ports]
+  adapter-pion: [go-ports]
+  adapter-tcpserver: [go-ports]
+  adapter-ws: [go-bus, go-ports]
   star-skiff:
     - {provider: engine, keep: true}
     - {provider: inspector, keep: true}
@@ -100,13 +116,56 @@ dependencies:
     - {provider: typescript-client, keep: true}
     - {provider: wasm-engine, keep: true}
 
+  staring-contest:
+    - {provider: infra, keep: true}
+    - {provider: engine, keep: true}
+    - {provider: inspector, keep: true}
+    - {provider: socket, keep: true}
+    - {provider: go-session, keep: true}
+    - {provider: adapter-pion, keep: true}
+    - {provider: typescript-client, keep: true}
+    - {provider: wasm-engine, keep: true}
+
 packages:
+  infra:
+    path: infra
+    versionGroup: millsmess
+  staring-contest:
+    path: examples/staring-contest
+    tagFormat: "v{version}"
+    versionGroup: millsmess
+    ignore: [node_modules/**, dist/**, public/vision/**]
+    scripts:
+      pack-js:
+        - pnpm --dir ../../eventcatalog/generated/js pack --pack-destination ../../../.dispat/assets
+        - pnpm --dir ../../engine/wasm pack --pack-destination ../../.dispat/assets
+        - pnpm --dir ../../clients/typescript pack --pack-destination ../../.dispat/assets
+      release-game:
+        - dispat exec pack-js --for cwd
+        - node ../../scripts/release-assets.ts
+        - pnpm --dir ../.. install --lockfile-only --no-frozen-lockfile
+        - node ../../infra/deploy.ts
+      sync-deps: pnpm --dir ../.. install --no-frozen-lockfile
+      play: [node assets.ts, pnpm dev]
+      blink: node ../../engine/wasm/build.ts --stare
+      check: [go test ., pnpm typecheck]
+      tests: &stare-unit [go test -race ., node --test vision.test.ts]
+      test:unit: *stare-unit
+      test:integration: node ../../scripts/compose-test.ts staring-contest
+      generate: [go run . -export-profile profile.json, pnpm build]
+      build: [node ../../engine/wasm/build.ts --stare, go run . -export-profile profile.json, pnpm build, docker compose build]
+      config: docker compose config --quiet
+      stare-up: docker compose up -d --wait --wait-timeout 180
+      stare-down: docker compose down
+      stare-smoke: go test -tags mme_dev,stare -count=1 -run ^TestStaringContest$ ../../tests/integration
+    flow: {build: build, test: tests, publish: release-game}
+
   eventcatalog:
     path: eventcatalog
     versionGroup: millsmess
     ignore: [node_modules/**, dist/**, .eventcatalog-core/**, .astro/**, .cache/**]
     scripts:
-      deps: pnpm --dir .. install --frozen-lockfile
+      deps: [node ../scripts/workspace.ts, pnpm --dir .. install --frozen-lockfile]
       dev: pnpm dev
       preview: pnpm preview
       brand: pnpm brand
@@ -115,6 +174,7 @@ packages:
       build: [node scripts/generate.ts, pnpm build]
       check: &catalog-check [node scripts/validate.ts, node scripts/generate.ts --check]
       tests: *catalog-check
+      test:unit: *catalog-check
     flow: &verify {build: build, test: tests}
 
   generator-go:
@@ -124,7 +184,8 @@ packages:
       generate: node index.ts
       build: node index.ts
       check: node index.ts --check
-      tests: node index.ts --check
+      tests: &generator-unit node index.ts --check
+      test:unit: *generator-unit
     flow: *verify
 
   generator-js:
@@ -140,7 +201,8 @@ packages:
       generate: node index.ts
       build: node index.ts
       check: node index.ts --check
-      tests: pnpm --dir ../.. test:generator
+      tests: &service-generator-unit pnpm --dir ../.. test:generator
+      test:unit: *service-generator-unit
     flow: *verify
 
   contracts-js:
@@ -149,7 +211,8 @@ packages:
     scripts:
       check: pnpm --dir ../.. test:types
       build: pnpm --dir ../.. test:types
-      tests: [pnpm --dir ../.. test:contracts, pnpm --dir ../.. test:types]
+      tests: &contracts-unit [pnpm --dir ../.. test:contracts, pnpm --dir ../.. test:types]
+      test:unit: *contracts-unit
     flow: *verify
 
   typescript-client:
@@ -159,7 +222,8 @@ packages:
       generate: pnpm build
       build: pnpm build
       check: pnpm check
-      tests: [pnpm check, pnpm test:node-types, pnpm test]
+      tests: &client-unit [pnpm check, pnpm test:node-types, pnpm test]
+      test:unit: *client-unit
     flow: *verify
 
   wasm-engine:
@@ -169,87 +233,110 @@ packages:
       generate: pnpm build
       check: pnpm check
       build: [pnpm build, pnpm build:game]
-      tests: [pnpm check, pnpm test, go test -count=1 ../../examples/arena/game]
+      tests: &wasm-unit [pnpm check, pnpm test, go test -count=1 ../../examples/arena/game]
+      test:unit: *wasm-unit
     flow: *verify
 
   contracts-go:
     path: pkg/contracts
+    tagFormat: "pkg/contracts/v{version}"
     versionGroup: millsmess
     scripts: &module
-      build: env GOWORK=off go build -mod=readonly ./...
-      tests: env GOWORK=off go test -mod=readonly -race ./...
-      check: env GOWORK=off go mod tidy -diff
+      build: go build -mod=readonly ./...
+      tests: &go-unit go test -mod=readonly -race ./...
+      test:unit: *go-unit
+      check: go vet ./...
     flow: *verify
   go-bus:
     path: pkg/bus
+    tagFormat: "pkg/bus/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
   go-ports:
     path: pkg/ports
+    tagFormat: "pkg/ports/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
 
   go-session:
     path: pkg/session
+    tagFormat: "pkg/session/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
 
   go-sessionengine:
     path: pkg/sessionengine
+    tagFormat: "pkg/sessionengine/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
 
   adapter-dgrrws:
     path: pkg/adapters/dgrrws
+    tagFormat: "pkg/adapters/dgrrws/v{version}"
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+  adapter-gce:
+    path: pkg/adapters/gce
+    tagFormat: "pkg/adapters/gce/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
   adapter-gcpubsub:
     path: pkg/adapters/gcpubsub
+    tagFormat: "pkg/adapters/gcpubsub/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
   adapter-guestapi:
     path: pkg/adapters/guestapi
+    tagFormat: "pkg/adapters/guestapi/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
   adapter-kafka:
     path: pkg/adapters/kafka
+    tagFormat: "pkg/adapters/kafka/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
   adapter-native:
     path: pkg/adapters/native
+    tagFormat: "pkg/adapters/native/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
   adapter-pion:
     path: pkg/adapters/pion
+    tagFormat: "pkg/adapters/pion/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
   adapter-placement:
     path: pkg/adapters/placement
+    tagFormat: "pkg/adapters/placement/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
   adapter-redisstore:
     path: pkg/adapters/redisstore
+    tagFormat: "pkg/adapters/redisstore/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
   adapter-tcpserver:
     path: pkg/adapters/tcpserver
+    tagFormat: "pkg/adapters/tcpserver/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
   adapter-ws:
     path: pkg/adapters/ws
+    tagFormat: "pkg/adapters/ws/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify
@@ -260,7 +347,8 @@ packages:
     scripts:
       build:
         - go build ./...
-      tests: go test -race ./...
+      tests: &engine-unit go test -race ./...
+      test:unit: *engine-unit
     flow: *verify
   inspector:
     path: services/inspector
@@ -269,7 +357,8 @@ packages:
       build:
         - go build ./...
         - docker build --file ../Dockerfile --target inspector --tag millsmess/inspector:1.0.0-rc.0 ../..
-      tests: go test -race ./...
+      tests: &inspector-unit go test -race ./...
+      test:unit: *inspector-unit
     flow: *verify
   socket:
     path: services/socket
@@ -278,7 +367,8 @@ packages:
       build:
         - go build ./...
         - docker build --file ../Dockerfile --target socket --tag millsmess/socket:1.0.0-rc.0 ../..
-      tests: go test -race ./...
+      tests: &socket-unit go test -race ./...
+      test:unit: *socket-unit
     flow: *verify
 
   star-skiff:
@@ -288,14 +378,17 @@ packages:
     scripts:
       frontend: pnpm dev
       typecheck: [pnpm --dir ../.. typecheck, pnpm typecheck]
-      check: [env GOWORK=off go mod tidy -diff, go test -run ^TestProfile$ ., pnpm --dir ../.. typecheck, pnpm typecheck]
+      check: [go vet ./..., go test -run ^TestProfile$ ., pnpm --dir ../.. typecheck, pnpm typecheck]
       generate: [pnpm build, go run . -export-profile profile.json]
       build: [pnpm build, go run . -export-profile profile.json, docker compose build]
       tests: [pnpm --dir ../.. typecheck, pnpm build, node --test ../../specs/mme/test.ts, node ../../scripts/test-services.ts]
+      test:unit: [go test -race ./..., node --test ../../specs/mme/test.ts]
       config: docker compose config --quiet
       start: docker compose up --no-build -d --wait --wait-timeout 180
       stop: docker compose down
       video: [pnpm build, env WEB_DIR=dist go run -tags mme_dev . -listen 127.0.0.1:8090 -engines 2 -video]
       integration: go test -race -count=1 -tags mme_dev ../../tests/integration/...
+      test:integration: node ../../scripts/compose-test.ts star-skiff
+      test:coverage: node ../../scripts/test-services.ts
       smoke: node ../../tests/integration/smoke.ts
     flow: *verify

@@ -1,6 +1,6 @@
 package engine
 
-import "github.com/staringfun/millsmess/pkg/ports"
+import "github.com/yohimik/millsmess/pkg/ports"
 
 // ListenNative runs the supplied transport until the Engine stops.
 // Receive must avoid blocking and copy any bytes it retains.

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	ws "github.com/dgrr/websocket"
-	"github.com/staringfun/millsmess/pkg/bus"
+	"github.com/yohimik/millsmess/pkg/bus"
 )
 
 const maxMessage = 2 + 65536

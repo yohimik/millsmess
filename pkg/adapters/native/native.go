@@ -7,7 +7,7 @@ import (
 
 	"github.com/panjf2000/gnet/v2"
 
-	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 // Native is the event-loop boundary for TCP records and UDP datagrams.

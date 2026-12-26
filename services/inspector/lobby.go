@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/pkg/session"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/session"
 )
 
 func id() c.ID { return c.ID(rand.Text()) }
@@ -45,6 +45,7 @@ type runtime struct {
 	ins     *Service
 	workers []*target
 	budget  int
+	warming bool
 	video   bool
 	mu      sync.Mutex
 	rooms   map[string]*room
@@ -67,6 +68,8 @@ type peerKey struct{}
 func current(ctx context.Context) *peer { return ctx.Value(peerKey{}).(*peer) }
 
 type room struct {
+	paired, sealed bool
+	reserved       c.ID
 	code           string
 	owner, session c.ID
 	limit          int
@@ -109,6 +112,9 @@ func (a *runtime) release(ctx context.Context, p *peer) {
 	r := p.room
 	if r == nil {
 		return
+	}
+	if r.reserved == p.Player {
+		r.reserved = ""
 	}
 	if p.joined {
 		r.players = slices.DeleteFunc(r.players, func(x *peer) bool { return x == p })
@@ -156,11 +162,32 @@ func (a *runtime) CreateRoom(ctx context.Context, q *c.CreateRoom) error {
 	p := current(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.warming {
+		return errors.New("engine-starting")
+	}
 	d := q.Data
 	if p.room != nil || string(d.GameID) != a.profile.GameID || string(d.RegionID) != a.region || d.Settings.MaxPlayers < 1 || d.Settings.MaxPlayers > int64(a.profile.MaxPlayers) {
 		return invalid
 	}
-	r := &room{code: rand.Text()[:8], owner: p.Player, limit: int(d.Settings.MaxPlayers)}
+	// Pair creation and placement under the same lock so that simultaneous
+	// seekers cannot both become hosts. Never refill a completed pair.
+	pair := a.profile.MatchPairs && d.Settings.Visibility == "public" && d.Settings.MaxPlayers == 2
+	if pair {
+		for _, candidate := range a.rooms {
+			if candidate.paired && !candidate.sealed && candidate.reserved == "" && candidate.node != nil && !a.expireEmpty(ctx, candidate, time.Now()) {
+				candidate.reserved = p.Player
+				p.room = candidate
+				p.output = map[string]any{"roomId": candidate.code, "revision": "1"}
+				return nil
+			}
+		}
+	}
+	r := &room{code: rand.Text()[:8], owner: p.Player, limit: int(d.Settings.MaxPlayers), paired: pair}
+	if pair {
+		if err := a.start(ctx, p, r, q.CorrelationID); err != nil {
+			return err
+		}
+	}
 	a.rooms[r.code] = r
 	p.room = r
 	p.output = map[string]any{"roomId": r.code, "revision": "1"}
@@ -208,14 +235,18 @@ func (a *runtime) StartSession(ctx context.Context, q *c.StartSession) error {
 	if r == nil || r.owner != p.Player || r.code != string(q.Data.RoomID) || r.session != "" {
 		return denied
 	}
+	return a.start(ctx, p, r, q.CorrelationID)
+}
+
+func (a *runtime) start(ctx context.Context, p *peer, r *room, correlation c.ID) error {
 	w := a.choose(ctx, 2)
 	if w == nil {
 		return capacity
 	}
 	session := id()
 	msg := &c.PlaceSession{
-		MessageID: id(), CorrelationID: q.CorrelationID, Type: "PlaceSession", Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: session, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: "1",
-		Data: c.PlaceSessionData{RoomID: q.Data.RoomID, SessionID: session, EngineID: c.ID(w.ID), Mode: "allocate", Profile: c.GameProfile{GameID: c.ID(a.profile.GameID), GameBuild: c.ID(a.profile.GameBuild), SimulationEncoding: "json", TickRate: int64(a.profile.TickRate), SendRate: int64(a.profile.TickRate), Migratable: true, MaxPlayers: int64(r.limit)}}}
+		MessageID: id(), CorrelationID: correlation, Type: "PlaceSession", Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: session, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: "1",
+		Data: c.PlaceSessionData{RoomID: c.ID(r.code), SessionID: session, EngineID: c.ID(w.ID), Mode: "allocate", Profile: c.GameProfile{GameID: c.ID(a.profile.GameID), GameBuild: c.ID(a.profile.GameBuild), SimulationEncoding: "json", TickRate: int64(a.profile.TickRate), SendRate: int64(a.profile.TickRate), Migratable: true, MaxPlayers: int64(r.limit)}}}
 
 	if err := w.Commands.PlaceSession(ctx, msg); err != nil {
 		return capacity
@@ -239,6 +270,9 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	p := current(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.warming {
+		return errors.New("engine-starting")
+	}
 	r := a.rooms[string(q.Data.RoomID)]
 	a.expireEmpty(ctx, r, time.Now())
 	if r == nil || r.session == "" {
@@ -248,7 +282,7 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 		return denied
 	}
 
-	if len(r.players) >= r.limit {
+	if len(r.players) >= r.limit || r.sealed || r.paired && r.owner != p.Player && r.reserved != "" && r.reserved != p.Player {
 		return errors.New("room-full")
 	}
 	w, epoch := r.node, r.epoch
@@ -276,6 +310,10 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	}
 	p.room, p.joined = r, true
 	r.players = append(r.players, p)
+	r.sealed = r.paired && len(r.players) == 2
+	if r.paired && p.Player != r.owner {
+		r.reserved = p.Player
+	}
 	w.load++
 	p.output = map[string]any{"ticket": rand.Text(), "sessionId": r.session, "schemaHash": a.profile.SchemaHash, "video": a.video, "roomId": r.code}
 	return nil

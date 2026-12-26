@@ -84,7 +84,7 @@ export const routes = Object.freeze([
         "Control"
       ]
     ],
-    "response": "Regional endpoints"
+    "response": "Default region ID, directory revision and public regional endpoints"
   },
   {
     "id": "SocketDraining",

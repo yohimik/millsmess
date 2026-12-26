@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/pkg/ports"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 func (e *worker) PlaceSession(ctx context.Context, m *c.PlaceSession) error {

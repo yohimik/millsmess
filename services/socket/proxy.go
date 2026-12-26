@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/pkg/ports"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 func id() c.ID { return c.ID(rand.Text()) }

@@ -6,6 +6,8 @@ import type {
 export type { GuestAccess, StateUpdate, InputFrame, WebRTCSignal, AttachAck };
 export interface Options {
   baseURL?: string | URL;
+  /** Optional same-origin path for a regional Socket behind a reverse proxy. */
+  region?: 'us' | 'eu';
   timeoutMs?: number;
   onState?: (frame: StateUpdate) => void;
   onSignal?: (signal: WebRTCSignal, stream: number) => void;
@@ -28,7 +30,7 @@ function endpoint(path: string, base: string | URL | undefined = globalThis.loca
 }
 
 export async function issueGuestToken(options: Options = {}): Promise<GuestAccess> {
-  const response = await fetch(endpoint('/graphql', options.baseURL), {
+  const response = await fetch(endpoint(options.region ? '/' + options.region + '/graphql' : '/graphql', options.baseURL), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(options.timeoutMs ?? 8000),
     body: JSON.stringify({
@@ -56,7 +58,7 @@ export class MillsClient {
   /** Resolves after sending Connect. The protocol has no acknowledgement frame. */
   static async connect(token: string, options: Options = {}): Promise<MillsClient> {
     if (!token) throw Error('Missing token');
-    const url = endpoint('/ws', options.baseURL);
+    const url = endpoint(options.region ? '/' + options.region + '/ws' : '/ws', options.baseURL);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(url, 'mme.v1');
     const client = new MillsClient(ws, options);

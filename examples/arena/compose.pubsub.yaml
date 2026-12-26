@@ -10,14 +10,13 @@ services:
   kafka:
     profiles: [kafka]
   inspector:
-    depends_on: !override
-      redis: { condition: service_healthy }
+    depends_on: !override {}
     environment: *pubsub
   engine-us:
     depends_on: !override
-      redis: { condition: service_healthy }
+      redis-us: { condition: service_healthy }
     environment: *pubsub
   engine-eu:
     depends_on: !override
-      redis: { condition: service_healthy }
+      redis-eu: { condition: service_healthy }
     environment: *pubsub

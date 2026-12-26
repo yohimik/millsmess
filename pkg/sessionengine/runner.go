@@ -4,7 +4,7 @@ package sessionengine
 import (
 	"bytes"
 
-	"github.com/staringfun/millsmess/pkg/session"
+	"github.com/yohimik/millsmess/pkg/session"
 )
 
 // Runner drives the callbacks of one session object.

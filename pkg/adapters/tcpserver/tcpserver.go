@@ -11,7 +11,7 @@ import (
 	"sync"
 
 	tcp "github.com/maurice2k/tcpserver"
-	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 const maxPayload = 256 << 10

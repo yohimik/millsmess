@@ -1,0 +1,16 @@
+tagFormat: infra/v{version}
+changelog:
+  enabled: false
+github:
+  enabled: false
+scripts:
+  tests: &unit node --test version.test.ts
+  test:unit: *unit
+  site: node site.ts
+  images: node images.ts
+  tf-check: node release.ts check
+  tf-plan: node release.ts plan
+  tf-apply: node release.ts apply
+  deploy: [node images.ts, node release.ts apply, node site.ts]
+flow:
+  build: tf-plan

@@ -16,12 +16,6 @@ func Open(addr string) *Store {
 }
 func (s *Store) Close()                         { s.client.Close() }
 func (s *Store) Ping(ctx context.Context) error { return s.client.Ping(ctx).Err() }
-func (s *Store) RegisterLimit(ctx context.Context, engine string, limit int) error {
-	return s.client.Set(ctx, "engine:"+engine+":maxSessions", limit, 0).Err()
-}
-func (s *Store) SessionLimit(ctx context.Context, engine string) (int, error) {
-	return s.client.Get(ctx, "engine:"+engine+":maxSessions").Int()
-}
 func (s *Store) Refuse(ctx context.Context, message string) error {
 	ready := "placed:" + message
 	_, err := s.client.TxPipelined(ctx, func(tx redis.Pipeliner) error {

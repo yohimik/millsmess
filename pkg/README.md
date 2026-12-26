@@ -1,6 +1,6 @@
 # Shared Go libraries
 
-Every Go package under `pkg/` has its own `go.mod` and Dispat package. The [workspace](../go.work) links them for development. Dispat builds, tests and checks each module with `GOWORK=off` to verify its dependencies in isolation. From the repository root, run `dispat run tests --package go-bus --since all` to test a single module.
+Every Go package under `pkg/` has its own `go.mod` and Dispat package. The [workspace](../go.work) links them for development. Each module pins internal dependencies by version. CI uses the checked-out modules through `go.work`. A generated Go overlay omits only local module requirements during candidate tests so the first RC can build before its tags exist. The published manifests retain the exact requirements. From the repository root, run `dispat run tests --package go-bus --since all` to test a single module.
 
 - [`contracts-go`](contracts/go.mod) contains generated wire structs, constants, an embedded JSON Schema and round-trip tests. Refresh it with `dispat run generate --package generator-go --since all`.
 - [`go-bus`](bus/go.mod) contains the Kit dispatcher generated from the [service generator template](../eventcatalog/generators/services/bus.go.tmpl). Refresh it and all three services with `dispat run generate --package generator-services --since all`. The bus runs inside each service process.
@@ -21,8 +21,9 @@ The [three services](../services) supply concrete implementations of the [interf
 | `adapter-dgrrws` | Acceptor, Dialer, Stream | [dgrr WebSocket](adapters/dgrrws) |
 | `adapter-native` | Native | [gnet TCP and UDP](adapters/native) |
 | `adapter-tcpserver` | Native | [maurice2k TCP](adapters/tcpserver) |
-| `adapter-placement` | Placement | [Private HTTP](adapters/placement) |
+| `adapter-placement` | Placement, Confirmations and regional capacity lookup | [Private HTTP](adapters/placement) |
 | `adapter-guestapi` | GuestAPI | [GraphQL](adapters/guestapi) |
+| `adapter-gce` | Inspector power controller | [Regional Compute Engine start and stop](adapters/gce) |
 | `adapter-pion` | Media, Publication | [Pion WebRTC](adapters/pion) |
 
 See the [game setup](../examples/arena/README.md#google-cloud-pubsub) for queue selection and subscription names.

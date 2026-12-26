@@ -1,4 +1,4 @@
-module github.com/staringfun/millsmess/pkg/adapters/redisstore
+module github.com/yohimik/millsmess/pkg/adapters/redisstore
 
 go 1.27.5
 

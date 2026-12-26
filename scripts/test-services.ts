@@ -49,7 +49,7 @@ try {
   for (const dir of libraries) {
     // Wire declarations and port interfaces have no executable statements.
     if (dir === './pkg/contracts' || dir === './pkg/ports') continue;
-    const name = 'github.com/staringfun/millsmess/' + dir.slice(2);
+    const name = 'github.com/yohimik/millsmess/' + dir.slice(2);
     if (!totals.get(name)?.total) throw Error('Missing Go coverage for ' + name);
   }
   totals.set('Merged statement coverage', merged);

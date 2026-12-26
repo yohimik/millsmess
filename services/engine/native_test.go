@@ -5,7 +5,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 type testListener struct{ ctx context.Context }

@@ -1,6 +1,9 @@
 **
 !go.mod
 !go.sum
+!go.work
+!go.work.sum
+!scripts/workspace.ts
 !services/**
 !internal/**
 !clients/typescript/embed.go

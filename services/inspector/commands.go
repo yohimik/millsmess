@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/pkg/ports"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 // EngineCommands sends an Engine's work in session order. The transport key

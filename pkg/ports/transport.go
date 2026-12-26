@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
+	c "github.com/yohimik/millsmess/pkg/contracts"
 )
 
 // Stream zero is control. Non-zero stream IDs are allocated by the client.
@@ -42,7 +42,8 @@ type Placement interface {
 
 // Media negotiates a publisher and returns an SDP answer.
 type Media interface {
-	Publish(context.Context, string) (Publication, string, error)
+	// The optional callback receives unordered binary inputs from this publisher.
+	Publish(context.Context, string, func([]byte)) (Publication, string, error)
 }
 
 // Publication can add independent receive-only feeds to an existing stream.

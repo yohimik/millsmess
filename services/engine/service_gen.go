@@ -5,8 +5,8 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/staringfun/millsmess/pkg/bus"
-	contracts "github.com/staringfun/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/bus"
+	contracts "github.com/yohimik/millsmess/pkg/contracts"
 )
 
 // Handlers receives one typed callback per inbound catalog message.

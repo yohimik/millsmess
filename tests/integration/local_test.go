@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/coder/websocket"
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/services/engine"
-	"github.com/staringfun/millsmess/services/socket"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/services/engine"
+	"github.com/yohimik/millsmess/services/socket"
 )
 
 func local(t *testing.T) http.Handler {

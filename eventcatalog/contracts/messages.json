@@ -57,9 +57,9 @@
       ]
     ],
     "delivery": "control",
-    "summary": "List configured Socket regions.",
-    "semantics": "Use the region in the invitation to find an existing room. A region choice never changes the identity.",
-    "response": "Regional endpoints"
+    "summary": "List configured regions and the default region.",
+    "semantics": "One configured regional Inspector also serves as central. Socket serves its public directory before Connect. Choose another listed Socket to use that region’s Inspector and Engine. Never expose private service addresses. An invitation selects the room’s home region. Identity stays installation-wide.",
+    "response": "Default region ID, directory revision and public regional endpoints"
   },
   {
     "id": "SocketDraining",

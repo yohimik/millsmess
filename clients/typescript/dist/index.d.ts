@@ -2,6 +2,8 @@ import type { AttachAck, AttachData, CreateRoomData, GuestAccess, InputFrame, Jo
 export type { GuestAccess, StateUpdate, InputFrame, WebRTCSignal, AttachAck };
 export interface Options {
     baseURL?: string | URL;
+    /** Optional same-origin path for a regional Socket behind a reverse proxy. */
+    region?: 'us' | 'eu';
     timeoutMs?: number;
     onState?: (frame: StateUpdate) => void;
     onSignal?: (signal: WebRTCSignal, stream: number) => void;

@@ -1,6 +1,17 @@
-FROM golang:1.27.5-trixie AS source
+FROM --platform=$BUILDPLATFORM node:26.15.1-trixie-slim AS workspace
 WORKDIR /src
-COPY go.mod go.sum ./
+COPY go.mod ./
+COPY pkg/ pkg/
+COPY scripts/workspace.ts scripts/
+RUN node scripts/workspace.ts
+
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS source
+ARG TARGETARCH
+ENV GOARCH=$TARGETARCH
+WORKDIR /src
+COPY go.mod go.sum go.work go.work.sum ./
+COPY --from=workspace /src/.dispat/workspace .dispat/workspace
+ENV GOFLAGS=-overlay=/src/.dispat/workspace/overlay.json
 COPY pkg/ pkg/
 COPY engine/wasm/embed.go engine/wasm/
 COPY engine/wasm/dist/index.js engine/wasm/dist/

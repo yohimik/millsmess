@@ -1,4 +1,4 @@
-module github.com/staringfun/millsmess/pkg/adapters/gcpubsub
+module github.com/yohimik/millsmess/pkg/adapters/gcpubsub
 
 go 1.27.5
 

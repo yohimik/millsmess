@@ -3,9 +3,9 @@ package transport
 import (
 	"errors"
 
-	"github.com/staringfun/millsmess/pkg/adapters/dgrrws"
-	"github.com/staringfun/millsmess/pkg/adapters/ws"
-	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
+	"github.com/yohimik/millsmess/pkg/adapters/ws"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 type webSocket interface {

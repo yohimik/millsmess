@@ -6,12 +6,16 @@ import (
 	"flag"
 	"net/http"
 	"os"
+	"strings"
+	"time"
 
-	"github.com/staringfun/millsmess/internal/backends"
-	"github.com/staringfun/millsmess/internal/server"
-	"github.com/staringfun/millsmess/pkg/adapters/guestapi"
-	"github.com/staringfun/millsmess/pkg/ports"
-	"github.com/staringfun/millsmess/pkg/session"
+	"github.com/yohimik/millsmess/internal/backends"
+	"github.com/yohimik/millsmess/internal/server"
+	"github.com/yohimik/millsmess/pkg/adapters/gce"
+	"github.com/yohimik/millsmess/pkg/adapters/guestapi"
+	placementclient "github.com/yohimik/millsmess/pkg/adapters/placement"
+	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/session"
 )
 
 func Main() { server.Main(run) }
@@ -20,9 +24,13 @@ func run(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("inspector", flag.ContinueOnError)
 	file := flags.String("profile", "profile.json", "game profile")
 	return server.Run(ctx, args, flags, func() (*server.Server, error) {
-		data, err := os.ReadFile(*file)
-		if err != nil {
-			return nil, err
+		data := []byte(os.Getenv("MILLSMESS_PROFILE"))
+		var err error
+		if len(data) == 0 {
+			data, err = os.ReadFile(*file)
+			if err != nil {
+				return nil, err
+			}
 		}
 		var profile session.Profile
 		if err = json.Unmarshal(data, &profile); err != nil {
@@ -39,7 +47,7 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config) (*serve
 		return nil, err
 	}
 	s := server.New(ctx)
-	b, err := cfg.Open(s, "")
+	queue, err := cfg.OpenQueue(s, "")
 	if err != nil {
 		s.Close()
 		return nil, err
@@ -47,20 +55,35 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config) (*serve
 	guests := NewGuests([32]byte{})
 	for _, region := range []string{"us", "eu"} {
 		id := region + "-1"
-		worker := Target{ID: id, Commands: EngineCommands{Topic: backends.Topic(region), Publisher: b.Queue, Confirmations: b.Store},
-			Limit: func(ctx context.Context) (int, error) { return b.Store.SessionLimit(ctx, id) }}
-		lobby, api, stop, err := NewLobby(s.Context, guests, profile, region, false, 512, []Target{worker})
+		endpoint := os.Getenv("ENGINE_HTTP_" + strings.ToUpper(region))
+		client, err := placementclient.NewEngine(endpoint, region, &http.Client{Timeout: 5 * time.Second})
+		if err != nil {
+			s.Close()
+			return nil, err
+		}
+		worker := Target{ID: id, Commands: EngineCommands{Topic: backends.Topic(region), Publisher: queue, Confirmations: client}, Limit: client.Limit}
+		lobby, api, stop, err := NewLobby(s.Context, guests, profile, region, profile.RTCInput, 512, []Target{worker})
 		if err != nil {
 			s.Close()
 			return nil, err
 		}
 		s.OnClose(stop)
+		if zone := os.Getenv("ENGINE_ZONE_" + strings.ToUpper(region)); zone != "" {
+			vm, err := gce.New(s.Context, cfg.Project, zone, "stare-"+region)
+			if err != nil {
+				s.Close()
+				return nil, err
+			}
+			rt := lobby.(*placement).runtime
+			rt.warming = true
+			go rt.manage(s.Context, &fleet{power: vm, endpoint: endpoint})
+		}
 		if region == "us" {
 			s.Handle("POST /graphql", api)
 		}
 		s.Handle("POST /"+region+"/placement", lobby)
 	}
-	s.Health(b.Ready)
+	s.Health(func(ctx context.Context) bool { return queue.Ping(ctx) == nil })
 	return s, nil
 }
 

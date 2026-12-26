@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/staringfun/millsmess/services/socket"
+	"github.com/yohimik/millsmess/services/socket"
 )
 
 func TestStartAndStop(t *testing.T) {

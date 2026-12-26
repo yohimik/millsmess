@@ -1,4 +1,4 @@
-module github.com/staringfun/millsmess/pkg/adapters/kafka
+module github.com/yohimik/millsmess/pkg/adapters/kafka
 
 go 1.27.5
 

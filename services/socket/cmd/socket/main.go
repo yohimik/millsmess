@@ -1,5 +1,5 @@
 package main
 
-import "github.com/staringfun/millsmess/services/socket"
+import "github.com/yohimik/millsmess/services/socket"
 
 func main() { socket.Main() }

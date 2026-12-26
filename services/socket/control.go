@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
+	c "github.com/yohimik/millsmess/pkg/contracts"
 	"golang.org/x/time/rate"
 )
 

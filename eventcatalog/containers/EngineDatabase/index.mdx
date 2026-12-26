@@ -25,7 +25,7 @@ Valkey or Redis with binary values, hashes, streams and single-tag procedures. S
 
 ## Replication and failover
 
-In production, place the primary and at least one replica of each session shard in separate failure domains within the room region. Ownership writes wait up to 500 ms by default for one replica acknowledgement. A failover can still lose a write. Recheck the holder, incarnation and epoch on the current primary before writing. A replica never runs the simulation.
+The game deployment uses one standalone Redis per region with zero replicas. Only the regional Engine connects. The on-demand VM starts and stops Redis with Engine and discards all keys on restart. For high availability, place the primary and at least one replica of each session shard in separate failure domains within the room region. Ownership writes wait up to 500 ms by default for one replica acknowledgement. A failover can still lose a write. Recheck the holder, incarnation and epoch on the current primary before writing. A replica never runs the simulation.
 
 ## Entities and keys
 

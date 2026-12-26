@@ -6,11 +6,11 @@ import (
 	"os"
 	"strings"
 
-	"github.com/staringfun/millsmess/internal/server"
-	"github.com/staringfun/millsmess/pkg/adapters/gcpubsub"
-	"github.com/staringfun/millsmess/pkg/adapters/kafka"
-	"github.com/staringfun/millsmess/pkg/adapters/redisstore"
-	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/internal/server"
+	"github.com/yohimik/millsmess/pkg/adapters/gcpubsub"
+	"github.com/yohimik/millsmess/pkg/adapters/kafka"
+	"github.com/yohimik/millsmess/pkg/adapters/redisstore"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 func Topic(region string) string { return "mme." + region + ".engine.node-1" }
@@ -33,18 +33,25 @@ func (cfg Config) Open(s *server.Server, inbox string) (Backends, error) {
 	if addr == "" {
 		return Backends{}, errors.New("REDIS_ADDR required")
 	}
-	q, err := cfg.openQueue(s.Context, inbox)
+	q, err := cfg.OpenQueue(s, inbox)
 	if err != nil {
 		return Backends{}, err
 	}
 	store := redisstore.Open(addr)
 	s.OnClose(store.Close)
-	s.OnClose(q.Close)
 	return Backends{store, q}, nil
 }
 
 func (b Backends) Ready(ctx context.Context) bool {
 	return b.Store.Ping(ctx) == nil && b.Queue.Ping(ctx) == nil
+}
+
+func (cfg Config) OpenQueue(s *server.Server, inbox string) (ports.Queue, error) {
+	q, err := cfg.openQueue(s.Context, inbox)
+	if err == nil {
+		s.OnClose(q.Close)
+	}
+	return q, err
 }
 
 func (cfg Config) openQueue(ctx context.Context, inbox string) (ports.Queue, error) {

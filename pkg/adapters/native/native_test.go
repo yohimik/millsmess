@@ -11,7 +11,7 @@ import (
 
 	"github.com/panjf2000/gnet/v2"
 
-	"github.com/staringfun/millsmess/pkg/adapters/native"
+	"github.com/yohimik/millsmess/pkg/adapters/native"
 )
 
 func endpoint(t *testing.T, network string) string {

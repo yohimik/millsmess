@@ -9,10 +9,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/pkg/ports"
-	"github.com/staringfun/millsmess/pkg/session"
-	"github.com/staringfun/millsmess/pkg/sessionengine"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/session"
+	"github.com/yohimik/millsmess/pkg/sessionengine"
 )
 
 func id() c.ID { return c.ID(rand.Text()) }

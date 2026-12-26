@@ -31,6 +31,7 @@ const input: InputFrame = {
 };
 const signal = { action: 'description', description: 'test' } as const;
 class Socket {
+  static region = '';
   static OPEN = 1;
   static auto = true;
   readyState = 0;
@@ -41,7 +42,7 @@ class Socket {
   onmessage!: (event: { data: unknown }) => void;
   constructor(url: URL, protocol: string) {
     Socket.current = this;
-    assert.equal(url.href, 'wss://skiff.example/ws');
+    assert.equal(url.href, 'wss://skiff.example' + Socket.region + '/ws');
     assert.equal(protocol, 'mme.v1');
     if (Socket.auto)
       queueMicrotask(() => {
@@ -73,8 +74,21 @@ function sockets(t: TestContext) {
   t.after(() => {
     globalThis.WebSocket = saved;
     Socket.auto = true;
+    Socket.region = '';
   });
 }
+
+test('regional API paths', async t => {
+  sockets(t);
+  Socket.region = '/eu';
+  t.mock.method(globalThis, 'fetch', async (url: URL) => {
+    assert.equal(url.pathname, '/eu/graphql');
+    return json({data:{issueGuestToken:{token:'token',playerId:'id',expiresAt:'2030'}}});
+  });
+  const regional = {...options, region: 'eu' as const};
+  const {token} = await issueGuestToken(regional);
+  (await MillsClient.connect(token, regional)).disconnect();
+});
 
 test('Inspector guest mutation and errors', async (t) => {
   const guest = { playerId: 'user', token: 'guest', expiresAt: '2030-01-01' };

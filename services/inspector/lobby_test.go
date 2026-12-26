@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/pkg/ports"
-	"github.com/staringfun/millsmess/pkg/session"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/session"
 )
 
 func check(t *testing.T, err error) {

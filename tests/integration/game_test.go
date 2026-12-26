@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"time"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/pkg/session"
-	"github.com/staringfun/millsmess/pkg/sessionengine"
-	"github.com/staringfun/millsmess/services/engine"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/session"
+	"github.com/yohimik/millsmess/pkg/sessionengine"
+	"github.com/yohimik/millsmess/services/engine"
 )
 
 const hash = "0123456789abcdef0123456789abcdef"

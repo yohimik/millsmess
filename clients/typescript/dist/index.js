@@ -6,7 +6,7 @@ function endpoint(path, base = globalThis.location?.href) {
     return new URL(path, base);
 }
 export async function issueGuestToken(options = {}) {
-    const response = await fetch(endpoint('/graphql', options.baseURL), {
+    const response = await fetch(endpoint(options.region ? '/' + options.region + '/graphql' : '/graphql', options.baseURL), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(options.timeoutMs ?? 8000),
         body: JSON.stringify({
@@ -34,7 +34,7 @@ export class MillsClient {
     static async connect(token, options = {}) {
         if (!token)
             throw Error('Missing token');
-        const url = endpoint('/ws', options.baseURL);
+        const url = endpoint(options.region ? '/' + options.region + '/ws' : '/ws', options.baseURL);
         url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
         const ws = new WebSocket(url, 'mme.v1');
         const client = new MillsClient(ws, options);

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
+	c "github.com/yohimik/millsmess/pkg/contracts"
 )
 
 type failingPublisher struct{}

@@ -6,8 +6,8 @@ import (
 	"context"
 	"flag"
 
-	"github.com/staringfun/millsmess/internal/server"
-	"github.com/staringfun/millsmess/pkg/sessionengine"
+	"github.com/yohimik/millsmess/internal/server"
+	"github.com/yohimik/millsmess/pkg/sessionengine"
 )
 
 func configure(_ *flag.FlagSet, ctx context.Context, module sessionengine.Module) func() (*server.Server, error) {

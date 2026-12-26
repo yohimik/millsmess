@@ -1,4 +1,4 @@
-module github.com/staringfun/millsmess
+module github.com/yohimik/millsmess
 
 go 1.27.5
 
@@ -8,21 +8,22 @@ require (
 	github.com/coder/websocket v1.8.17
 	github.com/pion/rtcp v1.2.21
 	github.com/pion/webrtc/v4 v4.2.31
-	github.com/staringfun/millsmess/pkg/adapters/dgrrws v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/adapters/guestapi v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/adapters/kafka v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/adapters/native v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/adapters/pion v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/adapters/placement v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/adapters/redisstore v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/adapters/tcpserver v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/adapters/ws v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/bus v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/contracts v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/ports v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/session v1.0.0-rc.0
-	github.com/staringfun/millsmess/pkg/sessionengine v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/adapters/guestapi v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/adapters/redisstore v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/adapters/tcpserver v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/adapters/ws v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/session v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/sessionengine v1.0.0-rc.0
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261223045904-d440928ec96b
 	golang.org/x/time v0.16.0
 )
@@ -113,22 +114,3 @@ require (
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
-
-replace (
-	github.com/staringfun/millsmess/pkg/adapters/dgrrws => ./pkg/adapters/dgrrws
-	github.com/staringfun/millsmess/pkg/adapters/gcpubsub => ./pkg/adapters/gcpubsub
-	github.com/staringfun/millsmess/pkg/adapters/guestapi => ./pkg/adapters/guestapi
-	github.com/staringfun/millsmess/pkg/adapters/kafka => ./pkg/adapters/kafka
-	github.com/staringfun/millsmess/pkg/adapters/native => ./pkg/adapters/native
-	github.com/staringfun/millsmess/pkg/adapters/pion => ./pkg/adapters/pion
-	github.com/staringfun/millsmess/pkg/adapters/placement => ./pkg/adapters/placement
-	github.com/staringfun/millsmess/pkg/adapters/redisstore => ./pkg/adapters/redisstore
-	github.com/staringfun/millsmess/pkg/adapters/tcpserver => ./pkg/adapters/tcpserver
-	github.com/staringfun/millsmess/pkg/adapters/ws => ./pkg/adapters/ws
-	github.com/staringfun/millsmess/pkg/bus => ./pkg/bus
-	github.com/staringfun/millsmess/pkg/contracts => ./pkg/contracts
-	github.com/staringfun/millsmess/pkg/ports => ./pkg/ports
-	github.com/staringfun/millsmess/pkg/session => ./pkg/session
-)
-
-replace github.com/staringfun/millsmess/pkg/sessionengine => ./pkg/sessionengine

@@ -14,8 +14,8 @@ import (
 	"time"
 
 	handshake "github.com/gobwas/ws"
-	"github.com/staringfun/millsmess/pkg/bus"
-	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/bus"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 func TestUpgradeAndDial(t *testing.T) {

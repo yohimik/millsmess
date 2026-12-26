@@ -10,6 +10,8 @@ Implement [session.Session](../pkg/session/session.go) and pass a profile and a 
 
 [Inspector](inspector/cmd/inspector/main.go) and [Socket](socket/cmd/socket/main.go) have independent stock commands and [image targets](Dockerfile). Inspector reads a generated profile at startup. Socket serves static files from `WEB_DIR`. The `/demo` route serves `demo.html` in that directory unless `DEMO_PAGE` overrides it. The Engine target builds the main package selected by `GAME_DIR`. Both stock binaries are independent of game code.
 
+[Staring Contest](../examples/staring-contest) opts into public two-seat pairing with `matchPairs` and WebRTC input with `rtcInput`. Inspector can load an exported profile from `MILLSMESS_PROFILE` when a mounted file is unavailable. A configured regional VM starts on authenticated demand. Rooms return `engine-starting` until the private occupancy probe succeeds. The game retries on the existing connection.
+
 ## Embed a service
 
 Use each service’s `NewServer` constructor with its own context and configuration. The returned server implements `http.Handler`. Call `Close` when that instance stops. The command entry points read environment variables and install signal handlers. Embedding applications can construct the configuration directly. See the [two-region integration test](../tests/integration/cluster_test.go).
@@ -30,8 +32,8 @@ package app
 import (
     "context"
 
-    c "github.com/staringfun/millsmess/pkg/contracts"
-    "github.com/staringfun/millsmess/services/engine"
+    c "github.com/yohimik/millsmess/pkg/contracts"
+    "github.com/yohimik/millsmess/services/engine"
 )
 
 type simulation struct {
@@ -69,7 +71,7 @@ Implement the [Go interfaces](../pkg/ports) and select drivers at startup. Each 
 | [Socket](socket/gateway.go) | Same-origin WebSocket upgrade, protocol selection and bounded binary frames. The example requires a token before room controls. |
 | [Engine](engine/native.go) | Opt-in TCP records with gnet or tcpserver, plus UDP datagrams with gnet. See [transport selection](../pkg/README.md#transport-selection). Engine manages worker capacity and migration, verifies attachment tickets, schedules the simulation and routes media. |
 
-The default handlers for other catalog operations are scaffolding. The Compose example uses Kafka or Google Cloud Pub/Sub for placement and membership and Redis for temporary handoff state. REST, durable recovery, recording uploads and optional services remain outside this implementation. TCP and UDP are framing adapters. Keep them private until a secure transport and admission layer is configured. The game opens neither native listener.
+The default handlers for other catalog operations are scaffolding. The Compose example uses Kafka or Google Cloud Pub/Sub for placement and membership and one isolated Redis per region for temporary Engine handoffs. Only Engine requires `REDIS_ADDR`. Inspector uses `ENGINE_HTTP_US` and `ENGINE_HTTP_EU` for private `GET /{region}/capacity` and `POST /{region}/placements/{message}` requests. Only a confirmed placement permits admission. Socket reaches the regional Engine through `ENGINE_URL`. REST, durable recovery, recording uploads and optional services remain outside this implementation. TCP and UDP are framing adapters. Keep them private until a secure transport and admission layer is configured. The game opens neither native listener.
 
 ## Test and measure coverage
 

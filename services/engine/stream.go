@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/pkg/ports"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/ports"
 	"golang.org/x/time/rate"
 )
 
@@ -90,7 +90,7 @@ func (a *pool) dispatch(ctx context.Context, node *Service, p *peer, h header, s
 		p.stream = stream
 		return node.Receive(ctx, "client", "Session", raw)
 	}
-	if stream == p.stream && h.Kind == "InputFrame" {
+	if stream == p.stream && h.Kind == "InputFrame" && !a.profile.RTCInput {
 		return node.Receive(ctx, "client", "Simulation", raw)
 	}
 	if stream != p.stream && h.Type == "WebRTCSignal" && a.media != nil {

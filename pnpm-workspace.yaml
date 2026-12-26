@@ -1,7 +1,9 @@
+linkWorkspacePackages: true
 packages:
   - clients/typescript
   - engine/wasm
   - examples/arena
+  - examples/staring-contest
   - eventcatalog
   - eventcatalog/generated/js
 allowBuilds:

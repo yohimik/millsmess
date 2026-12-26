@@ -5,8 +5,8 @@ import (
 	"errors"
 	"log"
 
-	"github.com/staringfun/millsmess/pkg/bus"
-	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/bus"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 // ConsumeInbox binds the trusted sender and channel independently of the payload.

@@ -3,7 +3,7 @@
   "id": "ListRegions",
   "name": "ListRegions",
   "version": "1.0.0",
-  "summary": "List configured Socket regions.",
+  "summary": "List configured regions and the default region.",
   "schemaPath": "schema.json",
   "owners": [
     "platform"
@@ -11,7 +11,7 @@
 }
 ---
 
-List configured Socket regions.
+List configured regions and the default region.
 
 ## Route
 
@@ -21,11 +21,11 @@ List configured Socket regions.
 
 ## Query result
 
-Regional endpoints. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+Default region ID, directory revision and public regional endpoints. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
 
 ## Handling
 
-Use the region in the invitation to find an existing room. A region choice never changes the identity.
+One configured regional Inspector also serves as central. Socket serves its public directory before Connect. Choose another listed Socket to use that region’s Inspector and Engine. Never expose private service addresses. An invitation selects the room’s home region. Identity stays installation-wide.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 

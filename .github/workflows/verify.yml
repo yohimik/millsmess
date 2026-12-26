@@ -1,0 +1,43 @@
+name: Verify packages
+on:
+  workflow_call:
+    inputs:
+      since:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: "${{ matrix.name }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Checks, task: check }
+          - { name: Unit, task: 'test:unit' }
+          - { name: Service integration, task: integration }
+          - { name: Coverage, task: 'test:coverage' }
+          - { name: Star Skiff integration, task: 'test:integration', package: star-skiff }
+          - { name: Staring contest integration, task: 'test:integration', package: staring-contest }
+          - { name: Terraform, task: tf-check }
+          - { name: Build, task: build }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - if: matrix.task == 'check'
+        run: dispat compute --check --log-format json
+      - name: Run selected packages and their consumers
+        env:
+          SINCE: ${{ inputs.since }}
+          TASK: ${{ matrix.task }}
+          PACKAGE: ${{ matrix.package }}
+        run: node scripts/ci.ts
+      - name: Check generated files
+        if: matrix.task == 'build' || matrix.task == 'check'
+        run: git diff --exit-code

@@ -25,7 +25,7 @@ Valkey or Redis with expiring hash fields, sorted sets and atomic procedures. Ke
 
 ## Replication and failover
 
-In production, each regional room shard has a primary and at least one replica in separate failure domains. Guest, quota and revocation shards use one installation-wide primary per shard with at least one standby in the writer region. All regions check the same primary. Return `retryable-unavailable` if it is unreachable. The volatile ban list stays process-local.
+The sample keeps lobbies and guest state in Inspector memory. The configured default regional Inspector also serves central discovery. This role adds no store. For high availability, each regional room shard has a primary and at least one replica in separate failure domains. Guest, quota and revocation shards use one installation-wide primary per shard with at least one standby in the writer region. All regions check the same primary. Return `retryable-unavailable` if it is unreachable. The volatile ban list stays process-local.
 
 ## Entities and keys
 

@@ -1,7 +1,7 @@
 package sessionengine
 
 import (
-	"github.com/staringfun/millsmess/pkg/session"
+	"github.com/yohimik/millsmess/pkg/session"
 )
 
 // Module is an immutable build-time registration for one native game build.

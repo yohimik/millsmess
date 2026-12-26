@@ -43,7 +43,7 @@ func TestNegotiationFailures(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err = r.Publish(ctx, offer.SDP); !errors.Is(err, context.Canceled) {
+	if _, _, err = r.Publish(ctx, offer.SDP, nil); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	if _, _, err = (&publication{}).Subscribe(ctx, offer.SDP); !errors.Is(err, context.Canceled) {

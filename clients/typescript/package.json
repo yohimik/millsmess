@@ -27,8 +27,8 @@
     "test:node-types": "tsc -p tests/tsconfig.json"
   },
   "dependencies": {
-    "@millsmess/contracts": "workspace:*",
-    "@millsmess/wasm-engine": "workspace:*"
+    "@millsmess/contracts": "1.0.0-rc.0",
+    "@millsmess/wasm-engine": "1.0.0-rc.0"
   },
   "devDependencies": {
     "typescript": "7.1.2"

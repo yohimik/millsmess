@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/staringfun/millsmess/pkg/bus"
+	"github.com/yohimik/millsmess/pkg/bus"
 )
 
 func TestInvalidDecode(t *testing.T) {

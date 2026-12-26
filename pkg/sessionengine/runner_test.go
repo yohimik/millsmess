@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/staringfun/millsmess/pkg/session"
-	"github.com/staringfun/millsmess/pkg/sessionengine"
+	"github.com/yohimik/millsmess/pkg/session"
+	"github.com/yohimik/millsmess/pkg/sessionengine"
 )
 
 type game struct{ calls []string }

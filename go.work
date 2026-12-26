@@ -3,6 +3,7 @@ go 1.27.5
 use (
 	.
 	./pkg/adapters/dgrrws
+	./pkg/adapters/gce
 	./pkg/adapters/gcpubsub
 	./pkg/adapters/guestapi
 	./pkg/adapters/kafka

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	placementhttp "github.com/staringfun/millsmess/pkg/adapters/placement"
-	c "github.com/staringfun/millsmess/pkg/contracts"
+	placementhttp "github.com/yohimik/millsmess/pkg/adapters/placement"
+	c "github.com/yohimik/millsmess/pkg/contracts"
 )
 
 func check(t *testing.T, err error) {

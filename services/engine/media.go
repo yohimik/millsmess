@@ -2,11 +2,14 @@ package engine
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"io"
 
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/pkg/ports"
+	"golang.org/x/time/rate"
+
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 // Each player may publish one camera/microphone pair. Other players negotiate
@@ -26,6 +29,23 @@ func (m *conference) close() {
 	*m = conference{}
 }
 
+// The first four bytes are a monotonic big-endian sequence. Use the same
+// per-seat ordering as simulation frames and fence off replaced publishers.
+func (p *peer) receiver(ctx context.Context, camera string) func([]byte) {
+	limit := rate.NewLimiter(90, 15)
+	return func(raw []byte) {
+		if len(raw) <= 4 || !limit.Allow() {
+			return
+		}
+		seq := int64(binary.BigEndian.Uint32(raw))
+		p.room.mu.Lock()
+		defer p.room.mu.Unlock()
+		if ctx.Err() == nil && p.player.Camera == camera && p.room.game != nil {
+			p.room.game.Input(p.player.Seat, seq, raw[4:])
+		}
+	}
+}
+
 type offer struct {
 	Source string `json:"source"`
 	SDP    string `json:"sdp"`
@@ -42,13 +62,20 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 	if q.Source == "off" {
 		p.room.mu.Lock()
 		p.player.Camera = ""
+		old := *m
+		*m = conference{}
 		p.room.mu.Unlock()
-		m.close()
+		old.close()
 		return nil
 	}
 	var desc string
 	if q.Source == "" {
-		pub, answer, err := w.media.Publish(ctx, q.SDP)
+		camera := string(id())
+		var receive func([]byte)
+		if w.profile.RTCInput {
+			receive = p.receiver(ctx, camera)
+		}
+		pub, answer, err := w.media.Publish(ctx, q.SDP, receive)
 		if err != nil {
 			return invalid
 		}
@@ -56,7 +83,7 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 		p.room.mu.Lock()
 		old := m.publisher
 		m.publisher = pub
-		p.player.Camera = string(id())
+		p.player.Camera = camera
 		p.room.mu.Unlock()
 		if old != nil {
 			old.Close()

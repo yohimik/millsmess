@@ -7,11 +7,11 @@ import (
 	"os"
 	"testing"
 
-	"github.com/staringfun/millsmess/pkg/bus"
-	c "github.com/staringfun/millsmess/pkg/contracts"
-	"github.com/staringfun/millsmess/services/engine"
-	"github.com/staringfun/millsmess/services/inspector"
-	"github.com/staringfun/millsmess/services/socket"
+	"github.com/yohimik/millsmess/pkg/bus"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/services/engine"
+	"github.com/yohimik/millsmess/services/inspector"
+	"github.com/yohimik/millsmess/services/socket"
 )
 
 func read(t *testing.T, path string) []byte {

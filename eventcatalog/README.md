@@ -17,7 +17,11 @@ Guest identities can own rooms and join as players or viewers. `SetRoomRole` and
 
 ## Data stores
 
-Each service owns its database. The [access matrix](domains/MME/index.mdx#data-stores) links to candidate databases, entity keys, fields, indexes and expiry rules.
+The default regional Inspector also serves as the central point for region selection. [Room discovery](flows/RoomDiscovery/index.mdx) shows how a client chooses a regional Socket from the configured directory. The [deployment specification](../specs/mme/SPEC.md#252-region-directory-and-discovery) defines the default, revisions and failure behavior.
+
+The three-service examples run one standalone Redis per region. Only Engine connects to it. Socket and Inspector keep their own state in memory. The cloud example stops Redis with its Engine VM.
+
+Each service owns its logical database. The [access matrix](domains/MME/index.mdx#data-stores) links to candidate databases, entity keys, fields, indexes and expiry rules.
 
 - [Socket connections](containers/SocketDatabase/index.mdx) are an expiring projection of live transports.
 - [Inspector guests and rooms](containers/InspectorDatabase/index.mdx) hold installation-wide guest state and regional rooms.

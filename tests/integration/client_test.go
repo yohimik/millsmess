@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-	c "github.com/staringfun/millsmess/pkg/contracts"
+	c "github.com/yohimik/millsmess/pkg/contracts"
 )
 
 type object = map[string]any

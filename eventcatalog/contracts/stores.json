@@ -8,7 +8,7 @@
     "writers": ["Socket"],
     "description": "Socket projects live control connections into its regional database. The live transport in memory is authoritative. Inspector receives presence reports through the API.",
     "technology": "Valkey or Redis with expiring hashes. Socket writes only its own connections and rebuilds the projection from live connections after a loss.",
-    "replication": "In production, use a primary and at least one replica per shard in separate failure domains in the Socket region. After failover, refresh from live connections. A replica cannot restore a closed transport.",
+    "replication": "In the three-service game deployment, Socket tracks connections in memory and has no Redis client. For high availability, use a primary and at least one replica per shard in separate failure domains in the Socket region. After failover, refresh from live connections. A replica cannot restore a closed transport.",
     "records": [
       ["Connection", "{conn:C}", "One hash per opaque connectionId C. Store socketId, playerId, control generation, state and acknowledged attachments.", "60 seconds. Renew every 20 seconds and mark closed on disconnect. A reconnect receives a new ID."]
     ],
@@ -24,7 +24,7 @@
     "entities": ["Room"],
     "description": "Inspector owns temporary guest state, credentials, quotas and room policy. Every region uses the same authority for a given guest. Room IDs and directory entries belong to the region hosting play.",
     "technology": "Valkey or Redis with expiring hash fields, sorted sets and atomic procedures. Keep the principal namespace installation-wide and the room directory regional.",
-    "replication": "In production, each regional room shard has a primary and at least one replica in separate failure domains. Guest, quota and revocation shards use one installation-wide primary per shard with at least one standby in the writer region. All regions check the same primary. Return `retryable-unavailable` if it is unreachable. The volatile ban list stays process-local.",
+    "replication": "The sample keeps lobbies and guest state in Inspector memory. The configured default regional Inspector also serves central discovery. This role adds no store. For high availability, each regional room shard has a primary and at least one replica in separate failure domains. Guest, quota and revocation shards use one installation-wide primary per shard with at least one standby in the writer region. All regions check the same primary. Return `retryable-unavailable` if it is unreachable. The volatile ban list stays process-local.",
     "records": [
       ["Guest", "{profile:P}:meta", "P is the temporary playerId. Store username, role and issue time on first successful connection. Token issuance creates no account.", "Guest credential lifetime, normally 7 days."],
       ["Control binding", "{profile:P}:conns", "Generation counter and a field per connectionId containing Socket identity and generation. Ignore stale closures.", "Guest lifetime. Renew connection fields every 20 seconds for 60 seconds."],
@@ -52,7 +52,7 @@
     "entities": ["Session", "SessionPlayer"],
     "description": "The current Engine runs the simulation in RAM. Its regional database holds recovery data for other Engine instances taking over the same sessionId.",
     "technology": "Valkey or Redis with binary values, hashes, streams and single-tag procedures. Store recovery data on the same primary and routing tag as the session index and lease.",
-    "replication": "In production, place the primary and at least one replica of each session shard in separate failure domains within the room region. Ownership writes wait up to 500 ms by default for one replica acknowledgement. A failover can still lose a write. Recheck the holder, incarnation and epoch on the current primary before writing. A replica never runs the simulation.",
+    "replication": "The game deployment uses one standalone Redis per region with zero replicas. Only the regional Engine connects. The on-demand VM starts and stops Redis with Engine and discards all keys on restart. For high availability, place the primary and at least one replica of each session shard in separate failure domains within the room region. Ownership writes wait up to 500 ms by default for one replica acknowledgement. A failover can still lose a write. Recheck the holder, incarnation and epoch on the current primary before writing. A replica never runs the simulation.",
     "records": [
       ["Snapshot", "{session:S}:snapshot", "S is sessionId. Latest committed snapshot envelope with tick and revision, at most 320 KiB stored.", "Replace at snapshot commit."],
       ["Recovery journal", "{session:S}:journal", "Ordered stream of accepted input batches and host events for snapshot-and-journal sessions.", "Trim covered entries at snapshot commit."],
@@ -69,7 +69,7 @@
     "entities": ["Room", "Session", "SessionPlayer"],
     "description": "Inspector and Engine exchange placement and admission decisions through scoped database procedures. Socket uses service calls. The procedures operate on the original tagged keys in the owning databases.",
     "technology": "Valkey or Redis with primary reads and atomic procedures per routing tag. This logical view requires no additional database or replicated copy. Route room, player, engine and region tags to Inspector and session tags to Engine.",
-    "replication": "These procedures use the replicas of the Inspector and Engine databases. They have no independent replica set. Read the current primary for admission and ownership decisions. Retry a failed transition with the same identity and verify its fence after promotion.",
+    "replication": "In the game deployment Inspector asks the selected Engine for capacity and confirmation over private HTTP. Engine uses local Redis for the session index (10 minutes), placement results and one-use admission (10 seconds). Failure blocks new placements only in that region. In replicated deployments these procedures use the replicas of the Inspector and Engine databases. They have no independent replica set. Read the current primary for admission and ownership decisions. Retry a failed transition with the same identity and verify its fence after promotion.",
     "records": [
       ["Membership check", "{room:R}:members", "Engine may verify one player’s committed role, seat and fence under lock. Only Inspector changes membership.", "Same field and expiry as the Inspector room."],
       ["Player lock", "{player:P}:lock", "P is playerId. Both services acquire and release by holder, incarnation, fence and sagaId.", "5 seconds, never renewed."],

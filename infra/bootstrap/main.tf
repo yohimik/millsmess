@@ -1,0 +1,134 @@
+# Admin-only identity bootstrap. The release identity cannot write this state.
+terraform {
+  backend "gcs" {
+    bucket = "millsmess-stare-tfstate"
+    prefix = "github-release"
+  }
+  required_providers {
+    google = { source = "hashicorp/google", version = "~> 6.0" }
+  }
+}
+
+provider "google" {
+  project = "millsmess"
+}
+
+resource "google_iam_workload_identity_pool" "release" {
+  workload_identity_pool_id = "stare-release"
+  display_name              = "Mills Mess GitHub release"
+}
+
+resource "google_iam_workload_identity_pool_provider" "github" {
+  workload_identity_pool_id          = google_iam_workload_identity_pool.release.workload_identity_pool_id
+  workload_identity_pool_provider_id = "github"
+  attribute_mapping = {
+    "google.subject"          = "assertion.sub"
+    "attribute.repository_id" = "assertion.repository_id"
+  }
+  attribute_condition = join(" && ", [
+    "assertion.repository_id == '1361488944'",
+    "assertion.repository_owner_id == '19752295'",
+    "assertion.ref == 'refs/heads/main'",
+    "assertion.event_name == 'workflow_dispatch'",
+    "assertion.workflow_ref == 'yohimik/millsmess/.github/workflows/release.yml@refs/heads/main'",
+  ])
+  oidc { issuer_uri = "https://token.actions.githubusercontent.com" }
+}
+
+resource "google_service_account" "release" {
+  account_id   = "stare-releaser"
+  display_name = "GitHub Actions game release"
+}
+
+locals {
+  member = "serviceAccount:${google_service_account.release.email}"
+}
+
+resource "google_service_account_iam_member" "federation" {
+  service_account_id = google_service_account.release.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.release.name}/attribute.repository_id/1361488944"
+  depends_on         = [google_iam_workload_identity_pool_provider.github]
+}
+
+resource "google_project_iam_custom_role" "deploy" {
+  role_id = "stareDeploy"
+  title   = "Read game deployment configuration"
+  permissions = [
+    "artifactregistry.repositories.get", "artifactregistry.repositories.getIamPolicy",
+    "compute.addresses.get", "compute.backendBuckets.get", "compute.backendServices.get",
+    "compute.firewalls.get", "compute.globalAddresses.get", "compute.globalForwardingRules.get",
+    "compute.instances.get", "compute.instances.getIamPolicy",
+    "compute.networks.get", "compute.networks.use", "compute.subnetworks.get", "compute.subnetworks.use",
+    "compute.regionNetworkEndpointGroups.get", "compute.sslCertificates.get",
+    "compute.targetHttpsProxies.get", "compute.urlMaps.get", "compute.zoneOperations.get",
+    "compute.projects.get", "compute.disks.get", "compute.zones.get",
+    "dns.resourceRecordSets.list", "dns.resourceRecordSets.get", "dns.managedZones.get",
+    "iam.roles.get", "iam.serviceAccounts.get",
+    "pubsub.topics.get", "pubsub.topics.getIamPolicy", "pubsub.subscriptions.get", "pubsub.subscriptions.getIamPolicy",
+    "resourcemanager.projects.get", "run.services.get", "run.services.getIamPolicy",
+    "run.operations.get", "run.revisions.get", "serviceusage.services.use",
+    "storage.buckets.get", "storage.buckets.getIamPolicy", "storage.objects.list"
+  ]
+}
+
+resource "google_project_iam_member" "deploy" {
+  project = "millsmess"
+  role    = google_project_iam_custom_role.deploy.name
+  member  = local.member
+}
+
+resource "google_project_iam_custom_role" "rollout" {
+  role_id     = "stareRollout"
+  title       = "Deploy game images"
+  permissions = ["compute.instances.setMetadata", "run.services.update"]
+}
+
+resource "google_compute_instance_iam_member" "engine" {
+  for_each      = { us = "us-central1-a", eu = "europe-west1-b" }
+  instance_name = "stare-${each.key}"
+  zone          = each.value
+  role          = google_project_iam_custom_role.rollout.name
+  member        = local.member
+}
+
+resource "google_cloud_run_v2_service_iam_member" "runtime" {
+  for_each = { stare-inspector = "us-central1", stare-socket-us = "us-central1", stare-socket-eu = "europe-west1" }
+  name     = each.key
+  location = each.value
+  role     = google_project_iam_custom_role.rollout.name
+  member   = local.member
+}
+
+resource "google_service_account_iam_member" "act_as" {
+  for_each           = toset(["engine", "inspector", "socket"])
+  service_account_id = "projects/millsmess/serviceAccounts/stare-${each.key}@millsmess.iam.gserviceaccount.com"
+  role               = "roles/iam.serviceAccountUser"
+  member             = local.member
+}
+
+resource "google_artifact_registry_repository_iam_member" "images" {
+  location   = "us-central1"
+  repository = "stare"
+  role       = "roles/artifactregistry.writer"
+  member     = local.member
+}
+
+resource "google_storage_bucket_iam_member" "site" {
+  bucket = "millsmess-stare-client"
+  role   = "roles/storage.objectAdmin"
+  member = local.member
+}
+
+resource "google_storage_bucket_iam_member" "state" {
+  bucket = "millsmess-stare-tfstate"
+  role   = "roles/storage.objectAdmin"
+  member = local.member
+  condition {
+    title      = "game-state-only"
+    expression = "resource.name.startsWith('projects/_/buckets/millsmess-stare-tfstate/objects/staring-contest/')"
+  }
+}
+
+output "provider_name" { value = google_iam_workload_identity_pool_provider.github.name }
+output "account" { value = google_service_account.release.email }

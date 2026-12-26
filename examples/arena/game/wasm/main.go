@@ -2,7 +2,7 @@
 
 package main
 
-import "github.com/staringfun/millsmess/examples/arena/game"
+import "github.com/yohimik/millsmess/examples/arena/game"
 
 func main() {}
 

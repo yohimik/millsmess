@@ -12,12 +12,16 @@ x-service: &service
     retries: 12
     start_period: 5s
 
+networks:
+  redis-us: { internal: true }
+  redis-eu: { internal: true }
+
 x-storage: &storage
-  redis: { condition: service_healthy }
   kafka: { condition: service_healthy }
 
 services:
-  redis:
+  redis-us: &redis
+    networks: [redis-us]
     image: redis:7.4-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     healthcheck:
@@ -25,6 +29,10 @@ services:
       interval: 3s
       timeout: 2s
       retries: 10
+
+  redis-eu:
+    <<: *redis
+    networks: [redis-eu]
 
   kafka:
     image: apache/kafka:4.1.1
@@ -56,29 +64,39 @@ services:
     build: { context: ../.., dockerfile: services/Dockerfile, target: engine, args: { GAME_DIR: examples/arena } }
     environment:
       <<: &backends
-        REDIS_ADDR: redis:6379
         KAFKA_ADDR: kafka:9092
       WS_DRIVER: ${WS_DRIVER:-coder}
       MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
+      REDIS_ADDR: redis-us:6379
       REGION: us
-    depends_on: *storage
+    networks: [default, redis-us]
+    depends_on:
+      <<: *storage
+      redis-us: { condition: service_healthy }
 
   engine-eu:
     <<: *service
     image: millsmess/star-skiff:1.0.0-rc.0
-    depends_on: *storage
+    networks: [default, redis-eu]
+    depends_on:
+      <<: *storage
+      redis-eu: { condition: service_healthy }
     pull_policy: never
     environment:
       <<: *backends
       WS_DRIVER: ${WS_DRIVER:-coder}
       MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
+      REDIS_ADDR: redis-eu:6379
       REGION: eu
 
   inspector:
     <<: *service
     image: millsmess/inspector:1.0.0-rc.0
     volumes: ["./profile.json:/profile.json:ro"]
-    environment: *backends
+    environment:
+      <<: *backends
+      ENGINE_HTTP_US: http://engine-us:8080
+      ENGINE_HTTP_EU: http://engine-eu:8080
     depends_on: *storage
 
   socket-us:

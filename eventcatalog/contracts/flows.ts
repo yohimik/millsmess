@@ -125,10 +125,12 @@ const rooms: Flow[] = [
   {
     id:'RoomDiscovery', name:'Find a region and inspect a room',
     summary:'The client selects a regional Socket and checks the current room before joining.',
-    description:'ListRegions and public listings are available over REST. A protected REST request presents a bearer token. Socket verifies it through Inspector on every request without creating presence. A list entry is a hint. Inspector checks the current room on access.',
+    description:'The default regional Inspector also serves as central. The bootstrap Socket presents the public entries from its configuration. Choose a different listed region to reach its Socket and regional Inspector directly. ListRegions and public listings are available over REST. A protected REST request presents a bearer token. Socket verifies it through Inspector on every request without creating presence. A list entry is a hint. Inspector checks the current room on access.',
     steps:[
-      ['client','Socket','ListRegions'], ['Socket','client',null,'Regional endpoints'],
-      ...request('ListRooms','Public rooms in selected region'),
+      ['client','Socket','ListRegions','Bootstrap in default region'],
+      ['Socket','client',null,'Configured default, revision and public Socket addresses'],
+      ['client','client',null,'Select another listed region'],
+      ...request('ListRooms','Selected regional Socket and Inspector'),
       ['Inspector','Socket',null,'Room directory'], ['Socket','client',null,'Room choices'],
       ['client','Socket','GetRoom','Protected REST request'],['Socket','Inspector','VerifyToken','Bearer token'],
       ['Inspector','Socket',null,'Verified caller'], ['Socket','Inspector','GetRoom'],

@@ -4,16 +4,53 @@ package pion
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
 	"time"
 
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
 
-	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
-type Relay struct{ Config webrtc.Configuration }
+type Relay struct {
+	Config webrtc.Configuration
+	api    *webrtc.API
+}
+
+// Listen shares one port for UDP and passive ICE-TCP across every publisher and feed.
+// An advertised address handles a public IP mapped 1:1 to the listener.
+func Listen(addr, advertised string) (Relay, io.Closer, error) {
+	var se webrtc.SettingEngine
+	if advertised != "" {
+		if net.ParseIP(advertised).To4() == nil {
+			return Relay{}, nil, errors.New("expected an IPv4 ICE address")
+		}
+		se.SetNAT1To1IPs([]string{advertised}, webrtc.ICECandidateTypeHost)
+	}
+	l, err := net.Listen("tcp4", addr)
+	if err != nil {
+		return Relay{}, nil, err
+	}
+	u, err := net.ListenPacket("udp4", l.Addr().String())
+	if err != nil {
+		l.Close()
+		return Relay{}, nil, err
+	}
+	tcp := webrtc.NewICETCPMux(nil, l, 8192)
+	udp := webrtc.NewICEUDPMux(nil, u)
+	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeTCP4, webrtc.NetworkTypeUDP4})
+	se.SetICETCPMux(tcp)
+	se.SetICEUDPMux(udp)
+	return Relay{api: webrtc.NewAPI(webrtc.WithSettingEngine(se))}, multiplexers{udp, tcp}, nil
+}
+
+type multiplexers struct{ udp, tcp io.Closer }
+
+func (m multiplexers) Close() error { return errors.Join(m.udp.Close(), m.tcp.Close()) }
+
 type publication struct {
 	*webrtc.PeerConnection
 	relay  Relay
@@ -21,7 +58,11 @@ type publication struct {
 }
 
 func (r Relay) remote(sdp string) (*webrtc.PeerConnection, error) {
-	pc, err := webrtc.NewPeerConnection(r.Config)
+	api := r.api
+	if api == nil {
+		api = webrtc.NewAPI()
+	}
+	pc, err := api.NewPeerConnection(r.Config)
 	if err != nil {
 		return nil, err
 	}
@@ -32,10 +73,24 @@ func (r Relay) remote(sdp string) (*webrtc.PeerConnection, error) {
 	return pc, nil
 }
 
-func (r Relay) Publish(ctx context.Context, sdp string) (ports.Publication, string, error) {
+func (r Relay) Publish(ctx context.Context, sdp string, receive func([]byte)) (ports.Publication, string, error) {
 	pc, err := r.remote(sdp)
 	if err != nil {
 		return nil, "", err
+	}
+	if receive != nil {
+		pc.OnDataChannel(func(dc *webrtc.DataChannel) {
+			retries := dc.MaxRetransmits()
+			if dc.Label() != "input" || dc.Ordered() || retries == nil || *retries != 0 {
+				_ = dc.Close()
+				return
+			}
+			dc.OnMessage(func(m webrtc.DataChannelMessage) {
+				if !m.IsString && len(m.Data) > 4 && len(m.Data) <= 1200 {
+					receive(m.Data)
+				}
+			})
+		})
 	}
 	video, _ := webrtc.NewTrackLocalStaticRTP(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP8, ClockRate: 90000}, "video", "camera")
 	audio, _ := webrtc.NewTrackLocalStaticRTP(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeOpus, ClockRate: 48000, Channels: 2}, "audio", "camera")

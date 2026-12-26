@@ -16,12 +16,12 @@ import (
 	pb "cloud.google.com/go/pubsub/v2/apiv1/pubsubpb"
 	"cloud.google.com/go/pubsub/v2/pstest"
 	"github.com/alicebob/miniredis/v2"
-	"github.com/staringfun/millsmess/internal/backends"
-	"github.com/staringfun/millsmess/internal/server"
-	"github.com/staringfun/millsmess/pkg/ports"
-	"github.com/staringfun/millsmess/services/engine"
-	"github.com/staringfun/millsmess/services/inspector"
-	"github.com/staringfun/millsmess/services/socket"
+	"github.com/yohimik/millsmess/internal/backends"
+	"github.com/yohimik/millsmess/internal/server"
+	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/services/engine"
+	"github.com/yohimik/millsmess/services/inspector"
+	"github.com/yohimik/millsmess/services/socket"
 	"github.com/twmb/franz-go/pkg/kfake"
 )
 
@@ -41,11 +41,9 @@ func testService(t *testing.T, app *server.Server, err error) string {
 }
 
 func TestRegionalStack(t *testing.T) {
-	db := miniredis.RunT(t)
 	kafka, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(1, backends.Topic("us"), backends.Topic("eu")))
 	check(t, err)
 	t.Cleanup(kafka.Close)
-	t.Setenv("REDIS_ADDR", db.Addr())
 	t.Setenv("QUEUE_DRIVER", "kafka")
 	t.Setenv("KAFKA_ADDR", kafka.ListenAddrs()[0])
 	exerciseRegions(t)
@@ -70,7 +68,6 @@ func TestPubSubRegionalStack(t *testing.T) {
 		})
 		check(t, err)
 	}
-	t.Setenv("REDIS_ADDR", miniredis.RunT(t).Addr())
 	t.Setenv("QUEUE_DRIVER", "pubsub")
 	t.Setenv("GOOGLE_CLOUD_PROJECT", project)
 	exerciseRegions(t)
@@ -90,14 +87,22 @@ func exerciseRegions(t *testing.T) {
 	t.Setenv("WEB_DIR", dir)
 	t.Setenv("DEMO_PAGE", "")
 	t.Setenv("MILLSMESS_ENGINE_MAX_SESSIONS", "1")
+	stores := map[string]*miniredis.Miniredis{}
+	for _, region := range []string{"us", "eu"} {
+		stores[region] = miniredis.RunT(t)
+		t.Setenv("REDIS_ADDR", stores[region].Addr())
+		t.Setenv("REGION", region)
+		app, err := engine.NewServer(t.Context(), testGame(), engine.FromEnv())
+		t.Setenv("ENGINE_HTTP_"+strings.ToUpper(region), testService(t, app, err))
+	}
+	t.Setenv("REDIS_ADDR", "")
 	app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv())
 	ins := testService(t, app, err)
 	t.Setenv("INSPECTOR_URL", ins)
 	urls := map[string]string{}
 	for _, region := range []string{"us", "eu"} {
 		t.Setenv("REGION", region)
-		app, err := engine.NewServer(t.Context(), testGame(), engine.FromEnv())
-		eng := testService(t, app, err)
+		eng := os.Getenv("ENGINE_HTTP_" + strings.ToUpper(region))
 		t.Setenv("ENGINE_URL", "ws"+eng[4:])
 		app, err = socket.NewServer(t.Context(), socket.FromEnv())
 		urls[region] = testService(t, app, err)
@@ -112,11 +117,23 @@ func exerciseRegions(t *testing.T) {
 			}
 		}
 	}
-	for region, url := range urls {
+	// Exercise the second region with the first region's store offline. Even
+	// the US Socket must still be able to authenticate and reject an EU room.
+	for _, region := range []string{"us", "eu"} {
+		if region == "eu" {
+			stores["us"].Close()
+		}
+		url := urls[region]
 		host := guest(t, url)
 		code := host.query("CreateRoom", object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
-		if result := host.query("StartSession", object{"roomId": code, "idempotencyKey": id()}); result["engineId"] != region+"-1" {
+		result := host.query("StartSession", object{"roomId": code, "idempotencyKey": id()})
+		if result["engineId"] != region+"-1" {
 			t.Fatal(result)
+		}
+		for other, db := range stores {
+			if db.Exists("{session:"+result["sessionId"].(string)+"}:index") != (other == region) {
+				t.Fatal("incorrect regional storage", region, other)
+			}
 		}
 		host.join(code)
 		waiting := guest(t, url)
@@ -204,14 +221,35 @@ func TestUnavailableStorage(t *testing.T) {
 	check(t, err)
 	defer kafka.Close()
 	t.Setenv("KAFKA_ADDR", kafka.ListenAddrs()[0])
+	t.Setenv("REGION", "us")
+	eng, err := engine.NewServer(t.Context(), testGame(), engine.FromEnv())
+	check(t, err)
+	defer eng.Close()
+	t.Setenv("ENGINE_HTTP_US", "")
+	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv()); err == nil {
+		t.Fatal("missing regional endpoint")
+	}
+	t.Setenv("ENGINE_HTTP_US", "http://engine-us")
+	t.Setenv("ENGINE_HTTP_EU", "http://engine-eu")
 	app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv())
 	check(t, err)
 	defer app.Close()
 	db.Close()
 	w := httptest.NewRecorder()
 	app.ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
-	if w.Code != 503 {
-		t.Fatal(w.Code)
+	if w.Code != 200 {
+		t.Fatal("inspector unavailable", w.Code)
+	}
+	for _, path := range []string{"/healthz", "/us/capacity", "/us/placements/id"} {
+		method := "GET"
+		if strings.Contains(path, "placements") {
+			method = "POST"
+		}
+		w = httptest.NewRecorder()
+		eng.ServeHTTP(w, httptest.NewRequest(method, path, nil))
+		if w.Code != 503 {
+			t.Fatal(path, w.Code)
+		}
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

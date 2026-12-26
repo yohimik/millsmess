@@ -890,7 +890,7 @@ A deployment profile is the set of services an installation declares, and presen
 | Component | Minimal profile | Standard profile | Full profile |
 | --- | --- | --- | --- |
 | Socket, Inspector, Engine | required | required | required |
-| Coordination store | one database per service with scoped coordination and queues, all ephemeral in traceless mode | required | required |
+| Coordination store | one logical database per service with scoped coordination and queues, all ephemeral in traceless mode | required | required |
 | Service queue | coordination-store streams | coordination-store streams, or a broker family for the service topics | as Standard |
 | Event sink | null adapter | coordination-store streams or a broker once a consumer is declared | as Standard |
 | Profiles | absent; unregistered guests only | optional; required by Payment, Inventory, Social and Feed | declared |
@@ -1061,6 +1061,8 @@ Guest playerIds are pseudonymous, not anonymous: they link a guest's actions for
 An installation is single-tenant: one configuration and one installation signing key set. No tenantId exists in any envelope, key or identifier. Whether one installation hosts several isolated games is a product decision in "Open questions".
 
 A region is an operator-declared placement domain with its own placement keyspace, Inspector pool and engine fleet. regionId comes from the region directory, which is configuration, not an enum compiled into clients. regionId belongs to the connection context: the Socket a client reaches fixes the region for the whole connection. The client control envelope carries no regionId. A placement command naming a region in its data, such as CreateRoom, must name the connection's region; any other value is refused with region-unknown and nothing is forwarded.
+
+Every region runs the same Inspector service. The operator selects one entry in region.directory with region.defaultId. That region's Inspector also acts as the central Inspector for discovery. The default is a role of that regional pool. It adds no fourth service, extra Inspector pool or central placement database. See "Region directory and discovery".
 
 Region choice selects the Socket pool and Engine fleet. A live room uses the Socket and Engine of its home region. A roomId presented to a different region's Socket answers room-closed. Placement keys are isolated. Identity, guest claims, quotas, profiles, statistics, progression, history, leaderboards, inventory, social data, feed and entitlements have installation-wide scope. Switching regions never forks or resets them. Sink facts carry regionId for provenance. Payment uses an independent pricingRegion and currency for prices and subscriptions (see "Plans and periods").
 
@@ -3106,7 +3108,7 @@ Socket dispatches on type + version + authorized channel, from the route table g
 | Other client-facing messages of a declared optional service | That service | State, rates, size | feature-unavailable; retryable-unavailable after 5 seconds |
 | Any other type + version | None | | message-unknown |
 
-ListRegions is answered from the configured region directory, the same configuration Inspector serves. A call that Inspector does not answer within its route deadline, 2 seconds by default, is answered with retryable-unavailable and the 1-second jittered retry hint. Socket never retries a client-originated message on its own: the client retries a command with the same idempotencyKey, and the destination's idempotency record returns the first result. Socket forwards messages of one connection in arrival order and relays replies in completion order; the client matches each reply by result.requestId, which equals the request's messageId.
+ListRegions returns the public view of the central Inspector's configured directory. Each Socket serves the same revision locally. Discovery has no dependency on a running Engine. A call that Inspector does not answer within its route deadline, 2 seconds by default, is answered with retryable-unavailable and the 1-second jittered retry hint. Socket never retries a client-originated message on its own: the client retries a command with the same idempotencyKey, and the destination's idempotency record returns the first result. Socket forwards messages of one connection in arrival order and relays replies in completion order; the client matches each reply by result.requestId, which equals the request's messageId.
 
 JoinRoom, LeaveRoom, GetSessionTicket, SetRoomRole and SetRoomBlock(blocked=true) are saga operations. Inspector answers them only after it acquired the player's lock, ran the saga's shared-store steps and released the lock, and a waiter holds for at most the 6-second lock wait before saga-busy. Default saga route deadline: **11 seconds**, the 6-second lock wait plus the 4-second holder bound plus 1 second; every other Inspector route keeps 2 seconds. A shorter deadline would answer retryable-unavailable for a saga that later commits, which the client's retry repairs but the reply misreports. Arrival order on a connection is a forwarding order, not a saga order. Inspector orders the room operations of one player by the fence of the player lock, so two operations sent through two instances need no order between them. Socket relays saga-busy, session-moving and capacity-exhausted unchanged with the retry hint Inspector set and never converts one into another or retries it.
 
@@ -3799,6 +3801,16 @@ Takeover is proactive through the reconciler, and the crash re-adoption target o
 
 ### 10.10 Topology options
 
+**Single Redis instance per region**
+
+The three-service game deployment uses one standalone Redis instance per region with zero replicas. No regional data is copied to another region. The US and EU instances have independent lifecycles. Logical ownership remains separate. Socket keeps live connections in memory. Inspector keeps its lobby and guest state in memory in the sample. Only Engine connects to the local Redis instance. Use the same isolation in Compose with one private network per regional store.
+
+In the on-demand deployment the regional Engine VM starts one Redis container bound to 127.0.0.1. Engine waits for Redis readiness and uses its configured session ceiling. Inspector queries capacity and waits for placement confirmation over the private regional Engine endpoint. A failed store blocks new placements and admissions in that region. Guest signing, directory discovery and other regions remain available. Inspector stops the VM and Redis together after one idle minute with no connections or occupied sessions.
+
+Redis holds the session-to-room index for ten minutes after the last use, placement acknowledgements and single-use admission records for ten seconds. Disable snapshots and append-only persistence. A restart loses all of these keys. A fresh placement must confirm before admission. Live game state stays in Engine RAM and match history belongs to Statistics when configured. The queue retains its own replication and retention policy.
+
+**Optional replicated deployments**
+
 Each Valkey or Redis database supports the three topologies below. A deployment changes topology by configuration. The production layout in "Topology of an installation" applies separately to the Socket, Inspector and Engine databases and any separately hosted stream store.
 
 | Topology | Use | Failover and write loss | Requirements |
@@ -3853,7 +3865,7 @@ An engine-only partition is the case in which play on the isolated copy is disca
 
 ### 10.13 Region locality
 
-Each region has its own placement keyspace, Socket and Engine fleet. Inspector instances coordinate local rooms and sessions and share installation-wide identity and quota state. ListRegions uses the static region directory. A failed placement store makes that region unavailable. No live room silently changes region.
+Each region has its own placement keyspace, regional Inspector, Socket and Engine fleet. The central Inspector serves the configured region choices and handles its own region like any other regional Inspector. Once a client selects another region, that region's Socket contacts its own Inspector directly. Inspector instances coordinate local rooms and sessions and share installation-wide identity and quota state. ListRegions uses the static region directory. A failed placement store makes that region unavailable. No live room silently changes region.
 
 Inspector uses store.principalAddresses for the shared profile keys. In a single region they may use its own regional database. The same lifetime, atomicity and privacy rules apply in both namespaces. If the shared authority is unreachable, operations requiring it return retryable-unavailable without issuing a new identity, assuming an unused quota or clearing a claim. A regional connection count concerns only that Socket pool. Relay secrets are local to the Engine fleet.
 
@@ -7789,7 +7801,7 @@ Social and Feed fill no extension role, and no mandatory-core path calls either.
 
 ### 22.5 Coordination store profile
 
-The Minimal profile uses one database per service and regional queues. Traceless mode requires the ephemeral profile for every database and queue. Optional Engine recording in mode=standard adds regional object storage and a bounded spool only. Inspector owns player locks and saga records. Expiring service streams provide queues without a separate broker. In traceless mode persistence is disabled on every node: the store takes no point-in-time snapshot of the dataset and keeps no append log. Replication is diskless on both sides, so neither a primary nor a replica stages the dataset in a file. The slow-query log and command monitoring are disabled, because both record command arguments. Memory is bounded, eviction is disabled, and the server log omits key names and values where the adapter offers that redaction.
+The Minimal profile uses one logical database per service and regional queues. The three-service game deployment uses process memory for Socket and Inspector and one standalone Redis per region for Engine handoffs. Traceless mode requires the ephemeral profile for every database and queue. Optional Engine recording in mode=standard adds regional object storage and a bounded spool only. Inspector owns player locks and saga records. Expiring service streams provide queues without a separate broker. In traceless mode persistence is disabled on every node: the store takes no point-in-time snapshot of the dataset and keeps no append log. Replication is diskless on both sides, so neither a primary nor a replica stages the dataset in a file. The slow-query log and command monitoring are disabled, because both record command arguments. Memory is bounded, eviction is disabled, and the server log omits key names and values where the adapter offers that redaction.
 
 The store requires authentication with one account per service, is never reachable by clients and sits on the private network of "Security and privacy".
 
@@ -8707,7 +8719,7 @@ Every rule here holds in the Minimal profile: Socket, Inspector and Engine with 
 
 ### 25.1 Topology of an installation
 
-Each region has a placement keyspace. Inspector also serves a shared principal namespace. Socket and Inspector processes are interchangeable inside their region. An Engine is one process per node, registered under an engineId in one region and one cluster. Clients reach only Socket, the Engine transport ports and the optional relay port of each Engine. Every asynchronous message between services travels through the topic role and the queue role. A producer publishes only to a topic, a consumer reads only its own queue bound to that topic with binding mode fan-out or round-robin, and no consumer assumes any order between two messages. Every request and reply between services is a call on the service channel: one HTTP POST of command-style RPC to the callee's call listener on the private network. A worker that holds a budget makes each call, never a simulation worker (see "Service channel endpoints").
+Each region has a placement keyspace. One of the regional Inspector pools doubles as the central Inspector for discovery. Inspector also serves a shared principal namespace. Socket and Inspector processes are interchangeable inside their region. An Engine is one process per node, registered under an engineId in one region and one cluster. Clients discover regions through the public directory and reach the selected region through Socket. They may also reach Inspector for temporary access, the Engine transport ports and optional relay, and Profiles for registration when configured. Every asynchronous message between services travels through the topic role and the queue role. A producer publishes only to a topic, a consumer reads only its own queue bound to that topic with binding mode fan-out or round-robin, and no consumer assumes any order between two messages. Every request and reply between services is a call on the service channel: one HTTP POST of command-style RPC to the callee's call listener on the private network. A worker that holds a budget makes each call, never a simulation worker (see "Service channel endpoints").
 
 ```mermaid
 flowchart LR
@@ -8750,9 +8762,9 @@ Social and Feed are installation-scoped and run in one region only. Social runs 
 | Component | Count per region | State | Reached by |
 | --- | --- | --- | --- |
 | Socket | one or more instances | rebuildable connection registry only | clients through a layer-4 balancer |
-| Inspector | one or more processes | rooms and expiring guest state in the Inspector database | Socket, Engine and trusted services on the private listener. Clients on the temporary access endpoint only. |
+| Inspector | one regional pool of one or more processes. The default pool also serves central discovery | regional rooms and one installation-wide guest authority | Socket, Engine and trusted services on the private listener. Clients discover regions through Socket and request temporary access on Inspector's public endpoint. |
 | Engine | one per node, any number of nodes | sessions in RAM and recovery keys in the Engine database | clients directly; Socket gateway link; Inspector through the engine's inbox queue; Inventory's InventoryChanged calls at its registered service address |
-| Coordination store | one database per service | expiring keys grouped by owner and tag | owning service and scoped coordination procedures only |
+| Coordination store | one standalone Redis per region in the game deployment. Separate logical databases by owner | expiring keys grouped by owner and tag | owning service and scoped coordination procedures only |
 | Topics and queues | one Inspector work topic, one inbox topic per engine, one fleet topic and one Socket topic per Socket instance; the delivery topic with Social or Feed; the sink topic with any optional service; each with its bound queues and dead-letter queues | messages within their horizon, dead letters 24 hours; never an outcome | the producers and consumers that "Integration bus" lists per topic; never clients |
 | Optional services | zero or more | their own stores | Socket routes, the event sink and service-channel calls from the Engine's context worker and from other optional services |
 | ClickHouse, when selected by Statistics | at least one replica per shard in each region | cross-region analytics and, with history.driver=clickhouse, match history | Statistics through the regional cluster endpoint |
@@ -8761,7 +8773,7 @@ Social and Feed are installation-scoped and run in one region only. Social runs 
 
 **Database replicas by region**
 
-The production reference layout separates replicas across failure domains. Counts apply per shard of each logical database. Standalone development and the single-host preset have no automatic database failover. Replication preserves the owner's access controls, expiry and erasure rules. In traceless mode every copy stays in memory with diskless replication.
+The three-service game deployment uses the standalone layout in "Topology options". The following high-availability layout is optional for core databases. It separates replicas across failure domains. Counts apply per shard of each logical database. Standalone development and the single-host preset have no automatic database failover. Replication preserves the owner's access controls, expiry and erasure rules. In traceless mode every copy stays in memory with diskless replication.
 
 | Data | Replica placement | Behavior after a failure |
 | --- | --- | --- |
@@ -8777,15 +8789,62 @@ The placement and fencing procedures use the replicas of their underlying databa
 
 ### 25.2 Region directory and discovery
 
-The region directory is static configuration. Each entry holds regionId, displayName, socketAddresses, internalSocketAddress (the region's internal Socket address, a private address resolving to the call listener of every ready Socket instance, required with experiments.enabled=true), the advertised protocol range, the capacity classes the region offers with the maxTickRate each declares and a residency statement. Every region's configuration carries the whole installation directory with one directory revision, a decimal counter the operator increases on every change. A dynamic region registry does not exist in this version; adding or removing a region is a configuration change rolled out by the upgrade runbook.
+The region directory is static configuration. Each entry holds regionId, displayName, inspectorAddress (the private regional Inspector endpoint), socketAddresses, internalSocketAddress (the region's internal Socket address, a private address resolving to the call listener of every ready Socket instance, required with experiments.enabled=true), the advertised protocol range, the capacity classes the region offers with the maxTickRate each declares and a residency statement. Every region's configuration carries the whole installation directory with one directory revision, a decimal counter the operator increases on every change. A dynamic region registry does not exist in this version; adding or removing a region is a configuration change rolled out by the upgrade runbook.
 
-Every Socket exposes a public TLS status endpoint for directory discovery before Connect. It returns the directory, revision and region availability. Mark a region unavailable when Inspector reports a store failure or fails to answer for 10 seconds. ListRegions uses the same configuration. The client refreshes a cached directory when its revision changes. The response carries no caller information.
+Exactly one regional Inspector has the central role. Set region.defaultId to the ID of an existing directory entry. With one entry it is implicitly the default. Reject an empty directory, duplicate IDs, missing regional Inspector addresses, an unknown default or a missing default in a multi-region configuration at validation. Every process uses the same default and directory revision. Changing the default increments the revision and changes the discovery entry point for new clients. It leaves existing connections, room homes, guest credentials and placement keys intact.
+
+For example, the following routing fields make the US Inspector central. Changing defaultId to eu and increasing directoryRevision makes the EU Inspector central. The example omits display names, protocol ranges, capacity classes and residency declarations.
+
+```yaml
+region:
+  defaultId: us
+  directoryRevision: 7
+  directory:
+    - regionId: us
+      inspectorAddress: https://inspector.us.internal
+      socketAddresses: [wss://us.example.com/ws]
+    - regionId: eu
+      inspectorAddress: https://inspector.eu.internal
+      socketAddresses: [wss://eu.example.com/ws]
+```
+
+The installation bootstrap URL reaches the default region's Socket. Its public ListRegions query serves the central Inspector's configured directory over HTTPS before authentication. Return defaultId, directoryRevision and the public fields of each configured region, including its available Socket addresses. Omit inspectorAddress, internalSocketAddress, database addresses and credentials. Clients choose an entry by ID. An omitted choice uses the configured default. A request for an unknown ID fails with region-unknown. If the chosen region is unavailable, offer another entry and require a new selection. Discovery never starts an idle Engine or reserves a seat. A regional Inspector remains able to serve its own clients if central discovery fails. A client with a cached directory may use a known regional status endpoint to refresh it. Changing the central role requires a configuration rollout.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant Central as US Inspector (regional and central)
+  participant US as US Socket (default region)
+  participant S as EU Socket
+  participant EU as EU Inspector
+  participant E as EU Engine
+  Note over Central,US: Load the same directory revision and defaultId
+  C->>US: ListRegions
+  US-->>C: US default, EU available, directory revision
+  C->>C: Select EU from the list
+  opt Guest without a token and Profiles unavailable
+    C->>Central: IssueGuestToken
+    Central-->>C: Temporary token valid in either region
+  end
+  C->>S: Connect with token
+  S->>EU: Verify token and bind connection
+  EU-->>S: Accepted in EU
+  S-->>C: Connected
+  C->>S: Start session in an EU room
+  S->>EU: StartSession
+  EU->>E: PlaceSession through EU inbox
+  E-->>EU: Confirm placement
+  EU-->>S: Session in EU
+  S-->>C: Session ID and Engine ID
+```
+
+Every Socket exposes a public TLS status endpoint for directory discovery before Connect. It returns only the public directory, defaultId, revision and region availability. An idle on-demand region stays selectable while its Engine and Redis are stopped. Mark a region unavailable when Inspector reports a store failure or fails to answer for 10 seconds. ListRegions uses the same configuration. The client refreshes a cached directory when its revision changes. The response carries no caller information.
 
 The residency statement is the operator's claim, not a property this specification enforces beyond keyspace locality. The specification guarantees that placement keys of a region stay in that region's keyspace. It guarantees nothing about where an operator places the stores of optional services, backups or logs. A region whose directory entry is absent is unknown to every process: RegisterEngine answers region-unknown, and a command naming it answers region-unknown.
 
 ### 25.3 Client region choice
 
-The client chooses the region before it connects, and the server never chooses for it. The generated binding fetches the directory from any configured bootstrap address, measures the round trip to each region's status endpoint and presents the regions in round-trip order. The user's choice is final for the connection: the Socket a client reaches fixes regionId for every message of that connection. A server-side suggestion, where an operator offers one, uses the client address in process memory only and is a hint, not authority.
+The client chooses a region before connecting. The generated binding reads the central Inspector's directory through the bootstrap Socket, preselects defaultId and lets the user choose any available entry. It can display round-trip measurements from regional status endpoints. The user's choice is final for the connection: the Socket a client reaches fixes regionId for every message of that connection. A server-side suggestion, where an operator offers one, uses the client address in process memory only and is a hint, not authority.
 
 To join an existing room the client uses the regionId carried beside the roomId in the invitation or link. A Social invite carries both, and AcceptInvite answers them, so the invitee joins through a Socket of the room's region (see "Invites and room grants"). A client never derives a region from an identifier, because identifiers carry no topology. A roomId presented to another region answers room-closed, never a redirect, so a region never reveals whether a room exists elsewhere. The round-trip probe carries no credential and no identifier, so region discovery leaves no binding anywhere.
 
@@ -8875,7 +8934,7 @@ Four reference deployments exist. The container orchestrator role has two refere
 | Engine drain path | pre-stop hook calls Drain(drain.mode); drain.mode=migrate in the reference package | termination signal starts Drain(drain.mode); stop-first update with drain.mode=migrate | Drain(handoff) with a successor start; class A available |
 | Class A handoff | not available in this version | not available in this version | available |
 | Termination grace | drain budget + 30 seconds | stop grace equal to the drain budget | operator's supervisor, drain budget + 30 seconds |
-| Coordination store | replicated or sharded, operator-managed | replicated, operator-managed | standalone, ephemeral profile |
+| Coordination store | standalone per region or operator-managed HA | standalone per region or operator-managed HA | one standalone instance per region, ephemeral profile |
 | Social and Feed | replicated workloads of the social and feed images in the home region only; start-first rollout | replicated services in the home region only; start-first update order | absent from the traceless preset; one process each on a bare host in standard mode |
 | Versioned journal store | operator-managed git repository host and at least one mirror, never inside the package | operator-managed git repository host and at least one mirror, never inside the package | absent from the traceless preset; one repository host, a mirror required outside development |
 | Topics and queues | coordination-store streams by default; a selected broker family operator-managed, never inside the package | coordination-store streams by default; a selected broker family operator-managed, never inside the package | coordination-store streams of the standalone store; no broker in the traceless preset |
@@ -12076,7 +12135,7 @@ Every term holds in the Minimal profile unless its definition names an optional 
 | Installation | An installation is one single-tenant deployment of the mandatory core under one configuration and one installation key set. | "Clustering, regions and deployment" |
 | Region | A region is an operator-declared placement domain with its own coordination keyspace, service queue topics, Socket pool, Inspector pool and engine fleet, chosen by the client. | "Clustering, regions and deployment" |
 | Cluster | A cluster is a failure domain inside a region, such as a zone, rack or host group, that an engine declares as clusterId at registration. | "Clustering, regions and deployment" |
-| Region directory | The region directory is the static configuration that lists every region with its Socket addresses, protocol range, capacity classes and residency statement under one directory revision. | "Clustering, regions and deployment" |
+| Region directory | The region directory is the static configuration that selects one default regional Inspector for central discovery and lists every region with its private Inspector endpoint, Socket addresses, protocol range, capacity classes and residency statement under one directory revision. | "Clustering, regions and deployment" |
 | Home region | The home region of a room is the region whose Inspector accepted CreateRoom, and it never changes, a session move included. | "Room" |
 | Mandatory core | The mandatory core is Socket, Inspector and Engine with a database per service, the services every deployment profile runs. | "Distribution and developer experience" |
 | Optional service | An optional service is one of Profiles, Statistics, Payment, Inventory, Theater, Social and Feed, present only when configuration declares it. | "Distribution and developer experience" |
@@ -14250,12 +14309,13 @@ Socket, Inspector and Engine read the common keys and the database settings appl
 | mode | enum: traceless, standard | none | required | equal on Socket, Inspector and Engine; unset fails start naming both values |
 | region.id | string, ID | none | required | names an entry of region.directory |
 | region.clusterId | string, ID | none | required on the Engine; read elsewhere | names a cluster of the region's directory entry |
-| region.directory | structured | none | required | every region of the installation: regionId, displayName, socketAddresses, internalSocketAddress, protocol range, capacity classes with the maxTickRate each declares, residency statement; a maxTickRate is 1 to 128 Hz, and a class that declares none is listed with 60; internalSocketAddress is the region's internal Socket address, a private address that resolves to the call listener of every ready Socket instance of the region, required in every entry when experiments.enabled=true, and the only target of every experiment call of the Engine's context worker, an optional service, the operator's tooling and Profiles' outbox |
+| region.defaultId | string, ID | sole region when only one exists | required with multiple regions | selects exactly one regional Inspector as central for discovery and sets the initial client choice |
+| region.directory | structured | none | required | every region of the installation: regionId, displayName, inspectorAddress (private), socketAddresses, internalSocketAddress, protocol range, capacity classes with the maxTickRate each declares, residency statement; a maxTickRate is 1 to 128 Hz, and a class that declares none is listed with 60; internalSocketAddress is the region's internal Socket address, a private address that resolves to the call listener of every ready Socket instance of the region, required in every entry when experiments.enabled=true, and the only target of every experiment call of the Engine's context worker, an optional service, the operator's tooling and Profiles' outbox |
 | region.directoryRevision | integer, counter | none | required | 1 to 2147483647; increased by the operator on every directory change; returned by the public status endpoint and ListRegions |
-| store.addresses | list of address | none | required | discovery addresses for the calling service’s database, including every shard in the configured topology |
+| store.addresses | list of address | none | required for external databases | discovery addresses for the calling service’s database, including every shard in the configured topology |
 | store.coordinationAddresses | list of address | store.addresses on shared infrastructure | Inspector and Engine only | restricted procedure endpoint for the peer database in this region. Use the peer endpoint when hosted separately |
 | store.streamAddresses | list of address | store.addresses on shared infrastructure | required for separately hosted streams | regional stream cluster discovery addresses. All participants resolve the same replicated streams with their own topic and queue permissions. |
-| store.principalAddresses | list of address | store.addresses in a single region | Inspector only, required for multiple regions | Inspector's installation-wide profile database |
+| store.principalAddresses | list of address | store.addresses in a single region | Inspector only, required for a distributed principal database across multiple regions | Inspector's installation-wide profile database |
 | store.topology | enum: standalone, replicated, sharded | standalone | read | sharded requires a routing tag on every key and full slot coverage |
 | store.username | string | none | required | separate account per service with scoped grants at each configured endpoint |
 | store.password | secret | none | required | the account's authentication secret |

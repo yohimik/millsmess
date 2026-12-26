@@ -19,7 +19,6 @@ func TestConfiguration(t *testing.T) {
 		}
 	}
 	check(t, os.WriteFile(file, []byte(`{"gameId":"test","gameBuild":"build","tickRate":30,"maxPlayers":1,"schemaHash":"0123456789abcdef0123456789abcdef"}`), 0644))
-	t.Setenv("REDIS_ADDR", "unused")
 	t.Setenv("GOOGLE_CLOUD_PROJECT", "")
 	t.Setenv("KAFKA_ADDR", "")
 	for _, bad := range []string{"typo", "pubsub", "kafka"} {

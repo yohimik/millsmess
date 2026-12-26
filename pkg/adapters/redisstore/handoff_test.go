@@ -12,12 +12,6 @@ func TestPlacementAndAdmissionLifetimes(t *testing.T) {
 	s := Open(db.Addr())
 	defer s.Close()
 	ctx := t.Context()
-	if s.RegisterLimit(ctx, "us-1", 3) != nil {
-		t.Fatal("register")
-	}
-	if n, err := s.SessionLimit(ctx, "us-1"); err != nil || n != 3 {
-		t.Fatal(n, err)
-	}
 	if s.Refuse(ctx, "m2") != nil || s.WaitPlaced(ctx, "m2") == nil {
 		t.Fatal("refusal")
 	}

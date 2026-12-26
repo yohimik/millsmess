@@ -1,5 +1,5 @@
 package main
 
-import "github.com/staringfun/millsmess/services/inspector"
+import "github.com/yohimik/millsmess/services/inspector"
 
 func main() { inspector.Main() }

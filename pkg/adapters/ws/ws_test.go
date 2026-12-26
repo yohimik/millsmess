@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/staringfun/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 func TestStreamRoundTrip(t *testing.T) {
