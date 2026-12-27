@@ -1,7 +1,7 @@
 ---
 {
   "id": "SetMute",
-  "name": "SetMute",
+  "name": "v1:media.setMute",
   "version": "1.0.0",
   "summary": "Change the server-enforced mute matrix.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Change the server-enforced mute matrix.
+
+Wire name `v1:media.setMute`
 
 ## Route
 
@@ -25,12 +27,26 @@ Require an active host attachment and a grant in hostControls. Apply once at the
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:media.setMute",
+  {
+    "playerId": "playerId-example",
+    "medium": "text",
+    "muted": false,
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SetMute",
+  "type": "v1:media.setMute",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

@@ -1,19 +1,19 @@
-import type { Message } from '../generated/js/index.js';
+import type { MessageByID } from '../generated/js/index.js';
 import type { Store } from '../contracts/types.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { buildSchema, graphql } from 'graphql';
 import { actors, flows, messages, readJSON } from '../scripts/model.ts';
-import { validateMessage, parseMessage, messageTypes, routes } from '../generated/js/index.js';
+import { validateSocketPacket, validateMessage, parseMessage, messageTypes, routes } from '../generated/js/index.js';
 
-type Example<K extends string> = Extract<Message, { type: K } | { kind: K } | { operationName: K }>;
+type Example<K extends string> = K extends keyof MessageByID ? MessageByID[K] : never;
 const sample = <K extends string>(id: K) => readJSON<Example<K>>('contracts/examples/' + id + '.json');
 
 test('every example round trips on each declared channel', async () => {
   assert.deepEqual(
     messageTypes,
-    messages.map((m) => m.id),
+    messages.map((m) => m.name),
   );
   for (const { id, hops } of messages) {
     const value = await sample(id);
@@ -154,7 +154,7 @@ test('room projections retain a control envelope inside the Socket queue message
   const delivery = await sample('DeliverProjection');
   const body = Buffer.from(delivery.data.body, 'base64').toString();
   const projection = parseMessage(body, 'Control');
-  assert('type' in projection && projection.type === 'RoomState');
+  assert('type' in projection && projection.type === 'v1:room.state');
   assert.equal(projection.type, delivery.data.projectionType);
   assert.equal(projection.data.room.roomId, delivery.data.roomId);
   assert(!validateMessage(projection, 'SocketTopic'));
@@ -179,7 +179,7 @@ test('decimal counters preserve the full signed 64-bit nonnegative range', async
   const move = await sample('SessionMoved');
   for (const ownerEpoch of ['0', '9007199254740993', '9223372036854775807']) {
     const parsed = parseMessage(JSON.stringify({ ...move, ownerEpoch }));
-    assert('type' in parsed && parsed.type === 'SessionMoved');
+    assert('type' in parsed && parsed.type === 'v1:session.moved');
     assert.equal(parsed.ownerEpoch, ownerEpoch);
   }
   for (const ownerEpoch of [9007199254740992, '01', '-1', '1e9', '9223372036854775808', '9'.repeat(20)]) {
@@ -229,7 +229,7 @@ test('frame delivery follows the negotiated lane and valid part bounds', async (
   for (const [name, index, count] of [
     ['Fragment', 'fragmentIndex', 'fragmentCount'],
     ['StateUpdate', 'partIndex', 'partCount'],
-  ]) {
+  ] as const) {
     const frame = await sample(name);
     assert('data' in frame);
     const data: Record<string, unknown> = frame.data;
@@ -268,7 +268,7 @@ test('recording is local to Engine startup and leaves the session protocol uncha
 
 test('Inspector account queries use authenticated context and separate read from write', async () => {
   const request = await sample('DeleteAccount');
-  const route = routes.find((r) => r.id === request.type);
+  const route = routes.find((r) => r.name === request.type);
   assert(route);
   assert.equal(route.kind, 'queries');
   assert.deepEqual(route.hops, [
@@ -299,7 +299,6 @@ test('each combined operation accepts only fields for the selected action', asyn
   assert(!validateMessage({ ...sync, data: { ...leave, role } }));
   assert(!validateMessage({ ...sync, data: { ...member, action: 'leave' } }));
   for (const [id, data] of [
-    ['WebRTCSignal', { action: 'candidate', candidate: 'example' }],
     ['SetTrackPublication', { action: 'unpublish', trackId: 'track' }],
     ['TrackChanged', { action: 'removed', trackId: 'track', reason: 'ended' }],
   ] as const) {
@@ -308,4 +307,44 @@ test('each combined operation accepts only fields for the selected action', asyn
     assert(!validateMessage({ ...first, data: { ...first.data, ...data } }), id);
     assert(!validateMessage({ ...first, data: { ...data, action: 'unknown' } }), id);
   }
+});
+
+test('versioned wire names and structured media payloads', async () => {
+  for (const {id, name, delivery, version} of messages) {
+    assert.match(name, /^v[1-9]\d*:[a-z][a-zA-Z0-9]*\.[a-z][a-zA-Z0-9]*$/);
+    assert.equal(name.split(':')[0], 'v'+version.split('.')[0]);
+    if (delivery !== 'graphql') {
+      const value = await readJSON<Record<string,unknown>>('contracts/examples/'+id+'.json');
+      const field = delivery === 'frame' ? 'kind' : 'type';
+      assert.equal(value[field],name);
+      assert(!validateMessage({...value,[field]:id}));
+    }
+  }
+  const offer = await sample('MediaDescription');
+  const ice = await sample('MediaCandidates');
+  assert.equal(offer.type,'v1:media.description');
+  assert.equal(ice.type,'v1:media.candidates');
+  assert(!validateMessage({...offer,data:{description:JSON.stringify(offer.data.description)}}));
+  assert(validateMessage({...offer,data:{description:{type:'answer',sdp:'answer'}}}));
+  for (const data of [[], ice.data.candidates, {candidate:'x'}, {candidates:[]}, {candidates:['x']}, {candidates:Array(17).fill({candidate:'x'})}]) {
+    assert(!validateMessage({...ice,data}));
+  }
+});
+
+test('public Socket messages always use a name and a keyed object', () => {
+  const candidates = [{candidate:'first',sdpMLineIndex:0},{candidate:'second'}];
+  assert(validateSocketPacket(['v1:socket.connect',{token:'guest'}]));
+  assert(validateSocketPacket(['v1:media.candidates',{stream:2,candidates}]));
+  assert(validateSocketPacket(['v1:media.description',{description:{type:'answer',sdp:'answer'}}]));
+  assert(validateSocketPacket(['v1:room.create',{requestId:'req',createdRoom:{roomId:'room',revision:'1'}}]));
+  for (const packet of [
+    {type:'v1:socket.connect',data:{token:'guest'}},
+    ['Connect',{token:'guest'}],['v2:socket.connect',{token:'guest'}],
+    ['v1:media.description',{description:'string'}],
+    ['v1:media.description',{type:'offer',sdp:'unkeyed'}],
+    ['v1:media.candidates',candidates],['v1:media.candidates',{candidates},{}],
+    ['v1:media.candidates',{candidates,stream:65536}],
+    ['v1:room.create',{requestId:'req',roomId:'room',revision:'1'}],
+    ['v1:token.verify',{token:'private'}]
+  ]) assert(!validateSocketPacket(packet));
 });

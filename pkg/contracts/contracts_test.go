@@ -63,7 +63,7 @@ func TestAlternateActions(t *testing.T) {
 		value any
 	}{
 		{`{"sessionId":"s","roomId":"r","playerId":"p","connectionId":"c","controlGeneration":"1","action":"leave","reason":"blocked"}`, &SyncRoomMemberData{}},
-		{`{"action":"candidate","candidate":"example"}`, &WebRTCSignalData{}},
+		{`{"candidates":[{"candidate":"example","sdpMLineIndex":0}]}`, &MediaCandidatesData{}},
 		{`{"action":"unpublish","trackId":"t"}`, &SetTrackPublicationData{}},
 		{`{"action":"removed","trackId":"t","reason":"ended"}`, &TrackChangedData{}},
 	} {
@@ -84,5 +84,31 @@ func TestAlternateActions(t *testing.T) {
 		if !reflect.DeepEqual(want, got) {
 			t.Errorf("%T lost variant data or injected absent fields: %s", test.value, raw)
 		}
+	}
+}
+
+func TestDispatchNames(t *testing.T) {
+	for name := range exampleTypes {
+		raw, err := os.ReadFile("../../eventcatalog/contracts/examples/" + name + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var msg struct{ Type, Kind, OperationName string }
+		if err = json.Unmarshal(raw, &msg); err != nil {
+			t.Fatal(err)
+		}
+		tag := msg.Type
+		if tag == "" {
+			tag = msg.Kind
+		}
+		if msg.OperationName == "IssueGuestToken" {
+			tag = MessageTypeIssueGuestToken
+		}
+		if MessageID(tag) != name || MessageID(name) != "" {
+			t.Fatal(name, tag)
+		}
+	}
+	if SocketKind(MessageTypePlaceSession) != "" || SocketKind(MessageTypeConnect) != "control" || SocketKind(MessageTypeStateUpdate) != "frame" {
+		t.Fatal("invalid public routing")
 	}
 }

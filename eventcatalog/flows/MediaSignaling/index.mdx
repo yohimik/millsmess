@@ -6,9 +6,9 @@
   "steps": [
     {
       "id": "1",
-      "title": "WebRTCSignal — description with offer and ticket",
+      "title": "v1:media.description — description with offer and ticket",
       "message": {
-        "id": "WebRTCSignal",
+        "id": "MediaDescription",
         "version": "1.0.0"
       },
       "next_step": {
@@ -17,9 +17,9 @@
     },
     {
       "id": "2",
-      "title": "WebRTCSignal — description",
+      "title": "v1:media.description — description",
       "message": {
-        "id": "WebRTCSignal",
+        "id": "MediaDescription",
         "version": "1.0.0"
       },
       "next_step": {
@@ -28,9 +28,9 @@
     },
     {
       "id": "3",
-      "title": "WebRTCSignal — description with answer",
+      "title": "v1:media.description — description with answer",
       "message": {
-        "id": "WebRTCSignal",
+        "id": "MediaDescription",
         "version": "1.0.0"
       },
       "next_step": {
@@ -39,9 +39,9 @@
     },
     {
       "id": "4",
-      "title": "WebRTCSignal — description",
+      "title": "v1:media.description — description",
       "message": {
-        "id": "WebRTCSignal",
+        "id": "MediaDescription",
         "version": "1.0.0"
       },
       "next_step": {
@@ -50,9 +50,9 @@
     },
     {
       "id": "5",
-      "title": "WebRTCSignal — candidate",
+      "title": "v1:media.candidates — candidate batch",
       "message": {
-        "id": "WebRTCSignal",
+        "id": "MediaCandidates",
         "version": "1.0.0"
       },
       "next_step": {
@@ -61,9 +61,9 @@
     },
     {
       "id": "6",
-      "title": "WebRTCSignal — candidate",
+      "title": "v1:media.candidates — candidate batch",
       "message": {
-        "id": "WebRTCSignal",
+        "id": "MediaCandidates",
         "version": "1.0.0"
       },
       "next_step": {
@@ -72,9 +72,9 @@
     },
     {
       "id": "7",
-      "title": "WebRTCSignal — candidate",
+      "title": "v1:media.candidates — candidate batch",
       "message": {
-        "id": "WebRTCSignal",
+        "id": "MediaCandidates",
         "version": "1.0.0"
       },
       "next_step": {
@@ -83,9 +83,31 @@
     },
     {
       "id": "8",
-      "title": "WebRTCSignal — candidate",
+      "title": "v1:media.candidates — candidate batch",
       "message": {
-        "id": "WebRTCSignal",
+        "id": "MediaCandidates",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "v1:media.stop",
+      "message": {
+        "id": "StopMedia",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
+      "title": "v1:media.stop",
+      "message": {
+        "id": "StopMedia",
         "version": "1.0.0"
       }
     }
@@ -105,14 +127,16 @@ sequenceDiagram
     participant client as Client
     participant Socket as Socket
     participant Engine as Engine
-    client->>Socket: WebRTCSignal — description with offer and ticket
-    Socket->>Engine: WebRTCSignal — description
-    Engine->>Socket: WebRTCSignal — description with answer
-    Socket->>client: WebRTCSignal — description
-    client->>Socket: WebRTCSignal — candidate
-    Socket->>Engine: WebRTCSignal — candidate
-    Engine->>Socket: WebRTCSignal — candidate
-    Socket->>client: WebRTCSignal — candidate
+    client->>Socket: v1:media.description — description with offer and ticket
+    Socket->>Engine: v1:media.description — description
+    Engine->>Socket: v1:media.description — description with answer
+    Socket->>client: v1:media.description — description
+    client->>Socket: v1:media.candidates — candidate batch
+    Socket->>Engine: v1:media.candidates — candidate batch
+    Engine->>Socket: v1:media.candidates — candidate batch
+    Socket->>client: v1:media.candidates — candidate batch
+    client->>Socket: v1:media.stop
+    Socket->>Engine: v1:media.stop
 ```
 
 An invalid first ticket stops negotiation. Later candidates belong to the same signaling stream. Socket never logs descriptions or candidate addresses. Media packets flow between the client and the Engine.

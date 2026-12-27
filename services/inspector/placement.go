@@ -37,7 +37,7 @@ func (b *placement) place(ctx context.Context, key string, raw []byte) (reply po
 		reply.Error = invalid.Error()
 		return
 	}
-	if h.Type == "VerifyToken" {
+	if h.Type == c.MessageTypeVerifyToken {
 		var m c.VerifyToken
 		if json.Unmarshal(raw, &m) != nil {
 			reply.Error = denied.Error()
@@ -69,12 +69,12 @@ func (b *placement) place(ctx context.Context, key string, raw []byte) (reply po
 	defer p.request.Unlock()
 	ctx = context.WithValue(ctx, peerKey{}, p)
 	switch h.Type {
-	case "CreateRoom", "JoinRoom", "StartSession":
+	case c.MessageTypeCreateRoom, c.MessageTypeJoinRoom, c.MessageTypeStartSession:
 		if time.Now().After(p.Expiry) {
 			reply.Error = denied.Error()
 			return
 		}
-	case "ReportPresence":
+	case c.MessageTypeReportPresence:
 		var m c.ReportPresence
 		if json.Unmarshal(raw, &m) != nil || m.Data.State != "closed" || m.Data.Generation == nil || *m.Data.Generation != p.generation {
 			reply.Error = denied.Error()
@@ -90,7 +90,7 @@ func (b *placement) place(ctx context.Context, key string, raw []byte) (reply po
 		reply.Error = err.Error()
 		return
 	}
-	if h.Type == "ReportPresence" {
+	if h.Type == c.MessageTypeReportPresence {
 		b.peers.Delete(key)
 	}
 	reply.Result = p.output

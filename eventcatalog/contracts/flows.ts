@@ -405,10 +405,11 @@ const media: Flow[] = [
     summary:'Socket relays signaling while the Engine authorizes the peer.',
     description:'An invalid first ticket stops negotiation. Later candidates belong to the same signaling stream. Socket never logs descriptions or candidate addresses. Media packets flow between the client and the Engine.',
     steps:[
-      ['client','Socket','WebRTCSignal','description with offer and ticket'],['Socket','Engine','WebRTCSignal','description'],
-      ['Engine','Socket','WebRTCSignal','description with answer'],['Socket','client','WebRTCSignal','description'],
-      ['client','Socket','WebRTCSignal','candidate'],['Socket','Engine','WebRTCSignal','candidate'],
-      ['Engine','Socket','WebRTCSignal','candidate'],['Socket','client','WebRTCSignal','candidate']
+      ['client','Socket','MediaDescription','description with offer and ticket'],['Socket','Engine','MediaDescription','description'],
+      ['Engine','Socket','MediaDescription','description with answer'],['Socket','client','MediaDescription','description'],
+      ['client','Socket','MediaCandidates','candidate batch'],['Socket','Engine','MediaCandidates','candidate batch'],
+      ['Engine','Socket','MediaCandidates','candidate batch'],['Socket','client','MediaCandidates','candidate batch'],
+      ['client','Socket','StopMedia'],['Socket','Engine','StopMedia']
     ]
   },
   {

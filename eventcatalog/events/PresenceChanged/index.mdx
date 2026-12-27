@@ -1,7 +1,7 @@
 ---
 {
   "id": "PresenceChanged",
-  "name": "PresenceChanged",
+  "name": "v1:presence.changed",
   "version": "1.0.0",
   "summary": "Show guests in the room a connectivity change.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Show guests in the room a connectivity change.
+
+Wire name `v1:presence.changed`
 
 ## Route
 
@@ -27,12 +29,26 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 
 Inspector wraps this control message in **DeliverProjection** on the Socket topic. Socket forwards the inner message only.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:presence.changed",
+  {
+    "roomId": "roomId-example",
+    "playerId": "playerId-example",
+    "revision": "1",
+    "connected": false
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "PresenceChanged",
+  "type": "v1:presence.changed",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

@@ -1,6 +1,6 @@
 {
   "lane": "reliable-unordered",
-  "kind": "SessionSnapshot",
+  "kind": "v1:session.snapshot",
   "generation": "1",
   "sequence": "1",
   "tick": "42",

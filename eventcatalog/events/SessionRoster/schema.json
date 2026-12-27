@@ -1,37 +1,85 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "SessionRoster",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "messageId": {
-      "$ref": "#/$defs/ID"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:session.roster"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SessionRosterData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
     },
-    "type": {
-      "type": "string",
-      "const": "SessionRoster"
-    },
-    "version": {
-      "type": "string",
-      "const": "1.0.0"
-    },
-    "occurredAt": {
-      "$ref": "#/$defs/Timestamp"
-    },
-    "correlationId": {
-      "$ref": "#/$defs/ID"
-    },
-    "data": {
-      "$ref": "#/$defs/SessionRosterData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.roster"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sessionId": {
+              "$ref": "#/$defs/ID"
+            },
+            "revision": {
+              "$ref": "#/$defs/Counter"
+            },
+            "players": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SessionPlayer"
+              },
+              "minItems": 0,
+              "maxItems": 576
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "sessionId",
+            "revision",
+            "players"
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "messageId",
-    "type",
-    "version",
-    "occurredAt",
-    "correlationId",
-    "data"
   ],
   "$defs": {
     "Counter": {

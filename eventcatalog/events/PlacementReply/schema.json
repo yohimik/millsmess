@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "PlacementReply"
+      "const": "v1:placement.reply"
     },
     "version": {
       "type": "string",

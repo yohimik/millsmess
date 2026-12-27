@@ -1,7 +1,7 @@
 ---
 {
   "id": "SendChat",
-  "name": "SendChat",
+  "name": "v1:chat.send",
   "version": "1.0.0",
   "summary": "Send a text message to a session group.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Send a text message to a session group.
+
+Wire name `v1:chat.send`
 
 ## Route
 
@@ -25,12 +27,25 @@ The Engine checks membership, rate and text mute rules before sending to eligibl
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:chat.send",
+  {
+    "groupId": "groupId-example",
+    "text": "example",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SendChat",
+  "type": "v1:chat.send",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

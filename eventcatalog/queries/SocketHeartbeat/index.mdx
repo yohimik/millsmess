@@ -1,7 +1,7 @@
 ---
 {
   "id": "SocketHeartbeat",
-  "name": "SocketHeartbeat",
+  "name": "v1:socket.heartbeat",
   "version": "1.0.0",
   "summary": "Refresh a Socket instance and its private delivery address.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Refresh a Socket instance and its private delivery address.
+
+Wire name `v1:socket.heartbeat`
 
 ## Route
 
@@ -34,7 +36,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SocketHeartbeat",
+  "type": "v1:socket.heartbeat",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

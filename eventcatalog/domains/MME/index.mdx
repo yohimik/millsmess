@@ -228,6 +228,14 @@ All core keys expire. Traceless deployments keep them in memory with persistence
 
 ## Reading the messages
 
+The global name is `vN:entity.actionName`. Catalog IDs and generated type names are code symbols. The public WebSocket carries exactly `[name, fields]` as JSON text. A single entity or list belongs under a named key inside the fields object. Service envelopes carry the same name in `type`, and JSON simulation frames use `kind`. GraphQL retains its operation syntax.
+
+```json
+["v1:socket.connect",{"token":"synthetic"}]
+["v1:media.description",{"stream":2,"description":{"type":"answer","sdp":"v=0..."}}]
+["v1:media.candidates",{"stream":2,"candidates":[{"candidate":"candidate:...","sdpMLineIndex":0}]}]
+```
+
 A **query** is an HTTP request with an inline result or error. Socket keeps the same name when relaying the request from WebSocket. A **command** asks a queue consumer or a live connection to act. An **event** carries a change, signal or frame. Dashed arrows show replies and internal work without adding message types.
 
 Access is checked separately. For example, `GetQuota` reads the caller’s limits and `DeleteAccount` requires write access. Both are Inspector queries. The GraphQL token request remains a mutation on the wire.

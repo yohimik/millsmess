@@ -3,7 +3,6 @@ package pion
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -52,8 +51,19 @@ type multiplexers struct{ udp, tcp io.Closer }
 
 func (m multiplexers) Close() error { return errors.Join(m.udp.Close(), m.tcp.Close()) }
 
+type peer struct{ *webrtc.PeerConnection }
+
+func (p peer) AddCandidate(c ports.Candidate) error {
+	init := webrtc.ICECandidateInit{Candidate: c.Candidate, SDPMid: c.SdpMid, UsernameFragment: c.UsernameFragment}
+	if c.SdpMLineIndex != nil {
+		index := uint16(*c.SdpMLineIndex)
+		init.SDPMLineIndex = &index
+	}
+	return p.AddICECandidate(init)
+}
+
 type publication struct {
-	*webrtc.PeerConnection
+	peer
 	relay    Relay
 	tracks   []*webrtc.TrackLocalStaticRTP
 	state    atomic.Pointer[webrtc.DataChannel]
@@ -81,7 +91,7 @@ func (r Relay) Publish(ctx context.Context, sdp string, receive func([]byte)) (p
 	if err != nil {
 		return nil, "", err
 	}
-	pub := &publication{PeerConnection: pc, relay: r}
+	pub := &publication{peer: peer{pc}, relay: r}
 	if receive != nil {
 		pc.OnDataChannel(func(dc *webrtc.DataChannel) {
 			retries := dc.MaxRetransmits()
@@ -137,7 +147,7 @@ func (p *publication) SendState(data []byte) bool {
 	return dc != nil && dc.ReadyState() == webrtc.DataChannelStateOpen && dc.BufferedAmount() < 4096 && dc.Send(data) == nil
 }
 
-func (p *publication) Subscribe(ctx context.Context, sdp string) (io.Closer, string, error) {
+func (p *publication) Subscribe(ctx context.Context, sdp string) (ports.MediaPeer, string, error) {
 	pc, err := p.relay.remote(sdp)
 	if err != nil {
 		return nil, "", err
@@ -145,7 +155,7 @@ func (p *publication) Subscribe(ctx context.Context, sdp string) (io.Closer, str
 	return p.forward(ctx, pc)
 }
 
-func (p *publication) forward(ctx context.Context, pc *webrtc.PeerConnection) (io.Closer, string, error) {
+func (p *publication) forward(ctx context.Context, pc *webrtc.PeerConnection) (ports.MediaPeer, string, error) {
 	for _, track := range p.tracks {
 		sender, err := pc.AddTrack(track)
 		if err != nil {
@@ -159,7 +169,7 @@ func (p *publication) forward(ctx context.Context, pc *webrtc.PeerConnection) (i
 		pc.Close()
 		return nil, "", err
 	}
-	return pc, desc, nil
+	return peer{pc}, desc, nil
 }
 
 func answer(ctx context.Context, pc *webrtc.PeerConnection) (string, error) {
@@ -180,8 +190,7 @@ func answer(ctx context.Context, pc *webrtc.PeerConnection) (string, error) {
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
-	data, _ := json.Marshal(pc.LocalDescription())
-	return string(data), nil
+	return pc.LocalDescription().SDP, nil
 }
 
 func drain(s *webrtc.RTPSender) {

@@ -1,11 +1,14 @@
 {
   "messageId": "messageId-example",
-  "type": "WebRTCSignal",
+  "type": "v1:media.description",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",
   "data": {
-    "action": "description",
-    "description": "example"
+    "description": {
+      "type": "offer",
+      "sdp": "example"
+    },
+    "ticket": "synthetic-ticket"
   }
 }

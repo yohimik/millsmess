@@ -1,37 +1,75 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "MediaNotice",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "messageId": {
-      "$ref": "#/$defs/ID"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:media.notice"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/MediaNoticeData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
     },
-    "type": {
-      "type": "string",
-      "const": "MediaNotice"
-    },
-    "version": {
-      "type": "string",
-      "const": "1.0.0"
-    },
-    "occurredAt": {
-      "$ref": "#/$defs/Timestamp"
-    },
-    "correlationId": {
-      "$ref": "#/$defs/ID"
-    },
-    "data": {
-      "$ref": "#/$defs/MediaNoticeData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:media.notice"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "$ref": "#/$defs/ID"
+            },
+            "trackId": {
+              "$ref": "#/$defs/ID"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "code"
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "messageId",
-    "type",
-    "version",
-    "occurredAt",
-    "correlationId",
-    "data"
   ],
   "$defs": {
     "ID": {

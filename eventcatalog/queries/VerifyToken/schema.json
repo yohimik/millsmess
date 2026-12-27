@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "VerifyToken"
+      "const": "v1:token.verify"
     },
     "version": {
       "type": "string",

@@ -1,37 +1,81 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "SessionEnded",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "messageId": {
-      "$ref": "#/$defs/ID"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:session.ended"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SessionEndedData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
     },
-    "type": {
-      "type": "string",
-      "const": "SessionEnded"
-    },
-    "version": {
-      "type": "string",
-      "const": "1.0.0"
-    },
-    "occurredAt": {
-      "$ref": "#/$defs/Timestamp"
-    },
-    "correlationId": {
-      "$ref": "#/$defs/ID"
-    },
-    "data": {
-      "$ref": "#/$defs/SessionEndedData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.ended"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "finalState": {
+              "type": "string",
+              "enum": [
+                "ended",
+                "failed",
+                "faulted"
+              ]
+            },
+            "resultDigest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "finalState",
+            "resultDigest"
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "messageId",
-    "type",
-    "version",
-    "occurredAt",
-    "correlationId",
-    "data"
   ],
   "$defs": {
     "Digest": {

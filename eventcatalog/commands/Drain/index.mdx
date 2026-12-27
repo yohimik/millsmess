@@ -1,7 +1,7 @@
 ---
 {
   "id": "Drain",
-  "name": "Drain",
+  "name": "v1:engine.drainRequested",
   "version": "1.0.0",
   "summary": "Finish or migrate the sessions of a draining Engine.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Finish or migrate the sessions of a draining Engine.
+
+Wire name `v1:engine.drainRequested`
 
 ## Route
 
@@ -30,7 +32,7 @@ Delivery can repeat or arrive out of order. Check expiry, the authoritative reco
 ```json
 {
   "messageId": "messageId-example",
-  "type": "Drain",
+  "type": "v1:engine.drainRequested",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

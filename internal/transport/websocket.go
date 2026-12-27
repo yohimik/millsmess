@@ -13,12 +13,12 @@ type webSocket interface {
 	ports.Dialer
 }
 
-func WebSocket(driver string) (webSocket, error) {
+func WebSocket(driver string, public bool) (webSocket, error) {
 	switch driver {
 	case "", "coder":
-		return ws.Transport{}, nil
+		return ws.Transport{Text: public}, nil
 	case "dgrr":
-		return dgrrws.Transport{}, nil
+		return dgrrws.Transport{Text: public}, nil
 	default:
 		return nil, errors.New("WS_DRIVER must be coder or dgrr")
 	}

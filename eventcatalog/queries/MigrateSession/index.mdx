@@ -1,7 +1,7 @@
 ---
 {
   "id": "MigrateSession",
-  "name": "MigrateSession",
+  "name": "v1:session.migrate",
   "version": "1.0.0",
   "summary": "Request a target before a planned Engine shutdown.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Request a target before a planned Engine shutdown.
+
+Wire name `v1:session.migrate`
 
 ## Route
 
@@ -34,7 +36,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 ```json
 {
   "messageId": "messageId-example",
-  "type": "MigrateSession",
+  "type": "v1:session.migrate",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

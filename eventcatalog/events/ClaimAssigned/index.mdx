@@ -1,7 +1,7 @@
 ---
 {
   "id": "ClaimAssigned",
-  "name": "ClaimAssigned",
+  "name": "v1:claim.assigned",
   "version": "1.0.0",
   "summary": "Assign an unclaimed offer to a compatible target.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Assign an unclaimed offer to a compatible target.
+
+Wire name `v1:claim.assigned`
 
 ## Route
 
@@ -30,7 +32,7 @@ Delivery can repeat or arrive out of order. Check expiry, the authoritative reco
 ```json
 {
   "messageId": "messageId-example",
-  "type": "ClaimAssigned",
+  "type": "v1:claim.assigned",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

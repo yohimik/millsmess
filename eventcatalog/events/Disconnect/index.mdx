@@ -1,7 +1,7 @@
 ---
 {
   "id": "Disconnect",
-  "name": "Disconnect",
+  "name": "v1:socket.disconnect",
   "version": "1.0.0",
   "summary": "Close the current connection.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Close the current connection.
+
+Wire name `v1:socket.disconnect`
 
 ## Route
 
@@ -25,12 +27,21 @@ Socket closes the local streams and reports the current connection ID and genera
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:socket.disconnect",
+  {}
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "Disconnect",
+  "type": "v1:socket.disconnect",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

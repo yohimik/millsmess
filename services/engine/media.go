@@ -3,8 +3,6 @@ package engine
 import (
 	"context"
 	"encoding/binary"
-	"encoding/json"
-	"io"
 
 	"golang.org/x/time/rate"
 
@@ -15,8 +13,9 @@ import (
 // Each player may publish one camera/microphone pair. Other players negotiate
 // receive-only peers for that pair, so publishing bandwidth stays constant.
 type conference struct {
-	publisher ports.Publication
-	feeds     map[string]io.Closer
+	publisher     ports.Publication
+	publishStream uint16
+	feeds         map[string]feed
 }
 
 func (m *conference) close() {
@@ -46,40 +45,80 @@ func (p *peer) receiver(ctx context.Context, camera string) func([]byte) {
 	}
 }
 
-type offer struct {
-	Source string `json:"source"`
-	SDP    string `json:"sdp"`
+type feed struct {
+	ports.MediaPeer
+	stream uint16
 }
 
-func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
+func (w *worker) StopMedia(ctx context.Context, msg *c.StopMedia) error {
 	p := current(ctx)
-	d := msg.Data
-	var q offer
-	if d.Action != "description" || d.Description == nil || d.Ticket == nil || *d.Ticket != p.ticket || json.Unmarshal([]byte(*d.Description), &q) != nil {
+	if msg.Data.Ticket != p.ticket {
 		return denied
 	}
 	m := &p.media
-	if q.Source == "off" {
-		p.room.mu.Lock()
-		p.player.Camera = ""
-		if p.outputState != nil {
-			p.outputState.stop()
-			p.outputState = nil
+	p.room.mu.Lock()
+	p.player.Camera = ""
+	if p.outputState != nil {
+		p.outputState.stop()
+		p.outputState = nil
+	}
+	old := *m
+	*m = conference{}
+	p.room.mu.Unlock()
+	old.close()
+	return nil
+}
+
+func (w *worker) MediaCandidates(ctx context.Context, msg *c.MediaCandidates) error {
+	p := current(ctx)
+	m := &p.media
+	var target ports.MediaPeer
+	if m.publishStream == p.signalStream {
+		target = m.publisher
+	}
+	for _, f := range m.feeds {
+		if f.stream == p.signalStream {
+			target = f
 		}
-		old := *m
-		*m = conference{}
-		p.room.mu.Unlock()
-		old.close()
-		return nil
+	}
+	if target == nil {
+		return denied
+	}
+	for _, candidate := range msg.Data.Candidates {
+		if target.AddCandidate(candidate) != nil {
+			return invalid
+		}
+	}
+	return nil
+}
+
+func (w *worker) MediaDescription(ctx context.Context, msg *c.MediaDescription) error {
+	p := current(ctx)
+	d := msg.Data
+	if d.Ticket == nil || *d.Ticket != p.ticket || d.Description.Type != "offer" {
+		return denied
+	}
+	m := &p.media
+	key := ""
+	if d.Description.Source != nil {
+		key = string(*d.Description.Source)
+	}
+	if key != "" && m.publisher != nil && m.publishStream == p.signalStream {
+		return denied
+	}
+	for source, f := range m.feeds {
+		if source != key && f.stream == p.signalStream {
+			return denied
+		}
 	}
 	var desc string
-	if q.Source == "" {
+	if key == "" {
 		camera := string(id())
 		var receive func([]byte)
 		if w.profile.Encoding() == "binary" {
 			receive = p.receiver(ctx, camera)
 		}
-		pub, answer, err := w.media.Publish(ctx, q.SDP, receive)
+		pub, answer, err := w.media.Publish(ctx, d.Description.Sdp, receive)
 		if err != nil {
 			return invalid
 		}
@@ -87,6 +126,7 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 		p.room.mu.Lock()
 		old := m.publisher
 		m.publisher = pub
+		m.publishStream = p.signalStream
 		p.player.Camera = camera
 		if receive != nil {
 			if p.outputState != nil {
@@ -102,7 +142,7 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 		var source ports.Publication
 		p.room.mu.Lock()
 		for _, player := range p.room.players {
-			if player != p.player && (player.Camera == q.Source || (q.Source == "opponent" && w.profile.MatchPairs && player.Camera != "")) {
+			if player != p.player && (player.Camera == key || (key == "opponent" && w.profile.MatchPairs && player.Camera != "")) {
 				source = player.peer.media.publisher
 			}
 		}
@@ -110,13 +150,13 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 		if source == nil {
 			return invalid
 		}
-		pc, answer, err := source.Subscribe(ctx, q.SDP)
+		pc, answer, err := source.Subscribe(ctx, d.Description.Sdp)
 		if err != nil {
 			return invalid
 		}
 		desc = answer
 		if m.feeds == nil {
-			m.feeds = make(map[string]io.Closer)
+			m.feeds = make(map[string]feed)
 		}
 		// A restarted camera gets a new ID. Keep at most one feed per live camera.
 		active := make(map[string]bool)
@@ -125,15 +165,15 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 			active[participant.Camera] = true
 		}
 		p.room.mu.Unlock()
-		for key, old := range m.feeds {
-			if key == q.Source || !active[key] {
+		for existing, old := range m.feeds {
+			if existing == key || !active[existing] {
 				old.Close()
-				delete(m.feeds, key)
+				delete(m.feeds, existing)
 			}
 		}
-		m.feeds[q.Source] = pc
+		m.feeds[key] = feed{pc, p.signalStream}
 	}
 
-	p.output = c.WebRTCSignal{Type: "WebRTCSignal", MessageID: id(), CorrelationID: msg.CorrelationID, OccurredAt: now(), Version: c.ProtocolVersion, Data: c.WebRTCSignalData{Action: "description", Description: &desc}}
+	p.output = c.MediaDescription{Type: c.MessageTypeMediaDescription, MessageID: id(), CorrelationID: msg.CorrelationID, OccurredAt: now(), Version: c.ProtocolVersion, Data: c.MediaDescriptionData{Description: c.MediaSDP{Type: "answer", Sdp: desc}}}
 	return nil
 }

@@ -1,6 +1,6 @@
 {
   "lane": "reliable-ordered",
-  "kind": "DigestReport",
+  "kind": "v1:simulation.reportDigest",
   "generation": "1",
   "sequence": "1",
   "tick": "42",

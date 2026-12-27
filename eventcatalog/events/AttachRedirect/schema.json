@@ -1,37 +1,109 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "AttachRedirect",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "messageId": {
-      "$ref": "#/$defs/ID"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:session.attachRedirect"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/AttachRedirectData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
     },
-    "type": {
-      "type": "string",
-      "const": "AttachRedirect"
-    },
-    "version": {
-      "type": "string",
-      "const": "1.0.0"
-    },
-    "occurredAt": {
-      "$ref": "#/$defs/Timestamp"
-    },
-    "correlationId": {
-      "$ref": "#/$defs/ID"
-    },
-    "data": {
-      "$ref": "#/$defs/AttachRedirectData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.attachRedirect"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "roomId": {
+              "$ref": "#/$defs/ID"
+            },
+            "sessionId": {
+              "$ref": "#/$defs/ID"
+            },
+            "engineId": {
+              "$ref": "#/$defs/ID"
+            },
+            "ownerEpoch": {
+              "$ref": "#/$defs/Counter"
+            },
+            "claimId": {
+              "$ref": "#/$defs/ID"
+            },
+            "ticket": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "attachmentSecret": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "addresses": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "minItems": 1,
+              "maxItems": 8
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "roomId",
+            "sessionId",
+            "engineId",
+            "ownerEpoch",
+            "claimId",
+            "ticket",
+            "attachmentSecret",
+            "addresses"
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "messageId",
-    "type",
-    "version",
-    "occurredAt",
-    "correlationId",
-    "data"
   ],
   "$defs": {
     "AttachRedirectData": {

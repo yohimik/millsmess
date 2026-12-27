@@ -1,7 +1,7 @@
 ---
 {
   "id": "CredentialExpiring",
-  "name": "CredentialExpiring",
+  "name": "v1:credential.expiring",
   "version": "1.0.0",
   "summary": "Warn that the credential will expire soon.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Warn that the credential will expire soon.
+
+Wire name `v1:credential.expiring`
 
 ## Route
 
@@ -25,12 +27,23 @@ Socket sends this notice five minutes before expiry. Expiry closes the connectio
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:credential.expiring",
+  {
+    "expiresAt": "2026-09-08T12:00:10.000Z"
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "CredentialExpiring",
+  "type": "v1:credential.expiring",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

@@ -28,7 +28,7 @@ The first build downloads a checksum-pinned MediaPipe Face Landmarker model. [as
 
 The page at `/` sends a guest token to the selected Socket. The room URL uses a single region-qualified identifier such as `/eu-ABCDEFGH`. Inspector's opt-in `matchPairs` profile pairs public two-player CreateRoom calls under the lobby lock. It starts the session for the first caller and reserves the second seat for the next. Both use JoinRoom and Attach. A completed pair stays closed to replacements.
 
-Socket carries admission, attachment and WebRTC signaling. All gameplay travels directly between the browser and Engine over WebRTC. Engine relays VP8 and Opus through Pion. The publisher opens an unordered `input` channel with zero retransmissions. Each binary sample has eight bytes in network order.
+Socket carries admission, attachment and WebRTC signaling as JSON text tuples. `v1:media.description` carries an SDP object and `v1:media.candidates` carries a named list of ICE candidates. All gameplay travels directly between the browser and Engine over WebRTC. Engine relays VP8 and Opus through Pion. The publisher opens an unordered `input` channel with zero retransmissions. Each binary sample has eight bytes in network order.
 
 | Bytes | Meaning |
 | --- | --- |

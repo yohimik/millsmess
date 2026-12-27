@@ -6,6 +6,7 @@ export const protocolVersion = '1.0.0';
 export const routes = Object.freeze([
   {
     "id": "IssueGuestToken",
+    "name": "v1:guest.issueToken",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -27,6 +28,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "Connect",
+    "name": "v1:socket.connect",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -47,6 +49,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "Disconnect",
+    "name": "v1:socket.disconnect",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -67,6 +70,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "ListRegions",
+    "name": "v1:region.list",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -88,6 +92,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SocketDraining",
+    "name": "v1:socket.draining",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -108,6 +113,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "CredentialExpiring",
+    "name": "v1:credential.expiring",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -128,6 +134,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "VerifyToken",
+    "name": "v1:token.verify",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -149,6 +156,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "ReportPresence",
+    "name": "v1:presence.report",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -170,6 +178,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SocketHeartbeat",
+    "name": "v1:socket.heartbeat",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -191,6 +200,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "CloseConnections",
+    "name": "v1:socket.closeConnections",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -212,6 +222,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "DeleteAccount",
+    "name": "v1:account.delete",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -240,6 +251,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "GetQuota",
+    "name": "v1:quota.get",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -268,6 +280,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "ListRooms",
+    "name": "v1:room.list",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -296,6 +309,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "GetRoom",
+    "name": "v1:room.get",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -324,6 +338,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "CreateRoom",
+    "name": "v1:room.create",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -352,6 +367,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "UpdateRoom",
+    "name": "v1:room.update",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -380,6 +396,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "CloseRoom",
+    "name": "v1:room.close",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -408,6 +425,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "JoinRoom",
+    "name": "v1:room.join",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -436,6 +454,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "LeaveRoom",
+    "name": "v1:room.leave",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -464,6 +483,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SetRoomRole",
+    "name": "v1:room.setRole",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -492,6 +512,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SetRoomBlock",
+    "name": "v1:room.setBlock",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -520,6 +541,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "StartSession",
+    "name": "v1:session.start",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -548,6 +570,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "GetSessionTicket",
+    "name": "v1:session.getTicket",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -576,6 +599,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SyncRoomMember",
+    "name": "v1:room.syncMember",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -596,6 +620,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "PlaceSession",
+    "name": "v1:session.place",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -616,6 +641,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "PlacementReply",
+    "name": "v1:placement.reply",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -636,6 +662,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "DrainEngine",
+    "name": "v1:engine.drain",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -657,6 +684,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "Drain",
+    "name": "v1:engine.drainRequested",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -677,6 +705,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "MigrateSession",
+    "name": "v1:session.migrate",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -698,6 +727,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "ReportSessionResult",
+    "name": "v1:session.reportResult",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -719,6 +749,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SessionPressure",
+    "name": "v1:session.pressure",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -745,6 +776,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "ClaimAssigned",
+    "name": "v1:claim.assigned",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -765,6 +797,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "CapacityAvailable",
+    "name": "v1:capacity.available",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -791,6 +824,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "MigrationClaimed",
+    "name": "v1:migration.claimed",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -811,6 +845,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SessionMoved",
+    "name": "v1:session.moved",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -831,6 +866,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "RoomState",
+    "name": "v1:room.state",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -851,6 +887,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "RoomMemberChanged",
+    "name": "v1:room.memberChanged",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -871,6 +908,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "PresenceChanged",
+    "name": "v1:presence.changed",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -891,6 +929,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "AttachRedirect",
+    "name": "v1:session.attachRedirect",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -911,6 +950,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "DeliverProjection",
+    "name": "v1:projection.deliver",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -931,6 +971,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "Attach",
+    "name": "v1:session.attach",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -951,6 +992,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "AttachAck",
+    "name": "v1:session.attachAck",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -971,6 +1013,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "Detach",
+    "name": "v1:session.detach",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -998,6 +1041,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "HostEvents",
+    "name": "v1:host.events",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1018,6 +1062,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "Desync",
+    "name": "v1:session.desync",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1038,6 +1083,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SessionMoving",
+    "name": "v1:session.moving",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1058,6 +1104,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SessionRoster",
+    "name": "v1:session.roster",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1078,6 +1125,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SessionEnded",
+    "name": "v1:session.ended",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1098,6 +1146,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SendChat",
+    "name": "v1:chat.send",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1118,6 +1167,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "ChatMessage",
+    "name": "v1:chat.message",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1137,7 +1187,8 @@ export const routes = Object.freeze([
     ]
   },
   {
-    "id": "WebRTCSignal",
+    "id": "MediaDescription",
+    "name": "v1:media.description",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1176,7 +1227,76 @@ export const routes = Object.freeze([
     ]
   },
   {
+    "id": "MediaCandidates",
+    "name": "v1:media.candidates",
+    "version": "1.0.0",
+    "kind": "events",
+    "producers": [
+      "client",
+      "Socket",
+      "Engine"
+    ],
+    "consumers": [
+      "Socket",
+      "Engine",
+      "client"
+    ],
+    "channel": "Session",
+    "delivery": "control",
+    "hops": [
+      [
+        "client",
+        "Socket",
+        "Session"
+      ],
+      [
+        "Socket",
+        "Engine",
+        "Session"
+      ],
+      [
+        "Engine",
+        "Socket",
+        "Session"
+      ],
+      [
+        "Socket",
+        "client",
+        "Session"
+      ]
+    ]
+  },
+  {
+    "id": "StopMedia",
+    "name": "v1:media.stop",
+    "version": "1.0.0",
+    "kind": "commands",
+    "producers": [
+      "client",
+      "Socket"
+    ],
+    "consumers": [
+      "Socket",
+      "Engine"
+    ],
+    "channel": "Session",
+    "delivery": "control",
+    "hops": [
+      [
+        "client",
+        "Socket",
+        "Session"
+      ],
+      [
+        "Socket",
+        "Engine",
+        "Session"
+      ]
+    ]
+  },
+  {
     "id": "CreateGroup",
+    "name": "v1:group.create",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1197,6 +1317,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "MoveToGroup",
+    "name": "v1:group.move",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1217,6 +1338,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "DissolveGroup",
+    "name": "v1:group.dissolve",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1237,6 +1359,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SetMute",
+    "name": "v1:media.setMute",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1257,6 +1380,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SetVisibility",
+    "name": "v1:player.setVisibility",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1277,6 +1401,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "Kick",
+    "name": "v1:player.kick",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1297,6 +1422,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "EndSession",
+    "name": "v1:session.end",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1317,6 +1443,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "TransferHost",
+    "name": "v1:host.transfer",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1337,6 +1464,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SetTrackPublication",
+    "name": "v1:track.setPublication",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1357,6 +1485,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SetSubscriptions",
+    "name": "v1:media.setSubscriptions",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1377,6 +1506,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "TrackChanged",
+    "name": "v1:track.changed",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1397,6 +1527,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "MediaNotice",
+    "name": "v1:media.notice",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1417,6 +1548,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "LayerRequest",
+    "name": "v1:media.requestLayer",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1437,6 +1569,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "KeyframeRequest",
+    "name": "v1:media.requestKeyframe",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1464,6 +1597,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "MediaCapabilities",
+    "name": "v1:media.capabilities",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1484,6 +1618,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "InputFrame",
+    "name": "v1:simulation.input",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1504,6 +1639,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "StateUpdate",
+    "name": "v1:simulation.stateUpdate",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1524,6 +1660,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "TickFrame",
+    "name": "v1:simulation.tick",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1544,6 +1681,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "DigestReport",
+    "name": "v1:simulation.reportDigest",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1564,6 +1702,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "SessionSnapshot",
+    "name": "v1:session.snapshot",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1584,6 +1723,7 @@ export const routes = Object.freeze([
   },
   {
     "id": "Fragment",
+    "name": "v1:simulation.fragment",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1610,24 +1750,29 @@ export const routes = Object.freeze([
     ]
   }
 ]);
-export const messageTypes = Object.freeze(routes.map(r => r.id));
+export const messageTypes = Object.freeze(routes.map(r => r.name));
 const ajv = new Ajv({ strict: true, allErrors: false });
 addFormats(ajv);
 ajv.addSchema(schema);
-const validators = new Map(routes.map(route => [route.id, {
+const validators = new Map(routes.map(route => [route.delivery === 'graphql' ? route.id : route.name, {
   check: ajv.compile({ $ref: schema.$id + '#/$defs/' + route.id }),
   channels: new Set(route.hops.map(hop => hop[2])),
   delivery: route.delivery
 }]));
+const socketValidators = new Map(routes.filter(r => Object.hasOwn(schema.definitions, r.id))
+  .map(r => [r.name, ajv.compile({ $ref: schema.$id + '#/definitions/' + r.id })]));
+export function validateSocketPacket(value) {
+  return Array.isArray(value) && value.length === 2 && socketValidators.get(value[0])?.(value) === true;
+}
 export function validateMessage(value, channel) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const entry = validators.get(value.type ?? value.kind ?? value.operationName);
   if (!entry || (channel !== undefined && !entry.channels.has(channel)) || !entry.check(value)) return false;
   if (value.sagaId && (value.sagaId !== value.messageId || value.key !== value.data.playerId)) return false;
   if (entry.delivery === 'queue' && !value.sagaId && value.data.sessionId && value.key !== value.data.sessionId) return false;
-  if (value.type === 'SessionPressure' && (value.messageId !== value.data.offerId || value.expiresAt !== value.data.offerUntil)) return false;
-  if (value.kind === 'Fragment' && value.data.fragmentIndex >= value.data.fragmentCount) return false;
-  if (value.kind === 'StateUpdate' && (value.data.partIndex >= value.data.partCount ||
+  if (value.type === 'v1:session.pressure' && (value.messageId !== value.data.offerId || value.expiresAt !== value.data.offerUntil)) return false;
+  if (value.kind === 'v1:simulation.fragment' && value.data.fragmentIndex >= value.data.fragmentCount) return false;
+  if (value.kind === 'v1:simulation.stateUpdate' && (value.data.partIndex >= value.data.partCount ||
     (value.data.baselineAge === 0 && value.lane === 'unreliable-sequenced'))) return false;
   return true;
 }

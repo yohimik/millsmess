@@ -1,37 +1,86 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "DigestReport",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "lane": {
-      "type": "string",
-      "const": "reliable-ordered"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "type": "string",
+          "const": "reliable-ordered"
+        },
+        "kind": {
+          "type": "string",
+          "const": "v1:simulation.reportDigest"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/DigestReportData"
+        }
+      },
+      "required": [
+        "lane",
+        "kind",
+        "generation",
+        "sequence",
+        "tick",
+        "data"
+      ]
     },
-    "kind": {
-      "type": "string",
-      "const": "DigestReport"
-    },
-    "generation": {
-      "$ref": "#/$defs/Counter"
-    },
-    "sequence": {
-      "$ref": "#/$defs/Counter"
-    },
-    "tick": {
-      "$ref": "#/$defs/Counter"
-    },
-    "data": {
-      "$ref": "#/$defs/DigestReportData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:simulation.reportDigest"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "lane": {
+              "type": "string",
+              "const": "reliable-ordered"
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "sequence": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            }
+          },
+          "required": [
+            "digest",
+            "lane",
+            "generation",
+            "sequence",
+            "tick"
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "lane",
-    "kind",
-    "generation",
-    "sequence",
-    "tick",
-    "data"
   ],
   "$defs": {
     "Counter": {

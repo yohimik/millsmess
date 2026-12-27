@@ -69,7 +69,7 @@ func TestAllCatalogHops(t *testing.T) {
 			}
 		}
 	}
-	for _, raw := range []string{"{", `{"type":"Connect","data":{"token":"hello","role":"admin"}}`, string(make([]byte, 256<<10+1))} {
+	for _, raw := range []string{"{", `{"type":"v1:socket.connect","data":{"token":"hello","role":"admin"}}`, string(make([]byte, 256<<10+1))} {
 		if s.Receive(ctx, "client", "Control", []byte(raw)) != bus.ErrPayload {
 			t.Fatal("invalid data accepted")
 		}
@@ -102,7 +102,7 @@ func TestTypedSubscription(t *testing.T) {
 	if s.Connect.Publish(ctx, nil) != bus.ErrPayload {
 		t.Fatal("nil")
 	}
-	if _, err := s.Events().Trigger(ctx, "Connect"); err != bus.ErrPayload {
+	if _, err := s.Events().Trigger(ctx, c.MessageTypeConnect); err != bus.ErrPayload {
 		t.Fatal(err)
 	}
 	cancel()

@@ -1,7 +1,7 @@
 ---
 {
   "id": "SetTrackPublication",
-  "name": "SetTrackPublication",
+  "name": "v1:track.setPublication",
   "version": "1.0.0",
   "summary": "Publish or withdraw a media track.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Publish or withdraw a media track.
+
+Wire name `v1:track.setPublication`
 
 ## Route
 
@@ -32,12 +34,27 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 | publish | trackId, kind, codec |
 | unpublish | trackId |
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:track.setPublication",
+  {
+    "action": "publish",
+    "trackId": "trackId-example",
+    "kind": "audio",
+    "codec": "codec-example",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SetTrackPublication",
+  "type": "v1:track.setPublication",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

@@ -1,6 +1,7 @@
 [
   {
     "id": "IssueGuestToken",
+    "name": "v1:guest.issueToken",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -17,6 +18,7 @@
   },
   {
     "id": "Connect",
+    "name": "v1:socket.connect",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -32,6 +34,7 @@
   },
   {
     "id": "Disconnect",
+    "name": "v1:socket.disconnect",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -47,6 +50,7 @@
   },
   {
     "id": "ListRegions",
+    "name": "v1:region.list",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -63,6 +67,7 @@
   },
   {
     "id": "SocketDraining",
+    "name": "v1:socket.draining",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -78,6 +83,7 @@
   },
   {
     "id": "CredentialExpiring",
+    "name": "v1:credential.expiring",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -93,6 +99,7 @@
   },
   {
     "id": "VerifyToken",
+    "name": "v1:token.verify",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -109,6 +116,7 @@
   },
   {
     "id": "ReportPresence",
+    "name": "v1:presence.report",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -125,6 +133,7 @@
   },
   {
     "id": "SocketHeartbeat",
+    "name": "v1:socket.heartbeat",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -141,6 +150,7 @@
   },
   {
     "id": "CloseConnections",
+    "name": "v1:socket.closeConnections",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -157,6 +167,7 @@
   },
   {
     "id": "DeleteAccount",
+    "name": "v1:account.delete",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -178,6 +189,7 @@
   },
   {
     "id": "GetQuota",
+    "name": "v1:quota.get",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -199,6 +211,7 @@
   },
   {
     "id": "ListRooms",
+    "name": "v1:room.list",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -220,6 +233,7 @@
   },
   {
     "id": "GetRoom",
+    "name": "v1:room.get",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -241,6 +255,7 @@
   },
   {
     "id": "CreateRoom",
+    "name": "v1:room.create",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -262,6 +277,7 @@
   },
   {
     "id": "UpdateRoom",
+    "name": "v1:room.update",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -283,6 +299,7 @@
   },
   {
     "id": "CloseRoom",
+    "name": "v1:room.close",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -304,6 +321,7 @@
   },
   {
     "id": "JoinRoom",
+    "name": "v1:room.join",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -325,6 +343,7 @@
   },
   {
     "id": "LeaveRoom",
+    "name": "v1:room.leave",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -346,6 +365,7 @@
   },
   {
     "id": "SetRoomRole",
+    "name": "v1:room.setRole",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -367,6 +387,7 @@
   },
   {
     "id": "SetRoomBlock",
+    "name": "v1:room.setBlock",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -388,6 +409,7 @@
   },
   {
     "id": "StartSession",
+    "name": "v1:session.start",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -409,6 +431,7 @@
   },
   {
     "id": "GetSessionTicket",
+    "name": "v1:session.getTicket",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -430,6 +453,7 @@
   },
   {
     "id": "SyncRoomMember",
+    "name": "v1:room.syncMember",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -445,6 +469,7 @@
   },
   {
     "id": "PlaceSession",
+    "name": "v1:session.place",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -461,6 +486,7 @@
   },
   {
     "id": "PlacementReply",
+    "name": "v1:placement.reply",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -476,6 +502,7 @@
   },
   {
     "id": "DrainEngine",
+    "name": "v1:engine.drain",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -492,6 +519,7 @@
   },
   {
     "id": "Drain",
+    "name": "v1:engine.drainRequested",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -507,6 +535,7 @@
   },
   {
     "id": "MigrateSession",
+    "name": "v1:session.migrate",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -523,6 +552,7 @@
   },
   {
     "id": "ReportSessionResult",
+    "name": "v1:session.reportResult",
     "kind": "queries",
     "version": "1.0.0",
     "hops": [
@@ -539,6 +569,7 @@
   },
   {
     "id": "SessionPressure",
+    "name": "v1:session.pressure",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -559,6 +590,7 @@
   },
   {
     "id": "ClaimAssigned",
+    "name": "v1:claim.assigned",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -574,6 +606,7 @@
   },
   {
     "id": "CapacityAvailable",
+    "name": "v1:capacity.available",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -594,6 +627,7 @@
   },
   {
     "id": "MigrationClaimed",
+    "name": "v1:migration.claimed",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -609,6 +643,7 @@
   },
   {
     "id": "SessionMoved",
+    "name": "v1:session.moved",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -624,6 +659,7 @@
   },
   {
     "id": "RoomState",
+    "name": "v1:room.state",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -639,6 +675,7 @@
   },
   {
     "id": "RoomMemberChanged",
+    "name": "v1:room.memberChanged",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -654,6 +691,7 @@
   },
   {
     "id": "PresenceChanged",
+    "name": "v1:presence.changed",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -669,6 +707,7 @@
   },
   {
     "id": "AttachRedirect",
+    "name": "v1:session.attachRedirect",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -684,6 +723,7 @@
   },
   {
     "id": "DeliverProjection",
+    "name": "v1:projection.deliver",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -699,6 +739,7 @@
   },
   {
     "id": "Attach",
+    "name": "v1:session.attach",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -715,6 +756,7 @@
   },
   {
     "id": "AttachAck",
+    "name": "v1:session.attachAck",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -730,6 +772,7 @@
   },
   {
     "id": "Detach",
+    "name": "v1:session.detach",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -750,6 +793,7 @@
   },
   {
     "id": "HostEvents",
+    "name": "v1:host.events",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -765,6 +809,7 @@
   },
   {
     "id": "Desync",
+    "name": "v1:session.desync",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -780,6 +825,7 @@
   },
   {
     "id": "SessionMoving",
+    "name": "v1:session.moving",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -795,6 +841,7 @@
   },
   {
     "id": "SessionRoster",
+    "name": "v1:session.roster",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -810,6 +857,7 @@
   },
   {
     "id": "SessionEnded",
+    "name": "v1:session.ended",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -825,6 +873,7 @@
   },
   {
     "id": "SendChat",
+    "name": "v1:chat.send",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -840,6 +889,7 @@
   },
   {
     "id": "ChatMessage",
+    "name": "v1:chat.message",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -854,7 +904,8 @@
     "semantics": "The sender identity comes from the attachment. No durable conversation is created."
   },
   {
-    "id": "WebRTCSignal",
+    "id": "MediaDescription",
+    "name": "v1:media.description",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -880,11 +931,64 @@
       ]
     ],
     "delivery": "control",
-    "summary": "Relay a WebRTC description or an ICE candidate.",
-    "semantics": "Verify the ticket on the opening description before binding the stream. Relay later descriptions and candidates only on that stream. Never log peer addresses."
+    "summary": "Exchange an SDP offer or answer as an object.",
+    "semantics": "Bind a new signaling stream to its ticket before accepting an offer. Omit source when publishing. An answer carries a description with type answer and the SDP. Never log descriptions."
+  },
+  {
+    "id": "MediaCandidates",
+    "name": "v1:media.candidates",
+    "kind": "events",
+    "version": "1.0.0",
+    "hops": [
+      [
+        "client",
+        "Socket",
+        "Session"
+      ],
+      [
+        "Socket",
+        "Engine",
+        "Session"
+      ],
+      [
+        "Engine",
+        "Socket",
+        "Session"
+      ],
+      [
+        "Socket",
+        "client",
+        "Session"
+      ]
+    ],
+    "delivery": "control",
+    "summary": "Exchange a batch of ICE candidates on a bound stream.",
+    "semantics": "Route candidates to the same peer connection as the description. Reject unbound streams. Omit absent ICE fields and never log addresses."
+  },
+  {
+    "id": "StopMedia",
+    "name": "v1:media.stop",
+    "kind": "commands",
+    "version": "1.0.0",
+    "hops": [
+      [
+        "client",
+        "Socket",
+        "Session"
+      ],
+      [
+        "Socket",
+        "Engine",
+        "Session"
+      ]
+    ],
+    "delivery": "control",
+    "summary": "Stop publishing and receiving media.",
+    "semantics": "Release the peer connections and their signaling streams."
   },
   {
     "id": "CreateGroup",
+    "name": "v1:group.create",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -900,6 +1004,7 @@
   },
   {
     "id": "MoveToGroup",
+    "name": "v1:group.move",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -915,6 +1020,7 @@
   },
   {
     "id": "DissolveGroup",
+    "name": "v1:group.dissolve",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -930,6 +1036,7 @@
   },
   {
     "id": "SetMute",
+    "name": "v1:media.setMute",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -945,6 +1052,7 @@
   },
   {
     "id": "SetVisibility",
+    "name": "v1:player.setVisibility",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -960,6 +1068,7 @@
   },
   {
     "id": "Kick",
+    "name": "v1:player.kick",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -975,6 +1084,7 @@
   },
   {
     "id": "EndSession",
+    "name": "v1:session.end",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -990,6 +1100,7 @@
   },
   {
     "id": "TransferHost",
+    "name": "v1:host.transfer",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -1005,6 +1116,7 @@
   },
   {
     "id": "SetTrackPublication",
+    "name": "v1:track.setPublication",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -1020,6 +1132,7 @@
   },
   {
     "id": "SetSubscriptions",
+    "name": "v1:media.setSubscriptions",
     "kind": "commands",
     "version": "1.0.0",
     "hops": [
@@ -1035,6 +1148,7 @@
   },
   {
     "id": "TrackChanged",
+    "name": "v1:track.changed",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -1050,6 +1164,7 @@
   },
   {
     "id": "MediaNotice",
+    "name": "v1:media.notice",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -1065,6 +1180,7 @@
   },
   {
     "id": "LayerRequest",
+    "name": "v1:media.requestLayer",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -1080,6 +1196,7 @@
   },
   {
     "id": "KeyframeRequest",
+    "name": "v1:media.requestKeyframe",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -1100,6 +1217,7 @@
   },
   {
     "id": "MediaCapabilities",
+    "name": "v1:media.capabilities",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -1115,6 +1233,7 @@
   },
   {
     "id": "InputFrame",
+    "name": "v1:simulation.input",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -1130,6 +1249,7 @@
   },
   {
     "id": "StateUpdate",
+    "name": "v1:simulation.stateUpdate",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -1145,6 +1265,7 @@
   },
   {
     "id": "TickFrame",
+    "name": "v1:simulation.tick",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -1160,6 +1281,7 @@
   },
   {
     "id": "DigestReport",
+    "name": "v1:simulation.reportDigest",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -1175,6 +1297,7 @@
   },
   {
     "id": "SessionSnapshot",
+    "name": "v1:session.snapshot",
     "kind": "events",
     "version": "1.0.0",
     "hops": [
@@ -1190,6 +1313,7 @@
   },
   {
     "id": "Fragment",
+    "name": "v1:simulation.fragment",
     "kind": "events",
     "version": "1.0.0",
     "hops": [

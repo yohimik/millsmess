@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "SetTrackPublication — publish",
+      "title": "v1:track.setPublication — publish",
       "message": {
         "id": "SetTrackPublication",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "SetSubscriptions",
+      "title": "v1:media.setSubscriptions",
       "message": {
         "id": "SetSubscriptions",
         "version": "1.0.0"
@@ -28,7 +28,7 @@
     },
     {
       "id": "3",
-      "title": "TrackChanged — added",
+      "title": "v1:track.changed — added",
       "message": {
         "id": "TrackChanged",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "LayerRequest",
+      "title": "v1:media.requestLayer",
       "message": {
         "id": "LayerRequest",
         "version": "1.0.0"
@@ -50,7 +50,7 @@
     },
     {
       "id": "5",
-      "title": "SetTrackPublication — publish over quota",
+      "title": "v1:track.setPublication — publish over quota",
       "message": {
         "id": "SetTrackPublication",
         "version": "1.0.0"
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "MediaNotice — Track refused",
+      "title": "v1:media.notice — Track refused",
       "message": {
         "id": "MediaNotice",
         "version": "1.0.0"
@@ -72,7 +72,7 @@
     },
     {
       "id": "7",
-      "title": "SetTrackPublication — unpublish",
+      "title": "v1:track.setPublication — unpublish",
       "message": {
         "id": "SetTrackPublication",
         "version": "1.0.0"
@@ -83,7 +83,7 @@
     },
     {
       "id": "8",
-      "title": "TrackChanged — removed",
+      "title": "v1:track.changed — removed",
       "message": {
         "id": "TrackChanged",
         "version": "1.0.0"
@@ -105,14 +105,14 @@ sequenceDiagram
     participant Player as Player
     participant Engine as Engine
     participant Peer as Peer
-    Player->>Engine: SetTrackPublication — publish
-    Peer->>Engine: SetSubscriptions
-    Engine->>Peer: TrackChanged — added
-    Engine->>Player: LayerRequest
-    Player->>Engine: SetTrackPublication — publish over quota
-    Engine->>Player: MediaNotice — Track refused
-    Player->>Engine: SetTrackPublication — unpublish
-    Engine->>Peer: TrackChanged — removed
+    Player->>Engine: v1:track.setPublication — publish
+    Peer->>Engine: v1:media.setSubscriptions
+    Engine->>Peer: v1:track.changed — added
+    Engine->>Player: v1:media.requestLayer
+    Player->>Engine: v1:track.setPublication — publish over quota
+    Engine->>Player: v1:media.notice — Track refused
+    Player->>Engine: v1:track.setPublication — unpublish
+    Engine->>Peer: v1:track.changed — removed
 ```
 
 A refused track produces a private notice. Other media and the simulation continue. Unpublishing ends every matching subscription and releases the budget.

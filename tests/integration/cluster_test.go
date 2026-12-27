@@ -19,6 +19,7 @@ import (
 	"github.com/twmb/franz-go/pkg/kfake"
 	"github.com/yohimik/millsmess/internal/backends"
 	"github.com/yohimik/millsmess/internal/server"
+	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
 	"github.com/yohimik/millsmess/services/engine"
 	"github.com/yohimik/millsmess/services/inspector"
@@ -132,8 +133,8 @@ func exerciseRegions(t *testing.T) {
 		}
 		url := urls[region]
 		host := guest(t, url)
-		code := host.query("CreateRoom", object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
-		result := host.query("StartSession", object{"roomId": code, "idempotencyKey": id()})
+		code := host.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
+		result := host.query(c.MessageTypeStartSession, object{"roomId": code, "idempotencyKey": id()})
 		if result["engineId"] != region+"-1" {
 			t.Fatal(result)
 		}
@@ -144,8 +145,8 @@ func exerciseRegions(t *testing.T) {
 		}
 		host.join(code)
 		waiting := guest(t, url)
-		second := waiting.query("CreateRoom", object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
-		waiting.command(0, "StartSession", object{"roomId": second, "idempotencyKey": id()})
+		second := waiting.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
+		waiting.command(0, c.MessageTypeStartSession, object{"roomId": second, "idempotencyKey": id()})
 		var refused struct {
 			Data struct{ Error struct{ Code string } }
 		}
@@ -159,7 +160,7 @@ func exerciseRegions(t *testing.T) {
 		for otherRegion, addr := range urls {
 			visitor := guest(t, addr)
 			if otherRegion != region {
-				visitor.command(0, "JoinRoom", object{"roomId": code, "role": "player", "simulationEncodings": []string{"json"}, "idempotencyKey": id()})
+				visitor.command(0, c.MessageTypeJoinRoom, object{"roomId": code, "role": "player", "simulationEncodings": []string{"json"}, "idempotencyKey": id()})
 				var reply struct {
 					Data struct{ Error struct{ Code string } }
 				}
@@ -171,20 +172,20 @@ func exerciseRegions(t *testing.T) {
 				visitor.join(code)
 				host.state("0", 2)
 			}
-			visitor.command(0, "Disconnect", object{})
+			visitor.command(0, c.MessageTypeDisconnect, object{})
 		}
 		host.state("0", 1)
-		host.command(0, "Disconnect", object{})
+		host.command(0, c.MessageTypeDisconnect, object{})
 		waiting.startWhenAvailable(second)
 		// Closing before the first JoinRoom must also recover the only slot.
-		waiting.command(0, "Disconnect", object{})
+		waiting.command(0, c.MessageTypeDisconnect, object{})
 		replacement := guest(t, url)
-		room := replacement.query("CreateRoom", object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
+		room := replacement.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
 		replacement.startWhenAvailable(room)
 		replacement.join(room)
-		replacement.command(0, "Disconnect", object{})
+		replacement.command(0, c.MessageTypeDisconnect, object{})
 	}
-	for _, raw := range []string{"{", `{"type":"VerifyToken","data":{"token":"bad"}}`, `{"type":"JoinRoom"}`, `{"type":"VerifyToken","data":"invalid"}`} {
+	for _, raw := range []string{"{", `{"type":"VerifyToken","data":{"token":"bad"}}`, `{"type":c.MessageTypeJoinRoom}`, `{"type":"VerifyToken","data":"invalid"}`} {
 		req, err := http.NewRequest("POST", ins+"/us/placement", strings.NewReader(raw))
 		check(t, err)
 		req.Header.Set("X-Mme-Connection", "test")
@@ -202,10 +203,10 @@ func exerciseRegions(t *testing.T) {
 func (p client) startWhenAvailable(code any) {
 	p.t.Helper()
 	for {
-		p.command(0, "StartSession", object{"roomId": code, "idempotencyKey": id()})
+		p.command(0, c.MessageTypeStartSession, object{"roomId": code, "idempotencyKey": id()})
 		var reply struct {
 			Data struct {
-				Result object
+				Result object `json:"startedSession"`
 				Error  struct{ Code string }
 			}
 		}

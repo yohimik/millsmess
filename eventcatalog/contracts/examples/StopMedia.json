@@ -1,0 +1,10 @@
+{
+  "messageId": "messageId-example",
+  "type": "v1:media.stop",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "ticket": "example"
+  }
+}

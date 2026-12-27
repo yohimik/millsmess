@@ -1,37 +1,86 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "TickFrame",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "lane": {
-      "type": "string",
-      "const": "reliable-ordered"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "type": "string",
+          "const": "reliable-ordered"
+        },
+        "kind": {
+          "type": "string",
+          "const": "v1:simulation.tick"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/TickFrameData"
+        }
+      },
+      "required": [
+        "lane",
+        "kind",
+        "generation",
+        "sequence",
+        "tick",
+        "data"
+      ]
     },
-    "kind": {
-      "type": "string",
-      "const": "TickFrame"
-    },
-    "generation": {
-      "$ref": "#/$defs/Counter"
-    },
-    "sequence": {
-      "$ref": "#/$defs/Counter"
-    },
-    "tick": {
-      "$ref": "#/$defs/Counter"
-    },
-    "data": {
-      "$ref": "#/$defs/TickFrameData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:simulation.tick"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inputs": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "lane": {
+              "type": "string",
+              "const": "reliable-ordered"
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "sequence": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            }
+          },
+          "required": [
+            "inputs",
+            "lane",
+            "generation",
+            "sequence",
+            "tick"
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "lane",
-    "kind",
-    "generation",
-    "sequence",
-    "tick",
-    "data"
   ],
   "$defs": {
     "Bytes": {

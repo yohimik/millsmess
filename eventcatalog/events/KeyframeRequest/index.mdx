@@ -1,7 +1,7 @@
 ---
 {
   "id": "KeyframeRequest",
-  "name": "KeyframeRequest",
+  "name": "v1:media.requestKeyframe",
   "version": "1.0.0",
   "summary": "Request a decodable frame after loss.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Request a decodable frame after loss.
+
+Wire name `v1:media.requestKeyframe`
 
 ## Route
 
@@ -26,12 +28,25 @@ Coalesce repeated requests and relay only for a currently authorized track.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:media.requestKeyframe",
+  {
+    "trackId": "trackId-example",
+    "layer": 0,
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "KeyframeRequest",
+  "type": "v1:media.requestKeyframe",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

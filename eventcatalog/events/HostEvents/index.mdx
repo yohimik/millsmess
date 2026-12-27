@@ -1,7 +1,7 @@
 ---
 {
   "id": "HostEvents",
-  "name": "HostEvents",
+  "name": "v1:host.events",
   "version": "1.0.0",
   "summary": "Deliver visible host decisions before a state update.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Deliver visible host decisions before a state update.
+
+Wire name `v1:host.events`
 
 ## Route
 
@@ -25,12 +27,31 @@ Replay events at their authoritative ticks. Respect group visibility and apply r
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:host.events",
+  {
+    "tick": "42",
+    "events": [
+      {
+        "tick": "42",
+        "kind": "kind-example",
+        "payload": "AQID"
+      }
+    ],
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "HostEvents",
+  "type": "v1:host.events",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

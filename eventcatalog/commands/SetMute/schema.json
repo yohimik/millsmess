@@ -1,37 +1,121 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "SetMute",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "messageId": {
-      "$ref": "#/$defs/ID"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:media.setMute"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/SetMuteData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
     },
-    "type": {
-      "type": "string",
-      "const": "SetMute"
-    },
-    "version": {
-      "type": "string",
-      "const": "1.0.0"
-    },
-    "occurredAt": {
-      "$ref": "#/$defs/Timestamp"
-    },
-    "correlationId": {
-      "$ref": "#/$defs/ID"
-    },
-    "data": {
-      "$ref": "#/$defs/SetMuteData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:media.setMute"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "playerId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "medium": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "audio",
+                    "video"
+                  ]
+                },
+                "muted": {
+                  "type": "boolean"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "playerId",
+                "medium",
+                "muted"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "messageId",
-    "type",
-    "version",
-    "occurredAt",
-    "correlationId",
-    "data"
   ],
   "$defs": {
     "ID": {

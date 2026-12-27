@@ -1,7 +1,7 @@
 ---
 {
   "id": "Attach",
-  "name": "Attach",
+  "name": "v1:session.attach",
   "version": "1.0.0",
   "summary": "Attach over a direct transport or the Socket gateway.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Attach over a direct transport or the Socket gateway.
+
+Wire name `v1:session.attach`
 
 ## Route
 
@@ -27,12 +29,35 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 
 Reply message **AttachAck**.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:session.attach",
+  {
+    "protocol": 1,
+    "supported": [
+      1
+    ],
+    "schemaHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "clientBuild": "clientBuild-example",
+    "simulationEncodings": [
+      "binary"
+    ],
+    "nextInputSequence": "1",
+    "ticket": "synthetic-ticket",
+    "stream": 1,
+    "messageId": "request-example"
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "Attach",
+  "type": "v1:session.attach",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

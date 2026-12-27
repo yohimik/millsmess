@@ -1,7 +1,7 @@
 ---
 {
   "id": "SetRoomBlock",
-  "name": "SetRoomBlock",
+  "name": "v1:room.setBlock",
   "version": "1.0.0",
   "summary": "Block or unblock a player in one room.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Block or unblock a player in one room.
+
+Wire name `v1:room.setBlock`
 
 ## Route
 
@@ -30,12 +32,27 @@ Require the room owner. Setting blocked to true removes current membership and p
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:room.setBlock",
+  {
+    "idempotencyKey": "idempotencyKey-example",
+    "roomId": "roomId-example",
+    "playerId": "playerId-example",
+    "blocked": false,
+    "messageId": "request-example"
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SetRoomBlock",
+  "type": "v1:room.setBlock",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

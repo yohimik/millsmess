@@ -245,7 +245,7 @@ func (a *runtime) start(ctx context.Context, p *peer, r *room, correlation c.ID)
 	}
 	session := id()
 	msg := &c.PlaceSession{
-		MessageID: id(), CorrelationID: correlation, Type: "PlaceSession", Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: session, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: "1",
+		MessageID: id(), CorrelationID: correlation, Type: c.MessageTypePlaceSession, Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: session, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: "1",
 		Data: c.PlaceSessionData{RoomID: c.ID(r.code), SessionID: session, EngineID: c.ID(w.ID), Mode: "allocate", Profile: c.GameProfile{GameID: c.ID(a.profile.GameID), GameBuild: c.ID(a.profile.GameBuild), SimulationEncoding: c.SimulationEncoding(a.profile.Encoding()), TickRate: int64(a.profile.TickRate), SendRate: int64(a.profile.TickRate), Migratable: true, MaxPlayers: int64(r.limit)}}}
 
 	if err := w.Commands.PlaceSession(ctx, msg); err != nil {
@@ -262,7 +262,7 @@ func (a *runtime) start(ctx context.Context, p *peer, r *room, correlation c.ID)
 func (a *runtime) membership(p *peer, r *room, epoch int64, correlation c.ID) *c.SyncRoomMember {
 	mid := id()
 	return &c.SyncRoomMember{
-		MessageID: mid, CorrelationID: correlation, Type: "SyncRoomMember", Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: p.Player, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: count(epoch), SagaID: mid, Fence: p.generation,
+		MessageID: mid, CorrelationID: correlation, Type: c.MessageTypeSyncRoomMember, Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: p.Player, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: count(epoch), SagaID: mid, Fence: p.generation,
 		Data: c.SyncRoomMemberData{SessionID: r.session, RoomID: c.ID(r.code), PlayerID: p.Player, ConnectionID: p.connection, ControlGeneration: p.generation}}
 }
 
@@ -332,5 +332,5 @@ func (g *runtime) presence(ctx context.Context, state string) error {
 	if state == "closed" {
 		data.Generation = &p.generation
 	}
-	return g.ins.ReportPresence.Publish(ctx, &c.ReportPresence{MessageID: id(), Type: "ReportPresence", Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: data})
+	return g.ins.ReportPresence.Publish(ctx, &c.ReportPresence{MessageID: id(), Type: c.MessageTypeReportPresence, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: data})
 }

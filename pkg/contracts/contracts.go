@@ -466,6 +466,13 @@ type HostEventsData struct {
 	Events []HostEvent `json:"events"`
 }
 
+type ICECandidate struct {
+	Candidate        string  `json:"candidate"`
+	SdpMid           *string `json:"sdpMid,omitempty"`
+	SdpMLineIndex    *int64  `json:"sdpMLineIndex,omitempty"`
+	UsernameFragment *string `json:"usernameFragment,omitempty"`
+}
+
 type ID string
 
 type InputEntry struct {
@@ -605,6 +612,19 @@ type ListRoomsData struct {
 	Limit  int64 `json:"limit"`
 }
 
+type MediaCandidates struct {
+	MessageID     ID                  `json:"messageId"`
+	Type          string              `json:"type"`
+	Version       string              `json:"version"`
+	OccurredAt    Timestamp           `json:"occurredAt"`
+	CorrelationID ID                  `json:"correlationId"`
+	Data          MediaCandidatesData `json:"data"`
+}
+
+type MediaCandidatesData struct {
+	Candidates []ICECandidate `json:"candidates"`
+}
+
 type MediaCapabilities struct {
 	MessageID     ID                    `json:"messageId"`
 	Type          string                `json:"type"`
@@ -619,6 +639,20 @@ type MediaCapabilitiesData struct {
 	Video []ID `json:"video"`
 }
 
+type MediaDescription struct {
+	MessageID     ID                   `json:"messageId"`
+	Type          string               `json:"type"`
+	Version       string               `json:"version"`
+	OccurredAt    Timestamp            `json:"occurredAt"`
+	CorrelationID ID                   `json:"correlationId"`
+	Data          MediaDescriptionData `json:"data"`
+}
+
+type MediaDescriptionData struct {
+	Description MediaSDP `json:"description"`
+	Ticket      *string  `json:"ticket,omitempty"`
+}
+
 type MediaNotice struct {
 	MessageID     ID              `json:"messageId"`
 	Type          string          `json:"type"`
@@ -631,6 +665,12 @@ type MediaNotice struct {
 type MediaNoticeData struct {
 	Code    ID  `json:"code"`
 	TrackID *ID `json:"trackId,omitempty"`
+}
+
+type MediaSDP struct {
+	Type   string `json:"type"`
+	Sdp    string `json:"sdp"`
+	Source *ID    `json:"source,omitempty"`
 }
 
 type MigrateSession struct {
@@ -1167,6 +1207,19 @@ type StateUpdateData struct {
 	Payload       Bytes `json:"payload"`
 }
 
+type StopMedia struct {
+	MessageID     ID            `json:"messageId"`
+	Type          string        `json:"type"`
+	Version       string        `json:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt"`
+	CorrelationID ID            `json:"correlationId"`
+	Data          StopMediaData `json:"data"`
+}
+
+type StopMediaData struct {
+	Ticket string `json:"ticket"`
+}
+
 type SyncRoomMember struct {
 	MessageID           ID                 `json:"messageId"`
 	Type                string             `json:"type"`
@@ -1271,95 +1324,247 @@ type VerifyTokenData struct {
 	Token string `json:"token"`
 }
 
-type WebRTCSignal struct {
-	MessageID     ID               `json:"messageId"`
-	Type          string           `json:"type"`
-	Version       string           `json:"version"`
-	OccurredAt    Timestamp        `json:"occurredAt"`
-	CorrelationID ID               `json:"correlationId"`
-	Data          WebRTCSignalData `json:"data"`
-}
-
-type WebRTCSignalData struct {
-	Action      string  `json:"action"`
-	Description *string `json:"description,omitempty"`
-	Ticket      *string `json:"ticket,omitempty"`
-	Candidate   *string `json:"candidate,omitempty"`
-}
-
 const ProtocolVersion = "1.0.0"
 
 const (
-	MessageTypeIssueGuestToken     = "IssueGuestToken"
-	MessageTypeConnect             = "Connect"
-	MessageTypeDisconnect          = "Disconnect"
-	MessageTypeListRegions         = "ListRegions"
-	MessageTypeSocketDraining      = "SocketDraining"
-	MessageTypeCredentialExpiring  = "CredentialExpiring"
-	MessageTypeVerifyToken         = "VerifyToken"
-	MessageTypeReportPresence      = "ReportPresence"
-	MessageTypeSocketHeartbeat     = "SocketHeartbeat"
-	MessageTypeCloseConnections    = "CloseConnections"
-	MessageTypeDeleteAccount       = "DeleteAccount"
-	MessageTypeGetQuota            = "GetQuota"
-	MessageTypeListRooms           = "ListRooms"
-	MessageTypeGetRoom             = "GetRoom"
-	MessageTypeCreateRoom          = "CreateRoom"
-	MessageTypeUpdateRoom          = "UpdateRoom"
-	MessageTypeCloseRoom           = "CloseRoom"
-	MessageTypeJoinRoom            = "JoinRoom"
-	MessageTypeLeaveRoom           = "LeaveRoom"
-	MessageTypeSetRoomRole         = "SetRoomRole"
-	MessageTypeSetRoomBlock        = "SetRoomBlock"
-	MessageTypeStartSession        = "StartSession"
-	MessageTypeGetSessionTicket    = "GetSessionTicket"
-	MessageTypeSyncRoomMember      = "SyncRoomMember"
-	MessageTypePlaceSession        = "PlaceSession"
-	MessageTypePlacementReply      = "PlacementReply"
-	MessageTypeDrainEngine         = "DrainEngine"
-	MessageTypeDrain               = "Drain"
-	MessageTypeMigrateSession      = "MigrateSession"
-	MessageTypeReportSessionResult = "ReportSessionResult"
-	MessageTypeSessionPressure     = "SessionPressure"
-	MessageTypeClaimAssigned       = "ClaimAssigned"
-	MessageTypeCapacityAvailable   = "CapacityAvailable"
-	MessageTypeMigrationClaimed    = "MigrationClaimed"
-	MessageTypeSessionMoved        = "SessionMoved"
-	MessageTypeRoomState           = "RoomState"
-	MessageTypeRoomMemberChanged   = "RoomMemberChanged"
-	MessageTypePresenceChanged     = "PresenceChanged"
-	MessageTypeAttachRedirect      = "AttachRedirect"
-	MessageTypeDeliverProjection   = "DeliverProjection"
-	MessageTypeAttach              = "Attach"
-	MessageTypeAttachAck           = "AttachAck"
-	MessageTypeDetach              = "Detach"
-	MessageTypeHostEvents          = "HostEvents"
-	MessageTypeDesync              = "Desync"
-	MessageTypeSessionMoving       = "SessionMoving"
-	MessageTypeSessionRoster       = "SessionRoster"
-	MessageTypeSessionEnded        = "SessionEnded"
-	MessageTypeSendChat            = "SendChat"
-	MessageTypeChatMessage         = "ChatMessage"
-	MessageTypeWebRTCSignal        = "WebRTCSignal"
-	MessageTypeCreateGroup         = "CreateGroup"
-	MessageTypeMoveToGroup         = "MoveToGroup"
-	MessageTypeDissolveGroup       = "DissolveGroup"
-	MessageTypeSetMute             = "SetMute"
-	MessageTypeSetVisibility       = "SetVisibility"
-	MessageTypeKick                = "Kick"
-	MessageTypeEndSession          = "EndSession"
-	MessageTypeTransferHost        = "TransferHost"
-	MessageTypeSetTrackPublication = "SetTrackPublication"
-	MessageTypeSetSubscriptions    = "SetSubscriptions"
-	MessageTypeTrackChanged        = "TrackChanged"
-	MessageTypeMediaNotice         = "MediaNotice"
-	MessageTypeLayerRequest        = "LayerRequest"
-	MessageTypeKeyframeRequest     = "KeyframeRequest"
-	MessageTypeMediaCapabilities   = "MediaCapabilities"
-	MessageTypeInputFrame          = "InputFrame"
-	MessageTypeStateUpdate         = "StateUpdate"
-	MessageTypeTickFrame           = "TickFrame"
-	MessageTypeDigestReport        = "DigestReport"
-	MessageTypeSessionSnapshot     = "SessionSnapshot"
-	MessageTypeFragment            = "Fragment"
+	MessageTypeIssueGuestToken     = "v1:guest.issueToken"
+	MessageTypeConnect             = "v1:socket.connect"
+	MessageTypeDisconnect          = "v1:socket.disconnect"
+	MessageTypeListRegions         = "v1:region.list"
+	MessageTypeSocketDraining      = "v1:socket.draining"
+	MessageTypeCredentialExpiring  = "v1:credential.expiring"
+	MessageTypeVerifyToken         = "v1:token.verify"
+	MessageTypeReportPresence      = "v1:presence.report"
+	MessageTypeSocketHeartbeat     = "v1:socket.heartbeat"
+	MessageTypeCloseConnections    = "v1:socket.closeConnections"
+	MessageTypeDeleteAccount       = "v1:account.delete"
+	MessageTypeGetQuota            = "v1:quota.get"
+	MessageTypeListRooms           = "v1:room.list"
+	MessageTypeGetRoom             = "v1:room.get"
+	MessageTypeCreateRoom          = "v1:room.create"
+	MessageTypeUpdateRoom          = "v1:room.update"
+	MessageTypeCloseRoom           = "v1:room.close"
+	MessageTypeJoinRoom            = "v1:room.join"
+	MessageTypeLeaveRoom           = "v1:room.leave"
+	MessageTypeSetRoomRole         = "v1:room.setRole"
+	MessageTypeSetRoomBlock        = "v1:room.setBlock"
+	MessageTypeStartSession        = "v1:session.start"
+	MessageTypeGetSessionTicket    = "v1:session.getTicket"
+	MessageTypeSyncRoomMember      = "v1:room.syncMember"
+	MessageTypePlaceSession        = "v1:session.place"
+	MessageTypePlacementReply      = "v1:placement.reply"
+	MessageTypeDrainEngine         = "v1:engine.drain"
+	MessageTypeDrain               = "v1:engine.drainRequested"
+	MessageTypeMigrateSession      = "v1:session.migrate"
+	MessageTypeReportSessionResult = "v1:session.reportResult"
+	MessageTypeSessionPressure     = "v1:session.pressure"
+	MessageTypeClaimAssigned       = "v1:claim.assigned"
+	MessageTypeCapacityAvailable   = "v1:capacity.available"
+	MessageTypeMigrationClaimed    = "v1:migration.claimed"
+	MessageTypeSessionMoved        = "v1:session.moved"
+	MessageTypeRoomState           = "v1:room.state"
+	MessageTypeRoomMemberChanged   = "v1:room.memberChanged"
+	MessageTypePresenceChanged     = "v1:presence.changed"
+	MessageTypeAttachRedirect      = "v1:session.attachRedirect"
+	MessageTypeDeliverProjection   = "v1:projection.deliver"
+	MessageTypeAttach              = "v1:session.attach"
+	MessageTypeAttachAck           = "v1:session.attachAck"
+	MessageTypeDetach              = "v1:session.detach"
+	MessageTypeHostEvents          = "v1:host.events"
+	MessageTypeDesync              = "v1:session.desync"
+	MessageTypeSessionMoving       = "v1:session.moving"
+	MessageTypeSessionRoster       = "v1:session.roster"
+	MessageTypeSessionEnded        = "v1:session.ended"
+	MessageTypeSendChat            = "v1:chat.send"
+	MessageTypeChatMessage         = "v1:chat.message"
+	MessageTypeMediaDescription    = "v1:media.description"
+	MessageTypeMediaCandidates     = "v1:media.candidates"
+	MessageTypeStopMedia           = "v1:media.stop"
+	MessageTypeCreateGroup         = "v1:group.create"
+	MessageTypeMoveToGroup         = "v1:group.move"
+	MessageTypeDissolveGroup       = "v1:group.dissolve"
+	MessageTypeSetMute             = "v1:media.setMute"
+	MessageTypeSetVisibility       = "v1:player.setVisibility"
+	MessageTypeKick                = "v1:player.kick"
+	MessageTypeEndSession          = "v1:session.end"
+	MessageTypeTransferHost        = "v1:host.transfer"
+	MessageTypeSetTrackPublication = "v1:track.setPublication"
+	MessageTypeSetSubscriptions    = "v1:media.setSubscriptions"
+	MessageTypeTrackChanged        = "v1:track.changed"
+	MessageTypeMediaNotice         = "v1:media.notice"
+	MessageTypeLayerRequest        = "v1:media.requestLayer"
+	MessageTypeKeyframeRequest     = "v1:media.requestKeyframe"
+	MessageTypeMediaCapabilities   = "v1:media.capabilities"
+	MessageTypeInputFrame          = "v1:simulation.input"
+	MessageTypeStateUpdate         = "v1:simulation.stateUpdate"
+	MessageTypeTickFrame           = "v1:simulation.tick"
+	MessageTypeDigestReport        = "v1:simulation.reportDigest"
+	MessageTypeSessionSnapshot     = "v1:session.snapshot"
+	MessageTypeFragment            = "v1:simulation.fragment"
 )
+
+// MessageID maps a versioned dispatch name back to its schema definition.
+func MessageID(name string) string {
+	switch name {
+	case MessageTypeIssueGuestToken:
+		return "IssueGuestToken"
+	case MessageTypeConnect:
+		return "Connect"
+	case MessageTypeDisconnect:
+		return "Disconnect"
+	case MessageTypeListRegions:
+		return "ListRegions"
+	case MessageTypeSocketDraining:
+		return "SocketDraining"
+	case MessageTypeCredentialExpiring:
+		return "CredentialExpiring"
+	case MessageTypeVerifyToken:
+		return "VerifyToken"
+	case MessageTypeReportPresence:
+		return "ReportPresence"
+	case MessageTypeSocketHeartbeat:
+		return "SocketHeartbeat"
+	case MessageTypeCloseConnections:
+		return "CloseConnections"
+	case MessageTypeDeleteAccount:
+		return "DeleteAccount"
+	case MessageTypeGetQuota:
+		return "GetQuota"
+	case MessageTypeListRooms:
+		return "ListRooms"
+	case MessageTypeGetRoom:
+		return "GetRoom"
+	case MessageTypeCreateRoom:
+		return "CreateRoom"
+	case MessageTypeUpdateRoom:
+		return "UpdateRoom"
+	case MessageTypeCloseRoom:
+		return "CloseRoom"
+	case MessageTypeJoinRoom:
+		return "JoinRoom"
+	case MessageTypeLeaveRoom:
+		return "LeaveRoom"
+	case MessageTypeSetRoomRole:
+		return "SetRoomRole"
+	case MessageTypeSetRoomBlock:
+		return "SetRoomBlock"
+	case MessageTypeStartSession:
+		return "StartSession"
+	case MessageTypeGetSessionTicket:
+		return "GetSessionTicket"
+	case MessageTypeSyncRoomMember:
+		return "SyncRoomMember"
+	case MessageTypePlaceSession:
+		return "PlaceSession"
+	case MessageTypePlacementReply:
+		return "PlacementReply"
+	case MessageTypeDrainEngine:
+		return "DrainEngine"
+	case MessageTypeDrain:
+		return "Drain"
+	case MessageTypeMigrateSession:
+		return "MigrateSession"
+	case MessageTypeReportSessionResult:
+		return "ReportSessionResult"
+	case MessageTypeSessionPressure:
+		return "SessionPressure"
+	case MessageTypeClaimAssigned:
+		return "ClaimAssigned"
+	case MessageTypeCapacityAvailable:
+		return "CapacityAvailable"
+	case MessageTypeMigrationClaimed:
+		return "MigrationClaimed"
+	case MessageTypeSessionMoved:
+		return "SessionMoved"
+	case MessageTypeRoomState:
+		return "RoomState"
+	case MessageTypeRoomMemberChanged:
+		return "RoomMemberChanged"
+	case MessageTypePresenceChanged:
+		return "PresenceChanged"
+	case MessageTypeAttachRedirect:
+		return "AttachRedirect"
+	case MessageTypeDeliverProjection:
+		return "DeliverProjection"
+	case MessageTypeAttach:
+		return "Attach"
+	case MessageTypeAttachAck:
+		return "AttachAck"
+	case MessageTypeDetach:
+		return "Detach"
+	case MessageTypeHostEvents:
+		return "HostEvents"
+	case MessageTypeDesync:
+		return "Desync"
+	case MessageTypeSessionMoving:
+		return "SessionMoving"
+	case MessageTypeSessionRoster:
+		return "SessionRoster"
+	case MessageTypeSessionEnded:
+		return "SessionEnded"
+	case MessageTypeSendChat:
+		return "SendChat"
+	case MessageTypeChatMessage:
+		return "ChatMessage"
+	case MessageTypeMediaDescription:
+		return "MediaDescription"
+	case MessageTypeMediaCandidates:
+		return "MediaCandidates"
+	case MessageTypeStopMedia:
+		return "StopMedia"
+	case MessageTypeCreateGroup:
+		return "CreateGroup"
+	case MessageTypeMoveToGroup:
+		return "MoveToGroup"
+	case MessageTypeDissolveGroup:
+		return "DissolveGroup"
+	case MessageTypeSetMute:
+		return "SetMute"
+	case MessageTypeSetVisibility:
+		return "SetVisibility"
+	case MessageTypeKick:
+		return "Kick"
+	case MessageTypeEndSession:
+		return "EndSession"
+	case MessageTypeTransferHost:
+		return "TransferHost"
+	case MessageTypeSetTrackPublication:
+		return "SetTrackPublication"
+	case MessageTypeSetSubscriptions:
+		return "SetSubscriptions"
+	case MessageTypeTrackChanged:
+		return "TrackChanged"
+	case MessageTypeMediaNotice:
+		return "MediaNotice"
+	case MessageTypeLayerRequest:
+		return "LayerRequest"
+	case MessageTypeKeyframeRequest:
+		return "KeyframeRequest"
+	case MessageTypeMediaCapabilities:
+		return "MediaCapabilities"
+	case MessageTypeInputFrame:
+		return "InputFrame"
+	case MessageTypeStateUpdate:
+		return "StateUpdate"
+	case MessageTypeTickFrame:
+		return "TickFrame"
+	case MessageTypeDigestReport:
+		return "DigestReport"
+	case MessageTypeSessionSnapshot:
+		return "SessionSnapshot"
+	case MessageTypeFragment:
+		return "Fragment"
+	}
+	return ""
+}
+
+// SocketKind distinguishes JSON simulation frames from controls on the public socket.
+func SocketKind(name string) string {
+	switch name {
+	case MessageTypeConnect, MessageTypeDisconnect, MessageTypeListRegions, MessageTypeSocketDraining, MessageTypeCredentialExpiring, MessageTypeDeleteAccount, MessageTypeGetQuota, MessageTypeListRooms, MessageTypeGetRoom, MessageTypeCreateRoom, MessageTypeUpdateRoom, MessageTypeCloseRoom, MessageTypeJoinRoom, MessageTypeLeaveRoom, MessageTypeSetRoomRole, MessageTypeSetRoomBlock, MessageTypeStartSession, MessageTypeGetSessionTicket, MessageTypeRoomState, MessageTypeRoomMemberChanged, MessageTypePresenceChanged, MessageTypeAttachRedirect, MessageTypeAttach, MessageTypeAttachAck, MessageTypeDetach, MessageTypeHostEvents, MessageTypeDesync, MessageTypeSessionMoving, MessageTypeSessionRoster, MessageTypeSessionEnded, MessageTypeSendChat, MessageTypeChatMessage, MessageTypeMediaDescription, MessageTypeMediaCandidates, MessageTypeStopMedia, MessageTypeCreateGroup, MessageTypeMoveToGroup, MessageTypeDissolveGroup, MessageTypeSetMute, MessageTypeSetVisibility, MessageTypeKick, MessageTypeEndSession, MessageTypeTransferHost, MessageTypeSetTrackPublication, MessageTypeSetSubscriptions, MessageTypeTrackChanged, MessageTypeMediaNotice, MessageTypeLayerRequest, MessageTypeKeyframeRequest, MessageTypeMediaCapabilities:
+		return "control"
+	case MessageTypeInputFrame, MessageTypeStateUpdate, MessageTypeTickFrame, MessageTypeDigestReport, MessageTypeSessionSnapshot, MessageTypeFragment:
+		return "frame"
+	}
+	return ""
+}

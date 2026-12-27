@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "TickFrame",
+      "title": "v1:simulation.tick",
       "message": {
         "id": "TickFrame",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "DigestReport",
+      "title": "v1:simulation.reportDigest",
       "message": {
         "id": "DigestReport",
         "version": "1.0.0"
@@ -28,7 +28,7 @@
     },
     {
       "id": "3",
-      "title": "Desync",
+      "title": "v1:session.desync",
       "message": {
         "id": "Desync",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "Fragment — Reassemble oversized snapshot",
+      "title": "v1:simulation.fragment — Reassemble oversized snapshot",
       "message": {
         "id": "Fragment",
         "version": "1.0.0"
@@ -50,7 +50,7 @@
     },
     {
       "id": "5",
-      "title": "SessionSnapshot — Decode restored inner frame",
+      "title": "v1:session.snapshot — Decode restored inner frame",
       "message": {
         "id": "SessionSnapshot",
         "version": "1.0.0"
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "TickFrame — Resume ordered input",
+      "title": "v1:simulation.tick — Resume ordered input",
       "message": {
         "id": "TickFrame",
         "version": "1.0.0"
@@ -82,12 +82,12 @@ sequenceDiagram
     autonumber
     participant Engine as Engine
     participant client as Client
-    Engine->>client: TickFrame
-    client->>Engine: DigestReport
-    Engine->>client: Desync
-    Engine->>client: Fragment — Reassemble oversized snapshot
-    Engine->>client: SessionSnapshot — Decode restored inner frame
-    Engine->>client: TickFrame — Resume ordered input
+    Engine->>client: v1:simulation.tick
+    client->>Engine: v1:simulation.reportDigest
+    Engine->>client: v1:session.desync
+    Engine->>client: v1:simulation.fragment — Reassemble oversized snapshot
+    Engine->>client: v1:session.snapshot — Decode restored inner frame
+    Engine->>client: v1:simulation.tick — Resume ordered input
 ```
 
 Pause prediction on Desync. A large snapshot can travel as fragments in either direction on transports that support them. Reassemble and check the digest before replay. A late join can start at the snapshot step.

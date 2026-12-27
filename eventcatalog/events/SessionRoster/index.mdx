@@ -1,7 +1,7 @@
 ---
 {
   "id": "SessionRoster",
-  "name": "SessionRoster",
+  "name": "v1:session.roster",
   "version": "1.0.0",
   "summary": "Publish the visible roster to an attachment.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Publish the visible roster to an attachment.
+
+Wire name `v1:session.roster`
 
 ## Route
 
@@ -25,12 +27,26 @@ Omit hidden observers and filter by visibility. Receiving a roster never grants 
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:session.roster",
+  {
+    "sessionId": "sessionId-example",
+    "revision": "1",
+    "players": [],
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SessionRoster",
+  "type": "v1:session.roster",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

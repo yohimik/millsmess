@@ -1,7 +1,7 @@
 ---
 {
   "id": "SetSubscriptions",
-  "name": "SetSubscriptions",
+  "name": "v1:media.setSubscriptions",
   "version": "1.0.0",
   "summary": "Select media tracks for this attachment.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Select media tracks for this attachment.
+
+Wire name `v1:media.setSubscriptions`
 
 ## Route
 
@@ -25,12 +27,24 @@ Intersect requested tracks with the visibility and mute matrix. Subscribing cann
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:media.setSubscriptions",
+  {
+    "trackIds": [],
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SetSubscriptions",
+  "type": "v1:media.setSubscriptions",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

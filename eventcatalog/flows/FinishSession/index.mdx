@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "EndSession",
+      "title": "v1:session.end",
       "message": {
         "id": "EndSession",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "ReportSessionResult",
+      "title": "v1:session.reportResult",
       "message": {
         "id": "ReportSessionResult",
         "version": "1.0.0"
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "SessionEnded",
+      "title": "v1:session.ended",
       "message": {
         "id": "SessionEnded",
         "version": "1.0.0"
@@ -72,7 +72,7 @@
     },
     {
       "id": "7",
-      "title": "Detach",
+      "title": "v1:session.detach",
       "message": {
         "id": "Detach",
         "version": "1.0.0"
@@ -94,7 +94,7 @@
     },
     {
       "id": "9",
-      "title": "DeliverProjection",
+      "title": "v1:projection.deliver",
       "message": {
         "id": "DeliverProjection",
         "version": "1.0.0"
@@ -105,7 +105,7 @@
     },
     {
       "id": "10",
-      "title": "RoomState",
+      "title": "v1:room.state",
       "message": {
         "id": "RoomState",
         "version": "1.0.0"
@@ -131,16 +131,16 @@ sequenceDiagram
     participant InspectorDatabase as Inspector guests and rooms
     participant EngineDatabase as Engine recovery
     participant Socket as Socket
-    client->>Engine: EndSession
-    Engine->>Inspector: ReportSessionResult
+    client->>Engine: v1:session.end
+    Engine->>Inspector: v1:session.reportResult
     Inspector-->>CoordinationStore: Verify epoch
     Inspector-->>InspectorDatabase: Clear active session
     Inspector-->>Engine: Result accepted
-    Engine->>client: SessionEnded
-    Engine->>client: Detach
+    Engine->>client: v1:session.ended
+    Engine->>client: v1:session.detach
     Engine-->>EngineDatabase: Release lease and delete recovery keys atomically
-    Inspector-)Socket: DeliverProjection
-    Socket->>client: RoomState
+    Inspector-)Socket: v1:projection.deliver
+    Socket->>client: v1:room.state
 ```
 
 The same steps apply with recording enabled or disabled. If enabled at Engine startup, a background worker seals audio, video and gameplay events independently of the result. A repeated report cannot end the match twice.

@@ -1,7 +1,7 @@
 ---
 {
   "id": "InputFrame",
-  "name": "InputFrame",
+  "name": "v1:simulation.input",
   "version": "1.0.0",
   "summary": "Submit redundant inputs or acknowledge state.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Submit redundant inputs or acknowledge state.
+
+Wire name `v1:simulation.input`
 
 ## Route
 
@@ -25,12 +27,33 @@ Apply each in-window sequence once. An empty entries array can acknowledge state
 
 Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:simulation.input",
+  {
+    "lane": "unreliable-sequenced",
+    "generation": "1",
+    "sequence": "1",
+    "tick": "42",
+    "ack": {
+      "ackSequence": "1",
+      "ackBits": 0
+    },
+    "entries": [],
+    "resync": false,
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "lane": "unreliable-sequenced",
-  "kind": "InputFrame",
+  "kind": "v1:simulation.input",
   "generation": "1",
   "sequence": "1",
   "tick": "42",

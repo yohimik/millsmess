@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "CreateGroup",
+      "title": "v1:group.create",
       "message": {
         "id": "CreateGroup",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "MoveToGroup — Move a participant",
+      "title": "v1:group.move — Move a participant",
       "message": {
         "id": "MoveToGroup",
         "version": "1.0.0"
@@ -28,7 +28,7 @@
     },
     {
       "id": "3",
-      "title": "SetVisibility — Restrict participant visibility",
+      "title": "v1:player.setVisibility — Restrict participant visibility",
       "message": {
         "id": "SetVisibility",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "HostEvents",
+      "title": "v1:host.events",
       "message": {
         "id": "HostEvents",
         "version": "1.0.0"
@@ -50,7 +50,7 @@
     },
     {
       "id": "5",
-      "title": "SessionRoster",
+      "title": "v1:session.roster",
       "message": {
         "id": "SessionRoster",
         "version": "1.0.0"
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "DissolveGroup",
+      "title": "v1:group.dissolve",
       "message": {
         "id": "DissolveGroup",
         "version": "1.0.0"
@@ -72,7 +72,7 @@
     },
     {
       "id": "7",
-      "title": "TransferHost — Choose the next host",
+      "title": "v1:host.transfer — Choose the next host",
       "message": {
         "id": "TransferHost",
         "version": "1.0.0"
@@ -83,7 +83,7 @@
     },
     {
       "id": "8",
-      "title": "SessionRoster — Updated host",
+      "title": "v1:session.roster — Updated host",
       "message": {
         "id": "SessionRoster",
         "version": "1.0.0"
@@ -105,14 +105,14 @@ sequenceDiagram
     participant Owner as Owner
     participant Engine as Engine
     participant Player as Player
-    Owner->>Engine: CreateGroup
-    Owner->>Engine: MoveToGroup — Move a participant
-    Owner->>Engine: SetVisibility — Restrict participant visibility
-    Engine->>Player: HostEvents
-    Engine->>Player: SessionRoster
-    Owner->>Engine: DissolveGroup
-    Owner->>Engine: TransferHost — Choose the next host
-    Engine->>Player: SessionRoster — Updated host
+    Owner->>Engine: v1:group.create
+    Owner->>Engine: v1:group.move — Move a participant
+    Owner->>Engine: v1:player.setVisibility — Restrict participant visibility
+    Engine->>Player: v1:host.events
+    Engine->>Player: v1:session.roster
+    Owner->>Engine: v1:group.dissolve
+    Owner->>Engine: v1:host.transfer — Choose the next host
+    Engine->>Player: v1:session.roster — Updated host
 ```
 
 Each command requires the matching host grant. The Engine refuses unauthorized requests before changing routing. Clients replay visible host events at the authoritative tick. Dissolving a group resets its routing.

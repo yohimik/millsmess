@@ -105,11 +105,16 @@ func (r *Receiver) Receive(ctx context.Context, from, channel string, raw []byte
 		field = "kind"
 	}
 	id, _ := body[field].(string)
+	schemaID := contracts.MessageID(id)
+	if channel == "GraphQL" && id == "IssueGuestToken" {
+		schemaID = id
+		id = contracts.MessageTypeIssueGuestToken
+	}
 	deliver := r.routes[Route{from, channel, id}]
 	if deliver == nil {
 		return ErrRoute
 	}
-	if schemas()[id].Validate(body) != nil {
+	if schemas()[schemaID].Validate(body) != nil {
 		return ErrPayload
 	}
 	return deliver(ctx, raw)

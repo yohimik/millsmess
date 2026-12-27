@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "ListRegions — Bootstrap in default region",
+      "title": "v1:region.list — Bootstrap in default region",
       "message": {
         "id": "ListRegions",
         "version": "1.0.0"
@@ -37,7 +37,7 @@
     },
     {
       "id": "4",
-      "title": "ListRooms — Selected regional Socket and Inspector",
+      "title": "v1:room.list — Selected regional Socket and Inspector",
       "message": {
         "id": "ListRooms",
         "version": "1.0.0"
@@ -48,7 +48,7 @@
     },
     {
       "id": "5",
-      "title": "ListRooms",
+      "title": "v1:room.list",
       "message": {
         "id": "ListRooms",
         "version": "1.0.0"
@@ -80,7 +80,7 @@
     },
     {
       "id": "8",
-      "title": "GetRoom — Protected REST request",
+      "title": "v1:room.get — Protected REST request",
       "message": {
         "id": "GetRoom",
         "version": "1.0.0"
@@ -91,7 +91,7 @@
     },
     {
       "id": "9",
-      "title": "VerifyToken — Bearer token",
+      "title": "v1:token.verify — Bearer token",
       "message": {
         "id": "VerifyToken",
         "version": "1.0.0"
@@ -113,7 +113,7 @@
     },
     {
       "id": "11",
-      "title": "GetRoom",
+      "title": "v1:room.get",
       "message": {
         "id": "GetRoom",
         "version": "1.0.0"
@@ -156,17 +156,17 @@ sequenceDiagram
     participant client as Client
     participant Socket as Socket
     participant Inspector as Inspector
-    client->>Socket: ListRegions — Bootstrap in default region
+    client->>Socket: v1:region.list — Bootstrap in default region
     Socket-->>client: Configured default, revision and public Socket addresses
     client-->>client: Select another listed region
-    client->>Socket: ListRooms — Selected regional Socket and Inspector
-    Socket->>Inspector: ListRooms
+    client->>Socket: v1:room.list — Selected regional Socket and Inspector
+    Socket->>Inspector: v1:room.list
     Inspector-->>Socket: Room directory
     Socket-->>client: Room choices
-    client->>Socket: GetRoom — Protected REST request
-    Socket->>Inspector: VerifyToken — Bearer token
+    client->>Socket: v1:room.get — Protected REST request
+    Socket->>Inspector: v1:token.verify — Bearer token
     Inspector-->>Socket: Verified caller
-    Socket->>Inspector: GetRoom
+    Socket->>Inspector: v1:room.get
     Inspector-->>Socket: Authorized room view
     Socket-->>client: Current revision
 ```

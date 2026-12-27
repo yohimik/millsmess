@@ -21,7 +21,7 @@ const attachData: Parameters<MillsClient['attach']>[0] = {
   nextInputSequence: '1',
 };
 const input: InputFrame = {
-  kind: 'InputFrame',
+  kind: 'v1:simulation.input',
   lane: 'unreliable-sequenced',
   sequence: '1',
   generation: '1',
@@ -29,14 +29,14 @@ const input: InputFrame = {
   ack: { ackBits: 0, ackSequence: '0' },
   data: { entries: [{ tickBack: 0, payload: 'AQ==' }], resync: false },
 };
-const signal = { action: 'description', description: 'test' } as const;
+const signal = { description: {type:'offer',sdp:'test'} } as const;
 class Socket {
   static region = '';
   static OPEN = 1;
   static auto = true;
   readyState = 0;
   static current: Socket;
-  sent: { stream: number; type: string; messageId: string; data: unknown }[] = [];
+  sent: [string, Record<string,any>][] = [];
   onopen!: () => void;
   onclose!: (event: object) => void;
   onmessage!: (event: { data: unknown }) => void;
@@ -50,22 +50,18 @@ class Socket {
         this.onopen();
       });
   }
-  send(bytes: Uint8Array) {
-    assert.ok(bytes instanceof Uint8Array);
-    const stream = new DataView(bytes.buffer).getUint16(0);
-    const message = JSON.parse(new TextDecoder().decode(bytes.subarray(2)));
-    this.sent.push({ stream, ...message });
+  send(text: string) {
+    assert.equal(typeof text, 'string');
+    const packet=JSON.parse(text);
+    assert.ok(Array.isArray(packet) && packet.length===2 && !Array.isArray(packet[1]));
+    this.sent.push(packet as [string, Record<string,any>]);
   }
   close() {
     this.readyState = 3;
     this.onclose({});
   }
-  receive(stream: number, message: unknown) {
-    const data = new TextEncoder().encode(JSON.stringify(message));
-    const frame = new Uint8Array(data.length + 2);
-    new DataView(frame.buffer).setUint16(0, stream);
-    frame.set(data, 2);
-    this.onmessage({ data: frame.buffer });
+  receive(name:string, fields: unknown) {
+    this.onmessage({data:JSON.stringify([name,fields])});
   }
 }
 function sockets(t: TestContext) {
@@ -104,19 +100,19 @@ test('Inspector guest mutation and errors', async (t) => {
   await assert.rejects(issueGuestToken(options), /rate-limited/);
 });
 
-test('connect, correlated requests, attach, binary streams and disconnect', async (t) => {
+test('connect, correlated requests, attach, named streams and disconnect', async (t) => {
   sockets(t);
   const events: (string | number)[] = [];
   const c = await MillsClient.connect('guest', {
     ...options,
     onState: (s) => events.push(s.kind),
-    onSignal: (s, id) => events.push(id),
+    onDescription: (s, id) => events.push(id),
+    onCandidates: (batch) => events.push(batch.length),
     onClose: () => events.push('closed'),
     onError: (e) => events.push(e.message),
   });
   const ws = Socket.current;
-  assert.equal(ws.sent[0].type, 'Connect');
-  assert.deepEqual(ws.sent[0].data, { token: 'guest' });
+  assert.deepEqual(ws.sent[0], ['v1:socket.connect',{token:'guest'}]);
   const creation = c.createRoom({
     gameId: 'skiff',
     regionId: 'us',
@@ -125,42 +121,49 @@ test('connect, correlated requests, attach, binary streams and disconnect', asyn
   });
   const start = c.startSession({ roomId: 'a', idempotencyKey: 'start' });
   const [, first, second] = ws.sent;
-  ws.receive(0, { type: 'StartSession', data: { requestId: second.messageId, result: { sessionId: 's' } } });
-  ws.receive(0, { type: 'CreateRoom', data: { requestId: first.messageId, result: { roomId: 'a' } } });
+  ws.receive('v1:session.start', {requestId:second[1].messageId,startedSession:{sessionId:'s'}});
+  ws.receive('v1:room.create', {requestId:first[1].messageId,createdRoom:{roomId:'a'}});
   assert.equal((await creation).roomId, 'a');
   assert.equal((await start).sessionId, 's');
   const join = c.joinRoom(joinData);
-  ws.receive(0, {
-    type: 'JoinRoom',
-    data: { requestId: ws.sent.at(-1)!.messageId, error: { code: 'room-full' } },
-  });
-  await assert.rejects(join, /room-full/);
-  const attach = c.attach(attachData, 4);
-  const requestId = ws.sent.at(-1)!.messageId;
-  ws.receive(3, { type: 'AttachAck', data: { requestId, protocol: 0 } });
-  ws.receive(4, { type: 'AttachAck', data: { requestId, protocol: 1 } });
-  assert.equal((await attach).protocol, 1);
+  ws.receive('v1:room.join',{requestId:ws.sent.at(-1)![1].messageId,error:{code:'room-full'}});
+  await assert.rejects(join,/room-full/);
+  const attach = c.attach(attachData,4);
+  const requestId=ws.sent.at(-1)![1].messageId;
+  ws.receive('v1:session.attachAck',{stream:3, requestId,protocol:0});
+  ws.receive('v1:session.attachAck',{stream:4, requestId,protocol:1});
+  assert.equal((await attach).protocol,1);
   c.input(input);
-  assert.equal(ws.sent.at(-1)!.stream, 1);
-  c.signal(signal, 42);
-  assert.equal(ws.sent.at(-1)!.type, 'WebRTCSignal');
-  ws.receive(1, { kind: 'StateUpdate', data: {} });
-  ws.receive(42, { type: 'WebRTCSignal', data: {} });
-  ws.receive(2, { data: { error: { code: 'denied' } } });
-  ws.onmessage({ data: 'text' });
-  for (const send of [
-    () => c.input(input, 0),
-    () => c.signal(signal, 0),
-    () => c.attach(attachData, 0),
-    () => c.signal(signal, 65536),
-    () => c.input({ ...input, sequence: '1'.repeat(65537) }),
-  ])
-    assert.throws(send);
+  assert.equal(ws.sent.at(-1)![1].stream,1);
+  c.description(signal,42);
+  assert.deepEqual(ws.sent.at(-1),['v1:media.description',{...signal,stream:42}]);
+  ws.receive('v1:simulation.stateUpdate',{stream:1});
+  ws.receive('v1:media.description',{stream:42,description:{type:'answer',sdp:'test'}});
+  const candidates=[{candidate:'first'},{candidate:'second'}];
+  c.candidates(candidates,42);
+  assert.deepEqual(ws.sent.at(-1),['v1:media.candidates',{stream:42,candidates}]);
+  ws.receive('v1:media.candidates',{stream:42,candidates});
+  let candidate!: (event: RTCPeerConnectionIceEvent) => void;
+  const pc={localDescription:{sdp:'test'},addEventListener(_:string, cb:typeof candidate){ candidate=cb; }} as unknown as RTCPeerConnection;
+  c.offer(pc,'ticket',42);
+  candidate({candidate:{candidate:'late',sdpMLineIndex:0}} as RTCPeerConnectionIceEvent);
+  assert.deepEqual(ws.sent.at(-1),['v1:media.candidates',{stream:42,candidates:[{candidate:'late',sdpMLineIndex:0}]}]);
+  candidate({candidate:null} as RTCPeerConnectionIceEvent);
+  c.stopMedia('ticket',42);
+  ws.receive('v1:media.description',{stream:2,error:{code:'denied'}});
+  ws.onmessage({data:'text'});
+  for(const send of [
+    ()=>c.input(input,0), ()=>c.description(signal,0), ()=>c.attach(attachData,0),
+    ()=>c.description(signal,65536), ()=>c.stopMedia('ticket',0),
+    ()=>c.candidates([],2), ()=>c.candidates(candidates,0), ()=>c.candidates(Array(17).fill(candidates[0]),2),
+    ()=>c.offer({} as RTCPeerConnection,'ticket',2),
+    ()=>c.input({...input,sequence:'1'.repeat(65537)}),
+  ]) assert.throws(send);
   const pending = c.joinRoom(joinData);
   c.disconnect();
   await assert.rejects(pending, /closed/);
-  assert.equal(ws.sent.at(-1)!.type, 'Disconnect');
-  assert.deepEqual(events, ['StateUpdate', 42, 'denied', 'Invalid frame', 'closed']);
+  assert.deepEqual(ws.sent.at(-1), ['v1:socket.disconnect',{}]);
+  assert.deepEqual(events, ['v1:simulation.stateUpdate', 42, 2, 'denied', 'Invalid frame', 'closed']);
   assert.throws(() => c.input(input), /closed/);
 });
 
@@ -186,4 +189,26 @@ test('default same-origin URL, guest response shape', async (t) => {
   c.disconnect();
   t.mock.method(globalThis, 'fetch', async () => json({}));
   await assert.rejects(issueGuestToken(), /Invalid guest response/);
+});
+
+test('reject malformed socket tuples and media fields', async t=>{
+  sockets(t);
+  const errors: string[]=[];
+  const client=await MillsClient.connect('guest',{...options,onError:e=>errors.push(e.message)});
+  const ws=Socket.current;
+  const bad=[
+    {}, [], ['v1:player.update',{},{}], [1,{}], ['Connect',{}], ['v1:room.join',null], ['v1:room.join',[]],
+    ['v1:media.description',{stream:-1}], ['v1:media.description',{stream:65536}],
+    ['v1:media.description',{stream:2,description:'string'}],
+    ['v1:media.description',{stream:2,description:{type:'offer'}}],
+    ['v1:media.candidates',{stream:2,candidates:[{}]}],
+    ['v1:media.candidates',{stream:2,candidates:[]}],
+    ['v1:media.candidates',{stream:2,candidates:Array(17).fill({candidate:'x'})}],
+    ['v1:media.candidates',{stream:2,candidates:'string'}],
+  ];
+  for (const packet of bad) ws.onmessage({data:JSON.stringify(packet)});
+  ws.onmessage({data:new ArrayBuffer(8)});
+  ws.onmessage({data:' '.repeat(65537)});
+  assert.deepEqual(errors,Array(bad.length+2).fill('Invalid frame'));
+  client.disconnect();
 });

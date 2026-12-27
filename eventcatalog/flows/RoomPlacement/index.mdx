@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "CreateRoom",
+      "title": "v1:room.create",
       "message": {
         "id": "CreateRoom",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "CreateRoom",
+      "title": "v1:room.create",
       "message": {
         "id": "CreateRoom",
         "version": "1.0.0"
@@ -60,7 +60,7 @@
     },
     {
       "id": "6",
-      "title": "StartSession",
+      "title": "v1:session.start",
       "message": {
         "id": "StartSession",
         "version": "1.0.0"
@@ -71,7 +71,7 @@
     },
     {
       "id": "7",
-      "title": "StartSession",
+      "title": "v1:session.start",
       "message": {
         "id": "StartSession",
         "version": "1.0.0"
@@ -104,7 +104,7 @@
     },
     {
       "id": "10",
-      "title": "PlaceSession",
+      "title": "v1:session.place",
       "message": {
         "id": "PlaceSession",
         "version": "1.0.0"
@@ -126,7 +126,7 @@
     },
     {
       "id": "12",
-      "title": "PlacementReply",
+      "title": "v1:placement.reply",
       "message": {
         "id": "PlacementReply",
         "version": "1.0.0"
@@ -158,7 +158,7 @@
     },
     {
       "id": "15",
-      "title": "DeliverProjection",
+      "title": "v1:projection.deliver",
       "message": {
         "id": "DeliverProjection",
         "version": "1.0.0"
@@ -169,7 +169,7 @@
     },
     {
       "id": "16",
-      "title": "RoomState",
+      "title": "v1:room.state",
       "message": {
         "id": "RoomState",
         "version": "1.0.0"
@@ -194,22 +194,22 @@ sequenceDiagram
     participant InspectorDatabase as Inspector guests and rooms
     participant CoordinationStore as Placement and fencing
     participant Engine as Engine
-    client->>Socket: CreateRoom
-    Socket->>Inspector: CreateRoom
+    client->>Socket: v1:room.create
+    Socket->>Inspector: v1:room.create
     Inspector-->>InspectorDatabase: Reserve quota and create the room
     Inspector-->>Socket: Return room and revision
     Socket-->>client: Return room ID
-    client->>Socket: StartSession
-    Socket->>Inspector: StartSession
+    client->>Socket: v1:session.start
+    Socket->>Inspector: v1:session.start
     Inspector-->>InspectorDatabase: Lock room for placement
     Inspector-->>CoordinationStore: Reserve capacity and create placement
-    Inspector-)Engine: PlaceSession
+    Inspector-)Engine: v1:session.place
     Engine-->>CoordinationStore: Acquire owner lease
-    Engine-)Inspector: PlacementReply
+    Engine-)Inspector: v1:placement.reply
     Inspector-->>Socket: Session ready
     Socket-->>client: Session ready
-    Inspector-)Socket: DeliverProjection
-    Socket->>client: RoomState
+    Inspector-)Socket: v1:projection.deliver
+    Socket->>client: v1:room.state
 ```
 
 Ownership and membership are independent. If the Engine refuses placement, Inspector releases the reservation and clears the pending session.

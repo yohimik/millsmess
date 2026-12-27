@@ -1,7 +1,7 @@
 ---
 {
   "id": "DissolveGroup",
-  "name": "DissolveGroup",
+  "name": "v1:group.dissolve",
   "version": "1.0.0",
   "summary": "Dissolve a dynamic group and reset its routing.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Dissolve a dynamic group and reset its routing.
+
+Wire name `v1:group.dissolve`
 
 ## Route
 
@@ -25,12 +27,24 @@ Require an active host attachment and a grant in hostControls. Apply once at the
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:group.dissolve",
+  {
+    "groupId": "groupId-example",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "DissolveGroup",
+  "type": "v1:group.dissolve",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

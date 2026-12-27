@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "SendChat",
+      "title": "v1:chat.send",
       "message": {
         "id": "SendChat",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "ChatMessage",
+      "title": "v1:chat.message",
       "message": {
         "id": "ChatMessage",
         "version": "1.0.0"
@@ -28,7 +28,7 @@
     },
     {
       "id": "3",
-      "title": "SetMute — Mute text for the sender",
+      "title": "v1:media.setMute — Mute text for the sender",
       "message": {
         "id": "SetMute",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "HostEvents",
+      "title": "v1:host.events",
       "message": {
         "id": "HostEvents",
         "version": "1.0.0"
@@ -50,7 +50,7 @@
     },
     {
       "id": "5",
-      "title": "SendChat",
+      "title": "v1:chat.send",
       "message": {
         "id": "SendChat",
         "version": "1.0.0"
@@ -83,11 +83,11 @@ sequenceDiagram
     participant Engine as Engine
     participant Peer as Peer
     participant Owner as Owner
-    Player->>Engine: SendChat
-    Engine->>Peer: ChatMessage
-    Owner->>Engine: SetMute — Mute text for the sender
-    Engine->>Player: HostEvents
-    Player->>Engine: SendChat
+    Player->>Engine: v1:chat.send
+    Engine->>Peer: v1:chat.message
+    Owner->>Engine: v1:media.setMute — Mute text for the sender
+    Engine->>Player: v1:host.events
+    Player->>Engine: v1:chat.send
     Engine-->>Player: Refuse muted message
 ```
 

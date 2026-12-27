@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "CloseConnections"
+      "const": "v1:socket.closeConnections"
     },
     "version": {
       "type": "string",

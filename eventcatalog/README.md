@@ -8,6 +8,12 @@ Start with [the domain overview](content/Architecture.md) and [the flow index](d
 
 Guest identities can own rooms and join as players or viewers. `SetRoomRole` and `RoomMemberChanged` refer to participation in one room. Room roles do not change a guest’s identity.
 
+## Message names and payloads
+
+Use `vN:entity.actionName` as the global wire name. The catalog ID stays a stable symbol for documentation links and generated types. The [contributing rules](../CONTRIBUTING.md#message-names-and-socket-payloads) describe versioning and named payload fields. Public WebSocket messages use `[name, fields]`. Internal envelopes carry that name in `type` or `kind`. GraphQL documents keep the operation name.
+
+The [description](events/MediaDescription/index.mdx) and [candidate batch](events/MediaCandidates/index.mdx) pages show the WebSocket tuple and service envelope for each route. In the generated schema, `definitions` holds the public tuples and `$defs` holds service envelopes and their component types.
+
 ## Message kinds
 
 - Queries cover HTTP request–response calls, including writes. A relay keeps one operation name across both hops. Each query documents its inline result. The GraphQL document for token issuance remains a mutation.
@@ -61,7 +67,7 @@ A solid arrow names a control message or a simulation frame. An open arrow names
 
 * A protected request starts at Socket. Inspector verifies the credential, authorizes the operation and owns the membership decision.
 * A queue delivery can repeat or arrive early. The Engine checks the committed player fence and the current owner epoch. A placement reply references the original request.
-* Inspector sends one `DeliverProjection` to an addressed Socket. Socket unwraps the client message, checks the audience and forwards over control. The inner message keeps its own envelope.
+* Inspector sends one `DeliverProjection` to an addressed Socket. Socket unwraps the client message, checks the audience and forwards over control. The inner message keeps its own service envelope until Socket emits the public tuple.
 * An Engine move preserves the session ID and advances the owner epoch. If placement fails, the current Engine keeps existing seats and refuses new admissions until capacity returns.
 
 ## Use the bindings
@@ -72,8 +78,19 @@ The private [JavaScript package](generated/js/) exports ESM validators, route me
 import { parseMessage } from '@millsmess/contracts';
 
 const work = parseMessage(receivedText, 'EngineInbox');
-if ('type' in work && work.type === 'SyncRoomMember' && work.data.action === 'join') {
+if ('type' in work && work.type === 'v1:room.syncMember' && work.data.action === 'join') {
   await checkMembership(work.data.playerId, work.fence, work.ownerEpoch);
+}
+```
+
+For public WebSocket traffic, use the generated `SocketPacket` union and `validateSocketPacket` before dispatch.
+
+```ts
+import { validateSocketPacket } from '@millsmess/contracts';
+
+const packet: unknown = JSON.parse(receivedText);
+if (validateSocketPacket(packet) && packet[0] === 'v1:media.candidates' && 'candidates' in packet[1]) {
+  for (const candidate of packet[1].candidates) await peer.addIceCandidate(candidate);
 }
 ```
 

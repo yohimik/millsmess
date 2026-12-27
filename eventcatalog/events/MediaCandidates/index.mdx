@@ -1,0 +1,76 @@
+---
+{
+  "id": "MediaCandidates",
+  "name": "v1:media.candidates",
+  "version": "1.0.0",
+  "summary": "Exchange a batch of ICE candidates on a bound stream.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Exchange a batch of ICE candidates on a bound stream.
+
+Wire name `v1:media.candidates`
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| client | Socket | Session |
+| Socket | Engine | Session |
+| Engine | Socket | Session |
+| Socket | client | Session |
+
+## Handling
+
+Route candidates to the same peer connection as the description. Reject unbound streams. Omit absent ICE fields and never log addresses.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## WebSocket example
+
+```json
+[
+  "v1:media.candidates",
+  {
+    "candidates": [
+      {
+        "candidate": "example"
+      }
+    ],
+    "stream": 2
+  }
+]
+```
+
+## Service envelope
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "v1:media.candidates",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "candidates": [
+      {
+        "candidate": "example"
+      }
+    ]
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Media
+
+- [Negotiate a WebRTC connection](/docs/flows/MediaSignaling/1.0.0) — Socket relays signaling while the Engine authorizes the peer.

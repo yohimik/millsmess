@@ -29,7 +29,9 @@ type Handlers interface {
 	StartSession(context.Context, *contracts.StartSession) error
 	GetSessionTicket(context.Context, *contracts.GetSessionTicket) error
 	DeliverProjection(context.Context, *contracts.DeliverProjection) error
-	WebRTCSignal(context.Context, *contracts.WebRTCSignal) error
+	MediaDescription(context.Context, *contracts.MediaDescription) error
+	MediaCandidates(context.Context, *contracts.MediaCandidates) error
+	StopMedia(context.Context, *contracts.StopMedia) error
 }
 
 // EmptyHandlers can be embedded to override individual handlers in application code.
@@ -55,7 +57,9 @@ func (EmptyHandlers) GetSessionTicket(context.Context, *contracts.GetSessionTick
 func (EmptyHandlers) DeliverProjection(context.Context, *contracts.DeliverProjection) error {
 	return nil
 }
-func (EmptyHandlers) WebRTCSignal(context.Context, *contracts.WebRTCSignal) error { return nil }
+func (EmptyHandlers) MediaDescription(context.Context, *contracts.MediaDescription) error { return nil }
+func (EmptyHandlers) MediaCandidates(context.Context, *contracts.MediaCandidates) error   { return nil }
+func (EmptyHandlers) StopMedia(context.Context, *contracts.StopMedia) error               { return nil }
 
 type ConnectTopic struct{ receiver *bus.Receiver }
 type keyConnect struct{}
@@ -363,20 +367,54 @@ func (t DeliverProjectionTopic) receive(ctx context.Context, raw []byte) error {
 	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
 }
 
-type WebRTCSignalTopic struct{ receiver *bus.Receiver }
-type keyWebRTCSignal struct{}
+type MediaDescriptionTopic struct{ receiver *bus.Receiver }
+type keyMediaDescription struct{}
 
-func (t WebRTCSignalTopic) Publish(ctx context.Context, m *contracts.WebRTCSignal) error {
-	return t.receiver.Emit(context.WithValue(ctx, keyWebRTCSignal{}, m), contracts.MessageTypeWebRTCSignal, m != nil)
+func (t MediaDescriptionTopic) Publish(ctx context.Context, m *contracts.MediaDescription) error {
+	return t.receiver.Emit(context.WithValue(ctx, keyMediaDescription{}, m), contracts.MessageTypeMediaDescription, m != nil)
 }
-func (t WebRTCSignalTopic) Subscribe(h func(context.Context, *contracts.WebRTCSignal) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeWebRTCSignal, func(ctx context.Context) error {
-		m, _ := ctx.Value(keyWebRTCSignal{}).(*contracts.WebRTCSignal)
+func (t MediaDescriptionTopic) Subscribe(h func(context.Context, *contracts.MediaDescription) error) func() {
+	return t.receiver.Listen(contracts.MessageTypeMediaDescription, func(ctx context.Context) error {
+		m, _ := ctx.Value(keyMediaDescription{}).(*contracts.MediaDescription)
 		return h(ctx, m)
 	})
 }
-func (t WebRTCSignalTopic) receive(ctx context.Context, raw []byte) error {
-	var m contracts.WebRTCSignal
+func (t MediaDescriptionTopic) receive(ctx context.Context, raw []byte) error {
+	var m contracts.MediaDescription
+	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
+}
+
+type MediaCandidatesTopic struct{ receiver *bus.Receiver }
+type keyMediaCandidates struct{}
+
+func (t MediaCandidatesTopic) Publish(ctx context.Context, m *contracts.MediaCandidates) error {
+	return t.receiver.Emit(context.WithValue(ctx, keyMediaCandidates{}, m), contracts.MessageTypeMediaCandidates, m != nil)
+}
+func (t MediaCandidatesTopic) Subscribe(h func(context.Context, *contracts.MediaCandidates) error) func() {
+	return t.receiver.Listen(contracts.MessageTypeMediaCandidates, func(ctx context.Context) error {
+		m, _ := ctx.Value(keyMediaCandidates{}).(*contracts.MediaCandidates)
+		return h(ctx, m)
+	})
+}
+func (t MediaCandidatesTopic) receive(ctx context.Context, raw []byte) error {
+	var m contracts.MediaCandidates
+	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
+}
+
+type StopMediaTopic struct{ receiver *bus.Receiver }
+type keyStopMedia struct{}
+
+func (t StopMediaTopic) Publish(ctx context.Context, m *contracts.StopMedia) error {
+	return t.receiver.Emit(context.WithValue(ctx, keyStopMedia{}, m), contracts.MessageTypeStopMedia, m != nil)
+}
+func (t StopMediaTopic) Subscribe(h func(context.Context, *contracts.StopMedia) error) func() {
+	return t.receiver.Listen(contracts.MessageTypeStopMedia, func(ctx context.Context) error {
+		m, _ := ctx.Value(keyStopMedia{}).(*contracts.StopMedia)
+		return h(ctx, m)
+	})
+}
+func (t StopMediaTopic) receive(ctx context.Context, raw []byte) error {
+	var m contracts.StopMedia
 	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
 }
 
@@ -400,7 +438,9 @@ type Service struct {
 	StartSession      StartSessionTopic
 	GetSessionTicket  GetSessionTicketTopic
 	DeliverProjection DeliverProjectionTopic
-	WebRTCSignal      WebRTCSignalTopic
+	MediaDescription  MediaDescriptionTopic
+	MediaCandidates   MediaCandidatesTopic
+	StopMedia         StopMediaTopic
 }
 
 func New(ctx context.Context, h Handlers) (*Service, error) {
@@ -466,8 +506,14 @@ func New(ctx context.Context, h Handlers) (*Service, error) {
 	s.DeliverProjection = DeliverProjectionTopic{r}
 	s.DeliverProjection.Subscribe(h.DeliverProjection)
 	r.Bind(contracts.MessageTypeDeliverProjection, s.DeliverProjection.receive, bus.Route{From: "Inspector", Channel: "SocketTopic"})
-	s.WebRTCSignal = WebRTCSignalTopic{r}
-	s.WebRTCSignal.Subscribe(h.WebRTCSignal)
-	r.Bind(contracts.MessageTypeWebRTCSignal, s.WebRTCSignal.receive, bus.Route{From: "client", Channel: "Session"}, bus.Route{From: "Engine", Channel: "Session"})
+	s.MediaDescription = MediaDescriptionTopic{r}
+	s.MediaDescription.Subscribe(h.MediaDescription)
+	r.Bind(contracts.MessageTypeMediaDescription, s.MediaDescription.receive, bus.Route{From: "client", Channel: "Session"}, bus.Route{From: "Engine", Channel: "Session"})
+	s.MediaCandidates = MediaCandidatesTopic{r}
+	s.MediaCandidates.Subscribe(h.MediaCandidates)
+	r.Bind(contracts.MessageTypeMediaCandidates, s.MediaCandidates.receive, bus.Route{From: "client", Channel: "Session"}, bus.Route{From: "Engine", Channel: "Session"})
+	s.StopMedia = StopMediaTopic{r}
+	s.StopMedia.Subscribe(h.StopMedia)
+	r.Bind(contracts.MessageTypeStopMedia, s.StopMedia.receive, bus.Route{From: "client", Channel: "Session"})
 	return s, nil
 }

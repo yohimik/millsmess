@@ -1,9 +1,9 @@
-import { parseMessage, validateMessage, type AttachData, type LaneBinding, type Message, type GuestAccess, type ConnectData, type SyncRoomMemberData, type WebRTCSignalData } from '../generated/js/index.js';
+import { parseMessage, validateMessage, type AttachData, type LaneBinding, type Message, type GuestAccess, type ConnectData, type SyncRoomMemberData, type MediaCandidatesData } from '../generated/js/index.js';
 
 export function decode(text: string): Message {
   const message = parseMessage(text);
   if ('kind' in message) {
-    if (message.kind === 'InputFrame') {
+    if (message.kind === 'v1:simulation.input') {
       const lane: 'unreliable-sequenced' = message.lane;
       const back: number | undefined = message.data.entries.at(0)?.tickBack;
       void lane; void back;
@@ -11,7 +11,7 @@ export function decode(text: string): Message {
   } else if ('operationName' in message) {
     const operation: 'IssueGuestToken' = message.operationName;
     void operation;
-  } else if (message.type === 'SessionMoved') {
+  } else if (message.type === 'v1:session.moved') {
     const exactEpoch: string = message.ownerEpoch;
     // @ts-expect-error Counters preserve values above the JS safe integer range.
     const unsafeEpoch: number = message.ownerEpoch;
@@ -21,7 +21,7 @@ export function decode(text: string): Message {
 }
 
 declare const unknownInput: unknown;
-if (validateMessage(unknownInput, 'Control') && 'type' in unknownInput && unknownInput.type === 'JoinRoom') {
+if (validateMessage(unknownInput, 'Control') && 'type' in unknownInput && unknownInput.type === 'v1:room.join') {
   const room: string = unknownInput.data.roomId;
   // @ts-expect-error The principal comes from connection context.
   unknownInput.data.playerId = room;
@@ -47,6 +47,6 @@ if (sync.action === 'leave') {
   sync.role;
   void reason;
 }
-const ice: WebRTCSignalData = {action:'candidate',candidate:'example'};
+const ice: MediaCandidatesData = {candidates:[{candidate:'example'}]};
 // @ts-expect-error A candidate cannot bind a new peer with a ticket.
-const invalidIce: WebRTCSignalData = {...ice,ticket:'synthetic'};
+const invalidIce: MediaCandidatesData = {...ice,ticket:'synthetic'};

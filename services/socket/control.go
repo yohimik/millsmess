@@ -30,7 +30,7 @@ func (g *gateway) play(parent context.Context, conn Stream) {
 			p.link.Close()
 		}
 		if p.generation != "" {
-			g.service.Disconnect.Publish(context.WithoutCancel(ctx), &c.Disconnect{MessageID: id(), Type: "Disconnect", Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id()})
+			g.service.Disconnect.Publish(context.WithoutCancel(ctx), &c.Disconnect{MessageID: id(), Type: c.MessageTypeDisconnect, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id()})
 		}
 	}()
 	control := rate.NewLimiter(20, 20)
@@ -57,19 +57,20 @@ func (g *gateway) play(parent context.Context, conn Stream) {
 				return
 			}
 			data = map[string]any{"error": map[string]string{"code": err.Error()}, "requestId": h.MessageID}
-		} else if h.Type == "Disconnect" {
+		} else if h.Type == c.MessageTypeDisconnect {
 			return
 		} else if p.output == nil {
 			continue
 		} else {
-			data = map[string]any{"requestId": h.MessageID, "result": p.output}
+			key := map[string]string{c.MessageTypeCreateRoom: "createdRoom", c.MessageTypeJoinRoom: "joinedRoom", c.MessageTypeStartSession: "startedSession"}[h.Type]
+			data = map[string]any{"requestId": h.MessageID, key: p.output}
 		}
 		reply := map[string]any{"type": h.Type, "messageId": id(), "occurredAt": now(), "version": c.ProtocolVersion, "correlationId": h.CorrelationID, "data": data}
 		buf, _ := json.Marshal(reply)
 		if conn.Write(ctx, 0, buf) != nil {
 			return
 		}
-		if err == nil && h.Type == "JoinRoom" {
+		if err == nil && h.Type == c.MessageTypeJoinRoom {
 			if g.local != nil {
 				live, stop := context.WithDeadline(ctx, p.Expiry)
 				defer stop()
@@ -84,8 +85,8 @@ func (g *gateway) play(parent context.Context, conn Stream) {
 
 func (g *gateway) dispatch(ctx context.Context, p *peer, h header, raw []byte) error {
 	switch h.Type {
-	case "Connect":
-	case "Disconnect", "CreateRoom", "StartSession", "JoinRoom":
+	case c.MessageTypeConnect:
+	case c.MessageTypeDisconnect, c.MessageTypeCreateRoom, c.MessageTypeStartSession, c.MessageTypeJoinRoom:
 		if p.generation == "" {
 			return denied
 		}

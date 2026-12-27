@@ -30,7 +30,7 @@ See the [game setup](../examples/arena/README.md#google-cloud-pubsub) for queue 
 
 ## Transport selection
 
-Pass `dgrrws.Transport{}` to `Socket.Gateway` or use it to dial the private Engine link. The adapter uses [dgrr/websocket](https://github.com/dgrr/websocket) for frame encoding, decoding and masking. [gobwas/ws](https://github.com/gobwas/ws) handles the HTTP handshake, subprotocol negotiation and buffered data. Both WebSocket adapters use the same binary stream IDs and `mme.v1` protocol. See [Star Skiff](../examples/arena/README.md#websocket-driver) for runtime selection.
+Pass `dgrrws.Transport{Text: true}` to `Socket.Gateway` or use it to dial the private Engine link. The adapter uses [dgrr/websocket](https://github.com/dgrr/websocket) for frame encoding, decoding and masking. [gobwas/ws](https://github.com/gobwas/ws) handles the HTTP handshake, subprotocol negotiation and buffered data. Both WebSocket adapters negotiate `mme.v1`. Public frames are text tuples with a `stream` field. The private Engine link keeps binary stream IDs. See [Star Skiff](../examples/arena/README.md#websocket-driver) for runtime selection.
 
 For private TCP endpoints, inject the [tcpserver adapter](adapters/tcpserver/tcpserver.go) into the Engine instance. The frame handler receives the peer address, stream byte and payload. Copy any bytes you retain after the callback returns.
 

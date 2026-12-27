@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "IssueGuestToken",
+      "title": "v1:guest.issueToken",
       "message": {
         "id": "IssueGuestToken",
         "version": "1.0.0"
@@ -59,7 +59,7 @@ sequenceDiagram
     autonumber
     participant client as Client
     participant Inspector as Inspector
-    client->>Inspector: IssueGuestToken
+    client->>Inspector: v1:guest.issueToken
     Inspector-->>Inspector: Check availability and rate limit
     Inspector-->>Inspector: Choose temporary player ID and sign guest token
     Inspector-->>client: Return token, player ID and expiry

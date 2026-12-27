@@ -1,7 +1,7 @@
 ---
 {
   "id": "DigestReport",
-  "name": "DigestReport",
+  "name": "v1:simulation.reportDigest",
   "version": "1.0.0",
   "summary": "Report a lockstep state digest.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Report a lockstep state digest.
+
+Wire name `v1:simulation.reportDigest`
 
 ## Route
 
@@ -25,12 +27,28 @@ Compare at the same tick and request a snapshot on divergence.
 
 Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:simulation.reportDigest",
+  {
+    "lane": "reliable-ordered",
+    "generation": "1",
+    "sequence": "1",
+    "tick": "42",
+    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "lane": "reliable-ordered",
-  "kind": "DigestReport",
+  "kind": "v1:simulation.reportDigest",
   "generation": "1",
   "sequence": "1",
   "tick": "42",

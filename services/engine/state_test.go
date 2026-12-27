@@ -3,7 +3,6 @@ package engine
 import (
 	"bytes"
 	"context"
-	"io"
 
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
@@ -83,8 +82,9 @@ type statePublication struct {
 	closes int
 }
 
-func (s *statePublication) Close() error { s.closes++; return nil }
-func (s *statePublication) Subscribe(context.Context, string) (io.Closer, string, error) {
+func (s *statePublication) Close() error                       { s.closes++; return nil }
+func (s *statePublication) AddCandidate(ports.Candidate) error { return nil }
+func (s *statePublication) Subscribe(context.Context, string) (ports.MediaPeer, string, error) {
 	return s, "answer", nil
 }
 func (s *statePublication) Publish(_ context.Context, _ string, receive func([]byte)) (ports.Publication, string, error) {
@@ -100,16 +100,23 @@ func TestStatePublicationReplacement(t *testing.T) {
 	w.profile.SimulationEncoding = ""
 	p := &peer{room: &room{}, player: &participant{}, ticket: "t"}
 	ctx := context.WithValue(t.Context(), peerKey{}, p)
-	desc := "{}"
-	signal := &c.WebRTCSignal{Data: c.WebRTCSignalData{Action: "description", Ticket: &p.ticket, Description: &desc}}
-	check(t, w.WebRTCSignal(ctx, signal))
+	signal := &c.MediaDescription{Data: c.MediaDescriptionData{Ticket: &p.ticket, Description: c.MediaSDP{Type: "offer", Sdp: "offer"}}}
+	p.signalStream = 2
+	candidates := &c.MediaCandidates{Data: c.MediaCandidatesData{Candidates: []c.ICECandidate{{Candidate: "test"}}}}
+	if w.MediaCandidates(ctx, candidates) != denied {
+		t.Fatal("unbound candidates")
+	}
+	check(t, w.MediaDescription(ctx, signal))
 	first := p.outputState
-	check(t, w.WebRTCSignal(ctx, signal))
+	check(t, w.MediaDescription(ctx, signal))
 	if first == nil || p.outputState == first || pub.closes != 1 {
 		t.Fatal("publisher replaced without a fresh state stream")
 	}
-	desc = `{"source":"off"}`
-	check(t, w.WebRTCSignal(ctx, signal))
+	check(t, w.MediaCandidates(ctx, candidates))
+	if w.StopMedia(ctx, &c.StopMedia{}) != denied {
+		t.Fatal("missing ticket")
+	}
+	check(t, w.StopMedia(ctx, &c.StopMedia{Data: c.StopMediaData{Ticket: p.ticket}}))
 	if p.outputState != nil || pub.closes != 2 {
 		t.Fatal("state stream still active")
 	}

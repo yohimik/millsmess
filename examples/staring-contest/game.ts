@@ -172,22 +172,7 @@ async function join(region: 'us' | 'eu', roomId?: string) {
       if (codecs?.length) tr.setCodecPreferences(codecs);
     }
     await pc.setLocalDescription(await pc.createOffer());
-    if (pc.iceGatheringState !== 'complete')
-      await new Promise<void>((resolve) => {
-        pc.onicegatheringstatechange = () => {
-          if (pc.iceGatheringState === 'complete') resolve();
-        };
-        setTimeout(resolve, 1500);
-      });
-    if (!stopped)
-      ws!.signal(
-        {
-          action: 'description',
-          ticket,
-          description: JSON.stringify({ source, sdp: pc.localDescription!.sdp }),
-        },
-        stream,
-      );
+    if (!stopped) ws!.offer(pc, ticket, stream, source);
   }
   function sample(now: number) {
     if (stopped) return;
@@ -268,10 +253,11 @@ async function join(region: 'us' | 'eu', roomId?: string) {
       ...options,
       onClose: () => fail(Error('Connection closed')),
       onError: fail,
-      onSignal: (signal, stream) => {
-        const pc = peers.get(stream);
-        if (pc && signal.data.action === 'description' && signal.data.description)
-          void pc.setRemoteDescription(JSON.parse(signal.data.description)).catch(fail);
+      onDescription(description, stream) {
+        void peers.get(stream)?.setRemoteDescription(description).catch(fail);
+      },
+      onCandidates(candidates, stream) {
+        for (const candidate of candidates) void peers.get(stream)?.addIceCandidate(candidate).catch(fail);
       },
     });
     const deadline = Date.now() + 180000;

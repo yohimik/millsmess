@@ -1,7 +1,7 @@
 ---
 {
   "id": "RoomState",
-  "name": "RoomState",
+  "name": "v1:room.state",
   "version": "1.0.0",
   "summary": "Refresh a room view and the Socket routing cache.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Refresh a room view and the Socket routing cache.
+
+Wire name `v1:room.state`
 
 ## Route
 
@@ -27,12 +29,36 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 
 Inspector wraps this control message in **DeliverProjection** on the Socket topic. Socket forwards the inner message only.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:room.state",
+  {
+    "room": {
+      "roomId": "roomId-example",
+      "profileId": "profileId-example",
+      "ownerProfileId": "ownerProfileId-example",
+      "regionId": "regionId-example",
+      "gameId": "gameId-example",
+      "settings": {
+        "visibility": "public",
+        "maxPlayers": 16,
+        "maxSpectators": 0
+      },
+      "state": "open",
+      "revision": "1"
+    }
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "RoomState",
+  "type": "v1:room.state",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

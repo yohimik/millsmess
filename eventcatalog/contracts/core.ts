@@ -53,6 +53,8 @@ const capacity = { capacityUnits: int(1,10000000), egressMbps: int(1,1000000), m
 const move = { ...session, claimId: id, sourceEngineId: id, targetEngineId: id };
 const track = { trackId: id, kind: choice('audio','video'), codec: id };
 const definitions: Fields = {
+  MediaSDP: closed({type:choice('offer','answer'), sdp:str(49152), 'source?':id}),
+  ICECandidate: closed({candidate:str(2048), 'sdpMid?':str(256), 'sdpMLineIndex?':int(0,65535), 'usernameFragment?':str(256)}),
   ID: str(128, '^[a-zA-Z0-9][a-zA-Z0-9_-]*$'),
   Counter: str(19, '^(0|[1-9][0-9]{0,17}|' + prefixes.join('|') + '|' + maxCounter + ')$'),
   Digest: str(32, '^[0-9a-f]{32}$'),
@@ -77,6 +79,83 @@ export const schema = {
   $id:'https://millsmess.invalid/contracts/core/1.0.0/schema.json',
   $defs:definitions
 };
+// Catalog IDs are stable code symbols. The name is the global dispatch key.
+export const names = {
+  IssueGuestToken: 'v1:guest.issueToken',
+  Connect: 'v1:socket.connect',
+  Disconnect: 'v1:socket.disconnect',
+  ListRegions: 'v1:region.list',
+  SocketDraining: 'v1:socket.draining',
+  CredentialExpiring: 'v1:credential.expiring',
+  VerifyToken: 'v1:token.verify',
+  ReportPresence: 'v1:presence.report',
+  SocketHeartbeat: 'v1:socket.heartbeat',
+  CloseConnections: 'v1:socket.closeConnections',
+  DeleteAccount: 'v1:account.delete',
+  GetQuota: 'v1:quota.get',
+  ListRooms: 'v1:room.list',
+  GetRoom: 'v1:room.get',
+  CreateRoom: 'v1:room.create',
+  UpdateRoom: 'v1:room.update',
+  CloseRoom: 'v1:room.close',
+  JoinRoom: 'v1:room.join',
+  LeaveRoom: 'v1:room.leave',
+  SetRoomRole: 'v1:room.setRole',
+  SetRoomBlock: 'v1:room.setBlock',
+  StartSession: 'v1:session.start',
+  GetSessionTicket: 'v1:session.getTicket',
+  SyncRoomMember: 'v1:room.syncMember',
+  PlaceSession: 'v1:session.place',
+  PlacementReply: 'v1:placement.reply',
+  DrainEngine: 'v1:engine.drain',
+  Drain: 'v1:engine.drainRequested',
+  MigrateSession: 'v1:session.migrate',
+  ReportSessionResult: 'v1:session.reportResult',
+  SessionPressure: 'v1:session.pressure',
+  ClaimAssigned: 'v1:claim.assigned',
+  CapacityAvailable: 'v1:capacity.available',
+  MigrationClaimed: 'v1:migration.claimed',
+  SessionMoved: 'v1:session.moved',
+  RoomState: 'v1:room.state',
+  RoomMemberChanged: 'v1:room.memberChanged',
+  PresenceChanged: 'v1:presence.changed',
+  AttachRedirect: 'v1:session.attachRedirect',
+  DeliverProjection: 'v1:projection.deliver',
+  Attach: 'v1:session.attach',
+  AttachAck: 'v1:session.attachAck',
+  Detach: 'v1:session.detach',
+  HostEvents: 'v1:host.events',
+  Desync: 'v1:session.desync',
+  SessionMoving: 'v1:session.moving',
+  SessionRoster: 'v1:session.roster',
+  SessionEnded: 'v1:session.ended',
+  SendChat: 'v1:chat.send',
+  ChatMessage: 'v1:chat.message',
+  MediaDescription: 'v1:media.description',
+  MediaCandidates: 'v1:media.candidates',
+  StopMedia: 'v1:media.stop',
+  CreateGroup: 'v1:group.create',
+  MoveToGroup: 'v1:group.move',
+  DissolveGroup: 'v1:group.dissolve',
+  SetMute: 'v1:media.setMute',
+  SetVisibility: 'v1:player.setVisibility',
+  Kick: 'v1:player.kick',
+  EndSession: 'v1:session.end',
+  TransferHost: 'v1:host.transfer',
+  SetTrackPublication: 'v1:track.setPublication',
+  SetSubscriptions: 'v1:media.setSubscriptions',
+  TrackChanged: 'v1:track.changed',
+  MediaNotice: 'v1:media.notice',
+  LayerRequest: 'v1:media.requestLayer',
+  KeyframeRequest: 'v1:media.requestKeyframe',
+  MediaCapabilities: 'v1:media.capabilities',
+  InputFrame: 'v1:simulation.input',
+  StateUpdate: 'v1:simulation.stateUpdate',
+  TickFrame: 'v1:simulation.tick',
+  DigestReport: 'v1:simulation.reportDigest',
+  SessionSnapshot: 'v1:session.snapshot',
+  Fragment: 'v1:simulation.fragment',
+} as const;
 export const messages: Message[] = [];
 const common = { version:literal('1.0.0'), occurredAt:time, correlationId:id };
 const queue = { regionId:id, producerId:id, producerIncarnation:counter, key:id, hop:int(0,3), expiresAt:time };
@@ -98,19 +177,20 @@ const reverse = (steps: Hop[]): Hop[] => steps.toReversed().map(([a,b,c]) => [b,
 const both = (steps: Hop[]) => [...steps,...reverse(steps)];
 const outbound = reverse(routes.attachment);
 const push = reverse(routes.public);
-type Declaration = [id: string, path: keyof typeof routes | Hop[], fields: Fields | Fields[],
+type Declaration = [id: keyof typeof names, path: keyof typeof routes | Hop[], fields: Fields | Fields[],
   summary: string, semantics: string, extra?: Fields];
 function message(kind: Message['kind'], ...[id, path, fields, summary, semantics, extra = {}]: Declaration): Message {
   const hops = typeof path === 'string' ? routes[path] : path;
   const channel = hops[0][2];
   const delivery = work.includes(channel) ? 'queue' : channel === 'Simulation' ? 'frame' : 'control';
+  const name = names[id];
   const data = ref(id+'Data');
-  const envelope: Fields = delivery === 'frame' ? { lane:ref('Lane'), kind:literal(id), ...frame }
-    : { messageId:ref('ID'), type:literal(id), ...common, ...(delivery === 'queue' && queue) };
+  const envelope: Fields = delivery === 'frame' ? { lane:ref('Lane'), kind:literal(name), ...frame }
+    : { messageId:ref('ID'), type:literal(name), ...common, ...(delivery === 'queue' && queue) };
   if (definitions[id] || definitions[id+'Data']) throw new Error('Duplicate declaration '+id);
   definitions[id+'Data'] = Array.isArray(fields) ? { oneOf:fields.map(closed) } : closed(fields);
   definitions[id] = closed({ ...envelope, ...extra, data });
-  const entry: Message = { id, kind, version:'1.0.0', hops, delivery, summary, semantics };
+  const entry: Message = { id, name, kind, version:'1.0.0', hops, delivery, summary, semantics };
   messages.push(entry);
   return entry;
 }
@@ -126,7 +206,7 @@ definitions.IssueGuestToken = closed({
   query:literal('mutation IssueGuestToken { issueGuestToken { playerId token expiresAt } }')
 });
 messages.push({
-  id:'IssueGuestToken', kind:'queries', version:'1.0.0', hops:[['client','Inspector','GraphQL']],
+  id:'IssueGuestToken', name:names.IssueGuestToken, kind:'queries', version:'1.0.0', hops:[['client','Inspector','GraphQL']],
   delivery:'graphql', summary:'Request a temporary guest token without registration.',
   semantics:'Available when the registration service is absent or unreachable. Check the issuance limit, choose a fresh random player ID and sign a guest token. Accept no identity, username or role from the caller. Create no account or guest record. A failed request grants no access.'
 });
@@ -209,9 +289,9 @@ event('PresenceChanged','projections',{ ...room, ...player, ...revision, connect
 event('AttachRedirect','projections',{ ...room, ...owner, claimId:id, ticket:token, attachmentSecret:bytes, addresses:list(str(256),8,1) },
   'Send a fresh ticket to one player after a move.', 'Scope the projection to the player. Reattach at the new epoch or use GetSessionTicket if the redirect is lost. Never log the secret.');
 // Only DeliverProjection goes on the queue. Its inner payload keeps the control envelope.
-export const projections = ['RoomState','RoomMemberChanged','PresenceChanged','AttachRedirect'];
+export const projections: (keyof typeof names)[] = ['RoomState','RoomMemberChanged','PresenceChanged','AttachRedirect'];
 event('DeliverProjection',[['Inspector','Socket','SocketTopic']],{
-  socketId:id, ...room, 'playerId?':id, projectionType:choice(...projections), ...revision, body:bytes
+  socketId:id, ...room, 'playerId?':id, projectionType:choice(...projections.map(id => names[id])), ...revision, body:bytes
 },'Deliver an encoded room projection to one Socket.', 'Check the producer and destination before decoding the body. Deliver only to matching local room participants and honor any narrower player target.');
 
 // Attachment and host controls
@@ -232,11 +312,14 @@ event('SessionEnded',outbound,result,'Share the accepted final result with live 
 command('SendChat','attachment',{ groupId:id, text:str(1024) },'Send a text message to a session group.', 'The Engine checks membership, rate and text mute rules before sending to eligible receivers.');
 event('ChatMessage',outbound,{ groupId:id, ...player, text:str(1024) },'Deliver one authorized session chat message.', 'The sender identity comes from the attachment. No durable conversation is created.');
 const signal = both([['client','Socket','Session'],['Socket','Engine','Session']]);
-event('WebRTCSignal',signal,[
-  { action:literal('description'), description:str(49152), 'ticket?':token },
-  { action:literal('candidate'), candidate:str(2048) }
-], 'Relay a WebRTC description or an ICE candidate.',
-  'Verify the ticket on the opening description before binding the stream. Relay later descriptions and candidates only on that stream. Never log peer addresses.');
+event('MediaDescription',signal,{ description:ref('MediaSDP'), 'ticket?':token },
+  'Exchange an SDP offer or answer as an object.',
+  'Bind a new signaling stream to its ticket before accepting an offer. Omit source when publishing. An answer carries a description with type answer and the SDP. Never log descriptions.');
+event('MediaCandidates',signal,{ candidates:list(ref('ICECandidate'),16,1) },
+  'Exchange a batch of ICE candidates on a bound stream.',
+  'Route candidates to the same peer connection as the description. Reject unbound streams. Omit absent ICE fields and never log addresses.');
+command('StopMedia',[['client','Socket','Session'],['Socket','Engine','Session']],{ticket:token},
+  'Stop publishing and receiving media.', 'Release the peer connections and their signaling streams.');
 for (const [name, fields, summary] of [
   ['CreateGroup',{ groupId:id },'Create a dynamic session group.'],
   ['MoveToGroup',{ ...player, groupId:id },'Move a participant between session groups.'],
@@ -246,7 +329,7 @@ for (const [name, fields, summary] of [
   ['Kick',player,'End a participant’s current seat.'],
   ['EndSession',{},'Ask the host to end the running session.'],
   ['TransferHost',player,'Transfer host controls to another player.']
-] satisfies [string, Fields, string][]) command(name,'attachment',fields,summary,'Require an active host attachment and a grant in hostControls. Apply once at the tick boundary and expose only authorized host events.');
+] satisfies [keyof typeof names, Fields, string][]) command(name,'attachment',fields,summary,'Require an active host attachment and a grant in hostControls. Apply once at the tick boundary and expose only authorized host events.');
 
 // Media
 command('SetTrackPublication','attachment',[
@@ -308,3 +391,39 @@ const responses: Record<string, string> = {
 for (const m of messages) {
   if (m.kind === 'queries') m.response = responses[m.id];
 }
+
+// The public tuple and the private envelope share the exact same named payload
+// definitions. Keep the stream and frame headers out of the application's data.
+export const socketMessages = messages.filter(m =>
+  m.delivery !== 'graphql' && m.hops.some(([from,to]) => from === 'client' || to === 'client'));
+const socketResults: Record<string,Fields> = {
+  CreateRoom: { createdRoom: closed({ ...room, ...revision }) },
+  JoinRoom: { joinedRoom: closed({ ...room, ...session, ticket:token, schemaHash:digest, video:flag }) },
+  StartSession: { startedSession: closed({ ...session, engineId:id }) },
+};
+function socketTuple(m: Message) {
+  const payload = definitions[m.id + 'Data'];
+  const header = definitions[m.id];
+  if (!('properties' in header)) throw Error('Invalid header ' + m.id);
+  const variants = 'oneOf' in payload ? payload.oneOf : [payload];
+  const options = variants.map(variant => {
+    if (!('properties' in variant)) throw Error('Socket fields must be named');
+    const properties: Fields = { ...variant.properties, stream:int(0,65535) };
+    const required = [...variant.required];
+    if (m.delivery === 'frame') {
+      for (const [k,v] of Object.entries(header.properties)) {
+        if (k === 'kind' || k === 'data') continue;
+        properties[k] = v;
+        if (header.required.includes(k)) required.push(k);
+      }
+    } else properties.messageId = id;
+    return { ...variant, properties, required };
+  });
+  const reply = { requestId:id, 'stream?':int(0,65535) };
+  if (socketResults[m.id]) options.push(closed({...reply,...socketResults[m.id]}));
+  if (m.delivery === 'control' && m.hops.some(([from]) => from === 'client'))
+    options.push(closed({...reply,error:closed({code:str(128)})}));
+  const fields:Schema = options.length === 1 ? options[0] : {oneOf:options};
+  return { type:'array', minItems:2, maxItems:2, items:[literal(m.name),fields] as const };
+}
+export const socketTuples = Object.fromEntries(socketMessages.map(m=>[m.id,socketTuple(m)]));

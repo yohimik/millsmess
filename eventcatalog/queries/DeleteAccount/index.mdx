@@ -1,7 +1,7 @@
 ---
 {
   "id": "DeleteAccount",
-  "name": "DeleteAccount",
+  "name": "v1:account.delete",
   "version": "1.0.0",
   "summary": "Delete the authenticated guest’s account data and revoke access.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Delete the authenticated guest’s account data and revoke access.
+
+Wire name `v1:account.delete`
 
 ## Route
 
@@ -30,12 +32,24 @@ Send POST /account/delete through Socket or use the verified connection. Inspect
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:account.delete",
+  {
+    "idempotencyKey": "idempotencyKey-example",
+    "messageId": "request-example"
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "DeleteAccount",
+  "type": "v1:account.delete",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

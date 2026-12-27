@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "ReportSessionResult"
+      "const": "v1:session.reportResult"
     },
     "version": {
       "type": "string",

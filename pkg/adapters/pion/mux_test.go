@@ -1,7 +1,7 @@
 package pion
 
 import (
-	"encoding/json"
+	"github.com/yohimik/millsmess/pkg/ports"
 	"net"
 	"strings"
 	"testing"
@@ -73,8 +73,9 @@ func TestSinglePort(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pub.Close()
-	var remote webrtc.SessionDescription
-	if err = json.Unmarshal([]byte(answer), &remote); err != nil {
+	remote := webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answer}
+	index := int64(0)
+	if err = pub.AddCandidate(ports.Candidate{Candidate: "candidate:1 1 udp 2122260223 127.0.0.1 59999 typ host", SdpMLineIndex: &index}); err != nil {
 		t.Fatal(err)
 	}
 	ports := map[string]bool{}

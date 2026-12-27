@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "SocketHeartbeat"
+      "const": "v1:socket.heartbeat"
     },
     "version": {
       "type": "string",

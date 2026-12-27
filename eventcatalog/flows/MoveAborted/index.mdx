@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "SessionPressure",
+      "title": "v1:session.pressure",
       "message": {
         "id": "SessionPressure",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "MigrationClaimed",
+      "title": "v1:migration.claimed",
       "message": {
         "id": "MigrationClaimed",
         "version": "1.0.0"
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "StateUpdate — Continue at the same epoch",
+      "title": "v1:simulation.stateUpdate — Continue at the same epoch",
       "message": {
         "id": "StateUpdate",
         "version": "1.0.0"
@@ -84,12 +84,12 @@ sequenceDiagram
     participant Target as Target Engine
     participant CoordinationStore as Placement and fencing
     participant client as Client
-    Source-)Target: SessionPressure
-    Target-)Source: MigrationClaimed
+    Source-)Target: v1:session.pressure
+    Target-)Source: v1:migration.claimed
     Target-->>CoordinationStore: Projected load now exceeds reservation
     Target-->>CoordinationStore: Release claim and reserved capacity
     Source-->>CoordinationStore: Confirm current lease and epoch
-    Source->>client: StateUpdate — Continue at the same epoch
+    Source->>client: v1:simulation.stateUpdate — Continue at the same epoch
 ```
 
 Recheck projected load, media and memory at freeze. A failed check releases the target reservation. An expired offer or late claim cannot move the session. If the lease has already changed, the old owner must stop.

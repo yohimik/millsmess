@@ -1,7 +1,7 @@
 ---
 {
   "id": "SessionSnapshot",
-  "name": "SessionSnapshot",
+  "name": "v1:session.snapshot",
   "version": "1.0.0",
   "summary": "Restore lockstep state at a known tick.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Restore lockstep state at a known tick.
+
+Wire name `v1:session.snapshot`
 
 ## Route
 
@@ -25,12 +27,29 @@ Validate the digest and schema before resuming the ordered tick stream.
 
 Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:session.snapshot",
+  {
+    "lane": "reliable-unordered",
+    "generation": "1",
+    "sequence": "1",
+    "tick": "42",
+    "snapshot": "AQID",
+    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "lane": "reliable-unordered",
-  "kind": "SessionSnapshot",
+  "kind": "v1:session.snapshot",
   "generation": "1",
   "sequence": "1",
   "tick": "42",

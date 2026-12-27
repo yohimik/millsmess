@@ -65,6 +65,7 @@ function supported(node: Schema) {
 Object.values(schema.$defs).forEach(supported);
 export const routes = messages.map((m) => ({
   id: m.id,
+  name: m.name,
   version: m.version,
   kind: m.kind,
   producers: producers(m),

@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "Connect",
+      "title": "v1:socket.connect",
       "message": {
         "id": "Connect",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "Disconnect",
+      "title": "v1:socket.disconnect",
       "message": {
         "id": "Disconnect",
         "version": "1.0.0"
@@ -38,8 +38,8 @@ sequenceDiagram
     autonumber
     participant client as Client
     participant Socket as Socket
-    client->>Socket: Connect
-    client->>Socket: Disconnect
+    client->>Socket: v1:socket.connect
+    client->>Socket: v1:socket.disconnect
 ```
 
 Connect accepts only the guest token returned by Inspector. A transport loss triggers the same cleanup as Disconnect. Closing a connection preserves a resumable seat.

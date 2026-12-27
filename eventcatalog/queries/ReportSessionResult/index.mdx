@@ -1,7 +1,7 @@
 ---
 {
   "id": "ReportSessionResult",
-  "name": "ReportSessionResult",
+  "name": "v1:session.reportResult",
   "version": "1.0.0",
   "summary": "Commit a terminal result at the current epoch.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Commit a terminal result at the current epoch.
+
+Wire name `v1:session.reportResult`
 
 ## Route
 
@@ -34,7 +36,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 ```json
 {
   "messageId": "messageId-example",
-  "type": "ReportSessionResult",
+  "type": "v1:session.reportResult",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

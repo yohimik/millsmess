@@ -1,7 +1,7 @@
 ---
 {
   "id": "GetQuota",
-  "name": "GetQuota",
+  "name": "v1:quota.get",
   "version": "1.0.0",
   "summary": "Get the caller’s current room limits and usage.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Get the caller’s current room limits and usage.
+
+Wire name `v1:quota.get`
 
 ## Route
 
@@ -30,12 +32,23 @@ Use GET /quota or the verified connection. Count reservations across connections
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:quota.get",
+  {
+    "messageId": "request-example"
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "GetQuota",
+  "type": "v1:quota.get",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

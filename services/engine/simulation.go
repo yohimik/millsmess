@@ -68,7 +68,7 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 	for _, lane := range []c.Lane{"reliable-ordered", "reliable-unordered", "unreliable-sequenced"} {
 		ack.Lanes = append(ack.Lanes, c.LaneBinding{Lane: lane, Mtu: 1200, Transport: transport})
 	}
-	p.output = c.AttachAck{MessageID: id(), Type: "AttachAck", Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID, Data: ack}
+	p.output = c.AttachAck{MessageID: id(), Type: c.MessageTypeAttachAck, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID, Data: ack}
 	return nil
 }
 
@@ -128,7 +128,7 @@ func (r *room) step(w *worker) {
 		return
 	}
 	tick := count(r.game.Tick())
-	frame := c.StateUpdate{Lane: "reliable-unordered", Kind: "StateUpdate", Generation: "1", Sequence: tick, Tick: tick, Data: c.StateUpdateData{PartCount: 1, Payload: c.Bytes(base64.StdEncoding.EncodeToString(payload))}}
+	frame := c.StateUpdate{Lane: "reliable-unordered", Kind: c.MessageTypeStateUpdate, Generation: "1", Sequence: tick, Tick: tick, Data: c.StateUpdateData{PartCount: 1, Payload: c.Bytes(base64.StdEncoding.EncodeToString(payload))}}
 	for _, p := range r.players {
 		if !p.peer.attached || bytes.Equal(p.peer.lastJSON, payload) {
 			continue

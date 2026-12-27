@@ -1,5 +1,4 @@
 const encode = new TextEncoder();
-const decode = new TextDecoder('utf-8', { fatal: true });
 function endpoint(path, base = globalThis.location?.href) {
     if (!base)
         throw Error('Missing baseURL outside the browser');
@@ -38,13 +37,12 @@ export class MillsClient {
         url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
         const ws = new WebSocket(url, 'mme.v1');
         const client = new MillsClient(ws, options);
-        ws.binaryType = 'arraybuffer';
         ws.onmessage = event => client.receive(event.data);
         return new Promise((resolve, reject) => {
             const timeout = setTimeout(() => { reject(Error('Connection timed out')); ws.close(); }, options.timeoutMs ?? 8000);
             ws.onopen = () => {
                 clearTimeout(timeout);
-                client.command('Connect', { token }, 0);
+                client.send(['v1:socket.connect', { token }]);
                 resolve(client);
             };
             ws.onclose = event => {
@@ -59,53 +57,71 @@ export class MillsClient {
     }
     get connected() { return this.ws.readyState === WebSocket.OPEN; }
     createRoom(data) {
-        return this.request('CreateRoom', data);
+        return this.request(['v1:room.create', data], 'createdRoom');
     }
     startSession(data) {
-        return this.request('StartSession', data);
+        return this.request(['v1:session.start', data], 'startedSession');
     }
-    joinRoom(data) { return this.request('JoinRoom', data); }
+    joinRoom(data) { return this.request(['v1:room.join', data], 'joinedRoom'); }
     attach(data, stream = 1) {
         if (!stream)
             throw Error('Attach needs a session stream');
-        return this.request('Attach', data, stream);
+        return this.request(['v1:session.attach', { ...data, stream }]);
     }
-    input(frame, stream = 1) {
+    input({ kind, data, ...frame }, stream = 1) {
         if (!stream)
             throw Error('Input needs a session stream');
-        this.send(stream, frame);
+        this.send([kind, { ...frame, ...data, stream }]);
     }
-    signal(data, stream) {
+    /** Send the local offer first. Subsequent trickled candidates use its stream. */
+    offer(pc, ticket, stream, source) {
+        if (!pc.localDescription)
+            throw Error('Missing local offer');
+        this.description({ ticket, description: { type: 'offer', sdp: pc.localDescription.sdp, source: source || undefined } }, stream);
+        pc.addEventListener('icecandidate', ({ candidate: c }) => {
+            if (!c?.candidate || !this.connected)
+                return;
+            this.candidates([{ candidate: c.candidate, sdpMid: c.sdpMid ?? undefined,
+                    sdpMLineIndex: c.sdpMLineIndex ?? undefined, usernameFragment: c.usernameFragment ?? undefined }], stream);
+        });
+    }
+    description(data, stream) {
         if (!stream)
             throw Error('Signaling needs a session stream');
-        this.command('WebRTCSignal', data, stream);
+        this.send(['v1:media.description', { ...data, stream }]);
+    }
+    candidates(candidates, stream) {
+        if (!stream || !candidates.length || candidates.length > 16)
+            throw Error('Invalid candidate batch');
+        this.send(['v1:media.candidates', { candidates, stream }]);
+    }
+    stopMedia(ticket, stream) {
+        if (!stream)
+            throw Error('Signaling needs a session stream');
+        this.send(['v1:media.stop', { ticket, stream }]);
     }
     disconnect() {
         if (this.connected)
-            this.command('Disconnect', {}, 0);
+            this.send(['v1:socket.disconnect', {}]);
         this.ws.close();
     }
-    send(stream, message) {
+    send(packet) {
         if (!this.connected)
             throw Error('Connection closed');
+        const stream = packet[1].stream ?? 0;
         if (!Number.isInteger(stream) || stream < 0 || stream > 65535)
             throw Error('Invalid stream');
-        const bytes = encode.encode(JSON.stringify(message));
-        if (bytes.length > 65536)
+        const text = JSON.stringify(packet);
+        if (encode.encode(text).length > 65536)
             throw Error('Payload too large');
-        const packet = new Uint8Array(2 + bytes.length);
-        new DataView(packet.buffer).setUint16(0, stream);
-        packet.set(bytes, 2);
-        this.ws.send(packet);
+        this.ws.send(text);
     }
-    command(type, data, stream, messageId = crypto.randomUUID()) {
-        this.send(stream, { type, data, messageId, correlationId: messageId,
-            version: '1.0.0', occurredAt: new Date().toISOString() });
-    }
-    request(type, data, stream = 0) {
+    request(packet, result) {
         return new Promise((resolve, reject) => {
             const id = crypto.randomUUID();
-            this.command(type, data, stream, id);
+            const [type, fields] = packet;
+            packet[1] = { ...fields, messageId: id };
+            this.send(packet);
             const timeout = setTimeout(() => finish(Error(type + ' timed out')), this.options.timeoutMs ?? 8000);
             const finish = (err, value) => {
                 clearTimeout(timeout);
@@ -115,32 +131,49 @@ export class MillsClient {
                 else
                     resolve(value);
             };
-            this.pending.set(id, { stream, type: type === 'Attach' ? 'AttachAck' : type, finish });
+            this.pending.set(id, { stream: fields.stream ?? 0, type: type === 'v1:session.attach' ? 'v1:session.attachAck' : type, result, finish });
         });
     }
     receive(packet) {
         try {
-            if (!(packet instanceof ArrayBuffer) || packet.byteLength < 3 || packet.byteLength > 65538)
+            if (typeof packet !== 'string' || encode.encode(packet).length > 65536)
                 throw Error('Invalid frame');
-            const stream = new DataView(packet).getUint16(0);
-            const msg = JSON.parse(decode.decode(new Uint8Array(packet, 2)));
-            const { type, kind, data } = msg;
-            const pending = this.pending.get(data.requestId);
+            const pair = JSON.parse(packet);
+            if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' ||
+                !/^v1:[a-z][a-zA-Z0-9]*\.[a-z][a-zA-Z0-9]*$/.test(pair[0]) ||
+                !pair[1] || typeof pair[1] !== 'object' || Array.isArray(pair[1]))
+                throw Error('Invalid frame');
+            const [type, { stream = 0, ...fields }] = pair;
+            if (!Number.isInteger(stream) || stream < 0 || stream > 65535)
+                throw Error('Invalid frame');
+            const pending = this.pending.get(fields.requestId);
             if (pending && pending.stream === stream) {
-                if (data.error)
-                    pending.finish(Error(data.error.code));
+                if (fields.error)
+                    pending.finish(Error(fields.error.code));
                 else if (pending.type === type)
-                    pending.finish(undefined, type === 'AttachAck' ? data : data.result);
+                    pending.finish(undefined, pending.result ? fields[pending.result] : fields);
             }
-            else if (data.error)
-                this.options.onError?.(Error(data.error.code));
-            else if (kind === 'StateUpdate' && stream)
-                this.options.onState?.(msg);
-            else if (type === 'WebRTCSignal' && stream)
-                this.options.onSignal?.(msg, stream);
+            else if (fields.error)
+                this.options.onError?.(Error(fields.error.code));
+            else if (type === 'v1:simulation.stateUpdate' && stream) {
+                const { lane, generation, sequence, tick, ack, ...data } = fields;
+                this.options.onState?.({ kind: type, lane, generation, sequence, tick, ack, data });
+            }
+            else if (type === 'v1:media.description' && stream) {
+                const d = fields.description;
+                if (!d || !['offer', 'answer'].includes(d.type) || typeof d.sdp !== 'string')
+                    throw Error('Invalid frame');
+                this.options.onDescription?.(d, stream);
+            }
+            else if (type === 'v1:media.candidates' && stream) {
+                const batch = fields.candidates;
+                if (!Array.isArray(batch) || !batch.length || batch.length > 16 || batch.some(c => typeof c?.candidate !== 'string'))
+                    throw Error('Invalid frame');
+                this.options.onCandidates?.(batch, stream);
+            }
         }
         catch (error) {
-            this.options.onError?.(error);
+            this.options.onError?.(error instanceof SyntaxError ? Error('Invalid frame') : error);
         }
     }
 }

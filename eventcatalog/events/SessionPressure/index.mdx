@@ -1,7 +1,7 @@
 ---
 {
   "id": "SessionPressure",
-  "name": "SessionPressure",
+  "name": "v1:session.pressure",
   "version": "1.0.0",
   "summary": "Offer a growing session to compatible Engines.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Offer a growing session to compatible Engines.
+
+Wire name `v1:session.pressure`
 
 ## Route
 
@@ -31,7 +33,7 @@ Delivery can repeat or arrive out of order. Check expiry, the authoritative reco
 ```json
 {
   "messageId": "offerId-example",
-  "type": "SessionPressure",
+  "type": "v1:session.pressure",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

@@ -1,37 +1,126 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "TrackChanged",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "messageId": {
-      "$ref": "#/$defs/ID"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:track.changed"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/TrackChangedData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
     },
-    "type": {
-      "type": "string",
-      "const": "TrackChanged"
-    },
-    "version": {
-      "type": "string",
-      "const": "1.0.0"
-    },
-    "occurredAt": {
-      "$ref": "#/$defs/Timestamp"
-    },
-    "correlationId": {
-      "$ref": "#/$defs/ID"
-    },
-    "data": {
-      "$ref": "#/$defs/TrackChangedData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:track.changed"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "added"
+                },
+                "playerId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "trackId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "audio",
+                    "video"
+                  ]
+                },
+                "codec": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "action",
+                "playerId",
+                "trackId",
+                "kind",
+                "codec"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "removed"
+                },
+                "trackId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "reason": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "action",
+                "trackId",
+                "reason"
+              ]
+            }
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "messageId",
-    "type",
-    "version",
-    "occurredAt",
-    "correlationId",
-    "data"
   ],
   "$defs": {
     "ID": {

@@ -5,7 +5,7 @@ package integration_test
 import (
 	"context"
 	"encoding/binary"
-	"encoding/json"
+
 	"os"
 	"testing"
 	"time"
@@ -41,18 +41,18 @@ func TestStaringContest(t *testing.T) {
 			}
 			for i := range 2 {
 				p := guest(t, server)
-				created := p.query("CreateRoom", object{"gameId": "stare", "regionId": region.name, "idempotencyKey": id(), "settings": object{"maxPlayers": 2, "maxSpectators": 0, "visibility": "public"}})
+				created := p.query(c.MessageTypeCreateRoom, object{"gameId": "stare", "regionId": region.name, "idempotencyKey": id(), "settings": object{"maxPlayers": 2, "maxSpectators": 0, "visibility": "public"}})
 				if i == 0 {
 					first = p
 					room = created["roomId"].(string)
 				} else if created["roomId"] != room {
 					t.Fatal("not paired")
 				}
-				result := p.query("JoinRoom", object{"roomId": room, "role": "player", "simulationEncodings": []string{"binary"}, "idempotencyKey": id()})
-				p.command(1, "Attach", object{"protocol": 1, "supported": []int{1}, "schemaHash": result["schemaHash"], "clientBuild": "test", "simulationEncodings": []string{"binary"}, "nextInputSequence": "1", "ticket": result["ticket"]})
+				result := p.query(c.MessageTypeJoinRoom, object{"roomId": room, "role": "player", "simulationEncodings": []string{"binary"}, "idempotencyKey": id()})
+				p.command(1, c.MessageTypeAttach, object{"protocol": 1, "supported": []int{1}, "schemaHash": result["schemaHash"], "clientBuild": "test", "simulationEncodings": []string{"binary"}, "nextInputSequence": "1", "ticket": result["ticket"]})
 				var ack c.AttachAck
 				p.read(1, &ack)
-				if ack.Type != "AttachAck" || ack.Data.TickRate != 60 || ack.Data.SimulationEncoding != "binary" || ack.Data.Lanes[0].Transport != "webrtc-datachannel" {
+				if ack.Type != c.MessageTypeAttachAck || ack.Data.TickRate != 60 || ack.Data.SimulationEncoding != "binary" || ack.Data.Lanes[0].Transport != "webrtc-datachannel" {
 					t.Fatal("attach")
 				}
 				pc := videoPeer(t)
@@ -70,25 +70,16 @@ func TestStaringContest(t *testing.T) {
 				ready := make(chan struct{})
 				dc.OnOpen(func() { close(ready) })
 				channels = append(channels, dc)
-				offerJSON, err := json.Marshal(offer{SDP: localOffer(t, pc)})
-				check(t, err)
-				p.command(2, "WebRTCSignal", object{"ticket": result["ticket"], "action": "description", "description": string(offerJSON)})
-				for {
-					_, raw, err := p.Read(p.ctx)
-					check(t, err)
-					if binary.BigEndian.Uint16(raw) == 1 {
-						t.Fatal("unexpected gameplay via Socket")
-					}
-					var signal c.WebRTCSignal
-					check(t, json.Unmarshal(raw[2:], &signal))
-					if signal.Data.Description == nil {
-						t.Fatal("missing answer")
-					}
-					var answer webrtc.SessionDescription
-					check(t, json.Unmarshal([]byte(*signal.Data.Description), &answer))
-					check(t, pc.SetRemoteDescription(answer))
-					break
+				p.command(2, c.MessageTypeMediaDescription, object{"ticket": result["ticket"], "description": object{"type": "offer", "sdp": localOffer(t, pc)}})
+				stream, name, body := p.packet()
+				if stream != 2 || name != c.MessageTypeMediaDescription {
+					t.Fatal("unexpected gameplay via Socket", name)
 				}
+				desc, ok := body["description"].(object)
+				if !ok || desc["type"] != "answer" {
+					t.Fatal("missing answer", body["error"])
+				}
+				check(t, pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: desc["sdp"].(string)}))
 				select {
 				case <-ready:
 				case <-time.After(4 * time.Second):

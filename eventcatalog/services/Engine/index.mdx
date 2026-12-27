@@ -145,7 +145,17 @@
       ]
     },
     {
-      "id": "WebRTCSignal",
+      "id": "MediaDescription",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "MediaCandidates",
       "version": "1.0.0",
       "to": [
         {
@@ -337,7 +347,27 @@
       ]
     },
     {
-      "id": "WebRTCSignal",
+      "id": "MediaDescription",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "MediaCandidates",
+      "version": "1.0.0",
+      "from": [
+        {
+          "id": "Session",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "StopMedia",
       "version": "1.0.0",
       "from": [
         {

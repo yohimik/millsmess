@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "SessionMoved"
+      "const": "v1:session.moved"
     },
     "version": {
       "type": "string",

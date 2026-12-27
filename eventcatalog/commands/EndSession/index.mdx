@@ -1,7 +1,7 @@
 ---
 {
   "id": "EndSession",
-  "name": "EndSession",
+  "name": "v1:session.end",
   "version": "1.0.0",
   "summary": "Ask the host to end the running session.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Ask the host to end the running session.
+
+Wire name `v1:session.end`
 
 ## Route
 
@@ -25,12 +27,23 @@ Require an active host attachment and a grant in hostControls. Apply once at the
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:session.end",
+  {
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "EndSession",
+  "type": "v1:session.end",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

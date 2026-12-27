@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "Fragment — First part of a reliable frame",
+      "title": "v1:simulation.fragment — First part of a reliable frame",
       "message": {
         "id": "Fragment",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "Fragment — Complete the client frame",
+      "title": "v1:simulation.fragment — Complete the client frame",
       "message": {
         "id": "Fragment",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "Fragment — First part of a large response",
+      "title": "v1:simulation.fragment — First part of a large response",
       "message": {
         "id": "Fragment",
         "version": "1.0.0"
@@ -50,7 +50,7 @@
     },
     {
       "id": "5",
-      "title": "Fragment — Complete the response",
+      "title": "v1:simulation.fragment — Complete the response",
       "message": {
         "id": "Fragment",
         "version": "1.0.0"
@@ -71,11 +71,11 @@ sequenceDiagram
     autonumber
     participant client as Client
     participant Engine as Engine
-    client->>Engine: Fragment — First part of a reliable frame
-    client->>Engine: Fragment — Complete the client frame
+    client->>Engine: v1:simulation.fragment — First part of a reliable frame
+    client->>Engine: v1:simulation.fragment — Complete the client frame
     Engine-->>Engine: Reassemble and check the inner frame
-    Engine->>client: Fragment — First part of a large response
-    Engine->>client: Fragment — Complete the response
+    Engine->>client: v1:simulation.fragment — First part of a large response
+    Engine->>client: v1:simulation.fragment — Complete the response
 ```
 
 These arrows show independent transfers over secure UDP. An incomplete older group is discarded when a newer one arrives. Repeated indexes do not append duplicate bytes. Validate the complete inner header before dispatch.

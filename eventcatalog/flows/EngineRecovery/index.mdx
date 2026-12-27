@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "PlaceSession — Adopt",
+      "title": "v1:session.place — Adopt",
       "message": {
         "id": "PlaceSession",
         "version": "1.0.0"
@@ -50,7 +50,7 @@
     },
     {
       "id": "5",
-      "title": "PlacementReply — Accepted at newer epoch",
+      "title": "v1:placement.reply — Accepted at newer epoch",
       "message": {
         "id": "PlacementReply",
         "version": "1.0.0"
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "DeliverProjection",
+      "title": "v1:projection.deliver",
       "message": {
         "id": "DeliverProjection",
         "version": "1.0.0"
@@ -72,7 +72,7 @@
     },
     {
       "id": "7",
-      "title": "RoomState",
+      "title": "v1:room.state",
       "message": {
         "id": "RoomState",
         "version": "1.0.0"
@@ -83,7 +83,7 @@
     },
     {
       "id": "8",
-      "title": "ReportSessionResult — Stale epoch",
+      "title": "v1:session.reportResult — Stale epoch",
       "message": {
         "id": "ReportSessionResult",
         "version": "1.0.0"
@@ -121,13 +121,13 @@ sequenceDiagram
     participant client as Client
     participant Source as Source Engine
     Inspector-->>CoordinationStore: Confirm expired lease and reserve adopter
-    Inspector-)Target: PlaceSession — Adopt
+    Inspector-)Target: v1:session.place — Adopt
     Target-->>CoordinationStore: Acquire lease at newer epoch
     Target-->>EngineDatabase: Restore snapshot, seats and journal
-    Target-)Inspector: PlacementReply — Accepted at newer epoch
-    Inspector-)Socket: DeliverProjection
-    Socket->>client: RoomState
-    Source->>Inspector: ReportSessionResult — Stale epoch
+    Target-)Inspector: v1:placement.reply — Accepted at newer epoch
+    Inspector-)Socket: v1:projection.deliver
+    Socket->>client: v1:room.state
+    Source->>Inspector: v1:session.reportResult — Stale epoch
     Inspector-->>Source: Reject stale result
 ```
 

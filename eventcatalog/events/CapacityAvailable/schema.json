@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "CapacityAvailable"
+      "const": "v1:capacity.available"
     },
     "version": {
       "type": "string",

@@ -1,39 +1,180 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "JoinRoom",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "messageId": {
-      "$ref": "#/$defs/ID"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:room.join"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/JoinRoomData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
     },
-    "type": {
-      "type": "string",
-      "const": "JoinRoom"
-    },
-    "version": {
-      "type": "string",
-      "const": "1.0.0"
-    },
-    "occurredAt": {
-      "$ref": "#/$defs/Timestamp"
-    },
-    "correlationId": {
-      "$ref": "#/$defs/ID"
-    },
-    "data": {
-      "$ref": "#/$defs/JoinRoomData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.join"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "idempotencyKey": {
+                  "$ref": "#/$defs/ID"
+                },
+                "roomId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "role": {
+                  "$ref": "#/$defs/Role"
+                },
+                "simulationEncodings": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/SimulationEncoding"
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "idempotencyKey",
+                "roomId",
+                "role"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "joinedRoom": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "roomId": {
+                      "$ref": "#/$defs/ID"
+                    },
+                    "sessionId": {
+                      "$ref": "#/$defs/ID"
+                    },
+                    "ticket": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "schemaHash": {
+                      "$ref": "#/$defs/Digest"
+                    },
+                    "video": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "roomId",
+                    "sessionId",
+                    "ticket",
+                    "schemaHash",
+                    "video"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "joinedRoom"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "messageId",
-    "type",
-    "version",
-    "occurredAt",
-    "correlationId",
-    "data"
   ],
   "$defs": {
+    "Digest": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^[0-9a-f]{32}$"
+    },
     "ID": {
       "type": "string",
       "minLength": 1,

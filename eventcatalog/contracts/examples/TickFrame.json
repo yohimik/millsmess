@@ -1,6 +1,6 @@
 {
   "lane": "reliable-ordered",
-  "kind": "TickFrame",
+  "kind": "v1:simulation.tick",
   "generation": "1",
   "sequence": "1",
   "tick": "42",

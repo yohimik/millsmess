@@ -16,6 +16,7 @@ import (
 const maxMessage = 2 + 65536
 
 type stream struct {
+	text    bool
 	client  bool
 	conn    net.Conn
 	reader  *bufio.Reader
@@ -28,6 +29,9 @@ func (s *stream) Close() { s.conn.Close() }
 func (s *stream) Write(ctx context.Context, id uint16, body []byte) error {
 	if len(body) == 0 || len(body) > maxMessage-2 {
 		return bus.ErrPayload
+	}
+	if s.text {
+		return s.send(ctx, ws.CodeText, 0, body)
 	}
 	return s.send(ctx, ws.CodeBinary, id, body)
 }
@@ -69,6 +73,9 @@ func (s *stream) Read(ctx context.Context) (uint16, []byte, error) {
 	defer ws.ReleaseFrame(f)
 	var message []byte
 	next := ws.CodeBinary
+	if s.text {
+		next = ws.CodeText
+	}
 	for {
 		f.Reset()
 		f.SetPayloadSize(maxMessage)
@@ -101,6 +108,9 @@ func (s *stream) Read(ctx context.Context) (uint16, []byte, error) {
 			}
 			message = append(message, f.Payload()...)
 			if f.IsFin() {
+				if s.text {
+					return 0, message, nil
+				}
 				if len(message) < 3 {
 					return 0, nil, bus.ErrPayload
 				}

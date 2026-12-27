@@ -1,7 +1,7 @@
 ---
 {
   "id": "TransferHost",
-  "name": "TransferHost",
+  "name": "v1:host.transfer",
   "version": "1.0.0",
   "summary": "Transfer host controls to another player.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Transfer host controls to another player.
+
+Wire name `v1:host.transfer`
 
 ## Route
 
@@ -25,12 +27,24 @@ Require an active host attachment and a grant in hostControls. Apply once at the
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:host.transfer",
+  {
+    "playerId": "playerId-example",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "TransferHost",
+  "type": "v1:host.transfer",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

@@ -1,6 +1,6 @@
 {
   "messageId": "messageId-example",
-  "type": "SessionMoved",
+  "type": "v1:session.moved",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

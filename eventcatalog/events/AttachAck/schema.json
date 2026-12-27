@@ -1,37 +1,154 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "AttachAck",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "messageId": {
-      "$ref": "#/$defs/ID"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:session.attachAck"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/AttachAckData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
     },
-    "type": {
-      "type": "string",
-      "const": "AttachAck"
-    },
-    "version": {
-      "type": "string",
-      "const": "1.0.0"
-    },
-    "occurredAt": {
-      "$ref": "#/$defs/Timestamp"
-    },
-    "correlationId": {
-      "$ref": "#/$defs/ID"
-    },
-    "data": {
-      "$ref": "#/$defs/AttachAckData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.attachAck"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requestId": {
+              "$ref": "#/$defs/ID"
+            },
+            "protocol": {
+              "type": "integer",
+              "const": 1
+            },
+            "ownerEpoch": {
+              "$ref": "#/$defs/Counter"
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "serverTick": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tickRate": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "sendRate": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "simulationEncoding": {
+              "$ref": "#/$defs/SimulationEncoding"
+            },
+            "lanes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/LaneBinding"
+              },
+              "minItems": 1,
+              "maxItems": 3
+            },
+            "snapshotSchemaHash": {
+              "$ref": "#/$defs/Digest"
+            },
+            "syncModel": {
+              "type": "string",
+              "enum": [
+                "server-authoritative",
+                "lockstep"
+              ]
+            },
+            "role": {
+              "type": "string",
+              "const": "predicted"
+            },
+            "seed": {
+              "$ref": "#/$defs/Counter"
+            },
+            "roster": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SessionPlayer"
+              },
+              "minItems": 0,
+              "maxItems": 576
+            },
+            "options": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "resumeToken": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "requestId",
+            "protocol",
+            "ownerEpoch",
+            "generation",
+            "serverTick",
+            "tickRate",
+            "sendRate",
+            "simulationEncoding",
+            "lanes",
+            "snapshotSchemaHash",
+            "syncModel",
+            "role",
+            "seed",
+            "roster",
+            "options",
+            "resumeToken"
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "messageId",
-    "type",
-    "version",
-    "occurredAt",
-    "correlationId",
-    "data"
   ],
   "$defs": {
     "AttachAckData": {

@@ -1,7 +1,7 @@
 ---
 {
   "id": "TickFrame",
-  "name": "TickFrame",
+  "name": "v1:simulation.tick",
   "version": "1.0.0",
   "summary": "Release ordered lockstep inputs for a tick.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Release ordered lockstep inputs for a tick.
+
+Wire name `v1:simulation.tick`
 
 ## Route
 
@@ -25,12 +27,28 @@ Advance the runner only with the authoritative input set for the next tick.
 
 Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:simulation.tick",
+  {
+    "lane": "reliable-ordered",
+    "generation": "1",
+    "sequence": "1",
+    "tick": "42",
+    "inputs": "AQID",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "lane": "reliable-ordered",
-  "kind": "TickFrame",
+  "kind": "v1:simulation.tick",
   "generation": "1",
   "sequence": "1",
   "tick": "42",

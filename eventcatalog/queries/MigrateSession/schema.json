@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "MigrateSession"
+      "const": "v1:session.migrate"
     },
     "version": {
       "type": "string",

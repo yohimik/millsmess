@@ -1,7 +1,7 @@
 ---
 {
   "id": "SocketDraining",
-  "name": "SocketDraining",
+  "name": "v1:socket.draining",
   "version": "1.0.0",
   "summary": "Warn clients before Socket maintenance.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Warn clients before Socket maintenance.
+
+Wire name `v1:socket.draining`
 
 ## Route
 
@@ -25,12 +27,23 @@ Reconnect through another Socket in the same region and rebind memberships befor
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:socket.draining",
+  {
+    "deadline": "2026-09-08T12:00:10.000Z"
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SocketDraining",
+  "type": "v1:socket.draining",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

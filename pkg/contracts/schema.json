@@ -2,6 +2,60 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://millsmess.invalid/contracts/core/1.0.0/schema.json",
   "$defs": {
+    "MediaSDP": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "offer",
+            "answer"
+          ]
+        },
+        "sdp": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 49152
+        },
+        "source": {
+          "$ref": "#/$defs/ID"
+        }
+      },
+      "required": [
+        "type",
+        "sdp"
+      ]
+    },
+    "ICECandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "sdpMid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "sdpMLineIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "usernameFragment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "candidate"
+      ]
+    },
     "ID": {
       "type": "string",
       "minLength": 1,
@@ -446,7 +500,7 @@
         },
         "type": {
           "type": "string",
-          "const": "Connect"
+          "const": "v1:socket.connect"
         },
         "version": {
           "type": "string",
@@ -486,7 +540,7 @@
         },
         "type": {
           "type": "string",
-          "const": "Disconnect"
+          "const": "v1:socket.disconnect"
         },
         "version": {
           "type": "string",
@@ -526,7 +580,7 @@
         },
         "type": {
           "type": "string",
-          "const": "ListRegions"
+          "const": "v1:region.list"
         },
         "version": {
           "type": "string",
@@ -572,7 +626,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SocketDraining"
+          "const": "v1:socket.draining"
         },
         "version": {
           "type": "string",
@@ -618,7 +672,7 @@
         },
         "type": {
           "type": "string",
-          "const": "CredentialExpiring"
+          "const": "v1:credential.expiring"
         },
         "version": {
           "type": "string",
@@ -667,7 +721,7 @@
         },
         "type": {
           "type": "string",
-          "const": "VerifyToken"
+          "const": "v1:token.verify"
         },
         "version": {
           "type": "string",
@@ -738,7 +792,7 @@
         },
         "type": {
           "type": "string",
-          "const": "ReportPresence"
+          "const": "v1:presence.report"
         },
         "version": {
           "type": "string",
@@ -798,7 +852,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SocketHeartbeat"
+          "const": "v1:socket.heartbeat"
         },
         "version": {
           "type": "string",
@@ -856,7 +910,7 @@
         },
         "type": {
           "type": "string",
-          "const": "CloseConnections"
+          "const": "v1:socket.closeConnections"
         },
         "version": {
           "type": "string",
@@ -902,7 +956,7 @@
         },
         "type": {
           "type": "string",
-          "const": "DeleteAccount"
+          "const": "v1:account.delete"
         },
         "version": {
           "type": "string",
@@ -942,7 +996,7 @@
         },
         "type": {
           "type": "string",
-          "const": "GetQuota"
+          "const": "v1:quota.get"
         },
         "version": {
           "type": "string",
@@ -996,7 +1050,7 @@
         },
         "type": {
           "type": "string",
-          "const": "ListRooms"
+          "const": "v1:room.list"
         },
         "version": {
           "type": "string",
@@ -1042,7 +1096,7 @@
         },
         "type": {
           "type": "string",
-          "const": "GetRoom"
+          "const": "v1:room.get"
         },
         "version": {
           "type": "string",
@@ -1100,7 +1154,7 @@
         },
         "type": {
           "type": "string",
-          "const": "CreateRoom"
+          "const": "v1:room.create"
         },
         "version": {
           "type": "string",
@@ -1158,7 +1212,7 @@
         },
         "type": {
           "type": "string",
-          "const": "UpdateRoom"
+          "const": "v1:room.update"
         },
         "version": {
           "type": "string",
@@ -1208,7 +1262,7 @@
         },
         "type": {
           "type": "string",
-          "const": "CloseRoom"
+          "const": "v1:room.close"
         },
         "version": {
           "type": "string",
@@ -1270,7 +1324,7 @@
         },
         "type": {
           "type": "string",
-          "const": "JoinRoom"
+          "const": "v1:room.join"
         },
         "version": {
           "type": "string",
@@ -1320,7 +1374,7 @@
         },
         "type": {
           "type": "string",
-          "const": "LeaveRoom"
+          "const": "v1:room.leave"
         },
         "version": {
           "type": "string",
@@ -1382,7 +1436,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SetRoomRole"
+          "const": "v1:room.setRole"
         },
         "version": {
           "type": "string",
@@ -1440,7 +1494,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SetRoomBlock"
+          "const": "v1:room.setBlock"
         },
         "version": {
           "type": "string",
@@ -1490,7 +1544,7 @@
         },
         "type": {
           "type": "string",
-          "const": "StartSession"
+          "const": "v1:session.start"
         },
         "version": {
           "type": "string",
@@ -1548,7 +1602,7 @@
         },
         "type": {
           "type": "string",
-          "const": "GetSessionTicket"
+          "const": "v1:session.getTicket"
         },
         "version": {
           "type": "string",
@@ -1670,7 +1724,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SyncRoomMember"
+          "const": "v1:room.syncMember"
         },
         "version": {
           "type": "string",
@@ -1774,7 +1828,7 @@
         },
         "type": {
           "type": "string",
-          "const": "PlaceSession"
+          "const": "v1:session.place"
         },
         "version": {
           "type": "string",
@@ -1865,7 +1919,7 @@
         },
         "type": {
           "type": "string",
-          "const": "PlacementReply"
+          "const": "v1:placement.reply"
         },
         "version": {
           "type": "string",
@@ -1947,7 +2001,7 @@
         },
         "type": {
           "type": "string",
-          "const": "DrainEngine"
+          "const": "v1:engine.drain"
         },
         "version": {
           "type": "string",
@@ -1997,7 +2051,7 @@
         },
         "type": {
           "type": "string",
-          "const": "Drain"
+          "const": "v1:engine.drainRequested"
         },
         "version": {
           "type": "string",
@@ -2077,7 +2131,7 @@
         },
         "type": {
           "type": "string",
-          "const": "MigrateSession"
+          "const": "v1:session.migrate"
         },
         "version": {
           "type": "string",
@@ -2144,7 +2198,7 @@
         },
         "type": {
           "type": "string",
-          "const": "ReportSessionResult"
+          "const": "v1:session.reportResult"
         },
         "version": {
           "type": "string",
@@ -2311,7 +2365,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SessionPressure"
+          "const": "v1:session.pressure"
         },
         "version": {
           "type": "string",
@@ -2399,7 +2453,7 @@
         },
         "type": {
           "type": "string",
-          "const": "ClaimAssigned"
+          "const": "v1:claim.assigned"
         },
         "version": {
           "type": "string",
@@ -2497,7 +2551,7 @@
         },
         "type": {
           "type": "string",
-          "const": "CapacityAvailable"
+          "const": "v1:capacity.available"
         },
         "version": {
           "type": "string",
@@ -2581,7 +2635,7 @@
         },
         "type": {
           "type": "string",
-          "const": "MigrationClaimed"
+          "const": "v1:migration.claimed"
         },
         "version": {
           "type": "string",
@@ -2673,7 +2727,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SessionMoved"
+          "const": "v1:session.moved"
         },
         "version": {
           "type": "string",
@@ -2755,7 +2809,7 @@
         },
         "type": {
           "type": "string",
-          "const": "RoomState"
+          "const": "v1:room.state"
         },
         "version": {
           "type": "string",
@@ -2822,7 +2876,7 @@
         },
         "type": {
           "type": "string",
-          "const": "RoomMemberChanged"
+          "const": "v1:room.memberChanged"
         },
         "version": {
           "type": "string",
@@ -2880,7 +2934,7 @@
         },
         "type": {
           "type": "string",
-          "const": "PresenceChanged"
+          "const": "v1:presence.changed"
         },
         "version": {
           "type": "string",
@@ -2963,7 +3017,7 @@
         },
         "type": {
           "type": "string",
-          "const": "AttachRedirect"
+          "const": "v1:session.attachRedirect"
         },
         "version": {
           "type": "string",
@@ -3004,10 +3058,10 @@
         "projectionType": {
           "type": "string",
           "enum": [
-            "RoomState",
-            "RoomMemberChanged",
-            "PresenceChanged",
-            "AttachRedirect"
+            "v1:room.state",
+            "v1:room.memberChanged",
+            "v1:presence.changed",
+            "v1:session.attachRedirect"
           ]
         },
         "revision": {
@@ -3034,7 +3088,7 @@
         },
         "type": {
           "type": "string",
-          "const": "DeliverProjection"
+          "const": "v1:projection.deliver"
         },
         "version": {
           "type": "string",
@@ -3167,7 +3221,7 @@
         },
         "type": {
           "type": "string",
-          "const": "Attach"
+          "const": "v1:session.attach"
         },
         "version": {
           "type": "string",
@@ -3295,7 +3349,7 @@
         },
         "type": {
           "type": "string",
-          "const": "AttachAck"
+          "const": "v1:session.attachAck"
         },
         "version": {
           "type": "string",
@@ -3341,7 +3395,7 @@
         },
         "type": {
           "type": "string",
-          "const": "Detach"
+          "const": "v1:session.detach"
         },
         "version": {
           "type": "string",
@@ -3396,7 +3450,7 @@
         },
         "type": {
           "type": "string",
-          "const": "HostEvents"
+          "const": "v1:host.events"
         },
         "version": {
           "type": "string",
@@ -3446,7 +3500,7 @@
         },
         "type": {
           "type": "string",
-          "const": "Desync"
+          "const": "v1:session.desync"
         },
         "version": {
           "type": "string",
@@ -3500,7 +3554,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SessionMoving"
+          "const": "v1:session.moving"
         },
         "version": {
           "type": "string",
@@ -3559,7 +3613,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SessionRoster"
+          "const": "v1:session.roster"
         },
         "version": {
           "type": "string",
@@ -3614,7 +3668,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SessionEnded"
+          "const": "v1:session.ended"
         },
         "version": {
           "type": "string",
@@ -3666,7 +3720,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SendChat"
+          "const": "v1:chat.send"
         },
         "version": {
           "type": "string",
@@ -3722,7 +3776,7 @@
         },
         "type": {
           "type": "string",
-          "const": "ChatMessage"
+          "const": "v1:chat.message"
         },
         "version": {
           "type": "string",
@@ -3747,54 +3801,24 @@
         "data"
       ]
     },
-    "WebRTCSignalData": {
-      "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "action": {
-              "type": "string",
-              "const": "description"
-            },
-            "description": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 49152
-            },
-            "ticket": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096
-            }
-          },
-          "required": [
-            "action",
-            "description"
-          ]
+    "MediaDescriptionData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "$ref": "#/$defs/MediaSDP"
         },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "action": {
-              "type": "string",
-              "const": "candidate"
-            },
-            "candidate": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 2048
-            }
-          },
-          "required": [
-            "action",
-            "candidate"
-          ]
+        "ticket": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
         }
+      },
+      "required": [
+        "description"
       ]
     },
-    "WebRTCSignal": {
+    "MediaDescription": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -3803,7 +3827,7 @@
         },
         "type": {
           "type": "string",
-          "const": "WebRTCSignal"
+          "const": "v1:media.description"
         },
         "version": {
           "type": "string",
@@ -3816,7 +3840,106 @@
           "$ref": "#/$defs/ID"
         },
         "data": {
-          "$ref": "#/$defs/WebRTCSignalData"
+          "$ref": "#/$defs/MediaDescriptionData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "MediaCandidatesData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ICECandidate"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      },
+      "required": [
+        "candidates"
+      ]
+    },
+    "MediaCandidates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:media.candidates"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/MediaCandidatesData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "StopMediaData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ticket": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "ticket"
+      ]
+    },
+    "StopMedia": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:media.stop"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/StopMediaData"
         }
       },
       "required": [
@@ -3849,7 +3972,7 @@
         },
         "type": {
           "type": "string",
-          "const": "CreateGroup"
+          "const": "v1:group.create"
         },
         "version": {
           "type": "string",
@@ -3899,7 +4022,7 @@
         },
         "type": {
           "type": "string",
-          "const": "MoveToGroup"
+          "const": "v1:group.move"
         },
         "version": {
           "type": "string",
@@ -3945,7 +4068,7 @@
         },
         "type": {
           "type": "string",
-          "const": "DissolveGroup"
+          "const": "v1:group.dissolve"
         },
         "version": {
           "type": "string",
@@ -4004,7 +4127,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SetMute"
+          "const": "v1:media.setMute"
         },
         "version": {
           "type": "string",
@@ -4054,7 +4177,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SetVisibility"
+          "const": "v1:player.setVisibility"
         },
         "version": {
           "type": "string",
@@ -4100,7 +4223,7 @@
         },
         "type": {
           "type": "string",
-          "const": "Kick"
+          "const": "v1:player.kick"
         },
         "version": {
           "type": "string",
@@ -4140,7 +4263,7 @@
         },
         "type": {
           "type": "string",
-          "const": "EndSession"
+          "const": "v1:session.end"
         },
         "version": {
           "type": "string",
@@ -4186,7 +4309,7 @@
         },
         "type": {
           "type": "string",
-          "const": "TransferHost"
+          "const": "v1:host.transfer"
         },
         "version": {
           "type": "string",
@@ -4270,7 +4393,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SetTrackPublication"
+          "const": "v1:track.setPublication"
         },
         "version": {
           "type": "string",
@@ -4321,7 +4444,7 @@
         },
         "type": {
           "type": "string",
-          "const": "SetSubscriptions"
+          "const": "v1:media.setSubscriptions"
         },
         "version": {
           "type": "string",
@@ -4413,7 +4536,7 @@
         },
         "type": {
           "type": "string",
-          "const": "TrackChanged"
+          "const": "v1:track.changed"
         },
         "version": {
           "type": "string",
@@ -4462,7 +4585,7 @@
         },
         "type": {
           "type": "string",
-          "const": "MediaNotice"
+          "const": "v1:media.notice"
         },
         "version": {
           "type": "string",
@@ -4514,7 +4637,7 @@
         },
         "type": {
           "type": "string",
-          "const": "LayerRequest"
+          "const": "v1:media.requestLayer"
         },
         "version": {
           "type": "string",
@@ -4566,7 +4689,7 @@
         },
         "type": {
           "type": "string",
-          "const": "KeyframeRequest"
+          "const": "v1:media.requestKeyframe"
         },
         "version": {
           "type": "string",
@@ -4626,7 +4749,7 @@
         },
         "type": {
           "type": "string",
-          "const": "MediaCapabilities"
+          "const": "v1:media.capabilities"
         },
         "version": {
           "type": "string",
@@ -4682,7 +4805,7 @@
         },
         "kind": {
           "type": "string",
-          "const": "InputFrame"
+          "const": "v1:simulation.input"
         },
         "generation": {
           "$ref": "#/$defs/Counter"
@@ -4760,7 +4883,7 @@
         },
         "kind": {
           "type": "string",
-          "const": "StateUpdate"
+          "const": "v1:simulation.stateUpdate"
         },
         "generation": {
           "$ref": "#/$defs/Counter"
@@ -4810,7 +4933,7 @@
         },
         "kind": {
           "type": "string",
-          "const": "TickFrame"
+          "const": "v1:simulation.tick"
         },
         "generation": {
           "$ref": "#/$defs/Counter"
@@ -4856,7 +4979,7 @@
         },
         "kind": {
           "type": "string",
-          "const": "DigestReport"
+          "const": "v1:simulation.reportDigest"
         },
         "generation": {
           "$ref": "#/$defs/Counter"
@@ -4906,7 +5029,7 @@
         },
         "kind": {
           "type": "string",
-          "const": "SessionSnapshot"
+          "const": "v1:session.snapshot"
         },
         "generation": {
           "$ref": "#/$defs/Counter"
@@ -4970,7 +5093,7 @@
         },
         "kind": {
           "type": "string",
-          "const": "Fragment"
+          "const": "v1:simulation.fragment"
         },
         "generation": {
           "$ref": "#/$defs/Counter"
@@ -4992,6 +5115,3759 @@
         "sequence",
         "tick",
         "data"
+      ]
+    }
+  },
+  "definitions": {
+    "Connect": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:socket.connect"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "token": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096,
+                  "pattern": "^\\S+$"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "token"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Disconnect": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:socket.disconnect"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "ListRegions": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:region.list"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "SocketDraining": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:socket.draining"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "deadline": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "deadline"
+          ]
+        }
+      ]
+    },
+    "CredentialExpiring": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:credential.expiring"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "expiresAt": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "expiresAt"
+          ]
+        }
+      ]
+    },
+    "DeleteAccount": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:account.delete"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "idempotencyKey": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "idempotencyKey"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "GetQuota": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:quota.get"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "ListRooms": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.list"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "gameId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "cursor": {
+                  "$ref": "#/$defs/ID"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "limit"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "GetRoom": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.get"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "roomId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "roomId"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "CreateRoom": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.create"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "idempotencyKey": {
+                  "$ref": "#/$defs/ID"
+                },
+                "gameId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "regionId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "settings": {
+                  "$ref": "#/$defs/RoomSettings"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "idempotencyKey",
+                "gameId",
+                "regionId",
+                "settings"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "createdRoom": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "roomId": {
+                      "$ref": "#/$defs/ID"
+                    },
+                    "revision": {
+                      "$ref": "#/$defs/Counter"
+                    }
+                  },
+                  "required": [
+                    "roomId",
+                    "revision"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "createdRoom"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "UpdateRoom": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.update"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "idempotencyKey": {
+                  "$ref": "#/$defs/ID"
+                },
+                "roomId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "settings": {
+                  "$ref": "#/$defs/RoomSettings"
+                },
+                "expectedRevision": {
+                  "$ref": "#/$defs/Counter"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "idempotencyKey",
+                "roomId",
+                "settings",
+                "expectedRevision"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "CloseRoom": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.close"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "idempotencyKey": {
+                  "$ref": "#/$defs/ID"
+                },
+                "roomId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "idempotencyKey",
+                "roomId"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "JoinRoom": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.join"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "idempotencyKey": {
+                  "$ref": "#/$defs/ID"
+                },
+                "roomId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "role": {
+                  "$ref": "#/$defs/Role"
+                },
+                "simulationEncodings": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/SimulationEncoding"
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "idempotencyKey",
+                "roomId",
+                "role"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "joinedRoom": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "roomId": {
+                      "$ref": "#/$defs/ID"
+                    },
+                    "sessionId": {
+                      "$ref": "#/$defs/ID"
+                    },
+                    "ticket": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    },
+                    "schemaHash": {
+                      "$ref": "#/$defs/Digest"
+                    },
+                    "video": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "roomId",
+                    "sessionId",
+                    "ticket",
+                    "schemaHash",
+                    "video"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "joinedRoom"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "LeaveRoom": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.leave"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "idempotencyKey": {
+                  "$ref": "#/$defs/ID"
+                },
+                "roomId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "idempotencyKey",
+                "roomId"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "SetRoomRole": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.setRole"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "idempotencyKey": {
+                  "$ref": "#/$defs/ID"
+                },
+                "roomId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "playerId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "role": {
+                  "$ref": "#/$defs/Role"
+                },
+                "expectedRevision": {
+                  "$ref": "#/$defs/Counter"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "idempotencyKey",
+                "roomId",
+                "playerId",
+                "role",
+                "expectedRevision"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "SetRoomBlock": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.setBlock"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "idempotencyKey": {
+                  "$ref": "#/$defs/ID"
+                },
+                "roomId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "playerId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "blocked": {
+                  "type": "boolean"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "idempotencyKey",
+                "roomId",
+                "playerId",
+                "blocked"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "StartSession": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.start"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "idempotencyKey": {
+                  "$ref": "#/$defs/ID"
+                },
+                "roomId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "idempotencyKey",
+                "roomId"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "startedSession": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "sessionId": {
+                      "$ref": "#/$defs/ID"
+                    },
+                    "engineId": {
+                      "$ref": "#/$defs/ID"
+                    }
+                  },
+                  "required": [
+                    "sessionId",
+                    "engineId"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "startedSession"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "GetSessionTicket": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.getTicket"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "idempotencyKey": {
+                  "$ref": "#/$defs/ID"
+                },
+                "roomId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "simulationEncodings": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/SimulationEncoding"
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "idempotencyKey",
+                "roomId"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "RoomState": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.state"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "room": {
+              "$ref": "#/$defs/Room"
+            },
+            "holderEngineId": {
+              "$ref": "#/$defs/ID"
+            },
+            "ownerEpoch": {
+              "$ref": "#/$defs/Counter"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "room"
+          ]
+        }
+      ]
+    },
+    "RoomMemberChanged": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:room.memberChanged"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "roomId": {
+              "$ref": "#/$defs/ID"
+            },
+            "playerId": {
+              "$ref": "#/$defs/ID"
+            },
+            "revision": {
+              "$ref": "#/$defs/Counter"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "joined",
+                "left",
+                "updated"
+              ]
+            },
+            "role": {
+              "$ref": "#/$defs/Role"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "roomId",
+            "playerId",
+            "revision",
+            "action",
+            "role"
+          ]
+        }
+      ]
+    },
+    "PresenceChanged": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:presence.changed"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "roomId": {
+              "$ref": "#/$defs/ID"
+            },
+            "playerId": {
+              "$ref": "#/$defs/ID"
+            },
+            "revision": {
+              "$ref": "#/$defs/Counter"
+            },
+            "connected": {
+              "type": "boolean"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "roomId",
+            "playerId",
+            "revision",
+            "connected"
+          ]
+        }
+      ]
+    },
+    "AttachRedirect": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.attachRedirect"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "roomId": {
+              "$ref": "#/$defs/ID"
+            },
+            "sessionId": {
+              "$ref": "#/$defs/ID"
+            },
+            "engineId": {
+              "$ref": "#/$defs/ID"
+            },
+            "ownerEpoch": {
+              "$ref": "#/$defs/Counter"
+            },
+            "claimId": {
+              "$ref": "#/$defs/ID"
+            },
+            "ticket": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "attachmentSecret": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "addresses": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "minItems": 1,
+              "maxItems": 8
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "roomId",
+            "sessionId",
+            "engineId",
+            "ownerEpoch",
+            "claimId",
+            "ticket",
+            "attachmentSecret",
+            "addresses"
+          ]
+        }
+      ]
+    },
+    "Attach": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.attach"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "protocol": {
+                  "type": "integer",
+                  "const": 1
+                },
+                "supported": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                "schemaHash": {
+                  "$ref": "#/$defs/Digest"
+                },
+                "clientBuild": {
+                  "$ref": "#/$defs/ID"
+                },
+                "simulationEncodings": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/SimulationEncoding"
+                  },
+                  "minItems": 1,
+                  "maxItems": 2
+                },
+                "nextInputSequence": {
+                  "$ref": "#/$defs/Counter"
+                },
+                "ticket": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "resumeToken": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "protocol",
+                "supported",
+                "schemaHash",
+                "clientBuild",
+                "simulationEncodings",
+                "nextInputSequence"
+              ],
+              "anyOf": [
+                {
+                  "properties": {
+                    "ticket": {}
+                  },
+                  "required": [
+                    "ticket"
+                  ]
+                },
+                {
+                  "properties": {
+                    "resumeToken": {}
+                  },
+                  "required": [
+                    "resumeToken"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "AttachAck": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.attachAck"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "requestId": {
+              "$ref": "#/$defs/ID"
+            },
+            "protocol": {
+              "type": "integer",
+              "const": 1
+            },
+            "ownerEpoch": {
+              "$ref": "#/$defs/Counter"
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "serverTick": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tickRate": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "sendRate": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            "simulationEncoding": {
+              "$ref": "#/$defs/SimulationEncoding"
+            },
+            "lanes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/LaneBinding"
+              },
+              "minItems": 1,
+              "maxItems": 3
+            },
+            "snapshotSchemaHash": {
+              "$ref": "#/$defs/Digest"
+            },
+            "syncModel": {
+              "type": "string",
+              "enum": [
+                "server-authoritative",
+                "lockstep"
+              ]
+            },
+            "role": {
+              "type": "string",
+              "const": "predicted"
+            },
+            "seed": {
+              "$ref": "#/$defs/Counter"
+            },
+            "roster": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SessionPlayer"
+              },
+              "minItems": 0,
+              "maxItems": 576
+            },
+            "options": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "resumeToken": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "requestId",
+            "protocol",
+            "ownerEpoch",
+            "generation",
+            "serverTick",
+            "tickRate",
+            "sendRate",
+            "simulationEncoding",
+            "lanes",
+            "snapshotSchemaHash",
+            "syncModel",
+            "role",
+            "seed",
+            "roster",
+            "options",
+            "resumeToken"
+          ]
+        }
+      ]
+    },
+    "Detach": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.detach"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "reason": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "reason"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "HostEvents": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:host.events"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/HostEvent"
+              },
+              "minItems": 1,
+              "maxItems": 256
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "tick",
+            "events"
+          ]
+        }
+      ]
+    },
+    "Desync": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.desync"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            },
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "tick",
+            "digest"
+          ]
+        }
+      ]
+    },
+    "SessionMoving": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.moving"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sessionId": {
+              "$ref": "#/$defs/ID"
+            },
+            "claimId": {
+              "$ref": "#/$defs/ID"
+            },
+            "freezeTick": {
+              "$ref": "#/$defs/Counter"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "sessionId",
+            "claimId",
+            "freezeTick"
+          ]
+        }
+      ]
+    },
+    "SessionRoster": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.roster"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sessionId": {
+              "$ref": "#/$defs/ID"
+            },
+            "revision": {
+              "$ref": "#/$defs/Counter"
+            },
+            "players": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SessionPlayer"
+              },
+              "minItems": 0,
+              "maxItems": 576
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "sessionId",
+            "revision",
+            "players"
+          ]
+        }
+      ]
+    },
+    "SessionEnded": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.ended"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "finalState": {
+              "type": "string",
+              "enum": [
+                "ended",
+                "failed",
+                "faulted"
+              ]
+            },
+            "resultDigest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "finalState",
+            "resultDigest"
+          ]
+        }
+      ]
+    },
+    "SendChat": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:chat.send"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "groupId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "groupId",
+                "text"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "ChatMessage": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:chat.message"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "groupId": {
+              "$ref": "#/$defs/ID"
+            },
+            "playerId": {
+              "$ref": "#/$defs/ID"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "groupId",
+            "playerId",
+            "text"
+          ]
+        }
+      ]
+    },
+    "MediaDescription": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:media.description"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "description": {
+                  "$ref": "#/$defs/MediaSDP"
+                },
+                "ticket": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "description"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "MediaCandidates": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:media.candidates"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ICECandidate"
+                  },
+                  "minItems": 1,
+                  "maxItems": 16
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "candidates"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "StopMedia": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:media.stop"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ticket": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "ticket"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "CreateGroup": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:group.create"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "groupId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "groupId"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "MoveToGroup": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:group.move"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "playerId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "groupId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "playerId",
+                "groupId"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "DissolveGroup": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:group.dissolve"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "groupId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "groupId"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "SetMute": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:media.setMute"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "playerId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "medium": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "audio",
+                    "video"
+                  ]
+                },
+                "muted": {
+                  "type": "boolean"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "playerId",
+                "medium",
+                "muted"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "SetVisibility": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:player.setVisibility"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "playerId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "visible": {
+                  "type": "boolean"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "playerId",
+                "visible"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Kick": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:player.kick"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "playerId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "playerId"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "EndSession": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.end"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": []
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "TransferHost": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:host.transfer"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "playerId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "playerId"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "SetTrackPublication": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:track.setPublication"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "publish"
+                },
+                "trackId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "audio",
+                    "video"
+                  ]
+                },
+                "codec": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "action",
+                "trackId",
+                "kind",
+                "codec"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "unpublish"
+                },
+                "trackId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "action",
+                "trackId"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "SetSubscriptions": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:media.setSubscriptions"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "trackIds": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ID"
+                  },
+                  "minItems": 0,
+                  "maxItems": 256
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "trackIds"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "TrackChanged": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:track.changed"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "added"
+                },
+                "playerId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "trackId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "audio",
+                    "video"
+                  ]
+                },
+                "codec": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "action",
+                "playerId",
+                "trackId",
+                "kind",
+                "codec"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "const": "removed"
+                },
+                "trackId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "reason": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "action",
+                "trackId",
+                "reason"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "MediaNotice": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:media.notice"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "$ref": "#/$defs/ID"
+            },
+            "trackId": {
+              "$ref": "#/$defs/ID"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "code"
+          ]
+        }
+      ]
+    },
+    "LayerRequest": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:media.requestLayer"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "trackId": {
+              "$ref": "#/$defs/ID"
+            },
+            "layer": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "messageId": {
+              "$ref": "#/$defs/ID"
+            }
+          },
+          "required": [
+            "trackId",
+            "layer"
+          ]
+        }
+      ]
+    },
+    "KeyframeRequest": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:media.requestKeyframe"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "trackId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "layer": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "trackId",
+                "layer"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "MediaCapabilities": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:media.capabilities"
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "audio": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ID"
+                  },
+                  "minItems": 0,
+                  "maxItems": 16
+                },
+                "video": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ID"
+                  },
+                  "minItems": 0,
+                  "maxItems": 16
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "messageId": {
+                  "$ref": "#/$defs/ID"
+                }
+              },
+              "required": [
+                "audio",
+                "video"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "requestId": {
+                  "$ref": "#/$defs/ID"
+                },
+                "stream": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "error": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "required": [
+                    "code"
+                  ]
+                }
+              },
+              "required": [
+                "requestId",
+                "error"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "InputFrame": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:simulation.input"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/InputEntry"
+              },
+              "minItems": 0,
+              "maxItems": 6
+            },
+            "resync": {
+              "type": "boolean"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "lane": {
+              "type": "string",
+              "const": "unreliable-sequenced"
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "sequence": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            },
+            "ack": {
+              "$ref": "#/$defs/Ack"
+            }
+          },
+          "required": [
+            "entries",
+            "resync",
+            "lane",
+            "generation",
+            "sequence",
+            "tick",
+            "ack"
+          ]
+        }
+      ]
+    },
+    "StateUpdate": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:simulation.stateUpdate"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "interestClass": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "baselineAge": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "partIndex": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "partCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255
+            },
+            "payload": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "lane": {
+              "type": "string",
+              "enum": [
+                "reliable-ordered",
+                "reliable-unordered",
+                "unreliable-sequenced"
+              ]
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "sequence": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            },
+            "ack": {
+              "$ref": "#/$defs/StateAck"
+            }
+          },
+          "required": [
+            "interestClass",
+            "baselineAge",
+            "partIndex",
+            "partCount",
+            "payload",
+            "lane",
+            "generation",
+            "sequence",
+            "tick",
+            "ack"
+          ]
+        }
+      ]
+    },
+    "TickFrame": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:simulation.tick"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "inputs": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "lane": {
+              "type": "string",
+              "const": "reliable-ordered"
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "sequence": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            }
+          },
+          "required": [
+            "inputs",
+            "lane",
+            "generation",
+            "sequence",
+            "tick"
+          ]
+        }
+      ]
+    },
+    "DigestReport": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:simulation.reportDigest"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "lane": {
+              "type": "string",
+              "const": "reliable-ordered"
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "sequence": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            }
+          },
+          "required": [
+            "digest",
+            "lane",
+            "generation",
+            "sequence",
+            "tick"
+          ]
+        }
+      ]
+    },
+    "SessionSnapshot": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.snapshot"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "snapshot": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "lane": {
+              "type": "string",
+              "const": "reliable-unordered"
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "sequence": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            }
+          },
+          "required": [
+            "snapshot",
+            "digest",
+            "lane",
+            "generation",
+            "sequence",
+            "tick"
+          ]
+        }
+      ]
+    },
+    "Fragment": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:simulation.fragment"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "groupId": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "fragmentIndex": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65534
+            },
+            "fragmentCount": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 65535
+            },
+            "bytes": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "lane": {
+              "type": "string",
+              "const": "reliable-unordered"
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "sequence": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            }
+          },
+          "required": [
+            "groupId",
+            "fragmentIndex",
+            "fragmentCount",
+            "bytes",
+            "lane",
+            "generation",
+            "sequence",
+            "tick"
+          ]
+        }
       ]
     }
   }

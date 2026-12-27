@@ -1,7 +1,7 @@
 ---
 {
   "id": "ReportPresence",
-  "name": "ReportPresence",
+  "name": "v1:presence.report",
   "version": "1.0.0",
   "summary": "Bind a control generation or renew memberships.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Bind a control generation or renew memberships.
+
+Wire name `v1:presence.report`
 
 ## Route
 
@@ -34,7 +36,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 ```json
 {
   "messageId": "messageId-example",
-  "type": "ReportPresence",
+  "type": "v1:presence.report",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

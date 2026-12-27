@@ -1,7 +1,7 @@
 ---
 {
   "id": "GetSessionTicket",
-  "name": "GetSessionTicket",
+  "name": "v1:session.getTicket",
   "version": "1.0.0",
   "summary": "Issue a ticket to a guest who already joined the room.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Issue a ticket to a guest who already joined the room.
+
+Wire name `v1:session.getTicket`
 
 ## Route
 
@@ -30,12 +32,25 @@ Check encoding (binary by default) and require a current lease. During migration
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:session.getTicket",
+  {
+    "idempotencyKey": "idempotencyKey-example",
+    "roomId": "roomId-example",
+    "messageId": "request-example"
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "GetSessionTicket",
+  "type": "v1:session.getTicket",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

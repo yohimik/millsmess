@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export const readJSON = async <T>(path: string): Promise<T> =>
   JSON.parse(await readFile(new URL(path, new URL('../', import.meta.url)), 'utf8'));
-import { schema, messages, services as summaries, entities } from '../contracts/core.ts';
-export { schema, messages, summaries, entities };
+import { names, schema as serviceSchema, socketTuples, messages, services as summaries, entities } from '../contracts/core.ts';
+export const schema = { ...serviceSchema, definitions: socketTuples };
+export { messages, summaries, entities };
 export { flows } from '../contracts/flows.ts';
 export const services = Object.keys(summaries);
 export const actors = ['client', 'operator'];
@@ -34,11 +35,14 @@ export function standalone(name: string) {
     }
     for (const value of Object.values(node)) if (typeof value === 'object') visit(value);
   }
-  visit(schema.$defs[name]);
+  const definition = socketTuples[name]
+    ? { oneOf: [schema.$defs[name], socketTuples[name]] }
+    : schema.$defs[name];
+  visit(definition);
   return {
     $schema: schema.$schema,
     title: name,
-    ...schema.$defs[name],
+    ...definition,
     $defs: Object.fromEntries([...found].sort().map((n) => [n, schema.$defs[n]])),
   };
 }
@@ -69,7 +73,7 @@ export function example(node: Schema, key = ''): Example {
       return key === 'occurredAt' ? '2026-09-08T12:00:00.000Z' : '2026-09-08T12:00:10.000Z';
     if (name === 'Bytes') return 'AQID';
     const value = example(schema.$defs[name], key);
-    if (name === 'AttachData') object(value).ticket = 'synthetic-ticket';
+    if (name === 'AttachData' || name === 'MediaDescriptionData') object(value).ticket = 'synthetic-ticket';
     if (name === 'SessionPlayer') object(value).seat = 0;
     return value;
   }
@@ -83,8 +87,8 @@ export function example(node: Schema, key = ''): Example {
       const data = object(value.data);
       value.key = data.playerId ?? data.sessionId ?? data.roomId ?? data.engineId;
     }
-    if (value.type === 'SessionPressure') value.messageId = object(value.data).offerId;
-    if (value.type === 'DeliverProjection') {
+    if (value.type === names.SessionPressure) value.messageId = object(value.data).offerId;
+    if (value.type === names.DeliverProjection) {
       const roomState = example(schema.$defs.RoomState);
       object(value.data).body = Buffer.from(JSON.stringify(roomState)).toString('base64');
     }

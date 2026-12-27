@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "Connect — Token only",
+      "title": "v1:socket.connect — Token only",
       "message": {
         "id": "Connect",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "VerifyToken",
+      "title": "v1:token.verify",
       "message": {
         "id": "VerifyToken",
         "version": "1.0.0"
@@ -60,8 +60,8 @@ sequenceDiagram
     participant client as Client
     participant Socket as Socket
     participant Inspector as Inspector
-    client->>Socket: Connect — Token only
-    Socket->>Inspector: VerifyToken
+    client->>Socket: v1:socket.connect — Token only
+    Socket->>Inspector: v1:token.verify
     Inspector-->>Socket: Reject token
     Socket-->>client: Close without a principal
 ```

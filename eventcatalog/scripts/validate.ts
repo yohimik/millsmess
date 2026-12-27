@@ -69,11 +69,12 @@ for (const entity of Object.keys(entities)) {
 }
 const participants = new Set([...services, ...actors]);
 const names = ids(messages);
+assert.equal(new Set(messages.map(m => m.name)).size, messages.length);
 assert.deepEqual(services.toSorted(), ['Engine', 'Inspector', 'Socket']);
 assert.deepEqual((await readdir(join(root, 'services'))).sort(), services.toSorted());
 for (const name of Object.keys(schema.$defs)) ajv.compile({ $ref: schema.$id + '#/$defs/' + name });
 
-for (const { id, kind, version, delivery, hops, result, response } of messages) {
+for (const { id, name, kind, version, delivery, hops, result, response } of messages) {
   assert(['commands', 'events', 'queries'].includes(kind));
   assert(['control', 'queue', 'frame', 'graphql'].includes(delivery));
   assert.equal(version, '1.0.0');
@@ -94,7 +95,9 @@ for (const { id, kind, version, delivery, hops, result, response } of messages) 
   assert('properties' in envelope);
   const fields = envelope.properties;
   const tag = fields.type ?? fields.kind ?? fields.operationName;
-  assert('const' in tag && tag.const === id);
+  assert('const' in tag && tag.const === (delivery === 'graphql' ? id : name));
+  assert.match(name, /^v[1-9]\d*:[a-z][a-zA-Z0-9]*\.[a-z][a-zA-Z0-9]*$/);
+  assert(name.startsWith('v' + version.split('.')[0] + ':'));
   if (delivery === 'control' || delivery === 'queue')
     assert('const' in fields.version && fields.version.const === version);
   const sample = await readJSON<{ query: string; variables?: Record<string, unknown> }>(
@@ -111,8 +114,19 @@ for (const { id, kind, version, delivery, hops, result, response } of messages) 
     assert.equal(variables.errors, undefined, id);
     assert.deepEqual(variables.coerced, sample.variables ?? {});
   }
-  const { data } = await page(kind, id);
+  const { data, content } = await page(kind, id);
   assert.equal(data.id, id);
+  assert.equal(data.name, name);
+  if (Object.hasOwn(schema.definitions, id)) {
+    const packet = content.match(/## WebSocket example\s+```json\n([\s\S]+?)\n```/);
+    assert(packet, id + ' is missing a Socket example');
+    const wire = JSON.parse(packet[1]);
+    const validatePacket = ajv.compile({ $ref: schema.$id + '#/definitions/' + id });
+    assert(validatePacket(wire), id + ' ' + ajv.errorsText(validatePacket.errors));
+    assert(Array.isArray(wire));
+    assert(!validatePacket([name, []]));
+    assert(!validatePacket([id, wire[1]]));
+  }
   assert.equal(data.version, version);
   assert.equal(data.schemaPath, 'schema.json');
   for (const source of [

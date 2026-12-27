@@ -1,7 +1,7 @@
 ---
 {
   "id": "CloseConnections",
-  "name": "CloseConnections",
+  "name": "v1:socket.closeConnections",
   "version": "1.0.0",
   "summary": "Disconnect a revoked or temporarily banned principal.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Disconnect a revoked or temporarily banned principal.
+
+Wire name `v1:socket.closeConnections`
 
 ## Route
 
@@ -34,7 +36,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 ```json
 {
   "messageId": "messageId-example",
-  "type": "CloseConnections",
+  "type": "v1:socket.closeConnections",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

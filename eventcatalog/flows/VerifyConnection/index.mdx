@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "SocketHeartbeat — Announce private address",
+      "title": "v1:socket.heartbeat — Announce private address",
       "message": {
         "id": "SocketHeartbeat",
         "version": "1.0.0"
@@ -28,7 +28,7 @@
     },
     {
       "id": "3",
-      "title": "Connect — Token only",
+      "title": "v1:socket.connect — Token only",
       "message": {
         "id": "Connect",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "VerifyToken",
+      "title": "v1:token.verify",
       "message": {
         "id": "VerifyToken",
         "version": "1.0.0"
@@ -83,7 +83,7 @@
     },
     {
       "id": "8",
-      "title": "ReportPresence — Connected",
+      "title": "v1:presence.report — Connected",
       "message": {
         "id": "ReportPresence",
         "version": "1.0.0"
@@ -137,7 +137,7 @@
     },
     {
       "id": "13",
-      "title": "ReportPresence — Renew current generation",
+      "title": "v1:presence.report — Renew current generation",
       "message": {
         "id": "ReportPresence",
         "version": "1.0.0"
@@ -170,7 +170,7 @@
     },
     {
       "id": "16",
-      "title": "Disconnect",
+      "title": "v1:socket.disconnect",
       "message": {
         "id": "Disconnect",
         "version": "1.0.0"
@@ -192,7 +192,7 @@
     },
     {
       "id": "18",
-      "title": "ReportPresence — Closed",
+      "title": "v1:presence.report — Closed",
       "message": {
         "id": "ReportPresence",
         "version": "1.0.0"
@@ -227,24 +227,24 @@ sequenceDiagram
     participant client as Client
     participant InspectorDatabase as Inspector guests and rooms
     participant SocketDatabase as Socket connections
-    Socket->>Inspector: SocketHeartbeat — Announce private address
+    Socket->>Inspector: v1:socket.heartbeat — Announce private address
     Inspector-->>Socket: Registration renewed
-    client->>Socket: Connect — Token only
-    Socket->>Inspector: VerifyToken
+    client->>Socket: v1:socket.connect — Token only
+    Socket->>Inspector: v1:token.verify
     Inspector-->>Inspector: Verify signature, purpose and expiry
     Inspector-->>InspectorDatabase: Check revocation
     Inspector-->>Socket: Verified guest identity
-    Socket->>Inspector: ReportPresence — Connected
+    Socket->>Inspector: v1:presence.report — Connected
     Inspector-->>InspectorDatabase: Bind guest and advance generation
     Inspector-->>Socket: Accept connection generation
     Socket-->>SocketDatabase: Write expiring connection
     Socket-->>client: Connection ready
-    Socket->>Inspector: ReportPresence — Renew current generation
+    Socket->>Inspector: v1:presence.report — Renew current generation
     Inspector-->>Socket: Generation renewed
     Socket-->>SocketDatabase: Refresh connection expiry
-    client->>Socket: Disconnect
+    client->>Socket: v1:socket.disconnect
     Socket-->>SocketDatabase: Mark connection closed
-    Socket->>Inspector: ReportPresence — Closed
+    Socket->>Inspector: v1:presence.report — Closed
     Inspector-->>Socket: Closure recorded
 ```
 

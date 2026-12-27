@@ -1,7 +1,7 @@
 ---
 {
   "id": "AttachAck",
-  "name": "AttachAck",
+  "name": "v1:session.attachAck",
   "version": "1.0.0",
   "summary": "Establish a generation, clock and recovery token.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Establish a generation, clock and recovery token.
+
+Wire name `v1:session.attachAck`
 
 ## Route
 
@@ -25,12 +27,45 @@ Drop frames from earlier generations. Keep the token secret and reset per-lane s
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:session.attachAck",
+  {
+    "requestId": "requestId-example",
+    "protocol": 1,
+    "ownerEpoch": "1",
+    "generation": "1",
+    "serverTick": "1",
+    "tickRate": 60,
+    "sendRate": 30,
+    "simulationEncoding": "binary",
+    "lanes": [
+      {
+        "lane": "reliable-ordered",
+        "mtu": 1200,
+        "transport": "websocket"
+      }
+    ],
+    "snapshotSchemaHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "syncModel": "server-authoritative",
+    "role": "predicted",
+    "seed": "1",
+    "roster": [],
+    "options": "AQID",
+    "resumeToken": "example",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "AttachAck",
+  "type": "v1:session.attachAck",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

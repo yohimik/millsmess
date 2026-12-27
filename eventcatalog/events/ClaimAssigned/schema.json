@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "ClaimAssigned"
+      "const": "v1:claim.assigned"
     },
     "version": {
       "type": "string",

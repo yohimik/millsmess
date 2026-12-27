@@ -1,7 +1,7 @@
 ---
 {
   "id": "SessionMoved",
-  "name": "SessionMoved",
+  "name": "v1:session.moved",
   "version": "1.0.0",
   "summary": "Confirm adoption after the target resumes ticking.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Confirm adoption after the target resumes ticking.
+
+Wire name `v1:session.moved`
 
 ## Route
 
@@ -30,7 +32,7 @@ Delivery can repeat or arrive out of order. Check expiry, the authoritative reco
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SessionMoved",
+  "type": "v1:session.moved",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

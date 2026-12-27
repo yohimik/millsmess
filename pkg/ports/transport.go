@@ -53,11 +53,19 @@ type StateChannel interface {
 	SendState([]byte) bool
 }
 
+type Candidate = c.ICECandidate
+
+// MediaPeer accepts ICE only after the remote description has bound a stream.
+type MediaPeer interface {
+	io.Closer
+	AddCandidate(Candidate) error
+}
+
 // Publication can add independent receive-only feeds to an existing stream.
 type Publication interface {
 	StateChannel
-	io.Closer
-	Subscribe(context.Context, string) (io.Closer, string, error)
+	MediaPeer
+	Subscribe(context.Context, string) (MediaPeer, string, error)
 }
 
 // Principal is the guest identity verified by Inspector.

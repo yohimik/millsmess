@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "MediaCapabilities",
+      "title": "v1:media.capabilities",
       "message": {
         "id": "MediaCapabilities",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "MediaCapabilities",
+      "title": "v1:media.capabilities",
       "message": {
         "id": "MediaCapabilities",
         "version": "1.0.0"
@@ -28,7 +28,7 @@
     },
     {
       "id": "3",
-      "title": "SetTrackPublication — publish",
+      "title": "v1:track.setPublication — publish",
       "message": {
         "id": "SetTrackPublication",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "SetSubscriptions",
+      "title": "v1:media.setSubscriptions",
       "message": {
         "id": "SetSubscriptions",
         "version": "1.0.0"
@@ -50,7 +50,7 @@
     },
     {
       "id": "5",
-      "title": "TrackChanged — added",
+      "title": "v1:track.changed — added",
       "message": {
         "id": "TrackChanged",
         "version": "1.0.0"
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "KeyframeRequest",
+      "title": "v1:media.requestKeyframe",
       "message": {
         "id": "KeyframeRequest",
         "version": "1.0.0"
@@ -72,7 +72,7 @@
     },
     {
       "id": "7",
-      "title": "KeyframeRequest",
+      "title": "v1:media.requestKeyframe",
       "message": {
         "id": "KeyframeRequest",
         "version": "1.0.0"
@@ -115,13 +115,13 @@ sequenceDiagram
     participant Player as Player
     participant Engine as Engine
     participant Peer as Peer
-    Player->>Engine: MediaCapabilities
-    Peer->>Engine: MediaCapabilities
-    Player->>Engine: SetTrackPublication — publish
-    Peer->>Engine: SetSubscriptions
-    Engine->>Peer: TrackChanged — added
-    Peer->>Engine: KeyframeRequest
-    Engine->>Player: KeyframeRequest
+    Player->>Engine: v1:media.capabilities
+    Peer->>Engine: v1:media.capabilities
+    Player->>Engine: v1:track.setPublication — publish
+    Peer->>Engine: v1:media.setSubscriptions
+    Engine->>Peer: v1:track.changed — added
+    Peer->>Engine: v1:media.requestKeyframe
+    Engine->>Player: v1:media.requestKeyframe
     Player-->>Engine: Send fresh video frame
     Engine-->>Peer: Forward authorized video
 ```

@@ -1,7 +1,7 @@
 ---
 {
   "id": "SessionMoving",
-  "name": "SessionMoving",
+  "name": "v1:session.moving",
   "version": "1.0.0",
   "summary": "Pause attachments for a whole-session move.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Pause attachments for a whole-session move.
+
+Wire name `v1:session.moving`
 
 ## Route
 
@@ -25,12 +27,26 @@ Freeze at the final snapshot tick. A client missing its redirect can request Get
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:session.moving",
+  {
+    "sessionId": "sessionId-example",
+    "claimId": "claimId-example",
+    "freezeTick": "1",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SessionMoving",
+  "type": "v1:session.moving",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

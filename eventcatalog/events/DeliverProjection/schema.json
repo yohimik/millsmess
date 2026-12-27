@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "DeliverProjection"
+      "const": "v1:projection.deliver"
     },
     "version": {
       "type": "string",
@@ -88,10 +88,10 @@
         "projectionType": {
           "type": "string",
           "enum": [
-            "RoomState",
-            "RoomMemberChanged",
-            "PresenceChanged",
-            "AttachRedirect"
+            "v1:room.state",
+            "v1:room.memberChanged",
+            "v1:presence.changed",
+            "v1:session.attachRedirect"
           ]
         },
         "revision": {

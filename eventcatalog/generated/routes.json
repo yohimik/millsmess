@@ -1,6 +1,7 @@
 [
   {
     "id": "IssueGuestToken",
+    "name": "v1:guest.issueToken",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -22,6 +23,7 @@
   },
   {
     "id": "Connect",
+    "name": "v1:socket.connect",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -42,6 +44,7 @@
   },
   {
     "id": "Disconnect",
+    "name": "v1:socket.disconnect",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -62,6 +65,7 @@
   },
   {
     "id": "ListRegions",
+    "name": "v1:region.list",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -83,6 +87,7 @@
   },
   {
     "id": "SocketDraining",
+    "name": "v1:socket.draining",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -103,6 +108,7 @@
   },
   {
     "id": "CredentialExpiring",
+    "name": "v1:credential.expiring",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -123,6 +129,7 @@
   },
   {
     "id": "VerifyToken",
+    "name": "v1:token.verify",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -144,6 +151,7 @@
   },
   {
     "id": "ReportPresence",
+    "name": "v1:presence.report",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -165,6 +173,7 @@
   },
   {
     "id": "SocketHeartbeat",
+    "name": "v1:socket.heartbeat",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -186,6 +195,7 @@
   },
   {
     "id": "CloseConnections",
+    "name": "v1:socket.closeConnections",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -207,6 +217,7 @@
   },
   {
     "id": "DeleteAccount",
+    "name": "v1:account.delete",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -235,6 +246,7 @@
   },
   {
     "id": "GetQuota",
+    "name": "v1:quota.get",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -263,6 +275,7 @@
   },
   {
     "id": "ListRooms",
+    "name": "v1:room.list",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -291,6 +304,7 @@
   },
   {
     "id": "GetRoom",
+    "name": "v1:room.get",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -319,6 +333,7 @@
   },
   {
     "id": "CreateRoom",
+    "name": "v1:room.create",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -347,6 +362,7 @@
   },
   {
     "id": "UpdateRoom",
+    "name": "v1:room.update",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -375,6 +391,7 @@
   },
   {
     "id": "CloseRoom",
+    "name": "v1:room.close",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -403,6 +420,7 @@
   },
   {
     "id": "JoinRoom",
+    "name": "v1:room.join",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -431,6 +449,7 @@
   },
   {
     "id": "LeaveRoom",
+    "name": "v1:room.leave",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -459,6 +478,7 @@
   },
   {
     "id": "SetRoomRole",
+    "name": "v1:room.setRole",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -487,6 +507,7 @@
   },
   {
     "id": "SetRoomBlock",
+    "name": "v1:room.setBlock",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -515,6 +536,7 @@
   },
   {
     "id": "StartSession",
+    "name": "v1:session.start",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -543,6 +565,7 @@
   },
   {
     "id": "GetSessionTicket",
+    "name": "v1:session.getTicket",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -571,6 +594,7 @@
   },
   {
     "id": "SyncRoomMember",
+    "name": "v1:room.syncMember",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -591,6 +615,7 @@
   },
   {
     "id": "PlaceSession",
+    "name": "v1:session.place",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -611,6 +636,7 @@
   },
   {
     "id": "PlacementReply",
+    "name": "v1:placement.reply",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -631,6 +657,7 @@
   },
   {
     "id": "DrainEngine",
+    "name": "v1:engine.drain",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -652,6 +679,7 @@
   },
   {
     "id": "Drain",
+    "name": "v1:engine.drainRequested",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -672,6 +700,7 @@
   },
   {
     "id": "MigrateSession",
+    "name": "v1:session.migrate",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -693,6 +722,7 @@
   },
   {
     "id": "ReportSessionResult",
+    "name": "v1:session.reportResult",
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
@@ -714,6 +744,7 @@
   },
   {
     "id": "SessionPressure",
+    "name": "v1:session.pressure",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -740,6 +771,7 @@
   },
   {
     "id": "ClaimAssigned",
+    "name": "v1:claim.assigned",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -760,6 +792,7 @@
   },
   {
     "id": "CapacityAvailable",
+    "name": "v1:capacity.available",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -786,6 +819,7 @@
   },
   {
     "id": "MigrationClaimed",
+    "name": "v1:migration.claimed",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -806,6 +840,7 @@
   },
   {
     "id": "SessionMoved",
+    "name": "v1:session.moved",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -826,6 +861,7 @@
   },
   {
     "id": "RoomState",
+    "name": "v1:room.state",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -846,6 +882,7 @@
   },
   {
     "id": "RoomMemberChanged",
+    "name": "v1:room.memberChanged",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -866,6 +903,7 @@
   },
   {
     "id": "PresenceChanged",
+    "name": "v1:presence.changed",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -886,6 +924,7 @@
   },
   {
     "id": "AttachRedirect",
+    "name": "v1:session.attachRedirect",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -906,6 +945,7 @@
   },
   {
     "id": "DeliverProjection",
+    "name": "v1:projection.deliver",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -926,6 +966,7 @@
   },
   {
     "id": "Attach",
+    "name": "v1:session.attach",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -946,6 +987,7 @@
   },
   {
     "id": "AttachAck",
+    "name": "v1:session.attachAck",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -966,6 +1008,7 @@
   },
   {
     "id": "Detach",
+    "name": "v1:session.detach",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -993,6 +1036,7 @@
   },
   {
     "id": "HostEvents",
+    "name": "v1:host.events",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1013,6 +1057,7 @@
   },
   {
     "id": "Desync",
+    "name": "v1:session.desync",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1033,6 +1078,7 @@
   },
   {
     "id": "SessionMoving",
+    "name": "v1:session.moving",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1053,6 +1099,7 @@
   },
   {
     "id": "SessionRoster",
+    "name": "v1:session.roster",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1073,6 +1120,7 @@
   },
   {
     "id": "SessionEnded",
+    "name": "v1:session.ended",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1093,6 +1141,7 @@
   },
   {
     "id": "SendChat",
+    "name": "v1:chat.send",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1113,6 +1162,7 @@
   },
   {
     "id": "ChatMessage",
+    "name": "v1:chat.message",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1132,7 +1182,8 @@
     ]
   },
   {
-    "id": "WebRTCSignal",
+    "id": "MediaDescription",
+    "name": "v1:media.description",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1171,7 +1222,76 @@
     ]
   },
   {
+    "id": "MediaCandidates",
+    "name": "v1:media.candidates",
+    "version": "1.0.0",
+    "kind": "events",
+    "producers": [
+      "client",
+      "Socket",
+      "Engine"
+    ],
+    "consumers": [
+      "Socket",
+      "Engine",
+      "client"
+    ],
+    "channel": "Session",
+    "delivery": "control",
+    "hops": [
+      [
+        "client",
+        "Socket",
+        "Session"
+      ],
+      [
+        "Socket",
+        "Engine",
+        "Session"
+      ],
+      [
+        "Engine",
+        "Socket",
+        "Session"
+      ],
+      [
+        "Socket",
+        "client",
+        "Session"
+      ]
+    ]
+  },
+  {
+    "id": "StopMedia",
+    "name": "v1:media.stop",
+    "version": "1.0.0",
+    "kind": "commands",
+    "producers": [
+      "client",
+      "Socket"
+    ],
+    "consumers": [
+      "Socket",
+      "Engine"
+    ],
+    "channel": "Session",
+    "delivery": "control",
+    "hops": [
+      [
+        "client",
+        "Socket",
+        "Session"
+      ],
+      [
+        "Socket",
+        "Engine",
+        "Session"
+      ]
+    ]
+  },
+  {
     "id": "CreateGroup",
+    "name": "v1:group.create",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1192,6 +1312,7 @@
   },
   {
     "id": "MoveToGroup",
+    "name": "v1:group.move",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1212,6 +1333,7 @@
   },
   {
     "id": "DissolveGroup",
+    "name": "v1:group.dissolve",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1232,6 +1354,7 @@
   },
   {
     "id": "SetMute",
+    "name": "v1:media.setMute",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1252,6 +1375,7 @@
   },
   {
     "id": "SetVisibility",
+    "name": "v1:player.setVisibility",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1272,6 +1396,7 @@
   },
   {
     "id": "Kick",
+    "name": "v1:player.kick",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1292,6 +1417,7 @@
   },
   {
     "id": "EndSession",
+    "name": "v1:session.end",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1312,6 +1438,7 @@
   },
   {
     "id": "TransferHost",
+    "name": "v1:host.transfer",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1332,6 +1459,7 @@
   },
   {
     "id": "SetTrackPublication",
+    "name": "v1:track.setPublication",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1352,6 +1480,7 @@
   },
   {
     "id": "SetSubscriptions",
+    "name": "v1:media.setSubscriptions",
     "version": "1.0.0",
     "kind": "commands",
     "producers": [
@@ -1372,6 +1501,7 @@
   },
   {
     "id": "TrackChanged",
+    "name": "v1:track.changed",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1392,6 +1522,7 @@
   },
   {
     "id": "MediaNotice",
+    "name": "v1:media.notice",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1412,6 +1543,7 @@
   },
   {
     "id": "LayerRequest",
+    "name": "v1:media.requestLayer",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1432,6 +1564,7 @@
   },
   {
     "id": "KeyframeRequest",
+    "name": "v1:media.requestKeyframe",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1459,6 +1592,7 @@
   },
   {
     "id": "MediaCapabilities",
+    "name": "v1:media.capabilities",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1479,6 +1613,7 @@
   },
   {
     "id": "InputFrame",
+    "name": "v1:simulation.input",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1499,6 +1634,7 @@
   },
   {
     "id": "StateUpdate",
+    "name": "v1:simulation.stateUpdate",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1519,6 +1655,7 @@
   },
   {
     "id": "TickFrame",
+    "name": "v1:simulation.tick",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1539,6 +1676,7 @@
   },
   {
     "id": "DigestReport",
+    "name": "v1:simulation.reportDigest",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1559,6 +1697,7 @@
   },
   {
     "id": "SessionSnapshot",
+    "name": "v1:session.snapshot",
     "version": "1.0.0",
     "kind": "events",
     "producers": [
@@ -1579,6 +1718,7 @@
   },
   {
     "id": "Fragment",
+    "name": "v1:simulation.fragment",
     "version": "1.0.0",
     "kind": "events",
     "producers": [

@@ -1,7 +1,7 @@
 ---
 {
   "id": "PlacementReply",
-  "name": "PlacementReply",
+  "name": "v1:placement.reply",
   "version": "1.0.0",
   "summary": "Report the outcome of an Engine placement.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Report the outcome of an Engine placement.
+
+Wire name `v1:placement.reply`
 
 ## Route
 
@@ -30,7 +32,7 @@ Delivery can repeat or arrive out of order. Check expiry, the authoritative reco
 ```json
 {
   "messageId": "messageId-example",
-  "type": "PlacementReply",
+  "type": "v1:placement.reply",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

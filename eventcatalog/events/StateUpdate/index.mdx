@@ -1,7 +1,7 @@
 ---
 {
   "id": "StateUpdate",
-  "name": "StateUpdate",
+  "name": "v1:simulation.stateUpdate",
   "version": "1.0.0",
   "summary": "Send only changed visible values.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Send only changed visible values.
+
+Wire name `v1:simulation.stateUpdate`
 
 ## Route
 
@@ -25,12 +27,39 @@ Compare visible quantized fields with the receiver baseline. Omit unchanged valu
 
 Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:simulation.stateUpdate",
+  {
+    "lane": "reliable-ordered",
+    "generation": "1",
+    "sequence": "1",
+    "tick": "42",
+    "ack": {
+      "ackSequence": "1",
+      "ackBits": 0,
+      "ackInputSequence": "1",
+      "inputLead": 0,
+      "droppedInputs": 0
+    },
+    "interestClass": 0,
+    "baselineAge": 0,
+    "partIndex": 0,
+    "partCount": 1,
+    "payload": "AQID",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "lane": "reliable-ordered",
-  "kind": "StateUpdate",
+  "kind": "v1:simulation.stateUpdate",
   "generation": "1",
   "sequence": "1",
   "tick": "42",

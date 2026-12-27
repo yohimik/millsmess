@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "DeleteAccount — POST /account/delete",
+      "title": "v1:account.delete — POST /account/delete",
       "message": {
         "id": "DeleteAccount",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "VerifyToken — Bearer token",
+      "title": "v1:token.verify — Bearer token",
       "message": {
         "id": "VerifyToken",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "DeleteAccount — Verified caller only",
+      "title": "v1:account.delete — Verified caller only",
       "message": {
         "id": "DeleteAccount",
         "version": "1.0.0"
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "SyncRoomMember — leave if playing",
+      "title": "v1:room.syncMember — leave if playing",
       "message": {
         "id": "SyncRoomMember",
         "version": "1.0.0"
@@ -104,7 +104,7 @@
     },
     {
       "id": "10",
-      "title": "CloseConnections — Revoke active bindings",
+      "title": "v1:socket.closeConnections — Revoke active bindings",
       "message": {
         "id": "CloseConnections",
         "version": "1.0.0"
@@ -136,7 +136,7 @@
     },
     {
       "id": "13",
-      "title": "ReportPresence — Closed",
+      "title": "v1:presence.report — Closed",
       "message": {
         "id": "ReportPresence",
         "version": "1.0.0"
@@ -172,19 +172,19 @@ sequenceDiagram
     participant InspectorDatabase as Inspector guests and rooms
     participant Engine as Engine
     participant CoordinationStore as Placement and fencing
-    client->>Socket: DeleteAccount — POST /account/delete
-    Socket->>Inspector: VerifyToken — Bearer token
+    client->>Socket: v1:account.delete — POST /account/delete
+    Socket->>Inspector: v1:token.verify — Bearer token
     Inspector-->>Socket: Verified guest
-    Socket->>Inspector: DeleteAccount — Verified caller only
+    Socket->>Inspector: v1:account.delete — Verified caller only
     Inspector-->>InspectorDatabase: Revoke until expiry and remove guest data
-    Inspector-)Engine: SyncRoomMember — leave if playing
+    Inspector-)Engine: v1:room.syncMember — leave if playing
     Inspector-->>CoordinationStore: Commit removal at the current fence
     Inspector-->>Socket: Deletion confirmed
     Socket-->>client: Deletion confirmed
-    Inspector->>Socket: CloseConnections — Revoke active bindings
+    Inspector->>Socket: v1:socket.closeConnections — Revoke active bindings
     Socket-->>Inspector: Close accepted
     Socket-->>client: Close matching streams
-    Socket->>Inspector: ReportPresence — Closed
+    Socket->>Inspector: v1:presence.report — Closed
     Inspector-->>Socket: Closure recorded
 ```
 

@@ -16,11 +16,11 @@ import (
 
 const protocol = "mme.v1"
 
-type Transport struct{}
+type Transport struct{ Text bool }
 
 // Keep the buffered bytes from the HTTP upgrade. The first frame can arrive
 // together with the handshake, especially on private Socket-to-Engine links.
-func (Transport) Accept(parent context.Context, run func(context.Context, ports.Stream)) http.HandlerFunc {
+func (t Transport) Accept(parent context.Context, run func(context.Context, ports.Stream)) http.HandlerFunc {
 	upgrade := handshake.HTTPUpgrader{
 		Timeout:  5 * time.Second,
 		Protocol: func(p string) bool { return p == protocol },
@@ -54,7 +54,7 @@ func (Transport) Accept(parent context.Context, run func(context.Context, ports.
 		}
 		ctx, cancel := context.WithCancel(parent)
 		defer cancel()
-		run(ctx, &stream{conn: conn, reader: rw.Reader, writer: rw.Writer})
+		run(ctx, &stream{text: t.Text, conn: conn, reader: rw.Reader, writer: rw.Writer})
 	}
 }
 

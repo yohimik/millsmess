@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "SessionPressure — No compatible target",
+      "title": "v1:session.pressure — No compatible target",
       "message": {
         "id": "SessionPressure",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "JoinRoom",
+      "title": "v1:room.join",
       "message": {
         "id": "JoinRoom",
         "version": "1.0.0"
@@ -28,7 +28,7 @@
     },
     {
       "id": "3",
-      "title": "JoinRoom",
+      "title": "v1:room.join",
       "message": {
         "id": "JoinRoom",
         "version": "1.0.0"
@@ -60,7 +60,7 @@
     },
     {
       "id": "6",
-      "title": "CapacityAvailable — Fleet notification",
+      "title": "v1:capacity.available — Fleet notification",
       "message": {
         "id": "CapacityAvailable",
         "version": "1.0.0"
@@ -71,7 +71,7 @@
     },
     {
       "id": "7",
-      "title": "CapacityAvailable — Wake other reconcilers",
+      "title": "v1:capacity.available — Wake other reconcilers",
       "message": {
         "id": "CapacityAvailable",
         "version": "1.0.0"
@@ -82,7 +82,7 @@
     },
     {
       "id": "8",
-      "title": "SessionPressure — Fresh offer",
+      "title": "v1:session.pressure — Fresh offer",
       "message": {
         "id": "SessionPressure",
         "version": "1.0.0"
@@ -104,7 +104,7 @@
     },
     {
       "id": "10",
-      "title": "ClaimAssigned",
+      "title": "v1:claim.assigned",
       "message": {
         "id": "ClaimAssigned",
         "version": "1.0.0"
@@ -115,7 +115,7 @@
     },
     {
       "id": "11",
-      "title": "MigrationClaimed",
+      "title": "v1:migration.claimed",
       "message": {
         "id": "MigrationClaimed",
         "version": "1.0.0"
@@ -140,17 +140,17 @@ sequenceDiagram
     participant Socket as Socket
     participant CoordinationStore as Placement and fencing
     participant Target as Target Engine
-    Source-)Inspector: SessionPressure — No compatible target
-    client->>Socket: JoinRoom
-    Socket->>Inspector: JoinRoom
+    Source-)Inspector: v1:session.pressure — No compatible target
+    client->>Socket: v1:room.join
+    Socket->>Inspector: v1:room.join
     Inspector-->>Socket: capacity-exhausted
     Socket-->>client: Retry after 30 seconds
-    Inspector-)Source: CapacityAvailable — Fleet notification
-    Inspector-)Inspector: CapacityAvailable — Wake other reconcilers
-    Source-)Inspector: SessionPressure — Fresh offer
+    Inspector-)Source: v1:capacity.available — Fleet notification
+    Inspector-)Inspector: v1:capacity.available — Wake other reconcilers
+    Source-)Inspector: v1:session.pressure — Fresh offer
     Inspector-->>CoordinationStore: Reserve target and claim after delay
-    Inspector-)Target: ClaimAssigned
-    Target-)Source: MigrationClaimed
+    Inspector-)Target: v1:claim.assigned
+    Target-)Source: v1:migration.claimed
 ```
 
 After three seconds Inspector can assign a compatible target on behalf of the fleet. If no target fits, new admissions receive capacity-exhausted with a 30-second retry hint. The source waits for capacity or retries after backoff.

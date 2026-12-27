@@ -70,7 +70,7 @@ Implement the [Go interfaces](../pkg/ports) and select drivers at startup. Each 
 | Package | Working paths |
 | --- | --- |
 | [Inspector](inspector/guest.go) | Temporary guest GraphQL issuance, throttling, signing, private token verification, rooms and placement. A zero key generates a new process key. |
-| [Socket](socket/gateway.go) | Same-origin WebSocket upgrade, protocol selection and bounded binary frames. The example requires a token before room controls. |
+| [Socket](socket/gateway.go) | Same-origin WebSocket upgrade, protocol selection and bounded JSON text tuples. The example requires a token before room controls. |
 | [Engine](engine/native.go) | Opt-in TCP records with gnet or tcpserver, plus UDP datagrams with gnet. See [transport selection](../pkg/README.md#transport-selection). Engine manages worker capacity and migration, verifies attachment tickets, schedules the simulation and routes media. |
 
 The default handlers for other catalog operations are scaffolding. The Compose example uses Kafka or Google Cloud Pub/Sub for placement and membership and one isolated Redis per region for temporary Engine handoffs. Only Engine requires `REDIS_ADDR`. Inspector uses `ENGINE_HTTP_US` and `ENGINE_HTTP_EU` for private `GET /{region}/capacity` and `POST /{region}/placements/{message}` requests. Only a confirmed placement permits admission. Socket reaches the regional Engine through `ENGINE_URL`. REST, durable recovery, recording uploads and optional services remain outside this implementation. TCP and UDP are framing adapters. Keep them private until a secure transport and admission layer is configured. The game opens neither native listener.

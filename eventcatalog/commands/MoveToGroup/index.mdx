@@ -1,7 +1,7 @@
 ---
 {
   "id": "MoveToGroup",
-  "name": "MoveToGroup",
+  "name": "v1:group.move",
   "version": "1.0.0",
   "summary": "Move a participant between session groups.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Move a participant between session groups.
+
+Wire name `v1:group.move`
 
 ## Route
 
@@ -25,12 +27,25 @@ Require an active host attachment and a grant in hostControls. Apply once at the
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:group.move",
+  {
+    "playerId": "playerId-example",
+    "groupId": "groupId-example",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "MoveToGroup",
+  "type": "v1:group.move",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

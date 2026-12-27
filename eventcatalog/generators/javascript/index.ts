@@ -1,3 +1,4 @@
+import { socketMessages, socketTuples } from '../../contracts/core.ts';
 import type { Schema } from '../../contracts/types.ts';
 import { json, messages, schema } from '../../scripts/model.ts';
 import { definitions, routes } from '../bindings.ts';
@@ -23,12 +24,16 @@ for (const [name, definition] of definitions) {
 }
 const union = messages.map(m => m.id).join(' | ');
 dts += `\nexport type Message = ${union};
-export type MessageType = ${messages.map(m => JSON.stringify(m.id)).join(' | ')};
+export type MessageByID = { ${messages.map(m => m.id + ': ' + m.id).join('; ')} };
+export type MessageType = ${messages.map(m => JSON.stringify(m.name)).join(' | ')};
+export type SocketPacket = ${socketMessages.map(m =>
+  '['+JSON.stringify(m.name)+', '+tsType(socketTuples[m.id].items[1])+']').join(' | ')};
 export declare const protocolVersion: '1.0.0';
 export declare const messageTypes: readonly MessageType[];
+export declare function validateSocketPacket(value: unknown): value is SocketPacket;
 export declare function validateMessage(value: unknown, channel?: string): value is Message;
 export declare function parseMessage(text: string, channel?: string): Message;
-export declare const routes: ReadonlyArray<{ id: MessageType; version: string; kind: 'queries' | 'commands' | 'events'; response?: string; producers: string[]; consumers: string[]; channel: string; delivery: string; hops: [string,string,string][] }>;
+export declare const routes: ReadonlyArray<{ id: keyof MessageByID; name: MessageType; version: string; kind: 'queries' | 'commands' | 'events'; response?: string; producers: string[]; consumers: string[]; channel: string; delivery: string; hops: [string,string,string][] }>;
 `;
 await output('eventcatalog/generated/js/index.d.ts', dts);
 await output('eventcatalog/generated/js/schema.json', json(schema));
@@ -38,24 +43,29 @@ import addFormats from 'ajv-formats';
 import schema from './schema.json' with { type: 'json' };
 export const protocolVersion = '1.0.0';
 export const routes = Object.freeze(${JSON.stringify(routes,null,2)});
-export const messageTypes = Object.freeze(routes.map(r => r.id));
+export const messageTypes = Object.freeze(routes.map(r => r.name));
 const ajv = new Ajv({ strict: true, allErrors: false });
 addFormats(ajv);
 ajv.addSchema(schema);
-const validators = new Map(routes.map(route => [route.id, {
+const validators = new Map(routes.map(route => [route.delivery === 'graphql' ? route.id : route.name, {
   check: ajv.compile({ $ref: schema.$id + '#/$defs/' + route.id }),
   channels: new Set(route.hops.map(hop => hop[2])),
   delivery: route.delivery
 }]));
+const socketValidators = new Map(routes.filter(r => Object.hasOwn(schema.definitions, r.id))
+  .map(r => [r.name, ajv.compile({ $ref: schema.$id + '#/definitions/' + r.id })]));
+export function validateSocketPacket(value) {
+  return Array.isArray(value) && value.length === 2 && socketValidators.get(value[0])?.(value) === true;
+}
 export function validateMessage(value, channel) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const entry = validators.get(value.type ?? value.kind ?? value.operationName);
   if (!entry || (channel !== undefined && !entry.channels.has(channel)) || !entry.check(value)) return false;
   if (value.sagaId && (value.sagaId !== value.messageId || value.key !== value.data.playerId)) return false;
   if (entry.delivery === 'queue' && !value.sagaId && value.data.sessionId && value.key !== value.data.sessionId) return false;
-  if (value.type === 'SessionPressure' && (value.messageId !== value.data.offerId || value.expiresAt !== value.data.offerUntil)) return false;
-  if (value.kind === 'Fragment' && value.data.fragmentIndex >= value.data.fragmentCount) return false;
-  if (value.kind === 'StateUpdate' && (value.data.partIndex >= value.data.partCount ||
+  if (value.type === 'v1:session.pressure' && (value.messageId !== value.data.offerId || value.expiresAt !== value.data.offerUntil)) return false;
+  if (value.kind === 'v1:simulation.fragment' && value.data.fragmentIndex >= value.data.fragmentCount) return false;
+  if (value.kind === 'v1:simulation.stateUpdate' && (value.data.partIndex >= value.data.partCount ||
     (value.data.baselineAge === 0 && value.lane === 'unreliable-sequenced'))) return false;
   return true;
 }

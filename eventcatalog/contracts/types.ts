@@ -1,6 +1,7 @@
 export type Hop = [from: string, to: string, channel: string];
 export interface Message {
   id: string;
+  name: string;
   kind: 'commands' | 'queries' | 'events';
   version: '1.0.0';
   hops: Hop[];

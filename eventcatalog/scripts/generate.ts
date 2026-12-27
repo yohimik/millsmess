@@ -132,9 +132,15 @@ const policies = {
 for (const message of messages) {
   const { id, kind, version, summary, delivery, semantics, result, hops } = message;
   const sample = example(schema.$defs[id]);
+  const socket = Object.hasOwn(schema.definitions, id);
+  const {data, kind: _kind, ...frame} = sample as Record<string, any>;
+  const socketFields = { ...(delivery==='frame' ? frame : {}), ...data };
+  if (socket && ['Session','Simulation'].includes(hops[0][2])) socketFields.stream = id.startsWith('Media') || id==='StopMedia' ? 2 : 1;
+  if (socket && (message.response || result)) socketFields.messageId = 'request-example';
   const rows = hops.map(([from, to, channel]) => '| ' + [from, to, channel].join(' | ') + ' |').join('\n');
   const body = [
     summary,
+    'Wire name `' + message.name + '`',
     '## Route',
     '| Sender | Receiver | Channel |\n| --- | --- | --- |\n' + rows,
     message.response && '## Query result',
@@ -147,11 +153,12 @@ for (const message of messages) {
     '## Handling',
     semantics,
     policies[delivery],
-    projections.includes(id) &&
+    projections.some(projection => projection === id) &&
       'Inspector wraps this control message in **DeliverProjection** on the Socket topic. Socket forwards the inner message only.',
     result && 'Reply message **' + result + '**.',
     delivery === 'graphql' && '```graphql\n' + (sample as { query: string }).query + '\n```',
-    '## Example',
+    socket && '## WebSocket example\n\n```json\n' + json([message.name, socketFields]) + '```',
+    socket ? '## Service envelope' : '## Example',
     '```json\n' + json(sample) + '```',
     '<SchemaViewer />',
     '<NodeGraph />',
@@ -168,7 +175,7 @@ for (const message of messages) {
       return '| ' + (action.enum ?? [action.const]).join(', ') + ' | ' + fields.join(', ') + ' |';
     });
     body.splice(
-      body.indexOf('## Example'),
+      body.findIndex(section => typeof section === 'string' && section.startsWith('## WebSocket example') || section === '## Example'),
       0,
       '## Actions',
       '| action | Other data fields |\n| --- | --- |\n' + rows.join('\n'),
@@ -178,7 +185,7 @@ for (const message of messages) {
   if (related.length) body.push(flowLinks(related));
   add(
     kind + '/' + id + '/index.mdx',
-    mdx({ id, name: id, version, summary, schemaPath: 'schema.json' }, body.join('\n\n')),
+    mdx({ id, name: message.name, version, summary, schemaPath: 'schema.json' }, body.join('\n\n')),
   );
   add(kind + '/' + id + '/schema.json', json(standalone(id)));
   add('contracts/examples/' + id + '.json', json(sample));
@@ -266,7 +273,7 @@ for (const { id, name, summary, description, steps } of flows) {
   const nodes = steps.map(([from, to, type, note], i) => {
     const contract = messages.find((m) => m.id === type);
     const arrow = contract?.delivery === 'queue' ? '-)' : type ? '->>' : '-->>';
-    const title = type ? type + (note ? ' — ' + note : '') : note;
+    const title = type ? contract!.name + (note ? ' — ' + note : '') : note;
     lines.push('    ' + from + arrow + to + ': ' + title);
     const target = component(to);
     const step = type

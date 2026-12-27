@@ -1,45 +1,126 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "StateUpdate",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "lane": {
-      "type": "string",
-      "enum": [
-        "reliable-ordered",
-        "reliable-unordered",
-        "unreliable-sequenced"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "type": "string",
+          "enum": [
+            "reliable-ordered",
+            "reliable-unordered",
+            "unreliable-sequenced"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "const": "v1:simulation.stateUpdate"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "ack": {
+          "$ref": "#/$defs/StateAck"
+        },
+        "data": {
+          "$ref": "#/$defs/StateUpdateData"
+        }
+      },
+      "required": [
+        "lane",
+        "kind",
+        "generation",
+        "sequence",
+        "tick",
+        "ack",
+        "data"
       ]
     },
-    "kind": {
-      "type": "string",
-      "const": "StateUpdate"
-    },
-    "generation": {
-      "$ref": "#/$defs/Counter"
-    },
-    "sequence": {
-      "$ref": "#/$defs/Counter"
-    },
-    "tick": {
-      "$ref": "#/$defs/Counter"
-    },
-    "ack": {
-      "$ref": "#/$defs/StateAck"
-    },
-    "data": {
-      "$ref": "#/$defs/StateUpdateData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:simulation.stateUpdate"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "interestClass": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "baselineAge": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "partIndex": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "partCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 255
+            },
+            "payload": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "lane": {
+              "type": "string",
+              "enum": [
+                "reliable-ordered",
+                "reliable-unordered",
+                "unreliable-sequenced"
+              ]
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "sequence": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            },
+            "ack": {
+              "$ref": "#/$defs/StateAck"
+            }
+          },
+          "required": [
+            "interestClass",
+            "baselineAge",
+            "partIndex",
+            "partCount",
+            "payload",
+            "lane",
+            "generation",
+            "sequence",
+            "tick",
+            "ack"
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "lane",
-    "kind",
-    "generation",
-    "sequence",
-    "tick",
-    "ack",
-    "data"
   ],
   "$defs": {
     "Bytes": {

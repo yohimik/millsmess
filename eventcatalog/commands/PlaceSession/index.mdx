@@ -1,7 +1,7 @@
 ---
 {
   "id": "PlaceSession",
-  "name": "PlaceSession",
+  "name": "v1:session.place",
   "version": "1.0.0",
   "summary": "Allocate or adopt one session on the selected Engine.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Allocate or adopt one session on the selected Engine.
+
+Wire name `v1:session.place`
 
 ## Route
 
@@ -32,7 +34,7 @@ Reply message **PlacementReply**.
 ```json
 {
   "messageId": "messageId-example",
-  "type": "PlaceSession",
+  "type": "v1:session.place",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

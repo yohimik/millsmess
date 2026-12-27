@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "SocketDraining",
+      "title": "v1:socket.draining",
       "message": {
         "id": "SocketDraining",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "Disconnect",
+      "title": "v1:socket.disconnect",
       "message": {
         "id": "Disconnect",
         "version": "1.0.0"
@@ -28,7 +28,7 @@
     },
     {
       "id": "3",
-      "title": "ReportPresence — Close the old generation",
+      "title": "v1:presence.report — Close the old generation",
       "message": {
         "id": "ReportPresence",
         "version": "1.0.0"
@@ -50,7 +50,7 @@
     },
     {
       "id": "5",
-      "title": "Connect — Token only",
+      "title": "v1:socket.connect — Token only",
       "message": {
         "id": "Connect",
         "version": "1.0.0"
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "VerifyToken",
+      "title": "v1:token.verify",
       "message": {
         "id": "VerifyToken",
         "version": "1.0.0"
@@ -83,7 +83,7 @@
     },
     {
       "id": "8",
-      "title": "ReportPresence — Register the new connection",
+      "title": "v1:presence.report — Register the new connection",
       "message": {
         "id": "ReportPresence",
         "version": "1.0.0"
@@ -105,7 +105,7 @@
     },
     {
       "id": "10",
-      "title": "DeliverProjection",
+      "title": "v1:projection.deliver",
       "message": {
         "id": "DeliverProjection",
         "version": "1.0.0"
@@ -116,7 +116,7 @@
     },
     {
       "id": "11",
-      "title": "RoomState",
+      "title": "v1:room.state",
       "message": {
         "id": "RoomState",
         "version": "1.0.0"
@@ -127,7 +127,7 @@
     },
     {
       "id": "12",
-      "title": "Attach — Present resume token",
+      "title": "v1:session.attach — Present resume token",
       "message": {
         "id": "Attach",
         "version": "1.0.0"
@@ -138,7 +138,7 @@
     },
     {
       "id": "13",
-      "title": "AttachAck — Rotate generation and token",
+      "title": "v1:session.attachAck — Rotate generation and token",
       "message": {
         "id": "AttachAck",
         "version": "1.0.0"
@@ -161,19 +161,19 @@ sequenceDiagram
     participant client as Client
     participant Inspector as Inspector
     participant Engine as Engine
-    Socket->>client: SocketDraining
-    client->>Socket: Disconnect
-    Socket->>Inspector: ReportPresence — Close the old generation
+    Socket->>client: v1:socket.draining
+    client->>Socket: v1:socket.disconnect
+    Socket->>Inspector: v1:presence.report — Close the old generation
     Inspector-->>Socket: Closure recorded
-    client->>Socket: Connect — Token only
-    Socket->>Inspector: VerifyToken
+    client->>Socket: v1:socket.connect — Token only
+    Socket->>Inspector: v1:token.verify
     Inspector-->>Socket: Verified identity
-    Socket->>Inspector: ReportPresence — Register the new connection
+    Socket->>Inspector: v1:presence.report — Register the new connection
     Inspector-->>Socket: New generation accepted
-    Inspector-)Socket: DeliverProjection
-    Socket->>client: RoomState
-    client->>Engine: Attach — Present resume token
-    Engine->>client: AttachAck — Rotate generation and token
+    Inspector-)Socket: v1:projection.deliver
+    Socket->>client: v1:room.state
+    client->>Engine: v1:session.attach — Present resume token
+    Engine->>client: v1:session.attachAck — Rotate generation and token
 ```
 
 A reconnect reuses the seat while its resume window remains open. On acceptance the Engine rotates the resume token and drops frames from the previous generation.

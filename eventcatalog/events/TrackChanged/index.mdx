@@ -1,7 +1,7 @@
 ---
 {
   "id": "TrackChanged",
-  "name": "TrackChanged",
+  "name": "v1:track.changed",
   "version": "1.0.0",
   "summary": "Tell an authorized receiver when its track becomes available or ends.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Tell an authorized receiver when its track becomes available or ends.
+
+Wire name `v1:track.changed`
 
 ## Route
 
@@ -32,12 +34,28 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 | added | playerId, trackId, kind, codec |
 | removed | trackId, reason |
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:track.changed",
+  {
+    "action": "added",
+    "playerId": "playerId-example",
+    "trackId": "trackId-example",
+    "kind": "audio",
+    "codec": "codec-example",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "TrackChanged",
+  "type": "v1:track.changed",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

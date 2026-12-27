@@ -1,37 +1,90 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "SessionSnapshot",
-  "type": "object",
-  "additionalProperties": false,
-  "properties": {
-    "lane": {
-      "type": "string",
-      "const": "reliable-unordered"
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lane": {
+          "type": "string",
+          "const": "reliable-unordered"
+        },
+        "kind": {
+          "type": "string",
+          "const": "v1:session.snapshot"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "tick": {
+          "$ref": "#/$defs/Counter"
+        },
+        "data": {
+          "$ref": "#/$defs/SessionSnapshotData"
+        }
+      },
+      "required": [
+        "lane",
+        "kind",
+        "generation",
+        "sequence",
+        "tick",
+        "data"
+      ]
     },
-    "kind": {
-      "type": "string",
-      "const": "SessionSnapshot"
-    },
-    "generation": {
-      "$ref": "#/$defs/Counter"
-    },
-    "sequence": {
-      "$ref": "#/$defs/Counter"
-    },
-    "tick": {
-      "$ref": "#/$defs/Counter"
-    },
-    "data": {
-      "$ref": "#/$defs/SessionSnapshotData"
+    {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": [
+        {
+          "type": "string",
+          "const": "v1:session.snapshot"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "snapshot": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "digest": {
+              "$ref": "#/$defs/Digest"
+            },
+            "stream": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "lane": {
+              "type": "string",
+              "const": "reliable-unordered"
+            },
+            "generation": {
+              "$ref": "#/$defs/Counter"
+            },
+            "sequence": {
+              "$ref": "#/$defs/Counter"
+            },
+            "tick": {
+              "$ref": "#/$defs/Counter"
+            }
+          },
+          "required": [
+            "snapshot",
+            "digest",
+            "lane",
+            "generation",
+            "sequence",
+            "tick"
+          ]
+        }
+      ]
     }
-  },
-  "required": [
-    "lane",
-    "kind",
-    "generation",
-    "sequence",
-    "tick",
-    "data"
   ],
   "$defs": {
     "Bytes": {

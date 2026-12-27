@@ -1,7 +1,7 @@
 ---
 {
   "id": "Desync",
-  "name": "Desync",
+  "name": "v1:session.desync",
   "version": "1.0.0",
   "summary": "Report a lockstep digest mismatch.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Report a lockstep digest mismatch.
+
+Wire name `v1:session.desync`
 
 ## Route
 
@@ -25,12 +27,25 @@ Pause divergent prediction and restore from an authoritative SessionSnapshot.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:session.desync",
+  {
+    "tick": "42",
+    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "Desync",
+  "type": "v1:session.desync",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

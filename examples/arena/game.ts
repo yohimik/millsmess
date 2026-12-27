@@ -47,9 +47,11 @@ async function start() {
       if (attached || $('status').textContent === 'Connecting') failed('Connection closed');
     },
     onError: videoError,
-    onSignal({ data }, stream) {
-      if (data.action === 'description')
-        answers.get(stream)?.setRemoteDescription(JSON.parse(data.description)).catch(videoError);
+    onDescription(description, stream) {
+      answers.get(stream)?.setRemoteDescription(description).catch(videoError);
+    },
+    onCandidates(candidates, stream) {
+      for (const candidate of candidates) answers.get(stream)?.addIceCandidate(candidate).catch(videoError);
     },
     onState({ tick, data, ack }) {
       if (+tick <= updated) return;
@@ -167,7 +169,7 @@ setInterval(() => {
   target.forEach((v, i) => view.setUint16(i * 2, Math.max(0, v)));
   ws.input({
     lane: 'unreliable-sequenced',
-    kind: 'InputFrame',
+    kind: 'v1:simulation.input',
     generation: '1',
     sequence: String(seq),
     tick: String(updated),
@@ -323,18 +325,7 @@ async function negotiate(source: string, local?: MediaStream) {
     if (codecs?.length) tr.setCodecPreferences(codecs);
   }
   await pc.setLocalDescription(await pc.createOffer());
-  if (pc.iceGatheringState !== 'complete')
-    await new Promise<void>((resolve) => {
-      pc.onicegatheringstatechange = () => {
-        if (pc.iceGatheringState === 'complete') resolve();
-      };
-      setTimeout(resolve, 2000);
-    });
-  if (!answers.has(stream) || !pc.localDescription) return;
-  ws.signal(
-    { action: 'description', ticket, description: JSON.stringify({ source, sdp: pc.localDescription.sdp }) },
-    stream,
-  );
+  if (answers.has(stream)) ws.offer(pc, ticket, stream, source);
 }
 function syncVideo() {
   if (!camera) return;
@@ -344,7 +335,7 @@ function syncVideo() {
 }
 function stopVideo() {
   if (camera && ws.connected)
-    ws.signal({ action: 'description', ticket, description: JSON.stringify({ source: 'off' }) }, ++streamID);
+    ws.stopMedia(ticket, ++streamID);
   camera?.getTracks().forEach((t) => t.stop());
   camera = null;
   for (const close of receivers.values()) close();

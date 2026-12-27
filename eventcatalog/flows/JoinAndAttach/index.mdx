@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "JoinRoom",
+      "title": "v1:room.join",
       "message": {
         "id": "JoinRoom",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "JoinRoom",
+      "title": "v1:room.join",
       "message": {
         "id": "JoinRoom",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "SyncRoomMember — join",
+      "title": "v1:room.syncMember — join",
       "message": {
         "id": "SyncRoomMember",
         "version": "1.0.0"
@@ -93,7 +93,7 @@
     },
     {
       "id": "9",
-      "title": "Attach",
+      "title": "v1:session.attach",
       "message": {
         "id": "Attach",
         "version": "1.0.0"
@@ -115,7 +115,7 @@
     },
     {
       "id": "11",
-      "title": "AttachAck",
+      "title": "v1:session.attachAck",
       "message": {
         "id": "AttachAck",
         "version": "1.0.0"
@@ -126,7 +126,7 @@
     },
     {
       "id": "12",
-      "title": "InputFrame — Request initial baseline",
+      "title": "v1:simulation.input — Request initial baseline",
       "message": {
         "id": "InputFrame",
         "version": "1.0.0"
@@ -137,7 +137,7 @@
     },
     {
       "id": "13",
-      "title": "StateUpdate — Full visible baseline",
+      "title": "v1:simulation.stateUpdate — Full visible baseline",
       "message": {
         "id": "StateUpdate",
         "version": "1.0.0"
@@ -148,7 +148,7 @@
     },
     {
       "id": "14",
-      "title": "InputFrame — Input changes a visible value",
+      "title": "v1:simulation.input — Input changes a visible value",
       "message": {
         "id": "InputFrame",
         "version": "1.0.0"
@@ -159,7 +159,7 @@
     },
     {
       "id": "15",
-      "title": "StateUpdate — Changed fields only",
+      "title": "v1:simulation.stateUpdate — Changed fields only",
       "message": {
         "id": "StateUpdate",
         "version": "1.0.0"
@@ -195,21 +195,21 @@ sequenceDiagram
     participant CoordinationStore as Placement and fencing
     participant Engine as Engine
     participant InspectorDatabase as Inspector guests and rooms
-    client->>Socket: JoinRoom
-    Socket->>Inspector: JoinRoom
+    client->>Socket: v1:room.join
+    Socket->>Inspector: v1:room.join
     Inspector-->>CoordinationStore: Acquire player lock and fence
-    Inspector-)Engine: SyncRoomMember — join
+    Inspector-)Engine: v1:room.syncMember — join
     Inspector-->>InspectorDatabase: Reserve quota and commit membership
     Inspector-->>CoordinationStore: Commit saga and release player lock
     Inspector-->>Socket: Issue ticket bound to the committed fence
     Socket-->>client: Return ticket
-    client->>Engine: Attach
+    client->>Engine: v1:session.attach
     Engine-->>CoordinationStore: Check committed join, fence and lease
-    Engine->>client: AttachAck
-    client->>Engine: InputFrame — Request initial baseline
-    Engine->>client: StateUpdate — Full visible baseline
-    client->>Engine: InputFrame — Input changes a visible value
-    Engine->>client: StateUpdate — Changed fields only
+    Engine->>client: v1:session.attachAck
+    client->>Engine: v1:simulation.input — Request initial baseline
+    Engine->>client: v1:simulation.stateUpdate — Full visible baseline
+    client->>Engine: v1:simulation.input — Input changes a visible value
+    Engine->>client: v1:simulation.stateUpdate — Changed fields only
     Engine-->>Engine: Unchanged view sends no packet
 ```
 

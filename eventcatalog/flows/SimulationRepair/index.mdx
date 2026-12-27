@@ -16,7 +16,7 @@
     },
     {
       "id": "2",
-      "title": "InputFrame — Request resync on the state channel (0xff)",
+      "title": "v1:simulation.input — Request resync on the state channel (0xff)",
       "message": {
         "id": "InputFrame",
         "version": "1.0.0"
@@ -27,7 +27,7 @@
     },
     {
       "id": "3",
-      "title": "StateUpdate — Replace the requesting client view atomically",
+      "title": "v1:simulation.stateUpdate — Replace the requesting client view atomically",
       "message": {
         "id": "StateUpdate",
         "version": "1.0.0"
@@ -49,7 +49,7 @@
     },
     {
       "id": "5",
-      "title": "StateUpdate — Next changed byte only (index and value)",
+      "title": "v1:simulation.stateUpdate — Next changed byte only (index and value)",
       "message": {
         "id": "StateUpdate",
         "version": "1.0.0"
@@ -71,10 +71,10 @@ sequenceDiagram
     participant client as Client
     participant Engine as Engine
     client-->>client: Network recovers or baseline is invalid
-    client->>Engine: InputFrame — Request resync on the state channel (0xff)
-    Engine->>client: StateUpdate — Replace the requesting client view atomically
+    client->>Engine: v1:simulation.input — Request resync on the state channel (0xff)
+    Engine->>client: v1:simulation.stateUpdate — Replace the requesting client view atomically
     Engine-->>Engine: No new visible values, no packet
-    Engine->>client: StateUpdate — Next changed byte only (index and value)
+    Engine->>client: v1:simulation.stateUpdate — Next changed byte only (index and value)
 ```
 
 On reconnect, an invalid patch or a missing baseline the client requests a fresh view. Only that client receives a full response. In Staring Contest the ordered WebRTC state channel carries the one-byte request and eight-byte reply. The standard envelope uses InputFrame.resync.

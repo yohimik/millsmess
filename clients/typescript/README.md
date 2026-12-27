@@ -2,6 +2,19 @@
 
 Use `@millsmess/client/browser` in a browser and `@millsmess/client/node` in Node.js. The default `@millsmess/client` export keeps the browser API for existing callers. Both entry points share framing, request correlation, typed contracts and Wasm prediction.
 
+## Socket messages
+
+Each WebSocket text message is a two-item JSON array. The first item is a versioned name. The second is an object containing named fields, including `stream` for attachment traffic. The client correlates `messageId` and `requestId` and unwraps `createdRoom`, `joinedRoom` and `startedSession` for callers.
+
+```json
+["v1:socket.connect",{"token":"synthetic"}]
+["v1:media.description",{"stream":2,"ticket":"synthetic","description":{"type":"offer","sdp":"v=0..."}}]
+["v1:media.description",{"stream":2,"description":{"type":"answer","sdp":"v=0..."}}]
+["v1:media.candidates",{"stream":2,"candidates":[{"candidate":"candidate:...","sdpMLineIndex":0}]}]
+```
+
+After setting the local description, call `client.offer(pc, ticket, stream, source)`. Omit `source` to publish. The client sends later ICE candidates on that stream. Use `onDescription` and `onCandidates` to apply incoming objects to the same peer. For manual signaling use `client.description` and `client.candidates`. Call `client.stopMedia(ticket, stream)` to release media.
+
 ## Node.js
 
 Node has no page origin. Pass an absolute HTTP or HTTPS URL for guest issuance and connection. The [regional smoke test](../../tests/integration/smoke.ts) exercises this API against both shards.

@@ -34,23 +34,23 @@ func testGuestGame(t *testing.T) {
 	server := httptest.NewServer(local(t))
 	defer server.Close()
 	host := guest(t, server.URL)
-	code := host.query("CreateRoom", object{"gameId": "counter", "regionId": "local", "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
-	host.query("StartSession", object{"roomId": code, "idempotencyKey": id()})
+	code := host.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": "local", "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
+	host.query(c.MessageTypeStartSession, object{"roomId": code, "idempotencyKey": id()})
 	host.join(code)
 	before := host.state("0", 1)
 	other := guest(t, server.URL)
 	other.join(code)
 	other.state("0", 2)
-	host.send(1, c.InputFrame{Lane: "unreliable-sequenced", Kind: "InputFrame", Generation: "1", Sequence: "1", Tick: "1", Ack: c.Ack{AckSequence: "1"}, Data: c.InputFrameData{Entries: []c.InputEntry{{Payload: "A+gAyA=="}}}})
+	host.send(1, c.InputFrame{Lane: "unreliable-sequenced", Kind: c.MessageTypeInputFrame, Generation: "1", Sequence: "1", Tick: "1", Ack: c.Ack{AckSequence: "1"}, Data: c.InputFrameData{Entries: []c.InputEntry{{Payload: "A+gAyA=="}}}})
 	after := host.state("1", 2)
 	if after.Players[0].X <= before.Players[0].X || after.Node != before.Node {
 		t.Fatal("movement missing")
 	}
-	host.command(0, "Disconnect", object{})
+	host.command(0, c.MessageTypeDisconnect, object{})
 	if s := other.state("0", 1); s.Players[0].ID != after.Players[1].ID {
 		t.Fatal("wrong player left")
 	}
-	other.command(0, "Disconnect", object{})
+	other.command(0, c.MessageTypeDisconnect, object{})
 }
 
 func TestRefuseInvalidClients(t *testing.T) {
@@ -72,10 +72,10 @@ func testRefuseInvalidClients(t *testing.T) {
 		t.Fatal("expected failed upgrade")
 	}
 	for _, attempt := range []func(client){
-		func(p client) { p.command(0, "Connect", object{"token": "bogus"}) },
-		func(p client) { p.command(0, "CreateRoom", object{}) },
+		func(p client) { p.command(0, c.MessageTypeConnect, object{"token": "bogus"}) },
+		func(p client) { p.command(0, c.MessageTypeCreateRoom, object{}) },
 		func(p client) { p.send(0, object{"type": "unknown"}) },
-		func(p client) { p.send(1, object{"type": "Attach"}) },
+		func(p client) { p.send(1, object{"type": c.MessageTypeAttach}) },
 		func(p client) { p.Write(p.ctx, websocket.MessageBinary, []byte{0, 0, '{'}) },
 		func(p client) { p.Write(p.ctx, websocket.MessageText, []byte("hello")) },
 	} {
@@ -113,12 +113,12 @@ func TestIndependentGames(t *testing.T) {
 	second, stopSecond := start(2)
 	defer stopSecond()
 	create := func(p client) any {
-		return p.query("CreateRoom", object{"gameId": "counter", "regionId": "local", "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
+		return p.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": "local", "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
 	}
 	play := func(url string) client {
 		p := guest(t, url)
 		room := create(p)
-		p.query("StartSession", object{"roomId": room, "idempotencyKey": id()})
+		p.query(c.MessageTypeStartSession, object{"roomId": room, "idempotencyKey": id()})
 		p.join(room)
 		p.state("0", 1)
 		return p
@@ -126,7 +126,7 @@ func TestIndependentGames(t *testing.T) {
 	play(first)
 	waiting := guest(t, first)
 	code := create(waiting)
-	waiting.command(0, "StartSession", object{"roomId": code, "idempotencyKey": id()})
+	waiting.command(0, c.MessageTypeStartSession, object{"roomId": code, "idempotencyKey": id()})
 	var refusal struct {
 		Data struct{ Error struct{ Code string } }
 	}

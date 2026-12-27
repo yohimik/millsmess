@@ -75,7 +75,7 @@ func (g *proxy) Connect(ctx context.Context, m *c.Connect) error {
 	if current(ctx).Player != "" {
 		return denied
 	}
-	return g.call(ctx, &c.VerifyToken{Type: "VerifyToken", Version: c.ProtocolVersion, MessageID: id(), CorrelationID: m.CorrelationID, OccurredAt: now(), Data: c.VerifyTokenData{Token: m.Data.Token}})
+	return g.call(ctx, &c.VerifyToken{Type: c.MessageTypeVerifyToken, Version: c.ProtocolVersion, MessageID: id(), CorrelationID: m.CorrelationID, OccurredAt: now(), Data: c.VerifyTokenData{Token: m.Data.Token}})
 }
 
 func (g *proxy) Disconnect(ctx context.Context, _ *c.Disconnect) error {
@@ -83,7 +83,7 @@ func (g *proxy) Disconnect(ctx context.Context, _ *c.Disconnect) error {
 	if p.generation == "" {
 		return nil
 	}
-	err := g.call(ctx, &c.ReportPresence{Type: "ReportPresence", MessageID: id(), Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: c.ReportPresenceData{State: "closed", SocketID: "gateway", ConnectionID: p.connection, Generation: &p.generation, RoomIds: []c.ID{}}})
+	err := g.call(ctx, &c.ReportPresence{Type: c.MessageTypeReportPresence, MessageID: id(), Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: c.ReportPresenceData{State: "closed", SocketID: "gateway", ConnectionID: p.connection, Generation: &p.generation, RoomIds: []c.ID{}}})
 	p.generation = ""
 	return err
 }

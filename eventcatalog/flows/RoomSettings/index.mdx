@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "UpdateRoom — Old revision",
+      "title": "v1:room.update — Old revision",
       "message": {
         "id": "UpdateRoom",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "UpdateRoom",
+      "title": "v1:room.update",
       "message": {
         "id": "UpdateRoom",
         "version": "1.0.0"
@@ -49,7 +49,7 @@
     },
     {
       "id": "5",
-      "title": "GetRoom",
+      "title": "v1:room.get",
       "message": {
         "id": "GetRoom",
         "version": "1.0.0"
@@ -60,7 +60,7 @@
     },
     {
       "id": "6",
-      "title": "GetRoom",
+      "title": "v1:room.get",
       "message": {
         "id": "GetRoom",
         "version": "1.0.0"
@@ -92,7 +92,7 @@
     },
     {
       "id": "9",
-      "title": "UpdateRoom — New edit",
+      "title": "v1:room.update — New edit",
       "message": {
         "id": "UpdateRoom",
         "version": "1.0.0"
@@ -103,7 +103,7 @@
     },
     {
       "id": "10",
-      "title": "UpdateRoom",
+      "title": "v1:room.update",
       "message": {
         "id": "UpdateRoom",
         "version": "1.0.0"
@@ -146,7 +146,7 @@
     },
     {
       "id": "14",
-      "title": "DeliverProjection",
+      "title": "v1:projection.deliver",
       "message": {
         "id": "DeliverProjection",
         "version": "1.0.0"
@@ -157,7 +157,7 @@
     },
     {
       "id": "15",
-      "title": "RoomState",
+      "title": "v1:room.state",
       "message": {
         "id": "RoomState",
         "version": "1.0.0"
@@ -180,21 +180,21 @@ sequenceDiagram
     participant Socket as Socket
     participant Inspector as Inspector
     participant InspectorDatabase as Inspector guests and rooms
-    client->>Socket: UpdateRoom — Old revision
-    Socket->>Inspector: UpdateRoom
+    client->>Socket: v1:room.update — Old revision
+    Socket->>Inspector: v1:room.update
     Inspector-->>Socket: Revision conflict
     Socket-->>client: Refresh the view
-    client->>Socket: GetRoom
-    Socket->>Inspector: GetRoom
+    client->>Socket: v1:room.get
+    Socket->>Inspector: v1:room.get
     Inspector-->>Socket: Current room
     Socket-->>client: Latest revision
-    client->>Socket: UpdateRoom — New edit
-    Socket->>Inspector: UpdateRoom
+    client->>Socket: v1:room.update — New edit
+    Socket->>Inspector: v1:room.update
     Inspector-->>InspectorDatabase: Check write grant and revision
     Inspector-->>Socket: Updated revision
     Socket-->>client: Updated revision
-    Inspector-)Socket: DeliverProjection
-    Socket->>client: RoomState
+    Inspector-)Socket: v1:projection.deliver
+    Socket->>client: v1:room.state
 ```
 
 Read access allows the caller to inspect the room. A write requires owner permission. A stale revision leaves state unchanged. A retry of the original request retains its idempotency key. A revised edit uses a new key.

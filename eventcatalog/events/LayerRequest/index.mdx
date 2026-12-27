@@ -1,7 +1,7 @@
 ---
 {
   "id": "LayerRequest",
-  "name": "LayerRequest",
+  "name": "v1:media.requestLayer",
   "version": "1.0.0",
   "summary": "Request a different simulcast layer.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Request a different simulcast layer.
+
+Wire name `v1:media.requestLayer`
 
 ## Route
 
@@ -25,12 +27,25 @@ Select a layer within the publisher and receiver budgets without transcoding on 
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:media.requestLayer",
+  {
+    "trackId": "trackId-example",
+    "layer": 0,
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "LayerRequest",
+  "type": "v1:media.requestLayer",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

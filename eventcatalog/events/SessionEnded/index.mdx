@@ -1,7 +1,7 @@
 ---
 {
   "id": "SessionEnded",
-  "name": "SessionEnded",
+  "name": "v1:session.ended",
   "version": "1.0.0",
   "summary": "Share the accepted final result with live attachments.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Share the accepted final result with live attachments.
+
+Wire name `v1:session.ended`
 
 ## Route
 
@@ -25,12 +27,25 @@ Emit only after Inspector accepts ReportSessionResult. Drain the reliable queue 
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:session.ended",
+  {
+    "finalState": "ended",
+    "resultDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SessionEnded",
+  "type": "v1:session.ended",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

@@ -1,7 +1,7 @@
 ---
 {
   "id": "RoomMemberChanged",
-  "name": "RoomMemberChanged",
+  "name": "v1:room.memberChanged",
   "version": "1.0.0",
   "summary": "Refresh the visible roster after a membership change.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Refresh the visible roster after a membership change.
+
+Wire name `v1:room.memberChanged`
 
 ## Route
 
@@ -27,12 +29,27 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 
 Inspector wraps this control message in **DeliverProjection** on the Socket topic. Socket forwards the inner message only.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:room.memberChanged",
+  {
+    "roomId": "roomId-example",
+    "playerId": "playerId-example",
+    "revision": "1",
+    "action": "joined",
+    "role": "player"
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "RoomMemberChanged",
+  "type": "v1:room.memberChanged",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

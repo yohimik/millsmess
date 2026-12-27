@@ -1,6 +1,6 @@
 {
   "messageId": "messageId-example",
-  "type": "SyncRoomMember",
+  "type": "v1:room.syncMember",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

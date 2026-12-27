@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "SessionPressure",
+      "title": "v1:session.pressure",
       "message": {
         "id": "SessionPressure",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "MigrationClaimed",
+      "title": "v1:migration.claimed",
       "message": {
         "id": "MigrationClaimed",
         "version": "1.0.0"
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "SessionMoving",
+      "title": "v1:session.moving",
       "message": {
         "id": "SessionMoving",
         "version": "1.0.0"
@@ -116,7 +116,7 @@
     },
     {
       "id": "11",
-      "title": "SessionMoved",
+      "title": "v1:session.moved",
       "message": {
         "id": "SessionMoved",
         "version": "1.0.0"
@@ -127,7 +127,7 @@
     },
     {
       "id": "12",
-      "title": "DeliverProjection",
+      "title": "v1:projection.deliver",
       "message": {
         "id": "DeliverProjection",
         "version": "1.0.0"
@@ -138,7 +138,7 @@
     },
     {
       "id": "13",
-      "title": "AttachRedirect",
+      "title": "v1:session.attachRedirect",
       "message": {
         "id": "AttachRedirect",
         "version": "1.0.0"
@@ -149,7 +149,7 @@
     },
     {
       "id": "14",
-      "title": "Attach",
+      "title": "v1:session.attach",
       "message": {
         "id": "Attach",
         "version": "1.0.0"
@@ -160,7 +160,7 @@
     },
     {
       "id": "15",
-      "title": "AttachAck",
+      "title": "v1:session.attachAck",
       "message": {
         "id": "AttachAck",
         "version": "1.0.0"
@@ -187,20 +187,20 @@ sequenceDiagram
     participant Inspector as Inspector
     participant Socket as Socket
     Source-->>CoordinationStore: Record a ten-second offer
-    Source-)Target: SessionPressure
+    Source-)Target: v1:session.pressure
     Target-->>CoordinationStore: Reserve projected capacity and win claim
-    Target-)Source: MigrationClaimed
+    Target-)Source: v1:migration.claimed
     Target-->>CoordinationStore: Mark ready
-    Source->>client: SessionMoving
+    Source->>client: v1:session.moving
     Source-->>EngineDatabase: Freeze and commit fenced snapshot
     Source-->>CoordinationStore: Hand over lease
     Target-->>CoordinationStore: Acquire next epoch
     Target-->>EngineDatabase: Restore snapshot and roster
-    Target-)Inspector: SessionMoved
-    Inspector-)Socket: DeliverProjection
-    Socket->>client: AttachRedirect
-    client->>Target: Attach
-    Target->>client: AttachAck
+    Target-)Inspector: v1:session.moved
+    Inspector-)Socket: v1:projection.deliver
+    Socket->>client: v1:session.attachRedirect
+    client->>Target: v1:session.attach
+    Target->>client: v1:session.attachAck
 ```
 
 The two Engine lifelines are different instances. The target must still fit at freeze. If no eligible target can take the session, keep the current owner and existing seats. New joins receive capacity-exhausted with a 30-second retry hint. CapacityAvailable triggers a fresh offer.

@@ -48,7 +48,7 @@ func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 	if err != nil || base.Host == "" || eng == "" || (region != "us" && region != "eu") {
 		return nil, invalid
 	}
-	ws, err := transport.WebSocket(cfg.WSDriver)
+	ws, err := transport.WebSocket(cfg.WSDriver, true)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +60,7 @@ func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 }
 
 func Local(ctx context.Context, cfg Config, placement ports.Placement, api http.Handler, session LocalSession) (*server.Server, error) {
-	ws, err := transport.WebSocket(cfg.WSDriver)
+	ws, err := transport.WebSocket(cfg.WSDriver, true)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, api htt
 	}
 	s.OnClose(svc.Stop)
 	g := gateway{service: svc, local: session}
-	gatewayHandler := svc.Gateway(ws, g.play)
+	gatewayHandler := svc.Gateway(ws, func(ctx context.Context, conn Stream) { g.play(ctx, publicStream{conn}) })
 	s.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
 		if cfg.AllowedOrigin != "" && len(r.Header.Values("Origin")) == 1 && r.Header.Get("Origin") == cfg.AllowedOrigin {
 			// The game and this regional Socket have different public hostnames.

@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "MigrationClaimed"
+      "const": "v1:migration.claimed"
     },
     "version": {
       "type": "string",

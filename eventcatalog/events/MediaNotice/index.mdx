@@ -1,7 +1,7 @@
 ---
 {
   "id": "MediaNotice",
-  "name": "MediaNotice",
+  "name": "v1:media.notice",
   "version": "1.0.0",
   "summary": "Notify an attachment of a media restriction.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Notify an attachment of a media restriction.
+
+Wire name `v1:media.notice`
 
 ## Route
 
@@ -25,12 +27,24 @@ A media refusal affects the named track and does not terminate the simulation.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:media.notice",
+  {
+    "code": "code-example",
+    "stream": 2
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "MediaNotice",
+  "type": "v1:media.notice",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

@@ -115,7 +115,7 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 	if err != nil {
 		return nil, err
 	}
-	ws, err := transport.WebSocket(cfg.WSDriver)
+	ws, err := transport.WebSocket(cfg.WSDriver, false)
 	if err != nil {
 		return nil, err
 	}

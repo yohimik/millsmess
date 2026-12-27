@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "StartSession",
+      "title": "v1:session.start",
       "message": {
         "id": "StartSession",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "StartSession",
+      "title": "v1:session.start",
       "message": {
         "id": "StartSession",
         "version": "1.0.0"
@@ -50,7 +50,7 @@
     },
     {
       "id": "5",
-      "title": "PlaceSession",
+      "title": "v1:session.place",
       "message": {
         "id": "PlaceSession",
         "version": "1.0.0"
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "PlacementReply — Refused",
+      "title": "v1:placement.reply — Refused",
       "message": {
         "id": "PlacementReply",
         "version": "1.0.0"
@@ -115,7 +115,7 @@
     },
     {
       "id": "11",
-      "title": "DeliverProjection",
+      "title": "v1:projection.deliver",
       "message": {
         "id": "DeliverProjection",
         "version": "1.0.0"
@@ -126,7 +126,7 @@
     },
     {
       "id": "12",
-      "title": "RoomState",
+      "title": "v1:room.state",
       "message": {
         "id": "RoomState",
         "version": "1.0.0"
@@ -151,18 +151,18 @@ sequenceDiagram
     participant InspectorDatabase as Inspector guests and rooms
     participant CoordinationStore as Placement and fencing
     participant Engine as Engine
-    client->>Socket: StartSession
-    Socket->>Inspector: StartSession
+    client->>Socket: v1:session.start
+    Socket->>Inspector: v1:session.start
     Inspector-->>InspectorDatabase: Lock room for placement
     Inspector-->>CoordinationStore: Reserve capacity
-    Inspector-)Engine: PlaceSession
-    Engine-)Inspector: PlacementReply — Refused
+    Inspector-)Engine: v1:session.place
+    Engine-)Inspector: v1:placement.reply — Refused
     Inspector-->>CoordinationStore: Release reservation
     Inspector-->>InspectorDatabase: Clear pending session
     Inspector-->>Socket: Placement refused
     Socket-->>client: Placement refused
-    Inspector-)Socket: DeliverProjection
-    Socket->>client: RoomState
+    Inspector-)Socket: v1:projection.deliver
+    Socket->>client: v1:room.state
 ```
 
 A duplicate refusal cannot release a newer reservation. Inspector first verifies the placement request and epoch. If a reply is lost, the reconciler checks the Engine lease before compensating.

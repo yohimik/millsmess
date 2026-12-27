@@ -3,8 +3,7 @@
 package integration_test
 
 import (
-	"encoding/binary"
-	"encoding/json"
+	c "github.com/yohimik/millsmess/pkg/contracts"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -61,39 +60,42 @@ func TestWebRTCRelay(t *testing.T) {
 	srv := httptest.NewServer(local(t))
 	defer srv.Close()
 	host := &videoClient{client: guest(t, srv.URL)}
-	code := host.query("CreateRoom", object{"gameId": "counter", "regionId": "local", "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
-	host.query("StartSession", object{"roomId": code, "idempotencyKey": id()})
+	code := host.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": "local", "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
+	host.query(c.MessageTypeStartSession, object{"roomId": code, "idempotencyKey": id()})
 	host.ticket = host.join(code)
 	other := &videoClient{client: guest(t, srv.URL)}
 	other.ticket = other.join(code)
 	signal := func(p *videoClient, q offer) string {
-		body, err := json.Marshal(q)
-		check(t, err)
-		p.command(2, "WebRTCSignal", object{"action": "description", "description": string(body), "ticket": p.ticket})
 		if q.Source == "off" {
+			p.command(2, c.MessageTypeStopMedia, object{"ticket": p.ticket})
 			return ""
 		}
+		desc := object{"type": "offer", "sdp": q.SDP}
+		if q.Source != "" {
+			desc["source"] = q.Source
+		}
+		p.command(2, c.MessageTypeMediaDescription, object{"description": desc, "ticket": p.ticket})
 		for {
-			_, raw, err := p.Read(p.ctx)
-			check(t, err)
-			if binary.BigEndian.Uint16(raw) == 1 {
+			stream, name, fields := p.packet()
+			if stream == 1 {
 				continue
 			}
-			var reply struct {
-				Data struct {
-					Description string
-					Error       struct{ Code string }
-				}
+			if name != c.MessageTypeMediaDescription || stream != 2 {
+				t.Fatal(name)
 			}
-			check(t, json.Unmarshal(raw[2:], &reply))
-			p.answer = reply.Data.Description
-			return reply.Data.Error.Code
+			if e, ok := fields["error"].(object); ok {
+				return e["code"].(string)
+			}
+			answer := fields["description"].(object)
+			if answer["type"] != "answer" {
+				t.Fatal("not an answer")
+			}
+			p.answer = answer["sdp"].(string)
+			return ""
 		}
 	}
 	answer := func(p *videoClient, pc *webrtc.PeerConnection) {
-		var s webrtc.SessionDescription
-		check(t, json.Unmarshal([]byte(p.answer), &s))
-		check(t, pc.SetRemoteDescription(s))
+		check(t, pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: p.answer}))
 	}
 	if err := signal(host, offer{SDP: "bad"}); err != "message-invalid" {
 		t.Fatal(err)

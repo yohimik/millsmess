@@ -1,7 +1,7 @@
 ---
 {
   "id": "Fragment",
-  "name": "Fragment",
+  "name": "v1:simulation.fragment",
   "version": "1.0.0",
   "summary": "Reassemble one oversized inner frame.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Reassemble one oversized inner frame.
+
+Wire name `v1:simulation.fragment`
 
 ## Route
 
@@ -26,12 +28,31 @@ Buffer one group per attachment. Discard an older incomplete group and ignore du
 
 Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:simulation.fragment",
+  {
+    "lane": "reliable-unordered",
+    "generation": "1",
+    "sequence": "1",
+    "tick": "42",
+    "groupId": 0,
+    "fragmentIndex": 0,
+    "fragmentCount": 2,
+    "bytes": "AQID",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "lane": "reliable-unordered",
-  "kind": "Fragment",
+  "kind": "v1:simulation.fragment",
   "generation": "1",
   "sequence": "1",
   "tick": "42",

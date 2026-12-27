@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "CredentialExpiring",
+      "title": "v1:credential.expiring",
       "message": {
         "id": "CredentialExpiring",
         "version": "1.0.0"
@@ -27,7 +27,7 @@
     },
     {
       "id": "3",
-      "title": "ReportPresence — Closed",
+      "title": "v1:presence.report — Closed",
       "message": {
         "id": "ReportPresence",
         "version": "1.0.0"
@@ -49,7 +49,7 @@
     },
     {
       "id": "5",
-      "title": "Connect — Token only",
+      "title": "v1:socket.connect — Token only",
       "message": {
         "id": "Connect",
         "version": "1.0.0"
@@ -60,7 +60,7 @@
     },
     {
       "id": "6",
-      "title": "VerifyToken",
+      "title": "v1:token.verify",
       "message": {
         "id": "VerifyToken",
         "version": "1.0.0"
@@ -103,12 +103,12 @@ sequenceDiagram
     participant Socket as Socket
     participant client as Client
     participant Inspector as Inspector
-    Socket->>client: CredentialExpiring
+    Socket->>client: v1:credential.expiring
     Socket-->>client: Close at expiry
-    Socket->>Inspector: ReportPresence — Closed
+    Socket->>Inspector: v1:presence.report — Closed
     Inspector-->>Socket: Closure recorded
-    client->>Socket: Connect — Token only
-    Socket->>Inspector: VerifyToken
+    client->>Socket: v1:socket.connect — Token only
+    Socket->>Inspector: v1:token.verify
     Inspector-->>Socket: Token expired
     Socket-->>client: Reject reconnect
 ```

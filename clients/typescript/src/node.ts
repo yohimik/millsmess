@@ -2,7 +2,7 @@
 import { MillsClient, issueGuestToken as issue, type Options as SharedOptions } from './index.js';
 
 export { WasmSessionRunner } from './index.js';
-export type { MillsClient, Admission, GuestAccess, StateUpdate, InputFrame, WebRTCSignal, AttachAck, Position } from './index.js';
+export type { MillsClient, Admission, GuestAccess, StateUpdate, InputFrame, MediaDescriptionData, MediaCandidatesData, SocketPacket, AttachAck, Position } from './index.js';
 
 export interface Options extends SharedOptions {
   baseURL: string | URL;

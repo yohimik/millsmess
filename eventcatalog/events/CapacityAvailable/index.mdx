@@ -1,7 +1,7 @@
 ---
 {
   "id": "CapacityAvailable",
-  "name": "CapacityAvailable",
+  "name": "v1:capacity.available",
   "version": "1.0.0",
   "summary": "Wake bound sessions when capacity becomes available.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Wake bound sessions when capacity becomes available.
+
+Wire name `v1:capacity.available`
 
 ## Route
 
@@ -31,7 +33,7 @@ Delivery can repeat or arrive out of order. Check expiry, the authoritative reco
 ```json
 {
   "messageId": "messageId-example",
-  "type": "CapacityAvailable",
+  "type": "v1:capacity.available",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

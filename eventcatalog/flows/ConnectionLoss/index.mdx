@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "Detach — Suspend gameplay",
+      "title": "v1:session.detach — Suspend gameplay",
       "message": {
         "id": "Detach",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "ReportPresence — Closed for this generation",
+      "title": "v1:presence.report — Closed for this generation",
       "message": {
         "id": "ReportPresence",
         "version": "1.0.0"
@@ -72,7 +72,7 @@
     },
     {
       "id": "7",
-      "title": "DeliverProjection",
+      "title": "v1:projection.deliver",
       "message": {
         "id": "DeliverProjection",
         "version": "1.0.0"
@@ -83,7 +83,7 @@
     },
     {
       "id": "8",
-      "title": "PresenceChanged",
+      "title": "v1:presence.changed",
       "message": {
         "id": "PresenceChanged",
         "version": "1.0.0"
@@ -109,14 +109,14 @@ sequenceDiagram
     participant Inspector as Inspector
     participant InspectorDatabase as Inspector guests and rooms
     participant Peer as Peer
-    Player->>Engine: Detach — Suspend gameplay
+    Player->>Engine: v1:session.detach — Suspend gameplay
     Player-->>Socket: Transport lost
     Socket-->>SocketDatabase: Mark connection closed
-    Socket->>Inspector: ReportPresence — Closed for this generation
+    Socket->>Inspector: v1:presence.report — Closed for this generation
     Inspector-->>InspectorDatabase: Check generation and update presence
     Inspector-->>Socket: Closure recorded
-    Inspector-)Socket: DeliverProjection
-    Socket->>Peer: PresenceChanged
+    Inspector-)Socket: v1:projection.deliver
+    Socket->>Peer: v1:presence.changed
 ```
 
 A voluntary attachment detach and the loss of a control connection are separate events. Socket reports a dropped transport even when the client cannot send Disconnect. Only a committed leave or expiry releases the seat. A newer connection supersedes a delayed close.

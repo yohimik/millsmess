@@ -1,7 +1,7 @@
 ---
 {
   "id": "AttachRedirect",
-  "name": "AttachRedirect",
+  "name": "v1:session.attachRedirect",
   "version": "1.0.0",
   "summary": "Send a fresh ticket to one player after a move.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Send a fresh ticket to one player after a move.
+
+Wire name `v1:session.attachRedirect`
 
 ## Route
 
@@ -27,12 +29,32 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 
 Inspector wraps this control message in **DeliverProjection** on the Socket topic. Socket forwards the inner message only.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:session.attachRedirect",
+  {
+    "roomId": "roomId-example",
+    "sessionId": "sessionId-example",
+    "engineId": "engineId-example",
+    "ownerEpoch": "1",
+    "claimId": "claimId-example",
+    "ticket": "example",
+    "attachmentSecret": "AQID",
+    "addresses": [
+      "example"
+    ]
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "AttachRedirect",
+  "type": "v1:session.attachRedirect",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

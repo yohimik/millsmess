@@ -1,9 +1,9 @@
 ---
 {
-  "id": "WebRTCSignal",
-  "name": "WebRTCSignal",
+  "id": "StopMedia",
+  "name": "v1:media.stop",
   "version": "1.0.0",
-  "summary": "Relay a WebRTC description or an ICE candidate.",
+  "summary": "Stop publishing and receiving media.",
   "schemaPath": "schema.json",
   "owners": [
     "platform"
@@ -11,7 +11,9 @@
 }
 ---
 
-Relay a WebRTC description or an ICE candidate.
+Stop publishing and receiving media.
+
+Wire name `v1:media.stop`
 
 ## Route
 
@@ -19,34 +21,36 @@ Relay a WebRTC description or an ICE candidate.
 | --- | --- | --- |
 | client | Socket | Session |
 | Socket | Engine | Session |
-| Engine | Socket | Session |
-| Socket | client | Session |
 
 ## Handling
 
-Verify the ticket on the opening description before binding the stream. Relay later descriptions and candidates only on that stream. Never log peer addresses.
+Release the peer connections and their signaling streams.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Actions
+## WebSocket example
 
-| action | Other data fields |
-| --- | --- |
-| description | description, ticket (optional) |
-| candidate | candidate |
+```json
+[
+  "v1:media.stop",
+  {
+    "ticket": "example",
+    "stream": 2
+  }
+]
+```
 
-## Example
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "WebRTCSignal",
+  "type": "v1:media.stop",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",
   "data": {
-    "action": "description",
-    "description": "example"
+    "ticket": "example"
   }
 }
 ```

@@ -1,7 +1,7 @@
 ---
 {
   "id": "CreateGroup",
-  "name": "CreateGroup",
+  "name": "v1:group.create",
   "version": "1.0.0",
   "summary": "Create a dynamic session group.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Create a dynamic session group.
+
+Wire name `v1:group.create`
 
 ## Route
 
@@ -25,12 +27,24 @@ Require an active host attachment and a grant in hostControls. Apply once at the
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:group.create",
+  {
+    "groupId": "groupId-example",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "CreateGroup",
+  "type": "v1:group.create",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "SessionMoving",
+      "title": "v1:session.moving",
       "message": {
         "id": "SessionMoving",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "GetSessionTicket — Redirect missing",
+      "title": "v1:session.getTicket — Redirect missing",
       "message": {
         "id": "GetSessionTicket",
         "version": "1.0.0"
@@ -28,7 +28,7 @@
     },
     {
       "id": "3",
-      "title": "GetSessionTicket",
+      "title": "v1:session.getTicket",
       "message": {
         "id": "GetSessionTicket",
         "version": "1.0.0"
@@ -60,7 +60,7 @@
     },
     {
       "id": "6",
-      "title": "SessionMoved",
+      "title": "v1:session.moved",
       "message": {
         "id": "SessionMoved",
         "version": "1.0.0"
@@ -71,7 +71,7 @@
     },
     {
       "id": "7",
-      "title": "GetSessionTicket",
+      "title": "v1:session.getTicket",
       "message": {
         "id": "GetSessionTicket",
         "version": "1.0.0"
@@ -82,7 +82,7 @@
     },
     {
       "id": "8",
-      "title": "GetSessionTicket",
+      "title": "v1:session.getTicket",
       "message": {
         "id": "GetSessionTicket",
         "version": "1.0.0"
@@ -93,7 +93,7 @@
     },
     {
       "id": "9",
-      "title": "SyncRoomMember — admit existing seat",
+      "title": "v1:room.syncMember — admit existing seat",
       "message": {
         "id": "SyncRoomMember",
         "version": "1.0.0"
@@ -136,7 +136,7 @@
     },
     {
       "id": "13",
-      "title": "Attach",
+      "title": "v1:session.attach",
       "message": {
         "id": "Attach",
         "version": "1.0.0"
@@ -147,7 +147,7 @@
     },
     {
       "id": "14",
-      "title": "AttachAck",
+      "title": "v1:session.attachAck",
       "message": {
         "id": "AttachAck",
         "version": "1.0.0"
@@ -172,20 +172,20 @@ sequenceDiagram
     participant Inspector as Inspector
     participant Target as Target Engine
     participant CoordinationStore as Placement and fencing
-    Source->>client: SessionMoving
-    client->>Socket: GetSessionTicket — Redirect missing
-    Socket->>Inspector: GetSessionTicket
+    Source->>client: v1:session.moving
+    client->>Socket: v1:session.getTicket — Redirect missing
+    Socket->>Inspector: v1:session.getTicket
     Inspector-->>Socket: session-moving
     Socket-->>client: Retry after placement
-    Target-)Inspector: SessionMoved
-    client->>Socket: GetSessionTicket
-    Socket->>Inspector: GetSessionTicket
-    Inspector-)Target: SyncRoomMember — admit existing seat
+    Target-)Inspector: v1:session.moved
+    client->>Socket: v1:session.getTicket
+    Socket->>Inspector: v1:session.getTicket
+    Inspector-)Target: v1:room.syncMember — admit existing seat
     Inspector-->>CoordinationStore: Commit admission fence
     Inspector-->>Socket: Ticket for new epoch
     Socket-->>client: Return ticket
-    client->>Target: Attach
-    Target->>client: AttachAck
+    client->>Target: v1:session.attach
+    Target->>client: v1:session.attachAck
 ```
 
 After five seconds without AttachRedirect, call GetSessionTicket. While the move is pending, retry session-moving. After adoption, use the new ticket and resume token. An expired seat requires normal admission.

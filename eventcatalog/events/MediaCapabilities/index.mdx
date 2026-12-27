@@ -1,7 +1,7 @@
 ---
 {
   "id": "MediaCapabilities",
-  "name": "MediaCapabilities",
+  "name": "v1:media.capabilities",
   "version": "1.0.0",
   "summary": "Advertise codecs for the media adapter.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Advertise codecs for the media adapter.
+
+Wire name `v1:media.capabilities`
 
 ## Route
 
@@ -25,12 +27,25 @@ Select compatible tracks before forwarding. Encoded audio and video payloads rem
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:media.capabilities",
+  {
+    "audio": [],
+    "video": [],
+    "stream": 2
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "MediaCapabilities",
+  "type": "v1:media.capabilities",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

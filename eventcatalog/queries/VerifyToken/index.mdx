@@ -1,7 +1,7 @@
 ---
 {
   "id": "VerifyToken",
-  "name": "VerifyToken",
+  "name": "v1:token.verify",
   "version": "1.0.0",
   "summary": "Ask Inspector to verify a guest token for WebSocket or REST.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Ask Inspector to verify a guest token for WebSocket or REST.
+
+Wire name `v1:token.verify`
 
 ## Route
 
@@ -34,7 +36,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 ```json
 {
   "messageId": "messageId-example",
-  "type": "VerifyToken",
+  "type": "v1:token.verify",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

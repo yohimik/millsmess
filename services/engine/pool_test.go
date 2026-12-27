@@ -226,7 +226,7 @@ func TestInvalidAdmission(t *testing.T) {
 		t.Fatal("before attach")
 	}
 	p.attached = true
-	if a.dispatch(ctx, nil, p, header{}, 1, nil) != invalid || w.WebRTCSignal(ctx, &c.WebRTCSignal{}) != denied {
+	if a.dispatch(ctx, nil, p, header{}, 1, nil) != invalid || w.MediaDescription(ctx, &c.MediaDescription{}) != denied {
 		t.Fatal("invalid signal")
 	}
 	defer func() {

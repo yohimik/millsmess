@@ -1,7 +1,7 @@
 ---
 {
   "id": "DrainEngine",
-  "name": "DrainEngine",
+  "name": "v1:engine.drain",
   "version": "1.0.0",
   "summary": "Stop placement on a retiring node.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Stop placement on a retiring node.
+
+Wire name `v1:engine.drain`
 
 ## Route
 
@@ -34,7 +36,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 ```json
 {
   "messageId": "messageId-example",
-  "type": "DrainEngine",
+  "type": "v1:engine.drain",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

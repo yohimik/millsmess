@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "Kick — Host ends the seat",
+      "title": "v1:player.kick — Host ends the seat",
       "message": {
         "id": "Kick",
         "version": "1.0.0"
@@ -17,7 +17,7 @@
     },
     {
       "id": "2",
-      "title": "Detach",
+      "title": "v1:session.detach",
       "message": {
         "id": "Detach",
         "version": "1.0.0"
@@ -28,7 +28,7 @@
     },
     {
       "id": "3",
-      "title": "SetRoomBlock — blocked = true",
+      "title": "v1:room.setBlock — blocked = true",
       "message": {
         "id": "SetRoomBlock",
         "version": "1.0.0"
@@ -39,7 +39,7 @@
     },
     {
       "id": "4",
-      "title": "SetRoomBlock",
+      "title": "v1:room.setBlock",
       "message": {
         "id": "SetRoomBlock",
         "version": "1.0.0"
@@ -50,7 +50,7 @@
     },
     {
       "id": "5",
-      "title": "SyncRoomMember — leave because blocked",
+      "title": "v1:room.syncMember — leave because blocked",
       "message": {
         "id": "SyncRoomMember",
         "version": "1.0.0"
@@ -93,7 +93,7 @@
     },
     {
       "id": "9",
-      "title": "JoinRoom — Retry while blocked",
+      "title": "v1:room.join — Retry while blocked",
       "message": {
         "id": "JoinRoom",
         "version": "1.0.0"
@@ -104,7 +104,7 @@
     },
     {
       "id": "10",
-      "title": "JoinRoom",
+      "title": "v1:room.join",
       "message": {
         "id": "JoinRoom",
         "version": "1.0.0"
@@ -136,7 +136,7 @@
     },
     {
       "id": "13",
-      "title": "SetRoomBlock — blocked = false",
+      "title": "v1:room.setBlock — blocked = false",
       "message": {
         "id": "SetRoomBlock",
         "version": "1.0.0"
@@ -147,7 +147,7 @@
     },
     {
       "id": "14",
-      "title": "SetRoomBlock",
+      "title": "v1:room.setBlock",
       "message": {
         "id": "SetRoomBlock",
         "version": "1.0.0"
@@ -204,20 +204,20 @@ sequenceDiagram
     participant Socket as Socket
     participant Inspector as Inspector
     participant InspectorDatabase as Inspector guests and rooms
-    Owner->>Engine: Kick — Host ends the seat
-    Engine->>Player: Detach
-    Owner->>Socket: SetRoomBlock — blocked = true
-    Socket->>Inspector: SetRoomBlock
-    Inspector-)Engine: SyncRoomMember — leave because blocked
+    Owner->>Engine: v1:player.kick — Host ends the seat
+    Engine->>Player: v1:session.detach
+    Owner->>Socket: v1:room.setBlock — blocked = true
+    Socket->>Inspector: v1:room.setBlock
+    Inspector-)Engine: v1:room.syncMember — leave because blocked
     Inspector-->>InspectorDatabase: Commit block and removal
     Inspector-->>Socket: Player blocked
     Socket-->>Owner: Player blocked
-    Player->>Socket: JoinRoom — Retry while blocked
-    Socket->>Inspector: JoinRoom
+    Player->>Socket: v1:room.join — Retry while blocked
+    Socket->>Inspector: v1:room.join
     Inspector-->>Socket: Blocked
     Socket-->>Player: Join refused
-    Owner->>Socket: SetRoomBlock — blocked = false
-    Socket->>Inspector: SetRoomBlock
+    Owner->>Socket: v1:room.setBlock — blocked = false
+    Socket->>Inspector: v1:room.setBlock
     Inspector-->>InspectorDatabase: Remove room block
     Inspector-->>Socket: Block cleared
     Socket-->>Owner: Block cleared

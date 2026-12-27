@@ -1,7 +1,7 @@
 ---
 {
   "id": "SetVisibility",
-  "name": "SetVisibility",
+  "name": "v1:player.setVisibility",
   "version": "1.0.0",
   "summary": "Change a participant’s visibility.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Change a participant’s visibility.
+
+Wire name `v1:player.setVisibility`
 
 ## Route
 
@@ -25,12 +27,25 @@ Require an active host attachment and a grant in hostControls. Apply once at the
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:player.setVisibility",
+  {
+    "playerId": "playerId-example",
+    "visible": false,
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SetVisibility",
+  "type": "v1:player.setVisibility",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

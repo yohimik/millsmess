@@ -1,7 +1,7 @@
 ---
 {
   "id": "ListRegions",
-  "name": "ListRegions",
+  "name": "v1:region.list",
   "version": "1.0.0",
   "summary": "List configured regions and the default region.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 List configured regions and the default region.
+
+Wire name `v1:region.list`
 
 ## Route
 
@@ -29,12 +31,23 @@ One configured regional Inspector also serves as central. Socket serves its publ
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:region.list",
+  {
+    "messageId": "request-example"
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "ListRegions",
+  "type": "v1:region.list",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

@@ -1,7 +1,7 @@
 ---
 {
   "id": "Detach",
-  "name": "Detach",
+  "name": "v1:session.detach",
   "version": "1.0.0",
   "summary": "Close one attachment.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Close one attachment.
+
+Wire name `v1:session.detach`
 
 ## Route
 
@@ -26,12 +28,24 @@ A transport loss can retain a seat for the resume window. A committed leave is t
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:session.detach",
+  {
+    "reason": "reason-example",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "Detach",
+  "type": "v1:session.detach",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

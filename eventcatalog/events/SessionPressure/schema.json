@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "SessionPressure"
+      "const": "v1:session.pressure"
     },
     "version": {
       "type": "string",

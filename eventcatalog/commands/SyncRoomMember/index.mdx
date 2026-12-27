@@ -1,7 +1,7 @@
 ---
 {
   "id": "SyncRoomMember",
-  "name": "SyncRoomMember",
+  "name": "v1:room.syncMember",
   "version": "1.0.0",
   "summary": "Apply a fenced membership change on the Engine.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Apply a fenced membership change on the Engine.
+
+Wire name `v1:room.syncMember`
 
 ## Route
 
@@ -37,7 +39,7 @@ Delivery can repeat or arrive out of order. Check expiry, the authoritative reco
 ```json
 {
   "messageId": "messageId-example",
-  "type": "SyncRoomMember",
+  "type": "v1:room.syncMember",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

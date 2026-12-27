@@ -171,12 +171,12 @@ func TestPrivatePlacementBoundary(t *testing.T) {
 		body, _ := json.Marshal(m)
 		return b.place(ctx, "connection", body)
 	}
-	verify := &c.VerifyToken{Type: "VerifyToken", Data: c.VerifyTokenData{Token: grant.Token}}
+	verify := &c.VerifyToken{Type: c.MessageTypeVerifyToken, Data: c.VerifyTokenData{Token: grant.Token}}
 	reply := call(verify)
 	if reply.Error != "" || call(verify).Error == "" {
 		t.Fatal("duplicate verification", reply)
 	}
-	for _, msg := range []any{&c.ReportPresence{Type: "ReportPresence"}, &c.Connect{Type: "Connect"}} {
+	for _, msg := range []any{&c.ReportPresence{Type: c.MessageTypeReportPresence}, &c.Connect{Type: c.MessageTypeConnect}} {
 		if call(msg).Error == "" {
 			t.Fatal("malformed call")
 		}
@@ -184,7 +184,7 @@ func TestPrivatePlacementBoundary(t *testing.T) {
 	v, _ := b.peers.Load("connection")
 	existing := v.(*peer)
 	existing.Expiry = time.Now().Add(-time.Second)
-	if call(&c.JoinRoom{Type: "JoinRoom"}).Error == "" {
+	if call(&c.JoinRoom{Type: c.MessageTypeJoinRoom}).Error == "" {
 		t.Fatal("expired principal")
 	}
 }

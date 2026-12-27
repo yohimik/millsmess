@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "1",
-      "title": "DrainEngine",
+      "title": "v1:engine.drain",
       "message": {
         "id": "DrainEngine",
         "version": "1.0.0"
@@ -28,7 +28,7 @@
     },
     {
       "id": "3",
-      "title": "Drain",
+      "title": "v1:engine.drainRequested",
       "message": {
         "id": "Drain",
         "version": "1.0.0"
@@ -49,7 +49,7 @@
     },
     {
       "id": "5",
-      "title": "MigrateSession",
+      "title": "v1:session.migrate",
       "message": {
         "id": "MigrateSession",
         "version": "1.0.0"
@@ -82,7 +82,7 @@
     },
     {
       "id": "8",
-      "title": "ClaimAssigned",
+      "title": "v1:claim.assigned",
       "message": {
         "id": "ClaimAssigned",
         "version": "1.0.0"
@@ -93,7 +93,7 @@
     },
     {
       "id": "9",
-      "title": "MigrationClaimed",
+      "title": "v1:migration.claimed",
       "message": {
         "id": "MigrationClaimed",
         "version": "1.0.0"
@@ -104,7 +104,7 @@
     },
     {
       "id": "10",
-      "title": "SessionMoving",
+      "title": "v1:session.moving",
       "message": {
         "id": "SessionMoving",
         "version": "1.0.0"
@@ -159,7 +159,7 @@
     },
     {
       "id": "15",
-      "title": "SessionMoved",
+      "title": "v1:session.moved",
       "message": {
         "id": "SessionMoved",
         "version": "1.0.0"
@@ -185,21 +185,21 @@ sequenceDiagram
     participant Target as Target Engine
     participant client as Client
     participant EngineDatabase as Engine recovery
-    operator->>Inspector: DrainEngine
+    operator->>Inspector: v1:engine.drain
     Inspector-->>CoordinationStore: Exclude node from placement
-    Inspector-)Source: Drain
+    Inspector-)Source: v1:engine.drainRequested
     Inspector-->>operator: Drain accepted
-    Source->>Inspector: MigrateSession
+    Source->>Inspector: v1:session.migrate
     Inspector-->>CoordinationStore: Reserve target and claim immediately
     Inspector-->>Source: Migration accepted
-    Inspector-)Target: ClaimAssigned
-    Target-)Source: MigrationClaimed
-    Source->>client: SessionMoving
+    Inspector-)Target: v1:claim.assigned
+    Target-)Source: v1:migration.claimed
+    Source->>client: v1:session.moving
     Source-->>EngineDatabase: Freeze and commit fenced snapshot
     Source-->>CoordinationStore: Hand over lease
     Target-->>CoordinationStore: Acquire next epoch
     Target-->>EngineDatabase: Restore session
-    Target-)Inspector: SessionMoved
+    Target-)Inspector: v1:session.moved
 ```
 
 A planned shutdown either waits for completion or requests a fenced handover. When no target fits, the source continues under its existing lease. A claimed move follows the same freeze and recovery protocol as a growing room.

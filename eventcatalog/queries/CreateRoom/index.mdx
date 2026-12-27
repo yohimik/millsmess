@@ -1,7 +1,7 @@
 ---
 {
   "id": "CreateRoom",
-  "name": "CreateRoom",
+  "name": "v1:room.create",
   "version": "1.0.0",
   "summary": "Reserve ownership and create a room.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Reserve ownership and create a room.
+
+Wire name `v1:room.create`
 
 ## Route
 
@@ -30,12 +32,31 @@ Inspector derives the owner from the caller. Reserve quota before creation and r
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:room.create",
+  {
+    "idempotencyKey": "idempotencyKey-example",
+    "gameId": "gameId-example",
+    "regionId": "regionId-example",
+    "settings": {
+      "visibility": "public",
+      "maxPlayers": 16,
+      "maxSpectators": 0
+    },
+    "messageId": "request-example"
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "CreateRoom",
+  "type": "v1:room.create",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

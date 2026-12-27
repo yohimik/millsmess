@@ -1,7 +1,7 @@
 ---
 {
   "id": "ChatMessage",
-  "name": "ChatMessage",
+  "name": "v1:chat.message",
   "version": "1.0.0",
   "summary": "Deliver one authorized session chat message.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Deliver one authorized session chat message.
+
+Wire name `v1:chat.message`
 
 ## Route
 
@@ -25,12 +27,26 @@ The sender identity comes from the attachment. No durable conversation is create
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:chat.message",
+  {
+    "groupId": "groupId-example",
+    "playerId": "playerId-example",
+    "text": "example",
+    "stream": 1
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "ChatMessage",
+  "type": "v1:chat.message",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

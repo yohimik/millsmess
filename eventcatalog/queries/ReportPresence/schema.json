@@ -9,7 +9,7 @@
     },
     "type": {
       "type": "string",
-      "const": "ReportPresence"
+      "const": "v1:presence.report"
     },
     "version": {
       "type": "string",

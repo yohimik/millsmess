@@ -84,16 +84,17 @@ func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, t
 
 func (a *pool) dispatch(ctx context.Context, node *Service, p *peer, h header, stream uint16, raw []byte) error {
 	if !p.attached {
-		if h.Type != "Attach" {
+		if h.Type != c.MessageTypeAttach {
 			return denied
 		}
 		p.stream = stream
 		return node.Receive(ctx, "client", "Session", raw)
 	}
-	if stream == p.stream && h.Kind == "InputFrame" && a.profile.Encoding() == "json" {
+	if stream == p.stream && h.Kind == c.MessageTypeInputFrame && a.profile.Encoding() == "json" {
 		return node.Receive(ctx, "client", "Simulation", raw)
 	}
-	if stream != p.stream && h.Type == "WebRTCSignal" && a.media != nil {
+	if stream != p.stream && a.media != nil && (h.Type == c.MessageTypeMediaDescription || h.Type == c.MessageTypeMediaCandidates || h.Type == c.MessageTypeStopMedia) {
+		p.signalStream = stream
 		return node.Receive(ctx, "Socket", "Session", raw)
 	}
 	return invalid

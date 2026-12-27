@@ -1,7 +1,7 @@
 ---
 {
   "id": "GetRoom",
-  "name": "GetRoom",
+  "name": "v1:room.get",
   "version": "1.0.0",
   "summary": "Read the current authorized room view.",
   "schemaPath": "schema.json",
@@ -12,6 +12,8 @@
 ---
 
 Read the current authorized room view.
+
+Wire name `v1:room.get`
 
 ## Route
 
@@ -30,12 +32,24 @@ Refresh a stale projection before editing settings. Hidden observers are exclude
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## Example
+## WebSocket example
+
+```json
+[
+  "v1:room.get",
+  {
+    "roomId": "roomId-example",
+    "messageId": "request-example"
+  }
+]
+```
+
+## Service envelope
 
 ```json
 {
   "messageId": "messageId-example",
-  "type": "GetRoom",
+  "type": "v1:room.get",
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",

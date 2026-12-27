@@ -69,19 +69,20 @@ const (
 )
 
 type peer struct {
-	Player      c.ID
-	generation  c.Counter
-	room        *room
-	player      *participant
-	ticket      string
-	deadline    time.Time
-	attached    bool
-	stream      uint16
-	updates     chan []byte
-	lastJSON    []byte
-	output      any
-	media       conference
-	outputState *stateStream
+	Player       c.ID
+	generation   c.Counter
+	room         *room
+	player       *participant
+	ticket       string
+	deadline     time.Time
+	attached     bool
+	stream       uint16
+	signalStream uint16
+	updates      chan []byte
+	lastJSON     []byte
+	output       any
+	media        conference
+	outputState  *stateStream
 }
 
 type peerKey struct{}
