@@ -1,5 +1,15 @@
 variable "image_version" { type = string }
 
+variable "inspector_connections_per_principal" {
+  description = "Maximum active connections per user across all regions combined."
+  type        = number
+  default     = 2
+  validation {
+    condition     = contains(range(1, 17), var.inspector_connections_per_principal)
+    error_message = "Use an integer from 1 to 16."
+  }
+}
+
 locals {
   registry = "us-central1-docker.pkg.dev/${var.project_id}/stare"
   shared = {
@@ -147,6 +157,9 @@ resource "google_cloud_run_v2_service" "inspector" {
   ingress  = "INGRESS_TRAFFIC_INTERNAL_ONLY"
   template {
     service_account = google_service_account.runtime["inspector"].email
+    # One private admission stream per active socket on the default Inspector.
+    timeout                          = "3600s"
+    max_instance_request_concurrency = 1000
     scaling {
       min_instance_count = 0
       max_instance_count = 1
@@ -175,11 +188,12 @@ resource "google_cloud_run_v2_service" "inspector" {
       }
       dynamic "env" {
         for_each = merge(local.shared, {
-          MILLSMESS_PROFILE = file("${path.module}/../examples/staring-contest/profile.json")
-          REGION            = each.key
-          REGION_DIRECTORY  = local.directory
-          ENGINE_ZONE       = each.value.zone
-          ENGINE_HTTP       = "http://${each.value.ip}:8080"
+          MILLSMESS_PROFILE                             = file("${path.module}/../examples/staring-contest/profile.json")
+          MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL = tostring(var.inspector_connections_per_principal)
+          REGION                                        = each.key
+          REGION_DIRECTORY                              = local.directory
+          ENGINE_ZONE                                   = each.value.zone
+          ENGINE_HTTP                                   = "http://${each.value.ip}:8080"
         })
         content {
           name  = env.key
@@ -225,7 +239,7 @@ resource "google_cloud_run_v2_service" "socket" {
     }
   }
 }
-# Inspector accepts only internal traffic. Each public Socket uses its own regional Inspector.
+# Each Socket uses its regional Inspector for placement and the default Inspector for admission.
 resource "google_cloud_run_v2_service_iam_member" "invoke" {
   for_each = merge(google_cloud_run_v2_service.socket, { inspector = google_cloud_run_v2_service.inspector["us"], inspector-eu = google_cloud_run_v2_service.inspector["eu"] })
   name     = each.value.name

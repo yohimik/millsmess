@@ -23,31 +23,64 @@ var (
 type Route struct{ From, Channel, Message string }
 type Receiver struct {
 	*service.Service
-	routes map[Route]func(context.Context, []byte) error
+	Pool
+}
+
+// Pool dispatches trusted in-process messages on one Kit pool.
+type Pool struct {
+	live context.Context
+	events pubsub.Poolx
+}
+
+func NewPool(ctx context.Context) Pool {
+	return Pool{live:ctx, events:pubsub.NewDynamicPool(pubsub.DynamicPoolOptions{})}
+}
+
+type packetKey struct{}
+type packet struct {
+	route Route
+	schemaID string
+	body map[string]any
+	raw []byte
+	matched bool
 }
 
 func New(ctx context.Context, name string) (*Receiver, error) {
-	s := service.NewWithContext(ctx, service.Options{OverrideSettings: service.Settings{Name: name}})
+	// This pool belongs to the service. Socket targets own independent pools.
+	s := service.NewWithContext(ctx, service.Options{
+		OverrideSettings: service.Settings{Name: name},
+		Dependencies: service.Dependencies{Events: pubsub.NewDynamicPool(pubsub.DynamicPoolOptions{})},
+	})
 	if err := s.Load(); err != nil {
 		s.Stop()
 		return nil, err
 	}
-	return &Receiver{s, make(map[Route]func(context.Context, []byte) error)}, nil
+	return &Receiver{s,Pool{live:s.Context(),events:s.Events()}}, nil
 }
 
 // Bind registers a generated decoder for an exact catalog route.
 func (r *Receiver) Bind(name string, deliver func(context.Context, []byte) error, routes ...Route) {
 	for _, route := range routes {
 		route.Message = name
-		r.routes[route] = deliver
+		r.Events().Subscribe(route, pubsub.HandlerFunc(func(ctx context.Context) (context.Context, error) {
+			p, _ := ctx.Value(packetKey{}).(*packet)
+			if p == nil || p.route != route || p.matched {
+				return ctx, ErrRoute
+			}
+			p.matched = true
+			if schema := schemas()[p.schemaID]; schema == nil || schema.Validate(p.body) != nil {
+				return ctx, ErrPayload
+			}
+			return ctx, deliver(ctx, p.raw)
+		}))
 	}
 }
 
 // Only generated bindings own concrete message values. Kit dispatches contexts.
 type eventKey struct{}
 
-func (r *Receiver) Emit(ctx context.Context, name string, valid bool) error {
-	if err := r.Context().Err(); err != nil {
+func (p Pool) Emit(ctx context.Context, name string, valid bool) error {
+	if err := p.live.Err(); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {
@@ -56,19 +89,18 @@ func (r *Receiver) Emit(ctx context.Context, name string, valid bool) error {
 	if !valid {
 		return ErrPayload
 	}
-	_, err := r.Events().Trigger(context.WithValue(ctx, eventKey{}, name), name)
+	_, err := p.events.Trigger(context.WithValue(ctx, eventKey{}, name), name)
 	return err
 }
-func (r *Receiver) Listen(name string, h func(context.Context) error) func() {
+func (p Pool) Listen(name string, h func(context.Context) error) func() {
 	f := pubsub.HandlerFunc(func(ctx context.Context) (context.Context, error) {
 		if ctx.Value(eventKey{}) != name {
 			return ctx, ErrPayload
 		}
 		return ctx, h(ctx)
 	})
-	pool := r.Events()
-	pool.Subscribe(name, f)
-	return func() { pool.Unsubscribe(name, f) }
+	p.events.Subscribe(name, f)
+	return func() { p.events.Unsubscribe(name, f) }
 }
 
 var ErrReply = errors.New("missing or duplicate query response")
@@ -105,16 +137,16 @@ func (r *Receiver) Receive(ctx context.Context, from, channel string, raw []byte
 		field = "kind"
 	}
 	id, _ := body[field].(string)
-	schemaID:=contracts.MessageID(id)
-    if channel == "GraphQL" && id == "IssueGuestToken" {schemaID=id; id=contracts.MessageTypeIssueGuestToken}
-    deliver := r.routes[Route{from, channel, id}]
-	if deliver == nil {
+	schemaID := contracts.MessageID(id)
+	if channel == "GraphQL" && id == "IssueGuestToken" {
+		schemaID, id = id, contracts.MessageTypeIssueGuestToken
+	}
+	p := &packet{route: Route{from, channel, id}, schemaID: schemaID, body: body, raw: raw}
+	_, err := r.Events().Trigger(context.WithValue(ctx, packetKey{}, p), p.route)
+	if !p.matched && err == nil {
 		return ErrRoute
 	}
-	if schemas()[schemaID].Validate(body) != nil {
-		return ErrPayload
-	}
-	return deliver(ctx, raw)
+	return err
 }
 
 // Decoded keeps malformed wire values out of the typed publishers.

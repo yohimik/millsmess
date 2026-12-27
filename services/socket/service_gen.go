@@ -14,6 +14,7 @@ type Handlers interface {
 	Connect(context.Context, *contracts.Connect) error
 	Disconnect(context.Context, *contracts.Disconnect) error
 	ListRegions(context.Context, *contracts.ListRegions) error
+	ConnectionSuperseded(context.Context, *contracts.ConnectionSuperseded) error
 	CloseConnections(context.Context, *contracts.CloseConnections) error
 	DeleteAccount(context.Context, *contracts.DeleteAccount) error
 	GetQuota(context.Context, *contracts.GetQuota) error
@@ -37,9 +38,12 @@ type Handlers interface {
 // EmptyHandlers can be embedded to override individual handlers in application code.
 type EmptyHandlers struct{}
 
-func (EmptyHandlers) Connect(context.Context, *contracts.Connect) error                   { return nil }
-func (EmptyHandlers) Disconnect(context.Context, *contracts.Disconnect) error             { return nil }
-func (EmptyHandlers) ListRegions(context.Context, *contracts.ListRegions) error           { return nil }
+func (EmptyHandlers) Connect(context.Context, *contracts.Connect) error         { return nil }
+func (EmptyHandlers) Disconnect(context.Context, *contracts.Disconnect) error   { return nil }
+func (EmptyHandlers) ListRegions(context.Context, *contracts.ListRegions) error { return nil }
+func (EmptyHandlers) ConnectionSuperseded(context.Context, *contracts.ConnectionSuperseded) error {
+	return nil
+}
 func (EmptyHandlers) CloseConnections(context.Context, *contracts.CloseConnections) error { return nil }
 func (EmptyHandlers) DeleteAccount(context.Context, *contracts.DeleteAccount) error       { return nil }
 func (EmptyHandlers) GetQuota(context.Context, *contracts.GetQuota) error                 { return nil }
@@ -60,6 +64,135 @@ func (EmptyHandlers) DeliverProjection(context.Context, *contracts.DeliverProjec
 func (EmptyHandlers) MediaDescription(context.Context, *contracts.MediaDescription) error { return nil }
 func (EmptyHandlers) MediaCandidates(context.Context, *contracts.MediaCandidates) error   { return nil }
 func (EmptyHandlers) StopMedia(context.Context, *contracts.StopMedia) error               { return nil }
+
+// Target is the complete public control API for one Socket or a Room.
+type Target interface {
+	Trigger(context.Context, Event) error
+	TriggerSocketDraining(context.Context, contracts.SocketDrainingData) error
+	OnSocketDraining(func(context.Context, contracts.SocketDrainingData) error) func()
+	TriggerCredentialExpiring(context.Context, contracts.CredentialExpiringData) error
+	OnCredentialExpiring(func(context.Context, contracts.CredentialExpiringData) error) func()
+	TriggerRoomState(context.Context, contracts.RoomStateData) error
+	OnRoomState(func(context.Context, contracts.RoomStateData) error) func()
+	TriggerRoomMemberChanged(context.Context, contracts.RoomMemberChangedData) error
+	OnRoomMemberChanged(func(context.Context, contracts.RoomMemberChangedData) error) func()
+	TriggerPresenceChanged(context.Context, contracts.PresenceChangedData) error
+	OnPresenceChanged(func(context.Context, contracts.PresenceChangedData) error) func()
+	TriggerAttachRedirect(context.Context, contracts.AttachRedirectData) error
+	OnAttachRedirect(func(context.Context, contracts.AttachRedirectData) error) func()
+}
+
+func TriggerEvents() []string {
+	return []string{contracts.MessageTypeSocketDraining, contracts.MessageTypeCredentialExpiring, contracts.MessageTypeRoomState, contracts.MessageTypeRoomMemberChanged, contracts.MessageTypePresenceChanged, contracts.MessageTypeAttachRedirect}
+}
+
+func SocketDraining(data contracts.SocketDrainingData) Event {
+	return newEvent(contracts.MessageTypeSocketDraining, data)
+}
+
+func (t *triggers) TriggerSocketDraining(ctx context.Context, data contracts.SocketDrainingData) error {
+	return t.Trigger(ctx, SocketDraining(data))
+}
+
+func (t *triggers) OnSocketDraining(handler func(context.Context, contracts.SocketDrainingData) error) func() {
+	return t.listen(contracts.MessageTypeSocketDraining, func(ctx context.Context, e Event) error {
+		var data contracts.SocketDrainingData
+		if err := json.Unmarshal(e.fields, &data); err != nil {
+			return err
+		}
+		return handler(ctx, data)
+	})
+}
+
+func CredentialExpiring(data contracts.CredentialExpiringData) Event {
+	return newEvent(contracts.MessageTypeCredentialExpiring, data)
+}
+
+func (t *triggers) TriggerCredentialExpiring(ctx context.Context, data contracts.CredentialExpiringData) error {
+	return t.Trigger(ctx, CredentialExpiring(data))
+}
+
+func (t *triggers) OnCredentialExpiring(handler func(context.Context, contracts.CredentialExpiringData) error) func() {
+	return t.listen(contracts.MessageTypeCredentialExpiring, func(ctx context.Context, e Event) error {
+		var data contracts.CredentialExpiringData
+		if err := json.Unmarshal(e.fields, &data); err != nil {
+			return err
+		}
+		return handler(ctx, data)
+	})
+}
+
+func RoomState(data contracts.RoomStateData) Event {
+	return newEvent(contracts.MessageTypeRoomState, data)
+}
+
+func (t *triggers) TriggerRoomState(ctx context.Context, data contracts.RoomStateData) error {
+	return t.Trigger(ctx, RoomState(data))
+}
+
+func (t *triggers) OnRoomState(handler func(context.Context, contracts.RoomStateData) error) func() {
+	return t.listen(contracts.MessageTypeRoomState, func(ctx context.Context, e Event) error {
+		var data contracts.RoomStateData
+		if err := json.Unmarshal(e.fields, &data); err != nil {
+			return err
+		}
+		return handler(ctx, data)
+	})
+}
+
+func RoomMemberChanged(data contracts.RoomMemberChangedData) Event {
+	return newEvent(contracts.MessageTypeRoomMemberChanged, data)
+}
+
+func (t *triggers) TriggerRoomMemberChanged(ctx context.Context, data contracts.RoomMemberChangedData) error {
+	return t.Trigger(ctx, RoomMemberChanged(data))
+}
+
+func (t *triggers) OnRoomMemberChanged(handler func(context.Context, contracts.RoomMemberChangedData) error) func() {
+	return t.listen(contracts.MessageTypeRoomMemberChanged, func(ctx context.Context, e Event) error {
+		var data contracts.RoomMemberChangedData
+		if err := json.Unmarshal(e.fields, &data); err != nil {
+			return err
+		}
+		return handler(ctx, data)
+	})
+}
+
+func PresenceChanged(data contracts.PresenceChangedData) Event {
+	return newEvent(contracts.MessageTypePresenceChanged, data)
+}
+
+func (t *triggers) TriggerPresenceChanged(ctx context.Context, data contracts.PresenceChangedData) error {
+	return t.Trigger(ctx, PresenceChanged(data))
+}
+
+func (t *triggers) OnPresenceChanged(handler func(context.Context, contracts.PresenceChangedData) error) func() {
+	return t.listen(contracts.MessageTypePresenceChanged, func(ctx context.Context, e Event) error {
+		var data contracts.PresenceChangedData
+		if err := json.Unmarshal(e.fields, &data); err != nil {
+			return err
+		}
+		return handler(ctx, data)
+	})
+}
+
+func AttachRedirect(data contracts.AttachRedirectData) Event {
+	return newEvent(contracts.MessageTypeAttachRedirect, data)
+}
+
+func (t *triggers) TriggerAttachRedirect(ctx context.Context, data contracts.AttachRedirectData) error {
+	return t.Trigger(ctx, AttachRedirect(data))
+}
+
+func (t *triggers) OnAttachRedirect(handler func(context.Context, contracts.AttachRedirectData) error) func() {
+	return t.listen(contracts.MessageTypeAttachRedirect, func(ctx context.Context, e Event) error {
+		var data contracts.AttachRedirectData
+		if err := json.Unmarshal(e.fields, &data); err != nil {
+			return err
+		}
+		return handler(ctx, data)
+	})
+}
 
 type ConnectTopic struct{ receiver *bus.Receiver }
 type keyConnect struct{}
@@ -109,6 +242,23 @@ func (t ListRegionsTopic) Subscribe(h func(context.Context, *contracts.ListRegio
 }
 func (t ListRegionsTopic) receive(ctx context.Context, raw []byte) error {
 	var m contracts.ListRegions
+	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
+}
+
+type ConnectionSupersededTopic struct{ receiver *bus.Receiver }
+type keyConnectionSuperseded struct{}
+
+func (t ConnectionSupersededTopic) Publish(ctx context.Context, m *contracts.ConnectionSuperseded) error {
+	return t.receiver.Emit(context.WithValue(ctx, keyConnectionSuperseded{}, m), contracts.MessageTypeConnectionSuperseded, m != nil)
+}
+func (t ConnectionSupersededTopic) Subscribe(h func(context.Context, *contracts.ConnectionSuperseded) error) func() {
+	return t.receiver.Listen(contracts.MessageTypeConnectionSuperseded, func(ctx context.Context) error {
+		m, _ := ctx.Value(keyConnectionSuperseded{}).(*contracts.ConnectionSuperseded)
+		return h(ctx, m)
+	})
+}
+func (t ConnectionSupersededTopic) receive(ctx context.Context, raw []byte) error {
+	var m contracts.ConnectionSuperseded
 	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
 }
 
@@ -419,101 +569,39 @@ func (t StopMediaTopic) receive(ctx context.Context, raw []byte) error {
 }
 
 type Service struct {
-	*bus.Receiver
-	Connect           ConnectTopic
-	Disconnect        DisconnectTopic
-	ListRegions       ListRegionsTopic
-	CloseConnections  CloseConnectionsTopic
-	DeleteAccount     DeleteAccountTopic
-	GetQuota          GetQuotaTopic
-	ListRooms         ListRoomsTopic
-	GetRoom           GetRoomTopic
-	CreateRoom        CreateRoomTopic
-	UpdateRoom        UpdateRoomTopic
-	CloseRoom         CloseRoomTopic
-	JoinRoom          JoinRoomTopic
-	LeaveRoom         LeaveRoomTopic
-	SetRoomRole       SetRoomRoleTopic
-	SetRoomBlock      SetRoomBlockTopic
-	StartSession      StartSessionTopic
-	GetSessionTicket  GetSessionTicketTopic
-	DeliverProjection DeliverProjectionTopic
-	MediaDescription  MediaDescriptionTopic
-	MediaCandidates   MediaCandidatesTopic
-	StopMedia         StopMediaTopic
+	*Messages
+	rooms roomDirectory
 }
 
 func New(ctx context.Context, h Handlers) (*Service, error) {
-	r, err := bus.New(ctx, "Socket")
+	m, err := NewMessages(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if h == nil {
 		h = EmptyHandlers{}
 	}
-	s := &Service{Receiver: r}
-	s.Connect = ConnectTopic{r}
-	s.Connect.Subscribe(h.Connect)
-	r.Bind(contracts.MessageTypeConnect, s.Connect.receive, bus.Route{From: "client", Channel: "Control"})
-	s.Disconnect = DisconnectTopic{r}
-	s.Disconnect.Subscribe(h.Disconnect)
-	r.Bind(contracts.MessageTypeDisconnect, s.Disconnect.receive, bus.Route{From: "client", Channel: "Control"})
-	s.ListRegions = ListRegionsTopic{r}
-	s.ListRegions.Subscribe(h.ListRegions)
-	r.Bind(contracts.MessageTypeListRegions, s.ListRegions.receive, bus.Route{From: "client", Channel: "Control"})
-	s.CloseConnections = CloseConnectionsTopic{r}
-	s.CloseConnections.Subscribe(h.CloseConnections)
-	r.Bind(contracts.MessageTypeCloseConnections, s.CloseConnections.receive, bus.Route{From: "Inspector", Channel: "Placement"})
-	s.DeleteAccount = DeleteAccountTopic{r}
-	s.DeleteAccount.Subscribe(h.DeleteAccount)
-	r.Bind(contracts.MessageTypeDeleteAccount, s.DeleteAccount.receive, bus.Route{From: "client", Channel: "Control"})
-	s.GetQuota = GetQuotaTopic{r}
-	s.GetQuota.Subscribe(h.GetQuota)
-	r.Bind(contracts.MessageTypeGetQuota, s.GetQuota.receive, bus.Route{From: "client", Channel: "Control"})
-	s.ListRooms = ListRoomsTopic{r}
-	s.ListRooms.Subscribe(h.ListRooms)
-	r.Bind(contracts.MessageTypeListRooms, s.ListRooms.receive, bus.Route{From: "client", Channel: "Control"})
-	s.GetRoom = GetRoomTopic{r}
-	s.GetRoom.Subscribe(h.GetRoom)
-	r.Bind(contracts.MessageTypeGetRoom, s.GetRoom.receive, bus.Route{From: "client", Channel: "Control"})
-	s.CreateRoom = CreateRoomTopic{r}
-	s.CreateRoom.Subscribe(h.CreateRoom)
-	r.Bind(contracts.MessageTypeCreateRoom, s.CreateRoom.receive, bus.Route{From: "client", Channel: "Control"})
-	s.UpdateRoom = UpdateRoomTopic{r}
-	s.UpdateRoom.Subscribe(h.UpdateRoom)
-	r.Bind(contracts.MessageTypeUpdateRoom, s.UpdateRoom.receive, bus.Route{From: "client", Channel: "Control"})
-	s.CloseRoom = CloseRoomTopic{r}
-	s.CloseRoom.Subscribe(h.CloseRoom)
-	r.Bind(contracts.MessageTypeCloseRoom, s.CloseRoom.receive, bus.Route{From: "client", Channel: "Control"})
-	s.JoinRoom = JoinRoomTopic{r}
-	s.JoinRoom.Subscribe(h.JoinRoom)
-	r.Bind(contracts.MessageTypeJoinRoom, s.JoinRoom.receive, bus.Route{From: "client", Channel: "Control"})
-	s.LeaveRoom = LeaveRoomTopic{r}
-	s.LeaveRoom.Subscribe(h.LeaveRoom)
-	r.Bind(contracts.MessageTypeLeaveRoom, s.LeaveRoom.receive, bus.Route{From: "client", Channel: "Control"})
-	s.SetRoomRole = SetRoomRoleTopic{r}
-	s.SetRoomRole.Subscribe(h.SetRoomRole)
-	r.Bind(contracts.MessageTypeSetRoomRole, s.SetRoomRole.receive, bus.Route{From: "client", Channel: "Control"})
-	s.SetRoomBlock = SetRoomBlockTopic{r}
-	s.SetRoomBlock.Subscribe(h.SetRoomBlock)
-	r.Bind(contracts.MessageTypeSetRoomBlock, s.SetRoomBlock.receive, bus.Route{From: "client", Channel: "Control"})
-	s.StartSession = StartSessionTopic{r}
-	s.StartSession.Subscribe(h.StartSession)
-	r.Bind(contracts.MessageTypeStartSession, s.StartSession.receive, bus.Route{From: "client", Channel: "Control"})
-	s.GetSessionTicket = GetSessionTicketTopic{r}
-	s.GetSessionTicket.Subscribe(h.GetSessionTicket)
-	r.Bind(contracts.MessageTypeGetSessionTicket, s.GetSessionTicket.receive, bus.Route{From: "client", Channel: "Control"})
-	s.DeliverProjection = DeliverProjectionTopic{r}
-	s.DeliverProjection.Subscribe(h.DeliverProjection)
-	r.Bind(contracts.MessageTypeDeliverProjection, s.DeliverProjection.receive, bus.Route{From: "Inspector", Channel: "SocketTopic"})
-	s.MediaDescription = MediaDescriptionTopic{r}
-	s.MediaDescription.Subscribe(h.MediaDescription)
-	r.Bind(contracts.MessageTypeMediaDescription, s.MediaDescription.receive, bus.Route{From: "client", Channel: "Session"}, bus.Route{From: "Engine", Channel: "Session"})
-	s.MediaCandidates = MediaCandidatesTopic{r}
-	s.MediaCandidates.Subscribe(h.MediaCandidates)
-	r.Bind(contracts.MessageTypeMediaCandidates, s.MediaCandidates.receive, bus.Route{From: "client", Channel: "Session"}, bus.Route{From: "Engine", Channel: "Session"})
-	s.StopMedia = StopMediaTopic{r}
-	s.StopMedia.Subscribe(h.StopMedia)
-	r.Bind(contracts.MessageTypeStopMedia, s.StopMedia.receive, bus.Route{From: "client", Channel: "Session"})
-	return s, nil
+	m.SubscribeConnect(h.Connect)
+	m.SubscribeDisconnect(h.Disconnect)
+	m.SubscribeListRegions(h.ListRegions)
+	m.SubscribeConnectionSuperseded(h.ConnectionSuperseded)
+	m.SubscribeCloseConnections(h.CloseConnections)
+	m.SubscribeDeleteAccount(h.DeleteAccount)
+	m.SubscribeGetQuota(h.GetQuota)
+	m.SubscribeListRooms(h.ListRooms)
+	m.SubscribeGetRoom(h.GetRoom)
+	m.SubscribeCreateRoom(h.CreateRoom)
+	m.SubscribeUpdateRoom(h.UpdateRoom)
+	m.SubscribeCloseRoom(h.CloseRoom)
+	m.SubscribeJoinRoom(h.JoinRoom)
+	m.SubscribeLeaveRoom(h.LeaveRoom)
+	m.SubscribeSetRoomRole(h.SetRoomRole)
+	m.SubscribeSetRoomBlock(h.SetRoomBlock)
+	m.SubscribeStartSession(h.StartSession)
+	m.SubscribeGetSessionTicket(h.GetSessionTicket)
+	m.SubscribeDeliverProjection(h.DeliverProjection)
+	m.SubscribeMediaDescription(h.MediaDescription)
+	m.SubscribeMediaCandidates(h.MediaCandidates)
+	m.SubscribeStopMedia(h.StopMedia)
+	return &Service{Messages: m}, nil
 }

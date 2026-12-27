@@ -100,6 +100,8 @@ func exerciseRegions(t *testing.T) {
 	t.Setenv("AUTH_SIGNING_KEY", strings.Repeat("12", 32))
 	var ins string
 	urls := map[string]string{}
+	admitted := make(chan *socket.Socket, 8)
+	t.Setenv("MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL", "2")
 	for _, region := range []string{"us", "eu"} {
 		t.Setenv("REGION", region)
 		eng := os.Getenv("ENGINE_HTTP_" + strings.ToUpper(region))
@@ -112,7 +114,14 @@ func exerciseRegions(t *testing.T) {
 		}
 		t.Setenv("REGION_DIRECTORY", testRegions(ins, addr))
 		t.Setenv("ENGINE_URL", "ws"+eng[4:])
-		app, err = socket.NewServer(t.Context(), socket.FromEnv())
+		cfg := socket.FromEnv()
+		cfg.OnConnect = func(sockService *socket.Service, sock *socket.Socket) {
+			select {
+			case admitted <- sock:
+			default:
+			}
+		}
+		app, err = socket.NewServer(t.Context(), cfg)
 		urls[region] = testService(t, app, err)
 		for _, path := range []string{"/", "/client.js", "/session.js", "/demo", "/regions", "/region", "/counter.wasm"} {
 			resp, err := http.Get(urls[region] + path)
@@ -125,6 +134,41 @@ func exerciseRegions(t *testing.T) {
 			}
 		}
 	}
+	t.Run("global connection replacement", func(t *testing.T) {
+		token := guestToken(t, urls["us"])
+		open := func(region string) (client, *socket.Socket) {
+			cl := connect(t, urls[region], "mme.v1")
+			cl.command(0, c.MessageTypeConnect, object{"token": token})
+			select {
+			case sock := <-admitted:
+				return cl, sock
+			case <-cl.ctx.Done():
+				t.Fatal("admission failed", region)
+				return client{}, nil
+			}
+		}
+		first, us := open("us")
+		second, eu := open("eu")
+		_, next := open("eu")
+		if _, _, err := first.Read(first.ctx); err == nil || first.ctx.Err() != nil {
+			t.Fatal("oldest socket was not disconnected", err)
+		}
+		select {
+		case <-us.Done():
+		case <-first.ctx.Done():
+			t.Fatal("oldest socket retained subscriptions")
+		}
+		_, last := open("us")
+		if _, _, err := second.Read(second.ctx); err == nil || second.ctx.Err() != nil {
+			t.Fatal("oldest EU socket did not disconnect", err)
+		}
+		for _, sock := range []*socket.Socket{next, last} {
+			if sock.UserID() != eu.UserID() {
+				t.Fatal("wrong user")
+			}
+			check(t, sock.Trigger(t.Context(), socket.SocketDraining(c.SocketDrainingData{Deadline: "2027-01-01T00:00:00.000Z"})))
+		}
+	})
 	// Exercise the second region with the first region's store offline. Even
 	// the US Socket must still be able to authenticate and reject an EU room.
 	for _, region := range []string{"us", "eu"} {

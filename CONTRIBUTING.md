@@ -10,6 +10,8 @@ When adding state, test two instances with different settings, including concurr
 
 ## Message names and Socket payloads
 
+Give each installation-wide channel one entity and one action. Use separate channels such as `PlayerConnects` and `PlayerDisconnects`. Document the authority, recipients, delivery scope and behavior on disconnection. Keep regional placement and simulation traffic on their own routes.
+
 Give every message one global wire name in the form `vN:entity.actionName`. Use a positive major version, a singular lower camel case entity and a lower camel case action. Keep that name across producers, consumers, queues and Socket. Use PascalCase only for code symbols, catalog IDs and GraphQL operation names. Register the mapping and payload in [the catalog source](eventcatalog/contracts/core.ts) and regenerate with `dispat run generate --since all`.
 
 Send a public Socket event as one JSON text array of exactly two items. The first is the wire name. The second is always an object with named fields. Put each partial or full entity, and each collection, under a descriptive key. Prefer a key such as `updatedPlayer` or `updatedPlayers`. Keep lists inside the object and never use an unkeyed entity as the whole payload. This leaves room for optional sibling fields. Keep compatible additions on the same major and use a new major for incompatible changes.

@@ -9,6 +9,7 @@ require (
 	github.com/pion/rtcp v1.2.21
 	github.com/pion/webrtc/v4 v4.2.31
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261223045904-d440928ec96b
+	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1
 	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.0
@@ -85,7 +86,6 @@ require (
 	github.com/yohimik/kit/pkg/flags v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/graceful v1.0.0-rc.2 // indirect
 	github.com/yohimik/kit/pkg/logger v1.0.0-rc.2 // indirect
-	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/service v1.0.0-rc.3 // indirect
 	github.com/yuin/gopher-lua v1.1.1 // indirect
 	go.opencensus.io v0.24.0 // indirect

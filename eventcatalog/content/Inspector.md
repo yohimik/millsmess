@@ -1,5 +1,11 @@
 Inspector alone signs and verifies guest tokens. This three-service deployment supports temporary play without registration. The token works across regions.
 
+## Global connection admission
+
+The default Inspector orders active connections by verified player ID across all regions. Each connection counts as one player. Set `MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL` from 1 to 16. The default is 2. At the limit the newest connection replaces the oldest.
+
+The private `PlayerConnects` channel accepts `AdmitConnection`. Inspector verifies the token before changing the active list. The private `PlayerDisconnects` channel carries `ConnectionSuperseded` to the displaced connection’s Socket replica. Its generation prevents an old close from removing the replacement. Restarting the authority ends its streams. Clients must reconnect.
+
 ## Temporary guest access
 
 When the registration service is absent or unreachable, a client can request temporary access at **`POST /graphql` over HTTPS**. Inspector checks the rate limit in memory and chooses a fresh player ID. Issuance creates no account, profile, presence or room membership.
@@ -18,7 +24,7 @@ The mutation takes no arguments. Copy `data.issueGuestToken.token` into `Connect
 
 ## Verify a guest
 
-Socket calls Inspector’s private `VerifyToken` endpoint for every connection, reconnect and protected REST request. Inspector checks the guest token’s signature, purpose, expiry, revocation and applicable bans. A rejected token grants no access. Socket binds a verified guest only after Inspector accepts presence. Connection and quota state expires with the guest token. This state supports play and does not register a user.
+Socket calls Inspector’s private `VerifyToken` endpoint for every connection, reconnect and protected REST request. Inspector checks the guest token’s signature, purpose, expiry, revocation and applicable bans. A rejected token grants no access. Socket binds a verified guest after regional presence and global admission succeed. Connection and quota state expires with the guest token. This state supports play and does not register a user.
 
 ## Delete a guest account
 

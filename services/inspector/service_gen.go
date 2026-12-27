@@ -13,6 +13,7 @@ import (
 type Handlers interface {
 	IssueGuestToken(context.Context, *contracts.IssueGuestToken) error
 	VerifyToken(context.Context, *contracts.VerifyToken) error
+	AdmitConnection(context.Context, *contracts.AdmitConnection) error
 	ReportPresence(context.Context, *contracts.ReportPresence) error
 	SocketHeartbeat(context.Context, *contracts.SocketHeartbeat) error
 	DeleteAccount(context.Context, *contracts.DeleteAccount) error
@@ -42,6 +43,7 @@ type EmptyHandlers struct{}
 
 func (EmptyHandlers) IssueGuestToken(context.Context, *contracts.IssueGuestToken) error   { return nil }
 func (EmptyHandlers) VerifyToken(context.Context, *contracts.VerifyToken) error           { return nil }
+func (EmptyHandlers) AdmitConnection(context.Context, *contracts.AdmitConnection) error   { return nil }
 func (EmptyHandlers) ReportPresence(context.Context, *contracts.ReportPresence) error     { return nil }
 func (EmptyHandlers) SocketHeartbeat(context.Context, *contracts.SocketHeartbeat) error   { return nil }
 func (EmptyHandlers) DeleteAccount(context.Context, *contracts.DeleteAccount) error       { return nil }
@@ -149,6 +151,23 @@ func ReplyVerifyToken(ctx context.Context, value Principal) error {
 	r.value = value
 	r.set = true
 	return nil
+}
+
+type AdmitConnectionTopic struct{ receiver *bus.Receiver }
+type keyAdmitConnection struct{}
+
+func (t AdmitConnectionTopic) Publish(ctx context.Context, m *contracts.AdmitConnection) error {
+	return t.receiver.Emit(context.WithValue(ctx, keyAdmitConnection{}, m), contracts.MessageTypeAdmitConnection, m != nil)
+}
+func (t AdmitConnectionTopic) Subscribe(h func(context.Context, *contracts.AdmitConnection) error) func() {
+	return t.receiver.Listen(contracts.MessageTypeAdmitConnection, func(ctx context.Context) error {
+		m, _ := ctx.Value(keyAdmitConnection{}).(*contracts.AdmitConnection)
+		return h(ctx, m)
+	})
+}
+func (t AdmitConnectionTopic) receive(ctx context.Context, raw []byte) error {
+	var m contracts.AdmitConnection
+	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
 }
 
 type ReportPresenceTopic struct{ receiver *bus.Receiver }
@@ -526,113 +545,41 @@ func (t SessionMovedTopic) receive(ctx context.Context, raw []byte) error {
 }
 
 type Service struct {
-	*bus.Receiver
-	IssueGuestToken     IssueGuestTokenTopic
-	VerifyToken         VerifyTokenTopic
-	ReportPresence      ReportPresenceTopic
-	SocketHeartbeat     SocketHeartbeatTopic
-	DeleteAccount       DeleteAccountTopic
-	GetQuota            GetQuotaTopic
-	ListRooms           ListRoomsTopic
-	GetRoom             GetRoomTopic
-	CreateRoom          CreateRoomTopic
-	UpdateRoom          UpdateRoomTopic
-	CloseRoom           CloseRoomTopic
-	JoinRoom            JoinRoomTopic
-	LeaveRoom           LeaveRoomTopic
-	SetRoomRole         SetRoomRoleTopic
-	SetRoomBlock        SetRoomBlockTopic
-	StartSession        StartSessionTopic
-	GetSessionTicket    GetSessionTicketTopic
-	PlacementReply      PlacementReplyTopic
-	DrainEngine         DrainEngineTopic
-	MigrateSession      MigrateSessionTopic
-	ReportSessionResult ReportSessionResultTopic
-	SessionPressure     SessionPressureTopic
-	CapacityAvailable   CapacityAvailableTopic
-	SessionMoved        SessionMovedTopic
+	*Messages
 }
 
 func New(ctx context.Context, h Handlers) (*Service, error) {
-	r, err := bus.New(ctx, "Inspector")
+	m, err := NewMessages(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if h == nil {
 		h = EmptyHandlers{}
 	}
-	s := &Service{Receiver: r}
-	s.IssueGuestToken = IssueGuestTokenTopic{r}
-	s.IssueGuestToken.Subscribe(h.IssueGuestToken)
-	r.Bind(contracts.MessageTypeIssueGuestToken, s.IssueGuestToken.receive, bus.Route{From: "client", Channel: "GraphQL"})
-	s.VerifyToken = VerifyTokenTopic{r}
-	s.VerifyToken.Subscribe(h.VerifyToken)
-	r.Bind(contracts.MessageTypeVerifyToken, s.VerifyToken.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.ReportPresence = ReportPresenceTopic{r}
-	s.ReportPresence.Subscribe(h.ReportPresence)
-	r.Bind(contracts.MessageTypeReportPresence, s.ReportPresence.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.SocketHeartbeat = SocketHeartbeatTopic{r}
-	s.SocketHeartbeat.Subscribe(h.SocketHeartbeat)
-	r.Bind(contracts.MessageTypeSocketHeartbeat, s.SocketHeartbeat.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.DeleteAccount = DeleteAccountTopic{r}
-	s.DeleteAccount.Subscribe(h.DeleteAccount)
-	r.Bind(contracts.MessageTypeDeleteAccount, s.DeleteAccount.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.GetQuota = GetQuotaTopic{r}
-	s.GetQuota.Subscribe(h.GetQuota)
-	r.Bind(contracts.MessageTypeGetQuota, s.GetQuota.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.ListRooms = ListRoomsTopic{r}
-	s.ListRooms.Subscribe(h.ListRooms)
-	r.Bind(contracts.MessageTypeListRooms, s.ListRooms.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.GetRoom = GetRoomTopic{r}
-	s.GetRoom.Subscribe(h.GetRoom)
-	r.Bind(contracts.MessageTypeGetRoom, s.GetRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.CreateRoom = CreateRoomTopic{r}
-	s.CreateRoom.Subscribe(h.CreateRoom)
-	r.Bind(contracts.MessageTypeCreateRoom, s.CreateRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.UpdateRoom = UpdateRoomTopic{r}
-	s.UpdateRoom.Subscribe(h.UpdateRoom)
-	r.Bind(contracts.MessageTypeUpdateRoom, s.UpdateRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.CloseRoom = CloseRoomTopic{r}
-	s.CloseRoom.Subscribe(h.CloseRoom)
-	r.Bind(contracts.MessageTypeCloseRoom, s.CloseRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.JoinRoom = JoinRoomTopic{r}
-	s.JoinRoom.Subscribe(h.JoinRoom)
-	r.Bind(contracts.MessageTypeJoinRoom, s.JoinRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.LeaveRoom = LeaveRoomTopic{r}
-	s.LeaveRoom.Subscribe(h.LeaveRoom)
-	r.Bind(contracts.MessageTypeLeaveRoom, s.LeaveRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.SetRoomRole = SetRoomRoleTopic{r}
-	s.SetRoomRole.Subscribe(h.SetRoomRole)
-	r.Bind(contracts.MessageTypeSetRoomRole, s.SetRoomRole.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.SetRoomBlock = SetRoomBlockTopic{r}
-	s.SetRoomBlock.Subscribe(h.SetRoomBlock)
-	r.Bind(contracts.MessageTypeSetRoomBlock, s.SetRoomBlock.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.StartSession = StartSessionTopic{r}
-	s.StartSession.Subscribe(h.StartSession)
-	r.Bind(contracts.MessageTypeStartSession, s.StartSession.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.GetSessionTicket = GetSessionTicketTopic{r}
-	s.GetSessionTicket.Subscribe(h.GetSessionTicket)
-	r.Bind(contracts.MessageTypeGetSessionTicket, s.GetSessionTicket.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	s.PlacementReply = PlacementReplyTopic{r}
-	s.PlacementReply.Subscribe(h.PlacementReply)
-	r.Bind(contracts.MessageTypePlacementReply, s.PlacementReply.receive, bus.Route{From: "Engine", Channel: "InspectorWork"})
-	s.DrainEngine = DrainEngineTopic{r}
-	s.DrainEngine.Subscribe(h.DrainEngine)
-	r.Bind(contracts.MessageTypeDrainEngine, s.DrainEngine.receive, bus.Route{From: "operator", Channel: "Placement"})
-	s.MigrateSession = MigrateSessionTopic{r}
-	s.MigrateSession.Subscribe(h.MigrateSession)
-	r.Bind(contracts.MessageTypeMigrateSession, s.MigrateSession.receive, bus.Route{From: "Engine", Channel: "Placement"})
-	s.ReportSessionResult = ReportSessionResultTopic{r}
-	s.ReportSessionResult.Subscribe(h.ReportSessionResult)
-	r.Bind(contracts.MessageTypeReportSessionResult, s.ReportSessionResult.receive, bus.Route{From: "Engine", Channel: "Placement"})
-	s.SessionPressure = SessionPressureTopic{r}
-	s.SessionPressure.Subscribe(h.SessionPressure)
-	r.Bind(contracts.MessageTypeSessionPressure, s.SessionPressure.receive, bus.Route{From: "Engine", Channel: "Fleet"})
-	s.CapacityAvailable = CapacityAvailableTopic{r}
-	s.CapacityAvailable.Subscribe(h.CapacityAvailable)
-	r.Bind(contracts.MessageTypeCapacityAvailable, s.CapacityAvailable.receive, bus.Route{From: "Inspector", Channel: "Fleet"})
-	s.SessionMoved = SessionMovedTopic{r}
-	s.SessionMoved.Subscribe(h.SessionMoved)
-	r.Bind(contracts.MessageTypeSessionMoved, s.SessionMoved.receive, bus.Route{From: "Engine", Channel: "InspectorWork"})
-	return s, nil
+	m.SubscribeIssueGuestToken(h.IssueGuestToken)
+	m.SubscribeVerifyToken(h.VerifyToken)
+	m.SubscribeAdmitConnection(h.AdmitConnection)
+	m.SubscribeReportPresence(h.ReportPresence)
+	m.SubscribeSocketHeartbeat(h.SocketHeartbeat)
+	m.SubscribeDeleteAccount(h.DeleteAccount)
+	m.SubscribeGetQuota(h.GetQuota)
+	m.SubscribeListRooms(h.ListRooms)
+	m.SubscribeGetRoom(h.GetRoom)
+	m.SubscribeCreateRoom(h.CreateRoom)
+	m.SubscribeUpdateRoom(h.UpdateRoom)
+	m.SubscribeCloseRoom(h.CloseRoom)
+	m.SubscribeJoinRoom(h.JoinRoom)
+	m.SubscribeLeaveRoom(h.LeaveRoom)
+	m.SubscribeSetRoomRole(h.SetRoomRole)
+	m.SubscribeSetRoomBlock(h.SetRoomBlock)
+	m.SubscribeStartSession(h.StartSession)
+	m.SubscribeGetSessionTicket(h.GetSessionTicket)
+	m.SubscribePlacementReply(h.PlacementReply)
+	m.SubscribeDrainEngine(h.DrainEngine)
+	m.SubscribeMigrateSession(h.MigrateSession)
+	m.SubscribeReportSessionResult(h.ReportSessionResult)
+	m.SubscribeSessionPressure(h.SessionPressure)
+	m.SubscribeCapacityAvailable(h.CapacityAvailable)
+	m.SubscribeSessionMoved(h.SessionMoved)
+	return &Service{Messages: m}, nil
 }

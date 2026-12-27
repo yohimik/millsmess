@@ -1,0 +1,11 @@
+{
+  "messageId": "messageId-example",
+  "type": "v1:connection.superseded",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "connectionId": "connectionId-example",
+    "generation": "1"
+  }
+}

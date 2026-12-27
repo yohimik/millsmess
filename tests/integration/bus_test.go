@@ -105,6 +105,10 @@ func TestTypedSubscription(t *testing.T) {
 	if _, err := s.Events().Trigger(ctx, c.MessageTypeConnect); err != bus.ErrPayload {
 		t.Fatal(err)
 	}
+	route := bus.Route{From: "client", Channel: "Control", Message: c.MessageTypeConnect}
+	if _, err := s.Events().Trigger(ctx, route); err != bus.ErrRoute {
+		t.Fatal("wire route bypassed validation", err)
+	}
 	cancel()
 	if s.Connect.Publish(ctx, m) != context.Canceled {
 		t.Fatal("cancel")

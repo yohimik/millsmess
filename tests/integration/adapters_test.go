@@ -21,6 +21,7 @@ var (
 	_ ports.Queue         = (*gcpubsub.Queue)(nil)
 	_ ports.Handoff       = (*redisstore.Store)(nil)
 	_ ports.Placement     = placement.HTTP{}
+	_ ports.Admission     = placement.HTTP{}
 	_ ports.Confirmations = (*placement.Engine)(nil)
 	_ ports.Native        = native.Native{}
 	_ ports.Native        = tcpserver.Native{}

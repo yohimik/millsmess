@@ -4,6 +4,26 @@ The packages use [Kit](https://github.com/yohimik/kit) service lifecycles and pr
 
 All public message methods use concrete Go types. For example, `ConnectTopic.Publish` takes a `*contracts.Connect`. The generator emits the decoder, topic, subscription callback and route registration for each inbound message. No type parameters are needed.
 
+## Send a Socket notice
+
+The default Inspector limits active connections for each verified user across all regions combined. Configure `MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL` in the images or pass `inspector.WithConnectionsPerPrincipal(n)` to the embedded Inspector. The default is 2 and the supported range is 1–16. Each new connection at capacity displaces the oldest. Each Socket opens one private admission stream to the default Inspector through `PlayerConnects`. A `PlayerDisconnects` event or a lost stream closes that specific connection. Keep a single active default admission authority.
+
+Set `socket.Config.OnConnect` to receive the service and its authenticated socket. The callback runs synchronously after both automatic memberships are ready. Keep it short. Each socket and room implements the generated `socket.Target` interface and owns its own Kit event pool. `socket.TriggerEvents()` lists the available event names.
+
+```go
+func drain(ctx context.Context, target socket.Target, deadline contracts.Timestamp) error {
+    return target.TriggerSocketDraining(ctx, contracts.SocketDrainingData{Deadline: deadline})
+}
+```
+
+Pass the socket itself, `svc.ByID(sock.ID())` for one connection, or `svc.ByUserID(sock.UserID())` for every local connection of that verified player. The service generator builds the event constructors from Socket’s outbound control routes. Connection tickets and credential expiry notices require an individual connection. Check the recipient’s room membership before sending a room projection.
+
+Use `room := svc.Room(id)` for a custom delivery group. `room.Join(sock)` and `room.Leave(sock)` return true only when membership changes. Each room uses a bounded Vyukov-style ring to order changes and take a snapshot for each trigger. Callbacks and writes run outside the ring. Leaving and rejoining during a broadcast cannot add the new membership to that broadcast.
+
+Attach a typed handler with `off := target.OnSocketDraining(handler)`. Call `off()` to unsubscribe. A room handler runs once per broadcast, then each member’s own handlers run before its write. A handler error stops delivery on that target. The room still attempts the remaining members after a member failure. Concurrent triggers may invoke the same handler concurrently.
+
+Disconnect removes the socket from every local group. Release retained socket references when `sock.Done()` closes. A player’s other connections remain subscribed. These selectors have no effect on game membership or Engine traffic.
+
 ## Register a game
 
 Implement [session.Session](../pkg/session/session.go) and pass a profile and a factory to [engine.Register](engine/server.go). The entry point calls `engine.Main` with that registration. See [Star Skiff](../examples/arena/main.go) for a complete example. A factory must return a fresh object on every call. Engine creates and initializes it once on allocation, verifies the ticket before joining a seat, and retains the instance during local worker migration.
@@ -24,7 +44,30 @@ Set `engine.Config.MaxSessions` in an embedding application or `MILLSMESS_ENGINE
 
 ## Generate and extend a service
 
-Use Node 26.15.1 LTS, pnpm 11.15 and Go 1.27.5. From the repository root run `dispat run deps --since all` and `dispat run generate --since all`. The [service generator](../eventcatalog/generators/services/index.ts) reads the inbound hops in the [catalog model](../eventcatalog/contracts/core.ts). It writes `services/<name>/service_gen.go` and [pkg/bus/bus_gen.go](../pkg/bus/bus_gen.go). Edit the [bus template](../eventcatalog/generators/services/bus.go.tmpl) to change shared dispatch behavior. Use `dispat run generate --package generator-services --since all` to refresh those files alone. Run `dispat run check --since all` to detect drift.
+Use Node 26.15.1 LTS, pnpm 11.15 and Go 1.27.5. From the repository root run `dispat run deps --since all` and `dispat run generate --since all`. The [service generator](../eventcatalog/generators/services/index.ts) reads the inbound and outbound hops in the [catalog model](../eventcatalog/contracts/core.ts). It writes `services/<name>/service_gen.go`, `services/<name>/messages_gen.go` and [pkg/bus/bus_gen.go](../pkg/bus/bus_gen.go). Edit the [bus template](../eventcatalog/generators/services/bus.go.tmpl) to change shared dispatch behavior. Use `dispat run generate --package generator-services --since all` to refresh those files alone. Run `dispat run check --since all` to detect drift.
+
+### Publish and subscribe
+
+Each service exposes `svc.Messages`. Use `engine.NewMessages(ctx)`, `inspector.NewMessages(ctx)` or `socket.NewMessages(ctx)` for a standalone client. Call `Stop()` on the owner when finished. Each client owns two Kit pools, so publishing a bidirectional message cannot invoke its inbound listeners by accident.
+
+- `SubscribeX(handler)` receives an inbound catalog message and returns an unsubscribe function.
+- `PublishX(ctx, event)` sends an event produced by this service to its outbound adapters. Queries keep their existing request and reply semantics.
+- `Outbound.SubscribeX(handler)` attaches a transport adapter or an in-process consumer. Delivery is synchronous. The first handler error reaches the publisher. With no subscribers, publication succeeds without sending anything.
+
+This example links Engine to Inspector in one process. A network adapter would subscribe at the same outbound boundary and route the message to the destination.
+
+```go
+func forward(ctx context.Context, source *engine.Messages, sink *inspector.Messages,
+    event *contracts.PlacementReply, handle func(context.Context, *contracts.PlacementReply) error) error {
+    unsubscribe := sink.SubscribePlacementReply(handle)
+    defer unsubscribe()
+    unlink := source.Outbound.SubscribePlacementReply(sink.PlacementReply.Publish)
+    defer unlink()
+    return source.PublishPlacementReply(ctx, event)
+}
+```
+
+### Register handlers at startup
 
 Embed the generated `EmptyHandlers` in a separate Go file. Override the operations your application supports. This example demonstrates a typed subscriber for an internal consumer.
 
@@ -54,7 +97,7 @@ func start(ctx context.Context, apply func(context.Context, *c.InputFrame) error
 
 - Call `defer svc.Stop()` after successful construction. Passing `nil` for the handlers installs empty callbacks.
 - Use `svc.Receive(ctx, "client", "Simulation", raw)` for a frame from an authenticated client. The listener supplies the trusted sender and channel. The receiver checks the route and embedded JSON Schema before decoding. The application still checks credentials, permissions and session state. Allowlist implemented operations at public endpoints because empty handlers return success.
-- For trusted in-process messages use `svc.InputFrame.Publish(ctx, frame)`. Publication runs subscribers synchronously and skips wire validation. `unsubscribe := svc.InputFrame.Subscribe(handler)` attaches another typed handler. Call `unsubscribe()` when finished.
+- For trusted in-process messages use `svc.InputFrame.Publish(ctx, frame)`. Publication runs subscribers synchronously and skips wire validation. `unsubscribe := svc.Messages.SubscribeInputFrame(handler)` attaches another typed handler. Call `unsubscribe()` when finished.
 - Inspector uses concrete methods such as `svc.VerifyToken.Call(ctx, req)` and `ReplyVerifyToken(ctx, principal)` for a single inline result. See the [guest handlers](inspector/guest.go).
 
 ## Adapter boundaries

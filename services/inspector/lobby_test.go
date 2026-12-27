@@ -26,15 +26,54 @@ func (fakeCommands) PlaceSession(ctx context.Context, _ *c.PlaceSession) error {
 
 func (fakeCommands) SyncRoomMember(ctx context.Context, _ *c.SyncRoomMember) error { return ctx.Err() }
 
-func testRuntime(t *testing.T) *runtime {
+func testRuntime(t *testing.T, options ...Option) *runtime {
 	var workers []Target
 	for _, id := range []string{"a", "b"} {
 		workers = append(workers, Target{ID: id, Commands: fakeCommands{}, Limit: func(context.Context) (int, error) { return 1, nil }})
 	}
-	b, _, stop, err := NewLobby(t.Context(), NewGuests([32]byte{}), session.Profile{SimulationEncoding: "json", GameID: "counter", MaxPlayers: 6}, "local", false, budget, workers)
+	b, _, stop, err := NewLobby(t.Context(), NewGuests([32]byte{}), session.Profile{SimulationEncoding: "json", GameID: "counter", MaxPlayers: 6}, "local", false, budget, workers, options...)
 	check(t, err)
 	t.Cleanup(stop)
 	return b.(*placement).runtime
+}
+
+func TestGlobalConnectionLimits(t *testing.T) {
+	const key = "MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL"
+	for _, raw := range []string{"", "1.5", "-1", "0", "17"} {
+		t.Setenv(key, raw)
+		if _, _, _, err := NewLobby(t.Context(), nil, session.Profile{}, "us", false, budget, nil); err == nil {
+			t.Fatalf("accepted %q", raw)
+		}
+	}
+	t.Setenv(key, "1")
+	one := testRuntime(t)
+	many := testRuntime(t, WithConnectionsPerPrincipal(16))
+	player := Principal{Player: id(), Expiry: time.Now().Add(time.Hour)}
+	for lobby, limit := range map[*runtime]int{one: 1, many: 16} {
+		var active []<-chan []byte
+		for i := 0; i <= limit; i++ {
+			m := &c.AdmitConnection{Data: c.AdmitConnectionData{ConnectionID: id(), Generation: count(int64(i + 1))}}
+			done, err := lobby.connections.admit(t.Context(), m, player)
+			check(t, err)
+			if _, err := lobby.connections.admit(t.Context(), m, player); err != denied {
+				t.Fatal("duplicate", err)
+			}
+			active = append(active, done)
+		}
+		for i, done := range active {
+			select {
+			case raw := <-done:
+				var event c.ConnectionSuperseded
+				if i != 0 || json.Unmarshal(raw, &event) != nil || event.Data.Generation != "1" {
+					t.Fatal("wrong connection evicted", i)
+				}
+			default:
+				if i == 0 {
+					t.Fatal("oldest still active", limit)
+				}
+			}
+		}
+	}
 }
 
 func newParticipant(t *testing.T, a *runtime) (*peer, context.Context) {
@@ -55,7 +94,7 @@ func TestAdmissionAndMigration(t *testing.T) {
 		t.Fatal("duplicate connection")
 	}
 	check(t, a.ReportPresence(h, &c.ReportPresence{Data: c.ReportPresenceData{State: "closed", Generation: &next.generation}}))
-	if a.online[string(host.Player)] != host {
+	if a.online[host.connection] != host {
 		t.Fatal("stale close removed host")
 	}
 	if a.StartSession(n, &c.StartSession{}) != denied || a.JoinRoom(n, &c.JoinRoom{}) == nil {
@@ -111,7 +150,7 @@ func TestAdmissionAndMigration(t *testing.T) {
 		t.Fatal("room leaked")
 	}
 	check(t, g.presence(extra, "closed"))
-	if a.online[string(third.Player)] != nil {
+	if a.online[third.connection] != nil {
 		t.Fatal("stale presence")
 	}
 }
@@ -181,10 +220,42 @@ func TestPrivatePlacementBoundary(t *testing.T) {
 			t.Fatal("malformed call")
 		}
 	}
-	v, _ := b.peers.Load("connection")
-	existing := v.(*peer)
+	existing := b.online["connection"]
 	existing.Expiry = time.Now().Add(-time.Second)
 	if call(&c.JoinRoom{Type: c.MessageTypeJoinRoom}).Error == "" {
 		t.Fatal("expired principal")
+	}
+}
+
+func TestOneSeatPerPlayerAcrossConnections(t *testing.T) {
+	a := testRuntime(t)
+	a.profile.MatchPairs = true
+	host, h := newParticipant(t, a)
+	second := &peer{Principal: host.Principal, connection: id()}
+	n := context.WithValue(t.Context(), peerKey{}, second)
+	check(t, a.presence(n, "connected"))
+	third := context.WithValue(t.Context(), peerKey{}, &peer{Principal: host.Principal, connection: id()})
+	create := &c.CreateRoom{Data: c.CreateRoomData{GameID: "counter", RegionID: "local", Settings: c.RoomSettings{Visibility: "public", MaxPlayers: 2}}}
+	check(t, a.CreateRoom(n, create))
+	r := second.room
+	join := &c.JoinRoom{Data: c.JoinRoomData{RoomID: c.ID(r.code), Role: "player", SimulationEncodings: &[]c.SimulationEncoding{"json"}}}
+	if a.JoinRoom(h, join) != denied {
+		t.Fatal("same player claimed a second seat")
+	}
+	check(t, a.CreateRoom(h, create))
+	if host.room == r {
+		t.Fatal("paired player with itself")
+	}
+	check(t, a.presence(h, "closed"))
+	check(t, a.presence(third, "connected"))
+	check(t, a.presence(h, "closed"))
+	if a.binding(host.Player, r) != second || len(a.byPlayer[host.Player]) != 2 {
+		t.Fatal("stale close removed another connection")
+	}
+	check(t, a.JoinRoom(n, join))
+	check(t, a.presence(n, "closed"))
+	check(t, a.presence(third, "closed"))
+	if len(a.byPlayer)+len(a.online)+len(a.rooms) != 0 {
+		t.Fatal("presence or seat leaked")
 	}
 }

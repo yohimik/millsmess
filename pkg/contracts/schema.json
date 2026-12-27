@@ -746,6 +746,113 @@
         "data"
       ]
     },
+    "AdmitConnectionData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connectionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^\\S+$"
+        }
+      },
+      "required": [
+        "connectionId",
+        "generation",
+        "token"
+      ]
+    },
+    "AdmitConnection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:connection.admit"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/AdmitConnectionData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
+    "ConnectionSupersededData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connectionId": {
+          "$ref": "#/$defs/ID"
+        },
+        "generation": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "connectionId",
+        "generation"
+      ]
+    },
+    "ConnectionSuperseded": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/ID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:connection.superseded"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/ID"
+        },
+        "data": {
+          "$ref": "#/$defs/ConnectionSupersededData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "data"
+      ]
+    },
     "ReportPresenceData": {
       "type": "object",
       "additionalProperties": false,

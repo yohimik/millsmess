@@ -1,0 +1,60 @@
+---
+{
+  "id": "AdmitConnection",
+  "name": "v1:connection.admit",
+  "version": "1.0.0",
+  "summary": "Admit one verified connection across all regions.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Admit one verified connection across all regions.
+
+Wire name `v1:connection.admit`
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Socket | Inspector | PlayerConnects |
+
+## Query result
+
+HTTP 200 opens the private stream for this connection. A refusal closes it without admission.. Return a result or error in the same exchange. Echo the message ID as requestId and preserve correlationId.
+
+## Handling
+
+The default Inspector verifies the token and orders active connections per principal. Accept the new connection and evict the oldest if the global limit is exceeded. Keep the private response open until disconnect, expiry or eviction. Never log the token.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "v1:connection.admit",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "connectionId": "connectionId-example",
+    "generation": "1",
+    "token": "synthetic-token"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Guest access
+
+- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
+- [Replace the oldest connection across regions](/docs/flows/GlobalConnectionLimit/1.0.0) — A new verified connection displaces only the oldest when the global user limit is full.

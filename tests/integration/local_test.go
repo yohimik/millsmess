@@ -140,3 +140,86 @@ func TestIndependentGames(t *testing.T) {
 	survivor.resync()
 	survivor.state("0", 1)
 }
+
+func TestSocketRooms(t *testing.T) {
+	for _, driver := range []string{"coder", "dgrr"} {
+		t.Run(driver, func(t *testing.T) {
+			type admission struct {
+				svc  *socket.Service
+				sock *socket.Socket
+			}
+			accepted := make(chan admission, 4)
+			cfg := socket.Config{WSDriver: driver, OnConnect: func(s *socket.Service, sock *socket.Socket) {
+				accepted <- admission{s, sock}
+			}}
+			app, err := engine.Local(t.Context(), testGame(), 2, true, engine.Config{}, cfg)
+			check(t, err)
+			defer app.Close()
+			server := httptest.NewServer(app)
+			defer server.Close()
+			token := guestToken(t, server.URL)
+			open := func(token string) client {
+				p := connect(t, server.URL, "mme.v1")
+				p.command(0, c.MessageTypeConnect, object{"token": token})
+				return p
+			}
+			ready := func(p client) admission {
+				select {
+				case a := <-accepted:
+					return a
+				case <-p.ctx.Done():
+					t.Fatal("socket not registered")
+					return admission{}
+				}
+			}
+			a := open(token)
+			first := ready(a)
+			b := open(token)
+			second := ready(b)
+			if first.sock.ID() == second.sock.ID() || first.sock.UserID() != second.sock.UserID() || first.sock.UserID() == "" {
+				t.Fatal("incorrect socket identity")
+			}
+			rejected := open("invalid")
+			if _, _, err := rejected.Read(rejected.ctx); err == nil || rejected.ctx.Err() != nil {
+				t.Fatal("expected admission refusal")
+			}
+			if len(accepted) != 0 {
+				t.Fatal("unverified subscription")
+			}
+
+			notify := func(target socket.Target, deadline c.Timestamp) {
+				check(t, target.Trigger(a.ctx, socket.SocketDraining(c.SocketDrainingData{Deadline: deadline})))
+			}
+			expect := func(p client, deadline string) {
+				t.Helper()
+				stream, name, fields := p.packet()
+				if stream != 0 || name != c.MessageTypeSocketDraining || fields["deadline"] != deadline {
+					t.Fatal(stream, name, fields)
+				}
+			}
+			user := first.svc.ByUserID(first.sock.UserID())
+			notify(first.sock, "2027-01-01T00:00:01.000Z")
+			notify(first.svc.ByID(second.sock.ID()), "2027-01-01T00:00:02.000Z")
+			notify(user, "2027-01-01T00:00:03.000Z")
+			expect(a, "2027-01-01T00:00:01.000Z")
+			expect(b, "2027-01-01T00:00:02.000Z")
+			expect(a, "2027-01-01T00:00:03.000Z")
+			expect(b, "2027-01-01T00:00:03.000Z")
+			a.command(0, c.MessageTypeDisconnect, object{})
+			select {
+			case <-first.sock.Done():
+			case <-a.ctx.Done():
+				t.Fatal("explicit disconnect did not leave")
+			}
+			notify(user, "2027-01-01T00:00:04.000Z")
+			expect(b, "2027-01-01T00:00:04.000Z")
+			b.CloseNow()
+			select {
+			case <-second.sock.Done():
+			case <-b.ctx.Done():
+				t.Fatal("transport loss did not leave")
+			}
+			notify(user, "2027-01-01T00:00:05.000Z")
+		})
+	}
+}

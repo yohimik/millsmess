@@ -40,6 +40,12 @@ type Placement interface {
 	Call(ctx context.Context, connection string, message []byte) ([]byte, error)
 }
 
+// Admission holds a verified connection open until its context ends or the
+// default Inspector closes the returned channel to revoke it.
+type Admission interface {
+	Watch(ctx context.Context, request []byte) (<-chan []byte, error)
+}
+
 // Media negotiates a publisher and returns an SDP answer.
 type Media interface {
 	// The optional callback receives unordered binary inputs from this publisher.

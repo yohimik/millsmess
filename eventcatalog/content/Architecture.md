@@ -7,6 +7,8 @@ flowchart TB
     C[Client] -->|Temporary guest token| I[Inspector]
     C -->|Connect with token| S[Socket]
     S -->|Verify tokens and request room changes| I
+    S -->|PlayerConnects to default Inspector| I
+    I -->|PlayerDisconnects to displaced socket| S
     I -->|Room updates and redirects| S
     I -->|Place sessions and reserve seats| E[Engine]
     E -->|Report placement, moves and results| I
@@ -79,7 +81,13 @@ sequenceDiagram
     I-->>S: Verified guest
     S->>I: ReportPresence (connected)
     I-->>S: Control generation
-    S-->>C: Connection ready
+    S->>I: AdmitConnection via PlayerConnects to default Inspector
+    I-->>S: Global admission stream opened
+    opt User already at the global limit
+        I-->>S: ConnectionSuperseded via PlayerDisconnects to oldest connection
+        Note over S: Close only that connection and generation
+    end
+    Note over S: Join connection and user delivery rooms
     C->>S: CreateRoom
     S->>I: CreateRoom
     I-->>S: Room ID and revision

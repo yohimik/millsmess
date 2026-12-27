@@ -25,7 +25,7 @@ Valkey or Redis with expiring hash fields, sorted sets and atomic procedures. Ke
 
 ## Replication and failover
 
-The sample keeps lobbies and guest state in Inspector memory. The configured default regional Inspector also serves central discovery. This role adds no store. For high availability, each regional room shard has a primary and at least one replica in separate failure domains. Guest, quota and revocation shards use one installation-wide primary per shard with at least one standby in the writer region. All regions check the same primary. Return `retryable-unavailable` if it is unreachable. The volatile ban list stays process-local.
+The sample keeps lobbies and guest state in Inspector memory. The configured default regional Inspector also serves central discovery and global connection admission. This role adds no store. For high availability, each regional room shard has a primary and at least one replica in separate failure domains. Guest, quota and revocation shards use one installation-wide primary per shard with at least one standby in the writer region. All regions check the same primary. Return `retryable-unavailable` if it is unreachable. The volatile ban list stays process-local.
 
 ## Entities and keys
 
@@ -33,6 +33,7 @@ The sample keeps lobbies and guest state in Inspector memory. The configured def
 | --- | --- | --- | --- |
 | Guest | `{profile:P}:meta` | P is the temporary playerId. Store username, role and issue time on first successful connection. Token issuance creates no account. | Guest credential lifetime, normally 7 days. |
 | Control binding | `{profile:P}:conns` | Generation counter and a field per connectionId containing Socket identity and generation. Ignore stale closures. | Guest lifetime. Renew connection fields every 20 seconds for 60 seconds. |
+| Active connections | `In memory by verified playerId` | The default Inspector orders each user’s live streams by admission time across all regions. Each entry holds connectionId, generation and the targeted disconnect stream. | Remove on close, expiry or replacement. Authority restart closes the streams. |
 | Quota | `{profile:P}:quota` | Fields owned:R and joined:R for confirmed rooms, reservations and rate counters. Route every region to the same P. | 24 hours from write. Reservations last 30 seconds and rate fields 60 seconds. |
 | Request result | `{profile:P}:idempotency` | Operation type and idempotencyKey map to payload hash, state, minted IDs and result without secrets. | 10 minutes after completion. |
 | Revocation | `{profile:P}:revoked` | DeleteAccount leaves a marker for P so the deleted guest cannot reuse a signed credential. | Until the original credential expires. |

@@ -88,6 +88,8 @@ export const names = {
   SocketDraining: 'v1:socket.draining',
   CredentialExpiring: 'v1:credential.expiring',
   VerifyToken: 'v1:token.verify',
+  AdmitConnection: 'v1:connection.admit',
+  ConnectionSuperseded: 'v1:connection.superseded',
   ReportPresence: 'v1:presence.report',
   SocketHeartbeat: 'v1:socket.heartbeat',
   CloseConnections: 'v1:socket.closeConnections',
@@ -214,7 +216,7 @@ messages.push({
 // Socket receives only an existing access token. Engine negotiation stays at Attach.
 command('Connect','public',{ token:accessToken },
   'Open a Socket connection with a guest token issued by Inspector.',
-  'Forward the token to Inspector through VerifyToken. Only an accepted connected presence report after successful verification grants access. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity.');
+  'Forward the token to Inspector through VerifyToken. Require accepted regional presence and global admission after successful verification. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity.');
 event('Disconnect','public',{},
   'Close the current connection.', 'Socket closes the local streams and reports the current connection ID and generation as closed to Inspector. Use the same cleanup on transport loss or timeout. Repeated closes have no effect on a newer connection. Keep the identity and any resumable seat.');
 query('ListRegions','public',{},'List configured regions and the default region.', 'One configured regional Inspector also serves as central. Socket serves its public directory before Connect. Choose another listed Socket to use that region’s Inspector and Engine. Never expose private service addresses. An invitation selects the room’s home region. Identity stays installation-wide.');
@@ -222,8 +224,12 @@ event('SocketDraining',push,{ deadline:time },'Warn clients before Socket mainte
 event('CredentialExpiring',push,{ expiresAt:time },'Warn that the credential will expire soon.', 'Socket sends this notice five minutes before expiry. Expiry closes the connection and its gateway streams.');
 query('VerifyToken','placement',{ token:accessToken },'Ask Inspector to verify a guest token for WebSocket or REST.',
   'Socket uses the private endpoint for every Connect, reconnect and protected REST request. Inspector accepts only guest access tokens. It checks signature, purpose, expiry, revocation and any temporary ban. Failed verification grants no access.');
+query('AdmitConnection',[['Socket','Inspector','PlayerConnects']],{connectionId:id,generation:counter,token:accessToken},
+  'Admit one verified connection across all regions.', 'The default Inspector verifies the token and orders active connections per principal. Accept the new connection and evict the oldest if the global limit is exceeded. Keep the private response open until disconnect, expiry or eviction. Never log the token.');
+event('ConnectionSuperseded',[['Inspector','Socket','PlayerDisconnects']],{connectionId:id,generation:counter},
+  'Disconnect the oldest active connection for a user.', 'Send only on the displaced connection’s private stream. Match both connection ID and generation, leave both local delivery rooms and close the transport. A late close cannot affect the replacement.');
 query('ReportPresence','placement',{ connectionId:id, socketId:id, 'generation?':counter, roomIds:list(id,256), state:choice('connected','renew','closed') },
-  'Bind a control generation or renew memberships.', 'The first accepted report establishes the connection generation. Refuse a banned principal or an excess connection before allowing room commands. For renew and closed, match both the connection ID and generation. Ignore stale closes.');
+  'Bind a control generation or renew memberships.', 'The first accepted report establishes the connection generation. Refuse banned principals. Global admission replaces the oldest active connection when necessary. For renew and closed, match both the connection ID and generation. Ignore stale closes.');
 query('SocketHeartbeat','placement',{ socketId:id, deliveryAddress:str(256), mode:choice('traceless','standard') },
   'Refresh a Socket instance and its private delivery address.', 'Refresh every twenty seconds. An expired instance cannot receive new projection traffic.');
 query('CloseConnections',[['Inspector','Socket','Placement']],{ socketId:id, ...player, reason:choice('revoked','banned') },
@@ -368,6 +374,7 @@ const responses: Record<string, string> = {
   IssueGuestToken:'Temporary player ID, token and expiry',
   ListRegions:'Default region ID, directory revision and public regional endpoints',
   VerifyToken:'Verified principal and expiry',
+  AdmitConnection:'HTTP 200 opens the private stream for this connection. A refusal closes it without admission.',
   ReportPresence:'Connection generation and room outcomes',
   SocketHeartbeat:'Socket registration renewed',
   CloseConnections:'Close request accepted',

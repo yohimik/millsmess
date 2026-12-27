@@ -52,6 +52,21 @@ test('guest lifecycle uses Connect and Disconnect on Socket only', async () => {
   assert(!validateMessage(disconnect, 'Placement'));
 });
 
+test('global player channels isolate admissions from targeted disconnects', async () => {
+  const admit = await sample('AdmitConnection');
+  const evict = await sample('ConnectionSuperseded');
+  assert(validateMessage(admit, 'PlayerConnects'));
+  assert(validateMessage(evict, 'PlayerDisconnects'));
+  assert.equal(validateMessage(admit, 'PlayerDisconnects'), false);
+  assert.equal(validateMessage(evict, 'PlayerConnects'), false);
+  assert(!validateMessage({ ...admit, data: { ...admit.data, playerId: 'other' } }));
+  assert(!validateMessage({ ...evict, data: { connectionId: 'stale' } }));
+  for (const message of [admit, evict]) {
+    assert.equal(validateMessage(message, 'Control'), false);
+    assert.equal(validateMessage(message, 'Placement'), false);
+  }
+});
+
 test('temporary token issuance goes directly to Inspector and verification stays private', async () => {
   assert.deepEqual(actors, ['client', 'operator']);
   const operations = routes.filter((r) => r.channel === 'GraphQL');

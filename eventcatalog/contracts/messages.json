@@ -30,7 +30,7 @@
     ],
     "delivery": "control",
     "summary": "Open a Socket connection with a guest token issued by Inspector.",
-    "semantics": "Forward the token to Inspector through VerifyToken. Only an accepted connected presence report after successful verification grants access. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity."
+    "semantics": "Forward the token to Inspector through VerifyToken. Require accepted regional presence and global admission after successful verification. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity."
   },
   {
     "id": "Disconnect",
@@ -115,6 +115,39 @@
     "response": "Verified principal and expiry"
   },
   {
+    "id": "AdmitConnection",
+    "name": "v1:connection.admit",
+    "kind": "queries",
+    "version": "1.0.0",
+    "hops": [
+      [
+        "Socket",
+        "Inspector",
+        "PlayerConnects"
+      ]
+    ],
+    "delivery": "control",
+    "summary": "Admit one verified connection across all regions.",
+    "semantics": "The default Inspector verifies the token and orders active connections per principal. Accept the new connection and evict the oldest if the global limit is exceeded. Keep the private response open until disconnect, expiry or eviction. Never log the token.",
+    "response": "HTTP 200 opens the private stream for this connection. A refusal closes it without admission."
+  },
+  {
+    "id": "ConnectionSuperseded",
+    "name": "v1:connection.superseded",
+    "kind": "events",
+    "version": "1.0.0",
+    "hops": [
+      [
+        "Inspector",
+        "Socket",
+        "PlayerDisconnects"
+      ]
+    ],
+    "delivery": "control",
+    "summary": "Disconnect the oldest active connection for a user.",
+    "semantics": "Send only on the displaced connection’s private stream. Match both connection ID and generation, leave both local delivery rooms and close the transport. A late close cannot affect the replacement."
+  },
+  {
     "id": "ReportPresence",
     "name": "v1:presence.report",
     "kind": "queries",
@@ -128,7 +161,7 @@
     ],
     "delivery": "control",
     "summary": "Bind a control generation or renew memberships.",
-    "semantics": "The first accepted report establishes the connection generation. Refuse a banned principal or an excess connection before allowing room commands. For renew and closed, match both the connection ID and generation. Ignore stale closes.",
+    "semantics": "The first accepted report establishes the connection generation. Refuse banned principals. Global admission replaces the oldest active connection when necessary. For renew and closed, match both the connection ID and generation. Ignore stale closes.",
     "response": "Connection generation and room outcomes"
   },
   {

@@ -101,4 +101,4 @@ The Dispat workspace preparation uses jq. Before the first tags exist, run `disp
 | `infra` | Plan and deploy the [Google Cloud sample](infra) |
 | `star-skiff` | Test the integrated game, export the profile and build the game Engine image |
 
-To refresh the catalog and its three generators, use `dispat run generate --since all`. Add `--package generator-services` to refresh only the bus and service subscribers. Full generation also rebuilds the TypeScript artifacts. `dispat run check --since all` verifies generated outputs without changing them. See the [contributor guide](eventcatalog/README.md) for individual generator commands.
+To refresh the catalog and its three generators, use `dispat run generate --since all`. Add `--package generator-services` to refresh only the bus, message clients and service bindings. Full generation also rebuilds the TypeScript artifacts. `dispat run check --since all` verifies generated outputs without changing them. See the [contributor guide](eventcatalog/README.md) for individual generator commands.

@@ -53,6 +53,10 @@
       "version": "1.0.0"
     },
     {
+      "id": "GlobalConnectionLimit",
+      "version": "1.0.0"
+    },
+    {
       "id": "ConnectionRefused",
       "version": "1.0.0"
     },
@@ -185,6 +189,8 @@ flowchart TB
     C[Client] -->|Temporary guest token| I[Inspector]
     C -->|Connect with token| S[Socket]
     S -->|Verify tokens and request room changes| I
+    S -->|PlayerConnects to default Inspector| I
+    I -->|PlayerDisconnects to displaced socket| S
     I -->|Room updates and redirects| S
     I -->|Place sessions and reserve seats| E[Engine]
     E -->|Report placement, moves and results| I
@@ -257,7 +263,13 @@ sequenceDiagram
     I-->>S: Verified guest
     S->>I: ReportPresence (connected)
     I-->>S: Control generation
-    S-->>C: Connection ready
+    S->>I: AdmitConnection via PlayerConnects to default Inspector
+    I-->>S: Global admission stream opened
+    opt User already at the global limit
+        I-->>S: ConnectionSuperseded via PlayerDisconnects to oldest connection
+        Note over S: Close only that connection and generation
+    end
+    Note over S: Join connection and user delivery rooms
     C->>S: CreateRoom
     S->>I: CreateRoom
     I-->>S: Room ID and revision
@@ -310,6 +322,7 @@ sequenceDiagram
 - [Refuse temporary access](/docs/flows/GuestTokenRefused/1.0.0) — Inspector checks the issuance limit before signing a guest token.
 - [Connect and disconnect](/docs/flows/GuestConnection/1.0.0) — The client supplies a guest token to Connect and ends the connection with Disconnect.
 - [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
+- [Replace the oldest connection across regions](/docs/flows/GlobalConnectionLimit/1.0.0) — A new verified connection displaces only the oldest when the global user limit is full.
 - [Refuse an invalid token](/docs/flows/ConnectionRefused/1.0.0) — Socket closes the connection before creating presence.
 - [Expire a connection](/docs/flows/TokenExpiry/1.0.0) — Socket warns the client, then closes the connection at expiry.
 - [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.

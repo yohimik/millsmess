@@ -40,17 +40,20 @@ type target struct {
 
 type runtime struct {
 	*Guests
-	profile session.Profile
-	region  string
-	ins     *Service
-	workers []*target
-	budget  int
-	fleet   *fleet
-	video   bool
-	mu      sync.Mutex
-	rooms   map[string]*room
-	online  map[string]*peer
-	serial  int64
+	profile  session.Profile
+	region   string
+	ins      *Service
+	workers  []*target
+	budget   int
+	fleet    *fleet
+	video    bool
+	mu       sync.Mutex
+	rooms    map[string]*room
+	online   map[c.ID]*peer // connection ID
+	byPlayer map[c.ID][]*peer
+	serial   int64
+
+	connections connectionLimit
 }
 
 type peer struct {
@@ -93,17 +96,33 @@ func (a *runtime) ReportPresence(ctx context.Context, msg *c.ReportPresence) err
 	p := current(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	key := string(p.Player)
+	peers := a.byPlayer[p.Player]
 	if msg.Data.State == "connected" {
-		if a.online[key] != nil || len(a.online) >= len(a.workers)*a.budget {
+		if a.online[p.connection] != nil || len(a.online) >= len(a.workers)*a.budget {
 			return capacity
 		}
 		a.serial++
 		p.generation = count(a.serial)
-		a.online[key] = p
-	} else if a.online[key] == p && msg.Data.Generation != nil && *msg.Data.Generation == p.generation {
-		delete(a.online, key)
+		a.online[p.connection] = p
+		a.byPlayer[p.Player] = append(peers, p)
+	} else if a.online[p.connection] == p && msg.Data.Generation != nil && *msg.Data.Generation == p.generation {
+		delete(a.online, p.connection)
+		if len(peers) == 1 {
+			delete(a.byPlayer, p.Player)
+		} else {
+			a.byPlayer[p.Player] = slices.DeleteFunc(peers, func(other *peer) bool { return other == p })
+		}
 		a.release(ctx, p)
+	}
+	return nil
+}
+
+// A room reservation and its seat belong to one of the player's connections.
+func (a *runtime) binding(player c.ID, r *room) *peer {
+	for _, p := range a.byPlayer[player] {
+		if p.room == r {
+			return p
+		}
 	}
 	return nil
 }
@@ -154,7 +173,7 @@ func (a *runtime) expireEmpty(ctx context.Context, r *room, now time.Time) bool 
 	if r == nil || r.node == nil || len(r.players) > 0 || now.Before(r.pendingUntil) {
 		return false
 	}
-	a.end(ctx, r, a.online[string(r.owner)])
+	a.end(ctx, r, a.binding(r.owner, r))
 	return true
 }
 
@@ -174,7 +193,7 @@ func (a *runtime) CreateRoom(ctx context.Context, q *c.CreateRoom) error {
 	pair := a.profile.MatchPairs && d.Settings.Visibility == "public" && d.Settings.MaxPlayers == 2
 	if pair {
 		for _, candidate := range a.rooms {
-			if candidate.paired && !candidate.sealed && candidate.reserved == "" && candidate.node != nil && !a.expireEmpty(ctx, candidate, time.Now()) {
+			if candidate.paired && candidate.owner != p.Player && !candidate.sealed && candidate.reserved == "" && candidate.node != nil && !a.expireEmpty(ctx, candidate, time.Now()) {
 				candidate.reserved = p.Player
 				p.room = candidate
 				p.output = map[string]any{"roomId": candidate.code, "revision": "1"}
@@ -286,6 +305,9 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 		return errors.New("room-closed")
 	}
 	if p.joined || (p.room != nil && p.room != r) || q.Data.Role != "player" || !acceptsEncoding(q.Data.SimulationEncodings, a.profile.Encoding()) {
+		return denied
+	}
+	if owner := a.binding(p.Player, r); owner != nil && owner != p {
 		return denied
 	}
 

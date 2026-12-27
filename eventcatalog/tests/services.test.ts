@@ -21,8 +21,21 @@ test('Kit subscribers follow inbound routes and preserve handwritten handlers', 
     const code = await readFile(join(dir, 'services', service.toLowerCase(), 'service_gen.go'), 'utf8');
     assert.doesNotMatch(code, /\bany\b|\bTopic\[/);
     const inbound = messages.filter(m => m.hops.some(([, to]) => to === service)).map(m => m.id);
+    const client = await readFile(join(dir, 'services', service.toLowerCase(), 'messages_gen.go'), 'utf8');
+    const outbound = messages.filter(m => m.kind === 'events' && m.hops.some(([from]) => from === service)).map(m => m.id);
+    assert.doesNotMatch(client, /\bany\b|\bTopic\[/);
+    assert.deepEqual([...client.matchAll(/func \(m \*Messages\) Subscribe(\w+)\(/g)].map(m => m[1]), inbound);
+    assert.deepEqual([...client.matchAll(/func \(m \*Messages\) Publish(\w+)\(/g)].map(m => m[1]), outbound);
+    assert.deepEqual([...client.matchAll(/func \(out Outbound\) Subscribe(\w+)\(/g)].map(m => m[1]), outbound);
     assert.deepEqual([...code.matchAll(/type (\w+)Topic struct/g)].map(m => m[1]), inbound);
     assert.deepEqual([...code.matchAll(/func \(EmptyHandlers\) (\w+)\(/g)].map(m => m[1]), inbound);
+    const notices = messages.filter(m => m.hops.some(([from, to, channel]) =>
+      service === 'Socket' && from === service && to === 'client' && channel === 'Control'));
+    assert.deepEqual([...code.matchAll(/func (\w+)\(data contracts\.\w+Data\) Event/g)].map(m => m[1]), notices.map(m => m.id));
+    for (const prefix of ['On', 'Trigger']) {
+      const methods = [...code.matchAll(/func \(t \*triggers\) (On|Trigger)(\w+)\(/g)];
+      assert.deepEqual(methods.filter(m => m[1] === prefix).map(m => m[2]), notices.map(m => m.id));
+    }
   }
   const custom = join(dir, 'services', 'socket', 'custom.go');
   const binding = join(dir, 'services', 'socket', 'service_gen.go');

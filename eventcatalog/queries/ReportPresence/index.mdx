@@ -27,7 +27,7 @@ Connection generation and room outcomes. Return a result or error in the same ex
 
 ## Handling
 
-The first accepted report establishes the connection generation. Refuse a banned principal or an excess connection before allowing room commands. For renew and closed, match both the connection ID and generation. Ignore stale closes.
+The first accepted report establishes the connection generation. Refuse banned principals. Global admission replaces the oldest active connection when necessary. For renew and closed, match both the connection ID and generation. Ignore stale closes.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
@@ -58,6 +58,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 ### Guest access
 
 - [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
+- [Replace the oldest connection across regions](/docs/flows/GlobalConnectionLimit/1.0.0) — A new verified connection displaces only the oldest when the global user limit is full.
 - [Expire a connection](/docs/flows/TokenExpiry/1.0.0) — Socket warns the client, then closes the connection at expiry.
 - [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.
 

@@ -20,6 +20,8 @@ import (
 )
 
 type Config struct {
+	// OnConnect runs after both local subscriptions are ready, before the next read.
+	OnConnect                                                   func(*Service, *Socket)
 	Directory, AllowedOrigin, SiteBucket                        string
 	directory                                                   regions.Directory
 	Region, InspectorURL, EngineURL, WSDriver, WebDir, DemoPage string
@@ -52,20 +54,35 @@ func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &proxy{inspector: placementhttp.HTTP{Endpoint: ins + "/" + region + "/placement", Client: http.DefaultClient}, dialer: ws, engine: eng}
+	central := ins
+	for _, entry := range cfg.directory.Regions {
+		if entry.ID == cfg.directory.Default {
+			central = entry.Inspector
+		}
+	}
+	p := &proxy{
+		inspector: placementhttp.HTTP{Endpoint: ins + "/" + region + "/placement", Client: http.DefaultClient},
+		admission: placementhttp.HTTP{Endpoint: central + "/connections", Client: http.DefaultClient},
+		dialer:    ws, engine: eng,
+	}
 	api := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
 		r.SetURL(base)
 	}}
 	return start(ctx, cfg, ws, p, api, nil)
 }
 
-func Local(ctx context.Context, cfg Config, placement ports.Placement, api http.Handler, session LocalSession) (*server.Server, error) {
+type LocalInspector interface {
+	ports.Placement
+	ports.Admission
+}
+
+func Local(ctx context.Context, cfg Config, placement LocalInspector, api http.Handler, session LocalSession) (*server.Server, error) {
 	ws, err := transport.WebSocket(cfg.WSDriver, true)
 	if err != nil {
 		return nil, err
 	}
 	cfg.Region = "local"
-	return start(ctx, cfg, ws, &proxy{inspector: placement}, api, session)
+	return start(ctx, cfg, ws, &proxy{inspector: placement, admission: placement}, api, session)
 }
 
 func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, api http.Handler, session LocalSession) (*server.Server, error) {
@@ -76,7 +93,7 @@ func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, api htt
 		return nil, err
 	}
 	s.OnClose(svc.Stop)
-	g := gateway{service: svc, local: session}
+	g := gateway{service: svc, local: session, onConnect: cfg.OnConnect}
 	gatewayHandler := svc.Gateway(ws, func(ctx context.Context, conn Stream) { g.play(ctx, publicStream{conn}) })
 	s.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
 		if cfg.AllowedOrigin != "" && len(r.Header.Values("Origin")) == 1 && r.Header.Get("Origin") == cfg.AllowedOrigin {

@@ -1,5 +1,7 @@
 # Staring contest deployment
 
+Set `TF_VAR_inspector_connections_per_principal` to an integer from 1 to 16 (default 2). The default Inspector counts each user’s active connections across all regions together. A newer connection replaces the oldest at the limit. Each live socket holds one private HTTP stream to that Inspector. A restart, stream interruption or timeout requires reconnection. Keep one active admission authority and drain the old revision before switching defaults.
+
 The [infra Dispat package](dispat.yaml) shares the millsmess major and minor release group. Cloud DNS maps the game hostname to the default region's Cloud Run Socket. Socket serves the public Cloud Storage objects and routes room links to the app shell. The public directory at `/regions` selects the initial region and lists regional WebSocket endpoints. Change `default_region` and increment `directory_revision` to move central discovery between the US and Europe.
 
 Each regional Socket calls its internal Inspector. Inspectors share a signing key through Secret Manager. Guest access works across both regions. Each Inspector manages its own in-memory lobby and runs with a single active instance limit. Both Cloud Run services use request billing and a minimum of zero per region. A process restart can lose pending lobby reservations.

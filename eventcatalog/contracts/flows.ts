@@ -45,12 +45,31 @@ const identity: Flow[] = [
       ['Socket','Inspector','ReportPresence','Connected'],
       ['Inspector','InspectorDatabase',null,'Bind guest and advance generation'],
       ['Inspector','Socket',null,'Accept connection generation'],
+      ['Socket','Inspector','AdmitConnection','Open stream to default Inspector'],
+      ['Inspector','Socket',null,'Global admission accepted'],
       ['Socket','SocketDatabase',null,'Write expiring connection'],
-      ['Socket','client',null,'Connection ready'],
+      ['Socket','Socket',null,'Join connection and user delivery rooms'],
       ['Socket','Inspector','ReportPresence','Renew current generation'], ['Inspector','Socket',null,'Generation renewed'],
       ['Socket','SocketDatabase',null,'Refresh connection expiry'],
       ['client','Socket','Disconnect'], ['Socket','SocketDatabase',null,'Mark connection closed'],
       ['Socket','Inspector','ReportPresence','Closed'], ['Inspector','Socket',null,'Closure recorded']
+    ]
+  },
+  {
+    id:'GlobalConnectionLimit', name:'Replace the oldest connection across regions',
+    summary:'A new verified connection displaces only the oldest when the global user limit is full.',
+    description:'Each regional Socket holds a private stream to the default Inspector. Admission is serialized for each verified player ID across all regions. The newest connection stays active. The old Socket removes both local subscriptions and reports only the displaced generation closed.',
+    steps:[
+      ...checkToken, ['Inspector','Socket',null,'Verified guest identity'],
+      ['Socket','Inspector','ReportPresence','New connection in Europe'],
+      ['Inspector','Socket',null,'Regional generation accepted'],
+      ['Socket','Inspector','AdmitConnection','Europe to default Inspector'],
+      ['Inspector','Inspector',null,'Verify identity and replace oldest connection atomically'],
+      ['Inspector','Socket',null,'Open the new European stream'],
+      ['Inspector','Socket','ConnectionSuperseded','Target old US connection and generation'],
+      ['Socket','client',null,'Close old US transport'],
+      ['Socket','Inspector','ReportPresence','Close old generation only'],
+      ['Inspector','Socket',null,'Old generation closed']
     ]
   },
   {

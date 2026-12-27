@@ -7,6 +7,21 @@ type Ack struct {
 	AckBits     int64   `json:"ackBits"`
 }
 
+type AdmitConnection struct {
+	MessageID     ID                  `json:"messageId"`
+	Type          string              `json:"type"`
+	Version       string              `json:"version"`
+	OccurredAt    Timestamp           `json:"occurredAt"`
+	CorrelationID ID                  `json:"correlationId"`
+	Data          AdmitConnectionData `json:"data"`
+}
+
+type AdmitConnectionData struct {
+	ConnectionID ID      `json:"connectionId"`
+	Generation   Counter `json:"generation"`
+	Token        string  `json:"token"`
+}
+
 type Attach struct {
 	MessageID     ID         `json:"messageId"`
 	Type          string     `json:"type"`
@@ -178,6 +193,20 @@ type Connect struct {
 
 type ConnectData struct {
 	Token string `json:"token"`
+}
+
+type ConnectionSuperseded struct {
+	MessageID     ID                       `json:"messageId"`
+	Type          string                   `json:"type"`
+	Version       string                   `json:"version"`
+	OccurredAt    Timestamp                `json:"occurredAt"`
+	CorrelationID ID                       `json:"correlationId"`
+	Data          ConnectionSupersededData `json:"data"`
+}
+
+type ConnectionSupersededData struct {
+	ConnectionID ID      `json:"connectionId"`
+	Generation   Counter `json:"generation"`
 }
 
 type Counter string
@@ -1327,80 +1356,82 @@ type VerifyTokenData struct {
 const ProtocolVersion = "1.0.0"
 
 const (
-	MessageTypeIssueGuestToken     = "v1:guest.issueToken"
-	MessageTypeConnect             = "v1:socket.connect"
-	MessageTypeDisconnect          = "v1:socket.disconnect"
-	MessageTypeListRegions         = "v1:region.list"
-	MessageTypeSocketDraining      = "v1:socket.draining"
-	MessageTypeCredentialExpiring  = "v1:credential.expiring"
-	MessageTypeVerifyToken         = "v1:token.verify"
-	MessageTypeReportPresence      = "v1:presence.report"
-	MessageTypeSocketHeartbeat     = "v1:socket.heartbeat"
-	MessageTypeCloseConnections    = "v1:socket.closeConnections"
-	MessageTypeDeleteAccount       = "v1:account.delete"
-	MessageTypeGetQuota            = "v1:quota.get"
-	MessageTypeListRooms           = "v1:room.list"
-	MessageTypeGetRoom             = "v1:room.get"
-	MessageTypeCreateRoom          = "v1:room.create"
-	MessageTypeUpdateRoom          = "v1:room.update"
-	MessageTypeCloseRoom           = "v1:room.close"
-	MessageTypeJoinRoom            = "v1:room.join"
-	MessageTypeLeaveRoom           = "v1:room.leave"
-	MessageTypeSetRoomRole         = "v1:room.setRole"
-	MessageTypeSetRoomBlock        = "v1:room.setBlock"
-	MessageTypeStartSession        = "v1:session.start"
-	MessageTypeGetSessionTicket    = "v1:session.getTicket"
-	MessageTypeSyncRoomMember      = "v1:room.syncMember"
-	MessageTypePlaceSession        = "v1:session.place"
-	MessageTypePlacementReply      = "v1:placement.reply"
-	MessageTypeDrainEngine         = "v1:engine.drain"
-	MessageTypeDrain               = "v1:engine.drainRequested"
-	MessageTypeMigrateSession      = "v1:session.migrate"
-	MessageTypeReportSessionResult = "v1:session.reportResult"
-	MessageTypeSessionPressure     = "v1:session.pressure"
-	MessageTypeClaimAssigned       = "v1:claim.assigned"
-	MessageTypeCapacityAvailable   = "v1:capacity.available"
-	MessageTypeMigrationClaimed    = "v1:migration.claimed"
-	MessageTypeSessionMoved        = "v1:session.moved"
-	MessageTypeRoomState           = "v1:room.state"
-	MessageTypeRoomMemberChanged   = "v1:room.memberChanged"
-	MessageTypePresenceChanged     = "v1:presence.changed"
-	MessageTypeAttachRedirect      = "v1:session.attachRedirect"
-	MessageTypeDeliverProjection   = "v1:projection.deliver"
-	MessageTypeAttach              = "v1:session.attach"
-	MessageTypeAttachAck           = "v1:session.attachAck"
-	MessageTypeDetach              = "v1:session.detach"
-	MessageTypeHostEvents          = "v1:host.events"
-	MessageTypeDesync              = "v1:session.desync"
-	MessageTypeSessionMoving       = "v1:session.moving"
-	MessageTypeSessionRoster       = "v1:session.roster"
-	MessageTypeSessionEnded        = "v1:session.ended"
-	MessageTypeSendChat            = "v1:chat.send"
-	MessageTypeChatMessage         = "v1:chat.message"
-	MessageTypeMediaDescription    = "v1:media.description"
-	MessageTypeMediaCandidates     = "v1:media.candidates"
-	MessageTypeStopMedia           = "v1:media.stop"
-	MessageTypeCreateGroup         = "v1:group.create"
-	MessageTypeMoveToGroup         = "v1:group.move"
-	MessageTypeDissolveGroup       = "v1:group.dissolve"
-	MessageTypeSetMute             = "v1:media.setMute"
-	MessageTypeSetVisibility       = "v1:player.setVisibility"
-	MessageTypeKick                = "v1:player.kick"
-	MessageTypeEndSession          = "v1:session.end"
-	MessageTypeTransferHost        = "v1:host.transfer"
-	MessageTypeSetTrackPublication = "v1:track.setPublication"
-	MessageTypeSetSubscriptions    = "v1:media.setSubscriptions"
-	MessageTypeTrackChanged        = "v1:track.changed"
-	MessageTypeMediaNotice         = "v1:media.notice"
-	MessageTypeLayerRequest        = "v1:media.requestLayer"
-	MessageTypeKeyframeRequest     = "v1:media.requestKeyframe"
-	MessageTypeMediaCapabilities   = "v1:media.capabilities"
-	MessageTypeInputFrame          = "v1:simulation.input"
-	MessageTypeStateUpdate         = "v1:simulation.stateUpdate"
-	MessageTypeTickFrame           = "v1:simulation.tick"
-	MessageTypeDigestReport        = "v1:simulation.reportDigest"
-	MessageTypeSessionSnapshot     = "v1:session.snapshot"
-	MessageTypeFragment            = "v1:simulation.fragment"
+	MessageTypeIssueGuestToken      = "v1:guest.issueToken"
+	MessageTypeConnect              = "v1:socket.connect"
+	MessageTypeDisconnect           = "v1:socket.disconnect"
+	MessageTypeListRegions          = "v1:region.list"
+	MessageTypeSocketDraining       = "v1:socket.draining"
+	MessageTypeCredentialExpiring   = "v1:credential.expiring"
+	MessageTypeVerifyToken          = "v1:token.verify"
+	MessageTypeAdmitConnection      = "v1:connection.admit"
+	MessageTypeConnectionSuperseded = "v1:connection.superseded"
+	MessageTypeReportPresence       = "v1:presence.report"
+	MessageTypeSocketHeartbeat      = "v1:socket.heartbeat"
+	MessageTypeCloseConnections     = "v1:socket.closeConnections"
+	MessageTypeDeleteAccount        = "v1:account.delete"
+	MessageTypeGetQuota             = "v1:quota.get"
+	MessageTypeListRooms            = "v1:room.list"
+	MessageTypeGetRoom              = "v1:room.get"
+	MessageTypeCreateRoom           = "v1:room.create"
+	MessageTypeUpdateRoom           = "v1:room.update"
+	MessageTypeCloseRoom            = "v1:room.close"
+	MessageTypeJoinRoom             = "v1:room.join"
+	MessageTypeLeaveRoom            = "v1:room.leave"
+	MessageTypeSetRoomRole          = "v1:room.setRole"
+	MessageTypeSetRoomBlock         = "v1:room.setBlock"
+	MessageTypeStartSession         = "v1:session.start"
+	MessageTypeGetSessionTicket     = "v1:session.getTicket"
+	MessageTypeSyncRoomMember       = "v1:room.syncMember"
+	MessageTypePlaceSession         = "v1:session.place"
+	MessageTypePlacementReply       = "v1:placement.reply"
+	MessageTypeDrainEngine          = "v1:engine.drain"
+	MessageTypeDrain                = "v1:engine.drainRequested"
+	MessageTypeMigrateSession       = "v1:session.migrate"
+	MessageTypeReportSessionResult  = "v1:session.reportResult"
+	MessageTypeSessionPressure      = "v1:session.pressure"
+	MessageTypeClaimAssigned        = "v1:claim.assigned"
+	MessageTypeCapacityAvailable    = "v1:capacity.available"
+	MessageTypeMigrationClaimed     = "v1:migration.claimed"
+	MessageTypeSessionMoved         = "v1:session.moved"
+	MessageTypeRoomState            = "v1:room.state"
+	MessageTypeRoomMemberChanged    = "v1:room.memberChanged"
+	MessageTypePresenceChanged      = "v1:presence.changed"
+	MessageTypeAttachRedirect       = "v1:session.attachRedirect"
+	MessageTypeDeliverProjection    = "v1:projection.deliver"
+	MessageTypeAttach               = "v1:session.attach"
+	MessageTypeAttachAck            = "v1:session.attachAck"
+	MessageTypeDetach               = "v1:session.detach"
+	MessageTypeHostEvents           = "v1:host.events"
+	MessageTypeDesync               = "v1:session.desync"
+	MessageTypeSessionMoving        = "v1:session.moving"
+	MessageTypeSessionRoster        = "v1:session.roster"
+	MessageTypeSessionEnded         = "v1:session.ended"
+	MessageTypeSendChat             = "v1:chat.send"
+	MessageTypeChatMessage          = "v1:chat.message"
+	MessageTypeMediaDescription     = "v1:media.description"
+	MessageTypeMediaCandidates      = "v1:media.candidates"
+	MessageTypeStopMedia            = "v1:media.stop"
+	MessageTypeCreateGroup          = "v1:group.create"
+	MessageTypeMoveToGroup          = "v1:group.move"
+	MessageTypeDissolveGroup        = "v1:group.dissolve"
+	MessageTypeSetMute              = "v1:media.setMute"
+	MessageTypeSetVisibility        = "v1:player.setVisibility"
+	MessageTypeKick                 = "v1:player.kick"
+	MessageTypeEndSession           = "v1:session.end"
+	MessageTypeTransferHost         = "v1:host.transfer"
+	MessageTypeSetTrackPublication  = "v1:track.setPublication"
+	MessageTypeSetSubscriptions     = "v1:media.setSubscriptions"
+	MessageTypeTrackChanged         = "v1:track.changed"
+	MessageTypeMediaNotice          = "v1:media.notice"
+	MessageTypeLayerRequest         = "v1:media.requestLayer"
+	MessageTypeKeyframeRequest      = "v1:media.requestKeyframe"
+	MessageTypeMediaCapabilities    = "v1:media.capabilities"
+	MessageTypeInputFrame           = "v1:simulation.input"
+	MessageTypeStateUpdate          = "v1:simulation.stateUpdate"
+	MessageTypeTickFrame            = "v1:simulation.tick"
+	MessageTypeDigestReport         = "v1:simulation.reportDigest"
+	MessageTypeSessionSnapshot      = "v1:session.snapshot"
+	MessageTypeFragment             = "v1:simulation.fragment"
 )
 
 // MessageID maps a versioned dispatch name back to its schema definition.
@@ -1420,6 +1451,10 @@ func MessageID(name string) string {
 		return "CredentialExpiring"
 	case MessageTypeVerifyToken:
 		return "VerifyToken"
+	case MessageTypeAdmitConnection:
+		return "AdmitConnection"
+	case MessageTypeConnectionSuperseded:
+		return "ConnectionSuperseded"
 	case MessageTypeReportPresence:
 		return "ReportPresence"
 	case MessageTypeSocketHeartbeat:

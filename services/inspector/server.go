@@ -8,6 +8,7 @@ import (
 	"flag"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/yohimik/millsmess/internal/backends"
@@ -16,6 +17,7 @@ import (
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	"github.com/yohimik/millsmess/pkg/adapters/guestapi"
 	placementclient "github.com/yohimik/millsmess/pkg/adapters/placement"
+	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
 	"github.com/yohimik/millsmess/pkg/session"
 )
@@ -44,7 +46,7 @@ func run(ctx context.Context, args []string) error {
 
 type Config = backends.Config
 
-func NewServer(ctx context.Context, profile session.Profile, cfg Config) (*server.Server, error) {
+func NewServer(ctx context.Context, profile session.Profile, cfg Config, options ...Option) (*server.Server, error) {
 	if err := profile.Validate(); err != nil {
 		return nil, err
 	}
@@ -74,7 +76,7 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config) (*serve
 		return nil, err
 	}
 	worker := Target{ID: id, Commands: EngineCommands{Topic: backends.Topic(region), Publisher: queue, Confirmations: client}, Limit: client.Limit}
-	lobby, api, stop, err := NewLobby(s.Context, guests, profile, region, profile.Encoding() == "binary", 512, []Target{worker})
+	lobby, api, stop, err := NewLobby(s.Context, guests, profile, region, profile.Encoding() == "binary", 512, []Target{worker}, options...)
 	if err != nil {
 		s.Close()
 		return nil, err
@@ -90,6 +92,7 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config) (*serve
 	}
 	if directory.Default == region {
 		s.Handle("GET /regions", directory.Public())
+		s.HandleFunc("POST /connections", lobby.(*placement).watch)
 	}
 	s.Handle("POST /graphql", api)
 	s.Handle("POST /"+region+"/placement", lobby)
@@ -100,11 +103,33 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config) (*serve
 type Lobby interface {
 	http.Handler
 	ports.Placement
+	ports.Admission
+}
+
+// Option configures one regional Inspector.
+type Option func(*runtime)
+
+// WithConnectionsPerPrincipal sets the installation-wide connection limit.
+func WithConnectionsPerPrincipal(limit int) Option {
+	return func(a *runtime) { a.connections.max = limit }
 }
 
 // NewLobby binds one region to a common Inspector identity authority.
-func NewLobby(ctx context.Context, guests *Guests, profile session.Profile, region string, video bool, budget int, workers []Target) (Lobby, http.HandlerFunc, func(), error) {
-	a := &runtime{Guests: guests, profile: profile, region: region, video: video, budget: budget, rooms: map[string]*room{}, online: map[string]*peer{}}
+func NewLobby(ctx context.Context, guests *Guests, profile session.Profile, region string, video bool, budget int, workers []Target, options ...Option) (Lobby, http.HandlerFunc, func(), error) {
+	a := &runtime{
+		Guests: guests, profile: profile, region: region, video: video, budget: budget,
+		rooms: map[string]*room{}, online: map[c.ID]*peer{}, byPlayer: map[c.ID][]*peer{},
+		connections: connectionLimit{max: 2, users: make(map[c.ID][]*connection)},
+	}
+	if raw, set := os.LookupEnv("MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL"); set {
+		a.connections.max, _ = strconv.Atoi(raw)
+	}
+	for _, option := range options {
+		option(a)
+	}
+	if a.connections.max < 1 || a.connections.max > 16 {
+		return nil, nil, nil, errors.New("inspector.connectionsPerPrincipal must be an integer from 1 to 16")
+	}
 	for _, w := range workers {
 		a.workers = append(a.workers, &target{Target: w})
 	}

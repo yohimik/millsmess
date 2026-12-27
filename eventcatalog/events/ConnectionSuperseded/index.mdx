@@ -1,0 +1,54 @@
+---
+{
+  "id": "ConnectionSuperseded",
+  "name": "v1:connection.superseded",
+  "version": "1.0.0",
+  "summary": "Disconnect the oldest active connection for a user.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Disconnect the oldest active connection for a user.
+
+Wire name `v1:connection.superseded`
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Inspector | Socket | PlayerDisconnects |
+
+## Handling
+
+Send only on the displaced connection’s private stream. Match both connection ID and generation, leave both local delivery rooms and close the transport. A late close cannot affect the replacement.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "v1:connection.superseded",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "connectionId": "connectionId-example",
+    "generation": "1"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Guest access
+
+- [Replace the oldest connection across regions](/docs/flows/GlobalConnectionLimit/1.0.0) — A new verified connection displaces only the oldest when the global user limit is full.

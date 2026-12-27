@@ -10,10 +10,18 @@ The WebSocket upgrade selects the control protocol. Each text message has two it
 
 | Operation | Socket behavior |
 | --- | --- |
-| `v1:socket.connect` | Send the token to Inspector’s private `VerifyToken` endpoint. After verification, wait for an accepted `ReportPresence` with state `connected` before binding the guest and enabling access. |
+| `v1:socket.connect` | Verify the token with the regional Inspector. Wait for regional `ReportPresence` and global `AdmitConnection` before binding the guest and enabling access. |
 | `v1:socket.disconnect` | Close gateway streams and report `closed` for this connection ID and generation. A lost transport or idle timeout triggers the same cleanup. |
 
 Reject a missing or blank token and all extra fields, including usernames and caller IDs. Invalid, expired, revoked or unsupported tokens grant no access. If Inspector cannot verify a token, close without creating presence. A reconnect always requires a valid guest token. A delayed close cannot end a newer connection.
+
+## Local delivery
+
+After regional presence and global admission succeed, Socket joins two local Kit pub/sub rooms. One uses the server-assigned connection ID and the other uses the verified player ID as the user ID. The namespaces are separate. Disconnect, token expiry and transport loss remove only the departing connection from both rooms.
+
+Socket sends `v1:connection.admit` through `PlayerConnects` to the default Inspector. At the global user limit, the oldest connection receives `v1:connection.superseded` through `PlayerDisconnects`. Its Socket closes only that connection and generation, including any active gateway relay. Loss of the private admission stream ends that connection’s grant.
+
+Each socket and room owns an independent Kit pub/sub pool. The generator provides the same typed trigger and handler methods on both targets for every outbound control event. A room trigger visits its own handlers once and then dispatches to each active member’s socket pool. Join and leave are safe during a trigger. Connection tickets and credential expiry notices target one connection. Room projections still require membership. Subscriptions are private to each Socket instance and add no client messages.
 
 ## Signaling
 

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"sync"
 	"time"
 
 	c "github.com/yohimik/millsmess/pkg/contracts"
@@ -14,7 +13,6 @@ import (
 
 type placement struct {
 	*runtime
-	peers sync.Map
 }
 
 func (b *placement) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -51,22 +49,29 @@ func (b *placement) place(ctx context.Context, key string, raw []byte) (reply po
 		p := &peer{Principal: principal, connection: c.ID(key)}
 		ctx = context.WithValue(ctx, peerKey{}, p)
 		if err := b.presence(ctx, "connected"); err != nil {
-			reply.Error = capacity.Error()
+			reply.Error = err.Error()
 			return
 		}
-		b.peers.Store(key, p)
 		reply.Principal = principal
 		reply.Generation = p.generation
 		return
 	}
-	v, ok := b.peers.Load(key)
-	if !ok {
+	b.mu.Lock()
+	p := b.online[c.ID(key)]
+	b.mu.Unlock()
+	if p == nil {
 		reply.Error = denied.Error()
 		return
 	}
-	p := v.(*peer)
 	p.request.Lock()
 	defer p.request.Unlock()
+	b.mu.Lock()
+	active := b.online[p.connection] == p
+	b.mu.Unlock()
+	if !active {
+		reply.Error = denied.Error()
+		return
+	}
 	ctx = context.WithValue(ctx, peerKey{}, p)
 	switch h.Type {
 	case c.MessageTypeCreateRoom, c.MessageTypeJoinRoom, c.MessageTypeStartSession:
@@ -89,9 +94,6 @@ func (b *placement) place(ctx context.Context, key string, raw []byte) (reply po
 	if err := b.ins.Receive(ctx, "Socket", "Placement", raw); err != nil {
 		reply.Error = err.Error()
 		return
-	}
-	if h.Type == c.MessageTypeReportPresence {
-		b.peers.Delete(key)
 	}
 	reply.Result = p.output
 	return

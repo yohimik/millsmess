@@ -556,129 +556,44 @@ func (t FragmentTopic) receive(ctx context.Context, raw []byte) error {
 }
 
 type Service struct {
-	*bus.Receiver
-	SyncRoomMember      SyncRoomMemberTopic
-	PlaceSession        PlaceSessionTopic
-	Drain               DrainTopic
-	SessionPressure     SessionPressureTopic
-	ClaimAssigned       ClaimAssignedTopic
-	CapacityAvailable   CapacityAvailableTopic
-	MigrationClaimed    MigrationClaimedTopic
-	Attach              AttachTopic
-	Detach              DetachTopic
-	SendChat            SendChatTopic
-	MediaDescription    MediaDescriptionTopic
-	MediaCandidates     MediaCandidatesTopic
-	StopMedia           StopMediaTopic
-	CreateGroup         CreateGroupTopic
-	MoveToGroup         MoveToGroupTopic
-	DissolveGroup       DissolveGroupTopic
-	SetMute             SetMuteTopic
-	SetVisibility       SetVisibilityTopic
-	Kick                KickTopic
-	EndSession          EndSessionTopic
-	TransferHost        TransferHostTopic
-	SetTrackPublication SetTrackPublicationTopic
-	SetSubscriptions    SetSubscriptionsTopic
-	KeyframeRequest     KeyframeRequestTopic
-	MediaCapabilities   MediaCapabilitiesTopic
-	InputFrame          InputFrameTopic
-	DigestReport        DigestReportTopic
-	Fragment            FragmentTopic
+	*Messages
 }
 
 func New(ctx context.Context, h Handlers) (*Service, error) {
-	r, err := bus.New(ctx, "Engine")
+	m, err := NewMessages(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if h == nil {
 		h = EmptyHandlers{}
 	}
-	s := &Service{Receiver: r}
-	s.SyncRoomMember = SyncRoomMemberTopic{r}
-	s.SyncRoomMember.Subscribe(h.SyncRoomMember)
-	r.Bind(contracts.MessageTypeSyncRoomMember, s.SyncRoomMember.receive, bus.Route{From: "Inspector", Channel: "EngineInbox"})
-	s.PlaceSession = PlaceSessionTopic{r}
-	s.PlaceSession.Subscribe(h.PlaceSession)
-	r.Bind(contracts.MessageTypePlaceSession, s.PlaceSession.receive, bus.Route{From: "Inspector", Channel: "EngineInbox"})
-	s.Drain = DrainTopic{r}
-	s.Drain.Subscribe(h.Drain)
-	r.Bind(contracts.MessageTypeDrain, s.Drain.receive, bus.Route{From: "Inspector", Channel: "EngineInbox"})
-	s.SessionPressure = SessionPressureTopic{r}
-	s.SessionPressure.Subscribe(h.SessionPressure)
-	r.Bind(contracts.MessageTypeSessionPressure, s.SessionPressure.receive, bus.Route{From: "Engine", Channel: "Fleet"})
-	s.ClaimAssigned = ClaimAssignedTopic{r}
-	s.ClaimAssigned.Subscribe(h.ClaimAssigned)
-	r.Bind(contracts.MessageTypeClaimAssigned, s.ClaimAssigned.receive, bus.Route{From: "Inspector", Channel: "EngineInbox"})
-	s.CapacityAvailable = CapacityAvailableTopic{r}
-	s.CapacityAvailable.Subscribe(h.CapacityAvailable)
-	r.Bind(contracts.MessageTypeCapacityAvailable, s.CapacityAvailable.receive, bus.Route{From: "Inspector", Channel: "Fleet"})
-	s.MigrationClaimed = MigrationClaimedTopic{r}
-	s.MigrationClaimed.Subscribe(h.MigrationClaimed)
-	r.Bind(contracts.MessageTypeMigrationClaimed, s.MigrationClaimed.receive, bus.Route{From: "Engine", Channel: "EngineInbox"})
-	s.Attach = AttachTopic{r}
-	s.Attach.Subscribe(h.Attach)
-	r.Bind(contracts.MessageTypeAttach, s.Attach.receive, bus.Route{From: "client", Channel: "Session"})
-	s.Detach = DetachTopic{r}
-	s.Detach.Subscribe(h.Detach)
-	r.Bind(contracts.MessageTypeDetach, s.Detach.receive, bus.Route{From: "client", Channel: "Session"})
-	s.SendChat = SendChatTopic{r}
-	s.SendChat.Subscribe(h.SendChat)
-	r.Bind(contracts.MessageTypeSendChat, s.SendChat.receive, bus.Route{From: "client", Channel: "Session"})
-	s.MediaDescription = MediaDescriptionTopic{r}
-	s.MediaDescription.Subscribe(h.MediaDescription)
-	r.Bind(contracts.MessageTypeMediaDescription, s.MediaDescription.receive, bus.Route{From: "Socket", Channel: "Session"})
-	s.MediaCandidates = MediaCandidatesTopic{r}
-	s.MediaCandidates.Subscribe(h.MediaCandidates)
-	r.Bind(contracts.MessageTypeMediaCandidates, s.MediaCandidates.receive, bus.Route{From: "Socket", Channel: "Session"})
-	s.StopMedia = StopMediaTopic{r}
-	s.StopMedia.Subscribe(h.StopMedia)
-	r.Bind(contracts.MessageTypeStopMedia, s.StopMedia.receive, bus.Route{From: "Socket", Channel: "Session"})
-	s.CreateGroup = CreateGroupTopic{r}
-	s.CreateGroup.Subscribe(h.CreateGroup)
-	r.Bind(contracts.MessageTypeCreateGroup, s.CreateGroup.receive, bus.Route{From: "client", Channel: "Session"})
-	s.MoveToGroup = MoveToGroupTopic{r}
-	s.MoveToGroup.Subscribe(h.MoveToGroup)
-	r.Bind(contracts.MessageTypeMoveToGroup, s.MoveToGroup.receive, bus.Route{From: "client", Channel: "Session"})
-	s.DissolveGroup = DissolveGroupTopic{r}
-	s.DissolveGroup.Subscribe(h.DissolveGroup)
-	r.Bind(contracts.MessageTypeDissolveGroup, s.DissolveGroup.receive, bus.Route{From: "client", Channel: "Session"})
-	s.SetMute = SetMuteTopic{r}
-	s.SetMute.Subscribe(h.SetMute)
-	r.Bind(contracts.MessageTypeSetMute, s.SetMute.receive, bus.Route{From: "client", Channel: "Session"})
-	s.SetVisibility = SetVisibilityTopic{r}
-	s.SetVisibility.Subscribe(h.SetVisibility)
-	r.Bind(contracts.MessageTypeSetVisibility, s.SetVisibility.receive, bus.Route{From: "client", Channel: "Session"})
-	s.Kick = KickTopic{r}
-	s.Kick.Subscribe(h.Kick)
-	r.Bind(contracts.MessageTypeKick, s.Kick.receive, bus.Route{From: "client", Channel: "Session"})
-	s.EndSession = EndSessionTopic{r}
-	s.EndSession.Subscribe(h.EndSession)
-	r.Bind(contracts.MessageTypeEndSession, s.EndSession.receive, bus.Route{From: "client", Channel: "Session"})
-	s.TransferHost = TransferHostTopic{r}
-	s.TransferHost.Subscribe(h.TransferHost)
-	r.Bind(contracts.MessageTypeTransferHost, s.TransferHost.receive, bus.Route{From: "client", Channel: "Session"})
-	s.SetTrackPublication = SetTrackPublicationTopic{r}
-	s.SetTrackPublication.Subscribe(h.SetTrackPublication)
-	r.Bind(contracts.MessageTypeSetTrackPublication, s.SetTrackPublication.receive, bus.Route{From: "client", Channel: "Session"})
-	s.SetSubscriptions = SetSubscriptionsTopic{r}
-	s.SetSubscriptions.Subscribe(h.SetSubscriptions)
-	r.Bind(contracts.MessageTypeSetSubscriptions, s.SetSubscriptions.receive, bus.Route{From: "client", Channel: "Session"})
-	s.KeyframeRequest = KeyframeRequestTopic{r}
-	s.KeyframeRequest.Subscribe(h.KeyframeRequest)
-	r.Bind(contracts.MessageTypeKeyframeRequest, s.KeyframeRequest.receive, bus.Route{From: "client", Channel: "Session"})
-	s.MediaCapabilities = MediaCapabilitiesTopic{r}
-	s.MediaCapabilities.Subscribe(h.MediaCapabilities)
-	r.Bind(contracts.MessageTypeMediaCapabilities, s.MediaCapabilities.receive, bus.Route{From: "client", Channel: "Session"})
-	s.InputFrame = InputFrameTopic{r}
-	s.InputFrame.Subscribe(h.InputFrame)
-	r.Bind(contracts.MessageTypeInputFrame, s.InputFrame.receive, bus.Route{From: "client", Channel: "Simulation"})
-	s.DigestReport = DigestReportTopic{r}
-	s.DigestReport.Subscribe(h.DigestReport)
-	r.Bind(contracts.MessageTypeDigestReport, s.DigestReport.receive, bus.Route{From: "client", Channel: "Simulation"})
-	s.Fragment = FragmentTopic{r}
-	s.Fragment.Subscribe(h.Fragment)
-	r.Bind(contracts.MessageTypeFragment, s.Fragment.receive, bus.Route{From: "client", Channel: "Simulation"})
-	return s, nil
+	m.SubscribeSyncRoomMember(h.SyncRoomMember)
+	m.SubscribePlaceSession(h.PlaceSession)
+	m.SubscribeDrain(h.Drain)
+	m.SubscribeSessionPressure(h.SessionPressure)
+	m.SubscribeClaimAssigned(h.ClaimAssigned)
+	m.SubscribeCapacityAvailable(h.CapacityAvailable)
+	m.SubscribeMigrationClaimed(h.MigrationClaimed)
+	m.SubscribeAttach(h.Attach)
+	m.SubscribeDetach(h.Detach)
+	m.SubscribeSendChat(h.SendChat)
+	m.SubscribeMediaDescription(h.MediaDescription)
+	m.SubscribeMediaCandidates(h.MediaCandidates)
+	m.SubscribeStopMedia(h.StopMedia)
+	m.SubscribeCreateGroup(h.CreateGroup)
+	m.SubscribeMoveToGroup(h.MoveToGroup)
+	m.SubscribeDissolveGroup(h.DissolveGroup)
+	m.SubscribeSetMute(h.SetMute)
+	m.SubscribeSetVisibility(h.SetVisibility)
+	m.SubscribeKick(h.Kick)
+	m.SubscribeEndSession(h.EndSession)
+	m.SubscribeTransferHost(h.TransferHost)
+	m.SubscribeSetTrackPublication(h.SetTrackPublication)
+	m.SubscribeSetSubscriptions(h.SetSubscriptions)
+	m.SubscribeKeyframeRequest(h.KeyframeRequest)
+	m.SubscribeMediaCapabilities(h.MediaCapabilities)
+	m.SubscribeInputFrame(h.InputFrame)
+	m.SubscribeDigestReport(h.DigestReport)
+	m.SubscribeFragment(h.Fragment)
+	return &Service{Messages: m}, nil
 }

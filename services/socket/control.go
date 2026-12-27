@@ -17,11 +17,12 @@ type header struct {
 // LocalSession passes a trusted stream directly to the development Engine.
 type LocalSession func(context.Context, Stream, string, string)
 type gateway struct {
-	service *Service
-	local   LocalSession
+	service   *Service
+	local     LocalSession
+	onConnect func(*Service, *Socket)
 }
 
-func (g *gateway) play(parent context.Context, conn Stream) {
+func (g *gateway) play(parent context.Context, conn publicStream) {
 	p := &peer{connection: id()}
 	ctx, cancel := context.WithCancel(context.WithValue(parent, peerKey{}, p))
 	defer cancel()
@@ -53,10 +54,26 @@ func (g *gateway) play(parent context.Context, conn Stream) {
 		err = g.dispatch(ctx, p, h, raw)
 		var data any
 		if err != nil {
-			if p.generation == "" {
+			if p.revoked == nil {
 				return
 			}
 			data = map[string]any{"error": map[string]string{"code": err.Error()}, "requestId": h.MessageID}
+		} else if h.Type == c.MessageTypeConnect {
+			socket, leave := g.service.bind(ctx, conn.Stream, p)
+			p.leave = func() {
+				leave()
+				cancel()
+			}
+			defer p.leave()
+			go g.watch(ctx, p.revoked, eviction{p.connection, p.generation, func() {
+				leave()
+				cancel()
+				conn.Close()
+			}})
+			if g.onConnect != nil {
+				g.onConnect(g.service, socket)
+			}
+			continue
 		} else if h.Type == c.MessageTypeDisconnect {
 			return
 		} else if p.output == nil {
@@ -81,6 +98,41 @@ func (g *gateway) play(parent context.Context, conn Stream) {
 			return
 		}
 	}
+}
+
+type eviction struct {
+	connection c.ID
+	generation c.Counter
+	close      func()
+}
+type evictionKey struct{}
+
+func (g *gateway) watch(ctx context.Context, events <-chan []byte, target eviction) {
+	ctx = context.WithValue(ctx, evictionKey{}, target)
+	for {
+		select {
+		case raw := <-events:
+			if ctx.Err() != nil {
+				return
+			}
+			if len(raw) == 0 || g.service.Receive(ctx, "Inspector", "PlayerDisconnects", raw) != nil {
+				// Losing the authority also ends the grant, including during relay.
+				target.close()
+				return
+			}
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+func (*proxy) ConnectionSuperseded(ctx context.Context, m *c.ConnectionSuperseded) error {
+	target, ok := ctx.Value(evictionKey{}).(eviction)
+	if !ok || m.Data.ConnectionID != target.connection || m.Data.Generation != target.generation {
+		return nil
+	}
+	target.close()
+	return nil
 }
 
 func (g *gateway) dispatch(ctx context.Context, p *peer, h header, raw []byte) error {

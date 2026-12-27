@@ -32,6 +32,8 @@ type peer struct {
 	generation c.Counter
 	output     map[string]any
 	link       Stream
+	leave      func()
+	revoked    <-chan []byte
 }
 
 type peerKey struct{}
@@ -42,6 +44,7 @@ func current(ctx context.Context) *peer { return ctx.Value(peerKey{}).(*peer) }
 type proxy struct {
 	EmptyHandlers
 	inspector ports.Placement
+	admission ports.Admission
 	dialer    ports.Dialer
 	engine    string
 }
@@ -72,18 +75,33 @@ func (g *proxy) call(ctx context.Context, m any) error {
 }
 
 func (g *proxy) Connect(ctx context.Context, m *c.Connect) error {
-	if current(ctx).Player != "" {
+	p := current(ctx)
+	if p.Player != "" {
 		return denied
 	}
-	return g.call(ctx, &c.VerifyToken{Type: c.MessageTypeVerifyToken, Version: c.ProtocolVersion, MessageID: id(), CorrelationID: m.CorrelationID, OccurredAt: now(), Data: c.VerifyTokenData{Token: m.Data.Token}})
+	verify := &c.VerifyToken{Type: c.MessageTypeVerifyToken, Version: c.ProtocolVersion, MessageID: id(), CorrelationID: m.CorrelationID, OccurredAt: now(), Data: c.VerifyTokenData{Token: m.Data.Token}}
+	if err := g.call(ctx, verify); err != nil {
+		return err
+	}
+	if p.Player == "" || p.generation == "" || !time.Now().Before(p.Expiry) {
+		return denied
+	}
+	raw, _ := json.Marshal(c.AdmitConnection{MessageID: id(), Type: c.MessageTypeAdmitConnection, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID,
+		Data: c.AdmitConnectionData{ConnectionID: p.connection, Generation: p.generation, Token: m.Data.Token}})
+	var err error
+	p.revoked, err = g.admission.Watch(ctx, raw)
+	return err
 }
 
 func (g *proxy) Disconnect(ctx context.Context, _ *c.Disconnect) error {
 	p := current(ctx)
+	if p.leave != nil {
+		p.leave()
+	}
 	if p.generation == "" {
 		return nil
 	}
-	err := g.call(ctx, &c.ReportPresence{Type: c.MessageTypeReportPresence, MessageID: id(), Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: c.ReportPresenceData{State: "closed", SocketID: "gateway", ConnectionID: p.connection, Generation: &p.generation, RoomIds: []c.ID{}}})
+	err := g.call(context.WithoutCancel(ctx), &c.ReportPresence{Type: c.MessageTypeReportPresence, MessageID: id(), Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: c.ReportPresenceData{State: "closed", SocketID: "gateway", ConnectionID: p.connection, Generation: &p.generation, RoomIds: []c.ID{}}})
 	p.generation = ""
 	return err
 }

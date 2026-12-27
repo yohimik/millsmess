@@ -155,6 +155,49 @@ export const routes = Object.freeze([
     "response": "Verified principal and expiry"
   },
   {
+    "id": "AdmitConnection",
+    "name": "v1:connection.admit",
+    "version": "1.0.0",
+    "kind": "queries",
+    "producers": [
+      "Socket"
+    ],
+    "consumers": [
+      "Inspector"
+    ],
+    "channel": "PlayerConnects",
+    "delivery": "control",
+    "hops": [
+      [
+        "Socket",
+        "Inspector",
+        "PlayerConnects"
+      ]
+    ],
+    "response": "HTTP 200 opens the private stream for this connection. A refusal closes it without admission."
+  },
+  {
+    "id": "ConnectionSuperseded",
+    "name": "v1:connection.superseded",
+    "version": "1.0.0",
+    "kind": "events",
+    "producers": [
+      "Inspector"
+    ],
+    "consumers": [
+      "Socket"
+    ],
+    "channel": "PlayerDisconnects",
+    "delivery": "control",
+    "hops": [
+      [
+        "Inspector",
+        "Socket",
+        "PlayerDisconnects"
+      ]
+    ]
+  },
+  {
     "id": "ReportPresence",
     "name": "v1:presence.report",
     "version": "1.0.0",

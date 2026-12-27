@@ -81,7 +81,7 @@ for (const { id, name, kind, version, delivery, hops, result, response } of mess
   if (result) assert(names.has(result), 'Unknown reply ' + result);
   assert(hops.length);
   const http =
-    hops.some(([, , channel]) => ['GraphQL', 'Placement'].includes(channel)) || id === 'ListRegions';
+    hops.some(([, , channel]) => ['GraphQL', 'Placement', 'PlayerConnects'].includes(channel)) || id === 'ListRegions';
   assert.equal(kind === 'queries', http, id + ' must use the kind for its transport');
   assert.equal(Boolean(response), http, id + ' must document the inline result of its HTTP exchange');
   if (http) assert(!result, 'HTTP responses must not create another message type');

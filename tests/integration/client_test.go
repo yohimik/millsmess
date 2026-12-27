@@ -120,7 +120,8 @@ func (p client) query(name string, data object) object {
 	return result
 }
 
-func guest(t *testing.T, url string) client {
+func guestToken(t *testing.T, url string) string {
+	t.Helper()
 	resp, err := http.Post(url+"/graphql", "application/json", strings.NewReader(`{"operationName":"IssueGuestToken","query":"mutation IssueGuestToken {issueGuestToken {token}}"}`))
 	check(t, err)
 	defer resp.Body.Close()
@@ -132,6 +133,12 @@ func guest(t *testing.T, url string) client {
 	if token == "" {
 		t.Fatal("missing token")
 	}
+	return token
+}
+
+func guest(t *testing.T, url string) client {
+	t.Helper()
+	token := guestToken(t, url)
 	p := connect(t, url, "mme.v1")
 	p.command(0, c.MessageTypeConnect, object{"token": token})
 	return p

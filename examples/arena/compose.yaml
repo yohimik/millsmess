@@ -99,6 +99,7 @@ services:
       REGION_DIRECTORY: &directory '{"defaultId":"us","directoryRevision":1,"regions":[{"regionId":"us","inspectorAddress":"http://inspector-us:8080","socketAddresses":["/us/ws"]},{"regionId":"eu","inspectorAddress":"http://inspector-eu:8080","socketAddresses":["/eu/ws"]}]}'
       # Development only. Cloud Run injects a random key from Secret Manager.
       AUTH_SIGNING_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL: "${MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL:-2}"
       ENGINE_HTTP: http://engine-us:8080
     depends_on: *storage
 
