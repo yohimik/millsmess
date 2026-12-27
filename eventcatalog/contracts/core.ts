@@ -131,8 +131,6 @@ export const names = {
   SessionMoving: 'v1:session.moving',
   SessionRoster: 'v1:session.roster',
   SessionEnded: 'v1:session.ended',
-  SendChat: 'v1:chat.send',
-  ChatMessage: 'v1:chat.message',
   MediaDescription: 'v1:media.description',
   MediaCandidates: 'v1:media.candidates',
   StopMedia: 'v1:media.stop',
@@ -315,8 +313,6 @@ event('Desync',outbound,{ tick:counter, digest },'Report a lockstep digest misma
 event('SessionMoving',outbound,{ ...session, claimId:id, freezeTick:counter },'Pause attachments for a whole-session move.', 'Freeze at the final snapshot tick. A client missing its redirect can request GetSessionTicket after five seconds.');
 event('SessionRoster',outbound,{ ...session, ...revision, players:list(ref('SessionPlayer'),576) },'Publish the visible roster to an attachment.', 'Omit hidden observers and filter by visibility. Receiving a roster never grants host rights.');
 event('SessionEnded',outbound,result,'Share the accepted final result with live attachments.', 'Emit only after Inspector accepts ReportSessionResult. Drain the reliable queue before closing attachments.');
-command('SendChat','attachment',{ groupId:id, text:str(1024) },'Send a text message to a session group.', 'The Engine checks membership, rate and text mute rules before sending to eligible receivers.');
-event('ChatMessage',outbound,{ groupId:id, ...player, text:str(1024) },'Deliver one authorized session chat message.', 'The sender identity comes from the attachment. No durable conversation is created.');
 const signal = both([['client','Socket','Session'],['Socket','Engine','Session']]);
 event('MediaDescription',signal,{ description:ref('MediaSDP'), 'ticket?':token },
   'Exchange an SDP offer or answer as an object.',
@@ -330,7 +326,7 @@ for (const [name, fields, summary] of [
   ['CreateGroup',{ groupId:id },'Create a dynamic session group.'],
   ['MoveToGroup',{ ...player, groupId:id },'Move a participant between session groups.'],
   ['DissolveGroup',{ groupId:id },'Dissolve a dynamic group and reset its routing.'],
-  ['SetMute',{ ...player, medium:choice('text','audio','video'), muted:flag },'Change the server-enforced mute matrix.'],
+  ['SetMute',{ ...player, medium:choice('audio','video'), muted:flag },'Mute or unmute audio or video for a participant.'],
   ['SetVisibility',{ ...player, visible:flag },'Change a participant’s visibility.'],
   ['Kick',player,'End a participant’s current seat.'],
   ['EndSession',{},'Ask the host to end the running session.'],

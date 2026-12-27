@@ -52,8 +52,6 @@ var exampleTypes = map[string]any{
 	"SessionMoving":        new(SessionMoving),
 	"SessionRoster":        new(SessionRoster),
 	"SessionEnded":         new(SessionEnded),
-	"SendChat":             new(SendChat),
-	"ChatMessage":          new(ChatMessage),
 	"MediaDescription":     new(MediaDescription),
 	"MediaCandidates":      new(MediaCandidates),
 	"StopMedia":            new(StopMedia),

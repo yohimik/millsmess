@@ -188,9 +188,10 @@ func TestEmptyRoomSubscription(t *testing.T) {
 	off := s.Room("temporary").OnRoomState(func(context.Context, c.RoomStateData) error { return nil })
 	off()
 	off()
-	s.rooms.mu.Lock()
-	defer s.rooms.mu.Unlock()
-	if len(s.rooms.listeners) != 1 {
+	d := s.rooms.(*roomDirectory)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(d.listeners) != 1 {
 		t.Fatal("listener retention")
 	}
 }

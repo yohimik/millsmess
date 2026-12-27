@@ -24,6 +24,14 @@ test('every example round trips on each declared channel', async () => {
   }
 });
 
+test('session mute only controls audio and video', async () => {
+  const mute = await sample('SetMute');
+  for (const medium of ['audio', 'video', 'text']) {
+    const value = { ...mute, data: { ...mute.data, medium } };
+    assert.equal(validateMessage(value, 'Session'), medium !== 'text');
+  }
+});
+
 test('guest lifecycle uses Connect and Disconnect on Socket only', async () => {
   const guest = flows.find((f) => f.id === 'GuestConnection');
   assert(guest);

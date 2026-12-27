@@ -22,7 +22,6 @@ type Messages struct {
 	MigrationClaimed    MigrationClaimedTopic
 	Attach              AttachTopic
 	Detach              DetachTopic
-	SendChat            SendChatTopic
 	MediaDescription    MediaDescriptionTopic
 	MediaCandidates     MediaCandidatesTopic
 	StopMedia           StopMediaTopic
@@ -52,7 +51,7 @@ func NewMessages(ctx context.Context) (*Messages, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Messages{Receiver: r, Outbound: Outbound{pool: bus.NewPool(r.Context())}}
+	m := &Messages{Receiver: r, Outbound: Outbound{pool: r.Outgoing()}}
 	m.SyncRoomMember = SyncRoomMemberTopic{r}
 	r.Bind(contracts.MessageTypeSyncRoomMember, m.SyncRoomMember.receive, bus.Route{From: "Inspector", Channel: "EngineInbox"})
 	m.PlaceSession = PlaceSessionTopic{r}
@@ -71,8 +70,6 @@ func NewMessages(ctx context.Context) (*Messages, error) {
 	r.Bind(contracts.MessageTypeAttach, m.Attach.receive, bus.Route{From: "client", Channel: "Session"})
 	m.Detach = DetachTopic{r}
 	r.Bind(contracts.MessageTypeDetach, m.Detach.receive, bus.Route{From: "client", Channel: "Session"})
-	m.SendChat = SendChatTopic{r}
-	r.Bind(contracts.MessageTypeSendChat, m.SendChat.receive, bus.Route{From: "client", Channel: "Session"})
 	m.MediaDescription = MediaDescriptionTopic{r}
 	r.Bind(contracts.MessageTypeMediaDescription, m.MediaDescription.receive, bus.Route{From: "Socket", Channel: "Session"})
 	m.MediaCandidates = MediaCandidatesTopic{r}
@@ -112,115 +109,111 @@ func NewMessages(ctx context.Context) (*Messages, error) {
 	return m, nil
 }
 
-func (m *Messages) SubscribeSyncRoomMember(handler func(context.Context, *contracts.SyncRoomMember) error) func() {
+func (m *Messages) SubscribeSyncRoomMember(handler func(context.Context, *contracts.SyncRoomMember) error) bool {
 	return m.SyncRoomMember.Subscribe(handler)
 }
 
-func (m *Messages) SubscribePlaceSession(handler func(context.Context, *contracts.PlaceSession) error) func() {
+func (m *Messages) SubscribePlaceSession(handler func(context.Context, *contracts.PlaceSession) error) bool {
 	return m.PlaceSession.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeDrain(handler func(context.Context, *contracts.Drain) error) func() {
+func (m *Messages) SubscribeDrain(handler func(context.Context, *contracts.Drain) error) bool {
 	return m.Drain.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeSessionPressure(handler func(context.Context, *contracts.SessionPressure) error) func() {
+func (m *Messages) SubscribeSessionPressure(handler func(context.Context, *contracts.SessionPressure) error) bool {
 	return m.SessionPressure.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeClaimAssigned(handler func(context.Context, *contracts.ClaimAssigned) error) func() {
+func (m *Messages) SubscribeClaimAssigned(handler func(context.Context, *contracts.ClaimAssigned) error) bool {
 	return m.ClaimAssigned.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeCapacityAvailable(handler func(context.Context, *contracts.CapacityAvailable) error) func() {
+func (m *Messages) SubscribeCapacityAvailable(handler func(context.Context, *contracts.CapacityAvailable) error) bool {
 	return m.CapacityAvailable.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeMigrationClaimed(handler func(context.Context, *contracts.MigrationClaimed) error) func() {
+func (m *Messages) SubscribeMigrationClaimed(handler func(context.Context, *contracts.MigrationClaimed) error) bool {
 	return m.MigrationClaimed.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeAttach(handler func(context.Context, *contracts.Attach) error) func() {
+func (m *Messages) SubscribeAttach(handler func(context.Context, *contracts.Attach) error) bool {
 	return m.Attach.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeDetach(handler func(context.Context, *contracts.Detach) error) func() {
+func (m *Messages) SubscribeDetach(handler func(context.Context, *contracts.Detach) error) bool {
 	return m.Detach.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeSendChat(handler func(context.Context, *contracts.SendChat) error) func() {
-	return m.SendChat.Subscribe(handler)
-}
-
-func (m *Messages) SubscribeMediaDescription(handler func(context.Context, *contracts.MediaDescription) error) func() {
+func (m *Messages) SubscribeMediaDescription(handler func(context.Context, *contracts.MediaDescription) error) bool {
 	return m.MediaDescription.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeMediaCandidates(handler func(context.Context, *contracts.MediaCandidates) error) func() {
+func (m *Messages) SubscribeMediaCandidates(handler func(context.Context, *contracts.MediaCandidates) error) bool {
 	return m.MediaCandidates.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeStopMedia(handler func(context.Context, *contracts.StopMedia) error) func() {
+func (m *Messages) SubscribeStopMedia(handler func(context.Context, *contracts.StopMedia) error) bool {
 	return m.StopMedia.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeCreateGroup(handler func(context.Context, *contracts.CreateGroup) error) func() {
+func (m *Messages) SubscribeCreateGroup(handler func(context.Context, *contracts.CreateGroup) error) bool {
 	return m.CreateGroup.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeMoveToGroup(handler func(context.Context, *contracts.MoveToGroup) error) func() {
+func (m *Messages) SubscribeMoveToGroup(handler func(context.Context, *contracts.MoveToGroup) error) bool {
 	return m.MoveToGroup.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeDissolveGroup(handler func(context.Context, *contracts.DissolveGroup) error) func() {
+func (m *Messages) SubscribeDissolveGroup(handler func(context.Context, *contracts.DissolveGroup) error) bool {
 	return m.DissolveGroup.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeSetMute(handler func(context.Context, *contracts.SetMute) error) func() {
+func (m *Messages) SubscribeSetMute(handler func(context.Context, *contracts.SetMute) error) bool {
 	return m.SetMute.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeSetVisibility(handler func(context.Context, *contracts.SetVisibility) error) func() {
+func (m *Messages) SubscribeSetVisibility(handler func(context.Context, *contracts.SetVisibility) error) bool {
 	return m.SetVisibility.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeKick(handler func(context.Context, *contracts.Kick) error) func() {
+func (m *Messages) SubscribeKick(handler func(context.Context, *contracts.Kick) error) bool {
 	return m.Kick.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeEndSession(handler func(context.Context, *contracts.EndSession) error) func() {
+func (m *Messages) SubscribeEndSession(handler func(context.Context, *contracts.EndSession) error) bool {
 	return m.EndSession.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeTransferHost(handler func(context.Context, *contracts.TransferHost) error) func() {
+func (m *Messages) SubscribeTransferHost(handler func(context.Context, *contracts.TransferHost) error) bool {
 	return m.TransferHost.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeSetTrackPublication(handler func(context.Context, *contracts.SetTrackPublication) error) func() {
+func (m *Messages) SubscribeSetTrackPublication(handler func(context.Context, *contracts.SetTrackPublication) error) bool {
 	return m.SetTrackPublication.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeSetSubscriptions(handler func(context.Context, *contracts.SetSubscriptions) error) func() {
+func (m *Messages) SubscribeSetSubscriptions(handler func(context.Context, *contracts.SetSubscriptions) error) bool {
 	return m.SetSubscriptions.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeKeyframeRequest(handler func(context.Context, *contracts.KeyframeRequest) error) func() {
+func (m *Messages) SubscribeKeyframeRequest(handler func(context.Context, *contracts.KeyframeRequest) error) bool {
 	return m.KeyframeRequest.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeMediaCapabilities(handler func(context.Context, *contracts.MediaCapabilities) error) func() {
+func (m *Messages) SubscribeMediaCapabilities(handler func(context.Context, *contracts.MediaCapabilities) error) bool {
 	return m.MediaCapabilities.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeInputFrame(handler func(context.Context, *contracts.InputFrame) error) func() {
+func (m *Messages) SubscribeInputFrame(handler func(context.Context, *contracts.InputFrame) error) bool {
 	return m.InputFrame.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeDigestReport(handler func(context.Context, *contracts.DigestReport) error) func() {
+func (m *Messages) SubscribeDigestReport(handler func(context.Context, *contracts.DigestReport) error) bool {
 	return m.DigestReport.Subscribe(handler)
 }
 
-func (m *Messages) SubscribeFragment(handler func(context.Context, *contracts.Fragment) error) func() {
+func (m *Messages) SubscribeFragment(handler func(context.Context, *contracts.Fragment) error) bool {
 	return m.Fragment.Subscribe(handler)
 }
 
@@ -231,9 +224,9 @@ func (m *Messages) PublishPlacementReply(ctx context.Context, event *contracts.P
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedPlacementReply{}, event), contracts.MessageTypePlacementReply, event != nil)
 }
 
-func (out Outbound) SubscribePlacementReply(handler func(context.Context, *contracts.PlacementReply) error) func() {
-	return out.pool.Listen(contracts.MessageTypePlacementReply, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedPlacementReply{}).(*contracts.PlacementReply))
+func (out Outbound) SubscribePlacementReply(handler func(context.Context, *contracts.PlacementReply) error) bool {
+	return out.pool.Listen(contracts.MessageTypePlacementReply, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedPlacementReply{}).(*contracts.PlacementReply))
 	})
 }
 
@@ -244,9 +237,9 @@ func (m *Messages) PublishSessionPressure(ctx context.Context, event *contracts.
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedSessionPressure{}, event), contracts.MessageTypeSessionPressure, event != nil)
 }
 
-func (out Outbound) SubscribeSessionPressure(handler func(context.Context, *contracts.SessionPressure) error) func() {
-	return out.pool.Listen(contracts.MessageTypeSessionPressure, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedSessionPressure{}).(*contracts.SessionPressure))
+func (out Outbound) SubscribeSessionPressure(handler func(context.Context, *contracts.SessionPressure) error) bool {
+	return out.pool.Listen(contracts.MessageTypeSessionPressure, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedSessionPressure{}).(*contracts.SessionPressure))
 	})
 }
 
@@ -257,9 +250,9 @@ func (m *Messages) PublishMigrationClaimed(ctx context.Context, event *contracts
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedMigrationClaimed{}, event), contracts.MessageTypeMigrationClaimed, event != nil)
 }
 
-func (out Outbound) SubscribeMigrationClaimed(handler func(context.Context, *contracts.MigrationClaimed) error) func() {
-	return out.pool.Listen(contracts.MessageTypeMigrationClaimed, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedMigrationClaimed{}).(*contracts.MigrationClaimed))
+func (out Outbound) SubscribeMigrationClaimed(handler func(context.Context, *contracts.MigrationClaimed) error) bool {
+	return out.pool.Listen(contracts.MessageTypeMigrationClaimed, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedMigrationClaimed{}).(*contracts.MigrationClaimed))
 	})
 }
 
@@ -270,9 +263,9 @@ func (m *Messages) PublishSessionMoved(ctx context.Context, event *contracts.Ses
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedSessionMoved{}, event), contracts.MessageTypeSessionMoved, event != nil)
 }
 
-func (out Outbound) SubscribeSessionMoved(handler func(context.Context, *contracts.SessionMoved) error) func() {
-	return out.pool.Listen(contracts.MessageTypeSessionMoved, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedSessionMoved{}).(*contracts.SessionMoved))
+func (out Outbound) SubscribeSessionMoved(handler func(context.Context, *contracts.SessionMoved) error) bool {
+	return out.pool.Listen(contracts.MessageTypeSessionMoved, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedSessionMoved{}).(*contracts.SessionMoved))
 	})
 }
 
@@ -283,9 +276,9 @@ func (m *Messages) PublishAttachAck(ctx context.Context, event *contracts.Attach
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedAttachAck{}, event), contracts.MessageTypeAttachAck, event != nil)
 }
 
-func (out Outbound) SubscribeAttachAck(handler func(context.Context, *contracts.AttachAck) error) func() {
-	return out.pool.Listen(contracts.MessageTypeAttachAck, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedAttachAck{}).(*contracts.AttachAck))
+func (out Outbound) SubscribeAttachAck(handler func(context.Context, *contracts.AttachAck) error) bool {
+	return out.pool.Listen(contracts.MessageTypeAttachAck, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedAttachAck{}).(*contracts.AttachAck))
 	})
 }
 
@@ -296,9 +289,9 @@ func (m *Messages) PublishDetach(ctx context.Context, event *contracts.Detach) e
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedDetach{}, event), contracts.MessageTypeDetach, event != nil)
 }
 
-func (out Outbound) SubscribeDetach(handler func(context.Context, *contracts.Detach) error) func() {
-	return out.pool.Listen(contracts.MessageTypeDetach, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedDetach{}).(*contracts.Detach))
+func (out Outbound) SubscribeDetach(handler func(context.Context, *contracts.Detach) error) bool {
+	return out.pool.Listen(contracts.MessageTypeDetach, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedDetach{}).(*contracts.Detach))
 	})
 }
 
@@ -309,9 +302,9 @@ func (m *Messages) PublishHostEvents(ctx context.Context, event *contracts.HostE
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedHostEvents{}, event), contracts.MessageTypeHostEvents, event != nil)
 }
 
-func (out Outbound) SubscribeHostEvents(handler func(context.Context, *contracts.HostEvents) error) func() {
-	return out.pool.Listen(contracts.MessageTypeHostEvents, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedHostEvents{}).(*contracts.HostEvents))
+func (out Outbound) SubscribeHostEvents(handler func(context.Context, *contracts.HostEvents) error) bool {
+	return out.pool.Listen(contracts.MessageTypeHostEvents, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedHostEvents{}).(*contracts.HostEvents))
 	})
 }
 
@@ -322,9 +315,9 @@ func (m *Messages) PublishDesync(ctx context.Context, event *contracts.Desync) e
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedDesync{}, event), contracts.MessageTypeDesync, event != nil)
 }
 
-func (out Outbound) SubscribeDesync(handler func(context.Context, *contracts.Desync) error) func() {
-	return out.pool.Listen(contracts.MessageTypeDesync, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedDesync{}).(*contracts.Desync))
+func (out Outbound) SubscribeDesync(handler func(context.Context, *contracts.Desync) error) bool {
+	return out.pool.Listen(contracts.MessageTypeDesync, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedDesync{}).(*contracts.Desync))
 	})
 }
 
@@ -335,9 +328,9 @@ func (m *Messages) PublishSessionMoving(ctx context.Context, event *contracts.Se
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedSessionMoving{}, event), contracts.MessageTypeSessionMoving, event != nil)
 }
 
-func (out Outbound) SubscribeSessionMoving(handler func(context.Context, *contracts.SessionMoving) error) func() {
-	return out.pool.Listen(contracts.MessageTypeSessionMoving, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedSessionMoving{}).(*contracts.SessionMoving))
+func (out Outbound) SubscribeSessionMoving(handler func(context.Context, *contracts.SessionMoving) error) bool {
+	return out.pool.Listen(contracts.MessageTypeSessionMoving, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedSessionMoving{}).(*contracts.SessionMoving))
 	})
 }
 
@@ -348,9 +341,9 @@ func (m *Messages) PublishSessionRoster(ctx context.Context, event *contracts.Se
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedSessionRoster{}, event), contracts.MessageTypeSessionRoster, event != nil)
 }
 
-func (out Outbound) SubscribeSessionRoster(handler func(context.Context, *contracts.SessionRoster) error) func() {
-	return out.pool.Listen(contracts.MessageTypeSessionRoster, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedSessionRoster{}).(*contracts.SessionRoster))
+func (out Outbound) SubscribeSessionRoster(handler func(context.Context, *contracts.SessionRoster) error) bool {
+	return out.pool.Listen(contracts.MessageTypeSessionRoster, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedSessionRoster{}).(*contracts.SessionRoster))
 	})
 }
 
@@ -361,22 +354,9 @@ func (m *Messages) PublishSessionEnded(ctx context.Context, event *contracts.Ses
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedSessionEnded{}, event), contracts.MessageTypeSessionEnded, event != nil)
 }
 
-func (out Outbound) SubscribeSessionEnded(handler func(context.Context, *contracts.SessionEnded) error) func() {
-	return out.pool.Listen(contracts.MessageTypeSessionEnded, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedSessionEnded{}).(*contracts.SessionEnded))
-	})
-}
-
-type publishedChatMessage struct{}
-
-// PublishChatMessage dispatches to local adapters for client via Session.
-func (m *Messages) PublishChatMessage(ctx context.Context, event *contracts.ChatMessage) error {
-	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedChatMessage{}, event), contracts.MessageTypeChatMessage, event != nil)
-}
-
-func (out Outbound) SubscribeChatMessage(handler func(context.Context, *contracts.ChatMessage) error) func() {
-	return out.pool.Listen(contracts.MessageTypeChatMessage, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedChatMessage{}).(*contracts.ChatMessage))
+func (out Outbound) SubscribeSessionEnded(handler func(context.Context, *contracts.SessionEnded) error) bool {
+	return out.pool.Listen(contracts.MessageTypeSessionEnded, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedSessionEnded{}).(*contracts.SessionEnded))
 	})
 }
 
@@ -387,9 +367,9 @@ func (m *Messages) PublishMediaDescription(ctx context.Context, event *contracts
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedMediaDescription{}, event), contracts.MessageTypeMediaDescription, event != nil)
 }
 
-func (out Outbound) SubscribeMediaDescription(handler func(context.Context, *contracts.MediaDescription) error) func() {
-	return out.pool.Listen(contracts.MessageTypeMediaDescription, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedMediaDescription{}).(*contracts.MediaDescription))
+func (out Outbound) SubscribeMediaDescription(handler func(context.Context, *contracts.MediaDescription) error) bool {
+	return out.pool.Listen(contracts.MessageTypeMediaDescription, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedMediaDescription{}).(*contracts.MediaDescription))
 	})
 }
 
@@ -400,9 +380,9 @@ func (m *Messages) PublishMediaCandidates(ctx context.Context, event *contracts.
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedMediaCandidates{}, event), contracts.MessageTypeMediaCandidates, event != nil)
 }
 
-func (out Outbound) SubscribeMediaCandidates(handler func(context.Context, *contracts.MediaCandidates) error) func() {
-	return out.pool.Listen(contracts.MessageTypeMediaCandidates, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedMediaCandidates{}).(*contracts.MediaCandidates))
+func (out Outbound) SubscribeMediaCandidates(handler func(context.Context, *contracts.MediaCandidates) error) bool {
+	return out.pool.Listen(contracts.MessageTypeMediaCandidates, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedMediaCandidates{}).(*contracts.MediaCandidates))
 	})
 }
 
@@ -413,9 +393,9 @@ func (m *Messages) PublishTrackChanged(ctx context.Context, event *contracts.Tra
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedTrackChanged{}, event), contracts.MessageTypeTrackChanged, event != nil)
 }
 
-func (out Outbound) SubscribeTrackChanged(handler func(context.Context, *contracts.TrackChanged) error) func() {
-	return out.pool.Listen(contracts.MessageTypeTrackChanged, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedTrackChanged{}).(*contracts.TrackChanged))
+func (out Outbound) SubscribeTrackChanged(handler func(context.Context, *contracts.TrackChanged) error) bool {
+	return out.pool.Listen(contracts.MessageTypeTrackChanged, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedTrackChanged{}).(*contracts.TrackChanged))
 	})
 }
 
@@ -426,9 +406,9 @@ func (m *Messages) PublishMediaNotice(ctx context.Context, event *contracts.Medi
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedMediaNotice{}, event), contracts.MessageTypeMediaNotice, event != nil)
 }
 
-func (out Outbound) SubscribeMediaNotice(handler func(context.Context, *contracts.MediaNotice) error) func() {
-	return out.pool.Listen(contracts.MessageTypeMediaNotice, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedMediaNotice{}).(*contracts.MediaNotice))
+func (out Outbound) SubscribeMediaNotice(handler func(context.Context, *contracts.MediaNotice) error) bool {
+	return out.pool.Listen(contracts.MessageTypeMediaNotice, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedMediaNotice{}).(*contracts.MediaNotice))
 	})
 }
 
@@ -439,9 +419,9 @@ func (m *Messages) PublishLayerRequest(ctx context.Context, event *contracts.Lay
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedLayerRequest{}, event), contracts.MessageTypeLayerRequest, event != nil)
 }
 
-func (out Outbound) SubscribeLayerRequest(handler func(context.Context, *contracts.LayerRequest) error) func() {
-	return out.pool.Listen(contracts.MessageTypeLayerRequest, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedLayerRequest{}).(*contracts.LayerRequest))
+func (out Outbound) SubscribeLayerRequest(handler func(context.Context, *contracts.LayerRequest) error) bool {
+	return out.pool.Listen(contracts.MessageTypeLayerRequest, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedLayerRequest{}).(*contracts.LayerRequest))
 	})
 }
 
@@ -452,9 +432,9 @@ func (m *Messages) PublishKeyframeRequest(ctx context.Context, event *contracts.
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedKeyframeRequest{}, event), contracts.MessageTypeKeyframeRequest, event != nil)
 }
 
-func (out Outbound) SubscribeKeyframeRequest(handler func(context.Context, *contracts.KeyframeRequest) error) func() {
-	return out.pool.Listen(contracts.MessageTypeKeyframeRequest, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedKeyframeRequest{}).(*contracts.KeyframeRequest))
+func (out Outbound) SubscribeKeyframeRequest(handler func(context.Context, *contracts.KeyframeRequest) error) bool {
+	return out.pool.Listen(contracts.MessageTypeKeyframeRequest, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedKeyframeRequest{}).(*contracts.KeyframeRequest))
 	})
 }
 
@@ -465,9 +445,9 @@ func (m *Messages) PublishStateUpdate(ctx context.Context, event *contracts.Stat
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedStateUpdate{}, event), contracts.MessageTypeStateUpdate, event != nil)
 }
 
-func (out Outbound) SubscribeStateUpdate(handler func(context.Context, *contracts.StateUpdate) error) func() {
-	return out.pool.Listen(contracts.MessageTypeStateUpdate, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedStateUpdate{}).(*contracts.StateUpdate))
+func (out Outbound) SubscribeStateUpdate(handler func(context.Context, *contracts.StateUpdate) error) bool {
+	return out.pool.Listen(contracts.MessageTypeStateUpdate, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedStateUpdate{}).(*contracts.StateUpdate))
 	})
 }
 
@@ -478,9 +458,9 @@ func (m *Messages) PublishTickFrame(ctx context.Context, event *contracts.TickFr
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedTickFrame{}, event), contracts.MessageTypeTickFrame, event != nil)
 }
 
-func (out Outbound) SubscribeTickFrame(handler func(context.Context, *contracts.TickFrame) error) func() {
-	return out.pool.Listen(contracts.MessageTypeTickFrame, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedTickFrame{}).(*contracts.TickFrame))
+func (out Outbound) SubscribeTickFrame(handler func(context.Context, *contracts.TickFrame) error) bool {
+	return out.pool.Listen(contracts.MessageTypeTickFrame, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedTickFrame{}).(*contracts.TickFrame))
 	})
 }
 
@@ -491,9 +471,9 @@ func (m *Messages) PublishSessionSnapshot(ctx context.Context, event *contracts.
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedSessionSnapshot{}, event), contracts.MessageTypeSessionSnapshot, event != nil)
 }
 
-func (out Outbound) SubscribeSessionSnapshot(handler func(context.Context, *contracts.SessionSnapshot) error) func() {
-	return out.pool.Listen(contracts.MessageTypeSessionSnapshot, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedSessionSnapshot{}).(*contracts.SessionSnapshot))
+func (out Outbound) SubscribeSessionSnapshot(handler func(context.Context, *contracts.SessionSnapshot) error) bool {
+	return out.pool.Listen(contracts.MessageTypeSessionSnapshot, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedSessionSnapshot{}).(*contracts.SessionSnapshot))
 	})
 }
 
@@ -504,8 +484,8 @@ func (m *Messages) PublishFragment(ctx context.Context, event *contracts.Fragmen
 	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedFragment{}, event), contracts.MessageTypeFragment, event != nil)
 }
 
-func (out Outbound) SubscribeFragment(handler func(context.Context, *contracts.Fragment) error) func() {
-	return out.pool.Listen(contracts.MessageTypeFragment, func(ctx context.Context) error {
-		return handler(ctx, ctx.Value(publishedFragment{}).(*contracts.Fragment))
+func (out Outbound) SubscribeFragment(handler func(context.Context, *contracts.Fragment) error) bool {
+	return out.pool.Listen(contracts.MessageTypeFragment, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedFragment{}).(*contracts.Fragment))
 	})
 }

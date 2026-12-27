@@ -72,6 +72,8 @@ A solid arrow names a control message or a simulation frame. An open arrow names
 
 ## Use the bindings
 
+The [service generator](generators/services/index.ts) builds static Kit pools, typed subscriptions, middleware and publishers from the declared hops. The `repositories` entries in [stores.json](contracts/stores.json) map each service's fields to database-independent interfaces. The generator verifies store access and emits those dependencies in the corresponding service package. Constructors supply the implementations. See [service registration](../services/README.md#register-handlers-at-startup) for lifecycle and admission hooks. These hooks stay local to each instance.
+
 The private [JavaScript package](generated/js/) exports ESM validators, route metadata and TypeScript declarations. Pass the receiving channel to restrict dispatch. The caller still checks the sender, lease, expiry and current state. Socket delegates access token verification to Inspector.
 
 ```ts

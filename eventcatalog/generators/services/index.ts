@@ -1,9 +1,9 @@
-import type { Message } from '../../contracts/types.ts';
+import type { Message, Store } from '../../contracts/types.ts';
 // Build concrete Go message clients, subscribers and publishers from catalog hops.
 import { format } from '@wasm-fmt/gofmt';
 import { readFile } from 'node:fs/promises';
 import { output } from '../output.ts';
-import { root, messages, services } from '../../scripts/model.ts';
+import { root, messages, services, readJSON } from '../../scripts/model.ts';
 
 const module = 'github.com/yohimik/millsmess';
 const replies: Record<string, string> = { IssueGuestToken: 'contracts.GuestAccess', VerifyToken: 'Principal' };
@@ -36,8 +36,11 @@ type key${id} struct{}
 func(t ${id}Topic) Publish(ctx context.Context,m *contracts.${id}) error{
  return t.receiver.Emit(context.WithValue(ctx,key${id}{},m),contracts.MessageType${id},m!=nil)
 }
-func(t ${id}Topic) Subscribe(h func(context.Context,*contracts.${id})error)func(){
- return t.receiver.Listen(contracts.MessageType${id},func(ctx context.Context)error{
+func(t ${id}Topic) Subscribe(h func(context.Context,*contracts.${id})error)bool{
+ return t.Use(func(ctx context.Context,m *contracts.${id})(context.Context,error){return ctx,h(ctx,m)})
+}
+func(t ${id}Topic) Use(h func(context.Context,*contracts.${id})(context.Context,error))bool{
+ return t.receiver.Listen(contracts.MessageType${id},func(ctx context.Context)(context.Context,error){
   m,_:=ctx.Value(key${id}{}).(*contracts.${id})
   return h(ctx,m)
  })
@@ -107,7 +110,7 @@ type Outbound struct { pool bus.Pool }
 func NewMessages(ctx context.Context)(*Messages,error){
  r,err:=bus.New(ctx,"${service}")
  if err!=nil{return nil,err}
- m:=&Messages{Receiver:r,Outbound:Outbound{pool:bus.NewPool(r.Context())}}
+ m:=&Messages{Receiver:r,Outbound:Outbound{pool:r.Outgoing()}}
 ${inputs.map(({id,hops}) => {
   const routes = hops.filter(([,to]) => to === service).map(([from,,channel]) => `bus.Route{From:"${from}", Channel:"${channel}"}`);
   return `m.${id}=${id}Topic{r}
@@ -117,7 +120,7 @@ ${inputs.map(({id,hops}) => {
 }
 
 ${inputs.map(({id}) => `
-func (m *Messages) Subscribe${id}(handler func(context.Context,*contracts.${id})error)func(){
+func (m *Messages) Subscribe${id}(handler func(context.Context,*contracts.${id})error)bool{
  return m.${id}.Subscribe(handler)
 }`).join('\n')}
 
@@ -131,16 +134,17 @@ func (m *Messages) Publish${id}(ctx context.Context,event *contracts.${id})error
  return m.Outbound.pool.Emit(context.WithValue(ctx,published${id}{},event),contracts.MessageType${id},event!=nil)
 }
 
-func (out Outbound) Subscribe${id}(handler func(context.Context,*contracts.${id})error)func(){
- return out.pool.Listen(contracts.MessageType${id},func(ctx context.Context)error{
-  return handler(ctx,ctx.Value(published${id}{}).(*contracts.${id}))
+func (out Outbound) Subscribe${id}(handler func(context.Context,*contracts.${id})error)bool{
+ return out.pool.Listen(contracts.MessageType${id},func(ctx context.Context)(context.Context,error){
+  return ctx,handler(ctx,ctx.Value(published${id}{}).(*contracts.${id}))
  })
 }`;
 }).join('\n')}
 `);
 }
 
-function render(service: string, pkg: string, inputs: Message[]) {
+function render(service: string, pkg: string, inputs: Message[], stores: Store[]) {
+  const repositories = stores.flatMap(store => Object.entries(store.repositories?.[service] ?? {}));
   const lines = (fn: (message: Message) => string) => inputs.map(fn).join('\n');
   const notices = messages.filter(m => m.hops.some(([from, to, channel]) =>
     service === 'Socket' && from === service && to === 'client' && channel === 'Control'));
@@ -151,9 +155,16 @@ import (
  "context"
  "encoding/json"
 
+ ${repositories.some(([, port]) => port.startsWith('ports.')) ? '"'+module+'/pkg/ports"' : ''}
  contracts "${module}/pkg/contracts"
  "${module}/pkg/bus"
 )
+
+// repositories contains only interfaces declared by this service's catalog stores.
+// Implementations and connection lifetimes belong to the service constructor.
+type repositories struct {
+${repositories.map(([field, port]) => field+' '+port).join('\n')}
+}
 
 // Handlers receives one typed callback per inbound catalog message.
 type Handlers interface {
@@ -168,27 +179,43 @@ ${triggers(notices)}
 ${lines(topic)}
 type Service struct {
  *Messages
-${service === 'Socket' ? ' rooms roomDirectory' : ''}
+${service === 'Socket' ? ' repositories' : ''}
 }
 
-func New(ctx context.Context,h Handlers)(*Service,error){
+// Register middleware and outbound adapters before New starts the service.
+type RegisterHooks func(*Service)
+
+func New(ctx context.Context,h Handlers, registrations ...RegisterHooks)(*Service,error){
  m,err:=NewMessages(ctx)
  if err!=nil{return nil,err}
+ svc:=&Service{Messages:m${service === 'Socket' ? ',repositories:newRepositories()' : ''}}
+ for _,register:=range registrations {register(svc)}
  if h==nil{h=EmptyHandlers{}}
 ${lines(({id}) => `m.Subscribe${id}(h.${id})`)}
- return &Service{Messages:m},nil
+ if err:=svc.Start();err!=nil{return nil,err}
+ return svc,nil
 }
 `);
 }
 
 export async function generateServices(destination: string, check = false) {
+  const stores = await readJSON<Store[]>('contracts/stores.json');
+  for (const store of stores) {
+    for (const [service, fields] of Object.entries(store.repositories ?? {})) {
+      if (!services.includes(service) || ![...store.readers, ...store.writers].includes(service))
+        throw Error(service + ' cannot access ' + store.id);
+      for (const [field, port] of Object.entries(fields))
+        if (!/^[a-z]\w*$/.test(field) || !/^(?:ports\.)?\w+Repository$/.test(port))
+          throw Error('Invalid repository declaration in ' + store.id);
+    }
+  }
   const bus = await readFile(new URL('./bus.go.tmpl', import.meta.url), 'utf8');
   await output('pkg/bus/bus_gen.go', format(bus), destination, check);
   for (const service of services) {
     const pkg = service.toLowerCase();
     const inputs = messages.filter(m => m.hops.some(([, to]) => to === service));
     const events = messages.filter(m => m.kind === 'events' && m.hops.some(([from]) => from === service));
-    const code = render(service, pkg, inputs);
+    const code = render(service, pkg, inputs, stores);
     await output(`services/${pkg}/service_gen.go`, code, destination, check);
     await output(`services/${pkg}/messages_gen.go`, renderClient(service, pkg, inputs, events), destination, check);
     console.log(service + ': ' + inputs.length + ' typed subscribers, ' + events.length + ' event publishers');

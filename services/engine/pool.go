@@ -38,7 +38,7 @@ type pool struct {
 type worker struct {
 	EmptyHandlers
 	region string
-	store  ports.Handoff
+	repositories
 	*pool
 	id          string
 	maxSessions int
@@ -69,6 +69,7 @@ const (
 )
 
 type peer struct {
+	admission    *c.SyncRoomMember
 	Player       c.ID
 	generation   c.Counter
 	room         *room
@@ -76,6 +77,7 @@ type peer struct {
 	ticket       string
 	deadline     time.Time
 	attached     bool
+	verified     bool
 	stream       uint16
 	signalStream uint16
 	updates      chan []byte

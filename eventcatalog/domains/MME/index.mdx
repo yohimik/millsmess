@@ -113,10 +113,6 @@
       "version": "1.0.0"
     },
     {
-      "id": "SessionChat",
-      "version": "1.0.0"
-    },
-    {
       "id": "SimulationRepair",
       "version": "1.0.0"
     },
@@ -343,7 +339,6 @@ sequenceDiagram
 
 - [Reassemble an oversized frame](/docs/flows/FrameReassembly/1.0.0) — The receiver buffers one fragment group per attachment.
 - [Change groups and transfer host controls](/docs/flows/SessionGroups/1.0.0) — The Engine applies authorized host decisions at a tick boundary.
-- [Deliver chat and enforce a mute](/docs/flows/SessionChat/1.0.0) — Only eligible group participants receive messages from an active attachment.
 - [Recover a missing state baseline](/docs/flows/SimulationRepair/1.0.0) — A client requests a full update when a delta cannot be applied.
 - [Repair a divergent lockstep client](/docs/flows/LockstepRepair/1.0.0) — The Engine compares digests at the same tick and restores the client from a snapshot.
 - [End a match](/docs/flows/FinishSession/1.0.0) — Inspector accepts the final result once and makes the room available again.

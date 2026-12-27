@@ -8,6 +8,20 @@ Read environment variables and command flags at the application boundary. Librar
 
 When adding state, test two instances with different settings, including concurrent use and shutdown. Tests should use fresh fixtures and avoid mutating shared state.
 
+## Service events and middleware
+
+Build each service instance around [Kit pubsub](https://github.com/yohimik/kit/tree/main/pkg/pubsub). Use `pubsub.Static` for one event or `pubsub.StaticPool` for a keyed set. Register every handler before the first trigger, including shutdown handlers. The first trigger freezes the whole static pool.
+
+Expose typed hooks such as `onStart`, `onSoftShutdown`, `onHardShutdown` and `onClient`. Add hooks for other service responsibilities as needed. Allow multiple handlers per hook. Compose them as ordered middleware. Pass the returned context to the next handler and stop on the first error. Keep cleanup safe after partial startup and repeated shutdown requests.
+
+Keep hooks local to the service. Changes to live Socket room membership must leave the fixed handler list intact. Use generated `Publish` and `Subscribe` APIs for messages that cross service boundaries. See [service events](specs/mme/SPEC.md#service-events-and-middleware) for lifecycle and test requirements.
+
+## Database repositories
+
+Every service must access external databases through injected repository interfaces, including Redis, PostgreSQL, MongoDB and ClickHouse. Define the operations the caller needs. For example, expose a fenced lease renewal as one operation and keep Redis keys, scripts and expiry handling inside its implementation.
+
+Implement adapters for repositories. Reuse driver setup and connection pools within the service instance. Avoid a new Redis wrapper for each feature or a generic database client exposed to handlers. Keep queries, transactions, error translation and driver types inside the repository adapter. Run the same [contract tests](specs/mme/SPEC.md#2411-repository-contract-test-suite) against the in-memory implementation and each supported database implementation.
+
 ## Message names and Socket payloads
 
 Give each installation-wide channel one entity and one action. Use separate channels such as `PlayerConnects` and `PlayerDisconnects`. Document the authority, recipients, delivery scope and behavior on disconnection. Keep regional placement and simulation traffic on their own routes.

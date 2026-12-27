@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/yohimik/millsmess/pkg/bus"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/session"
 )
@@ -44,15 +45,52 @@ func reserveSeat(r *room, p *peer) {
 	r.players = slices.Insert(r.players, seat, p.player)
 }
 
+func (w *worker) register(svc *Service) {
+	svc.Attach.Use(func(ctx context.Context, m *c.Attach) (context.Context, error) {
+		p := current(ctx)
+		d := m.Data
+		if p.attached || d.Protocol != 1 || !slices.Contains(d.Supported, int64(1)) || d.Ticket == nil || *d.Ticket != p.ticket || time.Now().After(p.deadline) || string(d.SchemaHash) != w.profile.SchemaHash || !slices.Contains(d.SimulationEncodings, c.SimulationEncoding(w.profile.Encoding())) {
+			return ctx, denied
+		}
+		p.verified = true
+		return svc.Admit(ctx, bus.Client{PlayerID: p.Player, ConnectionID: p.admission.Data.ConnectionID})
+	})
+	svc.OnSoftShutdown(func(ctx context.Context) (context.Context, error) {
+		w.mu.Lock()
+		w.draining = true
+		w.mu.Unlock()
+		return ctx, nil
+	})
+	var workers sync.WaitGroup
+	svc.OnClose(workers.Wait)
+	svc.OnStart(func(ctx context.Context) (context.Context, error) {
+		workers.Go(func() { w.Run(ctx) })
+		return ctx, nil
+	})
+}
+
 func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 	p := current(ctx)
-	r := p.room
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	d := m.Data
-	if r.game == nil || p.attached || d.Protocol != 1 || !slices.Contains(d.Supported, int64(1)) || d.Ticket == nil || *d.Ticket != p.ticket || time.Now().After(p.deadline) || string(d.SchemaHash) != w.profile.SchemaHash || !slices.Contains(d.SimulationEncodings, c.SimulationEncoding(w.profile.Encoding())) {
+	// Reserve a seat only after ticket validation and all admission middleware.
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !p.verified || p.attached {
 		return denied
 	}
+	r := w.pool.rooms[string(p.admission.Data.RoomID)]
+	if r == nil || w.draining {
+		return denied
+	}
+	p.room = r
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.node.Load().seat(p, p.admission); err != nil {
+		return err
+	}
+	if r.owner == "" {
+		r.owner = p.Player
+	}
+	p.admission = nil
 	p.attached = true
 	r.game.Join(p.player.member())
 	var roster []c.SessionPlayer

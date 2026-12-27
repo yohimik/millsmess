@@ -78,13 +78,13 @@ func TestAllCatalogHops(t *testing.T) {
 
 func TestTypedSubscription(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	s, err := socket.New(t.Context(), nil)
+	s, err := socket.NewMessages(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Stop()
 	count := 0
-	unsubscribe := s.Connect.Subscribe(func(ctx context.Context, m *c.Connect) error {
+	registered := s.Connect.Subscribe(func(ctx context.Context, m *c.Connect) error {
 		if m.Data.Token != "signed" {
 			t.Fatal(m)
 		}
@@ -95,8 +95,10 @@ func TestTypedSubscription(t *testing.T) {
 	if err := s.Connect.Publish(ctx, m); err != nil {
 		t.Fatal(err)
 	}
-	unsubscribe()
-	if err := s.Connect.Publish(ctx, m); err != nil || count != 1 {
+	if !registered || s.Connect.Subscribe(func(context.Context, *c.Connect) error { return nil }) {
+		t.Fatal("registration did not freeze")
+	}
+	if err := s.Connect.Publish(ctx, m); err != nil || count != 2 {
 		t.Fatal(err, count)
 	}
 	if s.Connect.Publish(ctx, nil) != bus.ErrPayload {

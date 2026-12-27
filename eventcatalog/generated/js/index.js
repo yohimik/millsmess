@@ -1188,48 +1188,6 @@ export const routes = Object.freeze([
     ]
   },
   {
-    "id": "SendChat",
-    "name": "v1:chat.send",
-    "version": "1.0.0",
-    "kind": "commands",
-    "producers": [
-      "client"
-    ],
-    "consumers": [
-      "Engine"
-    ],
-    "channel": "Session",
-    "delivery": "control",
-    "hops": [
-      [
-        "client",
-        "Engine",
-        "Session"
-      ]
-    ]
-  },
-  {
-    "id": "ChatMessage",
-    "name": "v1:chat.message",
-    "version": "1.0.0",
-    "kind": "events",
-    "producers": [
-      "Engine"
-    ],
-    "consumers": [
-      "client"
-    ],
-    "channel": "Session",
-    "delivery": "control",
-    "hops": [
-      [
-        "Engine",
-        "client",
-        "Session"
-      ]
-    ]
-  },
-  {
     "id": "MediaDescription",
     "name": "v1:media.description",
     "version": "1.0.0",

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/twmb/franz-go/pkg/kfake"
 	"github.com/yohimik/millsmess/internal/backends"
 	"github.com/yohimik/millsmess/internal/server"
+	"github.com/yohimik/millsmess/pkg/bus"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
 	"github.com/yohimik/millsmess/services/engine"
@@ -89,11 +91,23 @@ func exerciseRegions(t *testing.T) {
 	t.Setenv("DEMO_PAGE", "")
 	t.Setenv("MILLSMESS_ENGINE_MAX_SESSIONS", "1")
 	stores := map[string]*miniredis.Miniredis{}
+	var sockets, inspectors, engines atomic.Int32
+	count := func(counter *atomic.Int32) func(context.Context, bus.Client) (context.Context, error) {
+		return func(ctx context.Context, client bus.Client) (context.Context, error) {
+			if client.PlayerID == "" || client.ConnectionID == "" {
+				t.Error("unverified client")
+			}
+			counter.Add(1)
+			return ctx, nil
+		}
+	}
 	for _, region := range []string{"us", "eu"} {
 		stores[region] = miniredis.RunT(t)
 		t.Setenv("REDIS_ADDR", stores[region].Addr())
 		t.Setenv("REGION", region)
-		app, err := engine.NewServer(t.Context(), testGame(), engine.FromEnv())
+		cfg := engine.FromEnv()
+		cfg.Hooks = []engine.RegisterHooks{func(s *engine.Service) { s.OnClient(count(&engines)) }}
+		app, err := engine.NewServer(t.Context(), testGame(), cfg)
 		t.Setenv("ENGINE_HTTP_"+strings.ToUpper(region), testService(t, app, err))
 	}
 	t.Setenv("REDIS_ADDR", "")
@@ -107,7 +121,7 @@ func exerciseRegions(t *testing.T) {
 		eng := os.Getenv("ENGINE_HTTP_" + strings.ToUpper(region))
 		t.Setenv("ENGINE_HTTP", eng)
 		t.Setenv("REGION_DIRECTORY", testRegions("http://inspector-us", "http://inspector-eu"))
-		app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv())
+		app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv(), inspector.WithHooks(func(s *inspector.Service) { s.OnClient(count(&inspectors)) }))
 		addr := testService(t, app, err)
 		if region == "us" {
 			ins = addr
@@ -115,6 +129,7 @@ func exerciseRegions(t *testing.T) {
 		t.Setenv("REGION_DIRECTORY", testRegions(ins, addr))
 		t.Setenv("ENGINE_URL", "ws"+eng[4:])
 		cfg := socket.FromEnv()
+		cfg.Hooks = []socket.RegisterHooks{func(s *socket.Service) { s.OnClient(count(&sockets)) }}
 		cfg.OnConnect = func(sockService *socket.Service, sock *socket.Socket) {
 			select {
 			case admitted <- sock:
@@ -137,7 +152,7 @@ func exerciseRegions(t *testing.T) {
 	t.Run("global connection replacement", func(t *testing.T) {
 		token := guestToken(t, urls["us"])
 		open := func(region string) (client, *socket.Socket) {
-			cl := connect(t, urls[region], "mme.v1")
+			cl := connect(t, urls[region])
 			cl.command(0, c.MessageTypeConnect, object{"token": token})
 			select {
 			case sock := <-admitted:
@@ -228,6 +243,10 @@ func exerciseRegions(t *testing.T) {
 		replacement.startWhenAvailable(room)
 		replacement.join(room)
 		replacement.command(0, c.MessageTypeDisconnect, object{})
+	}
+	// Each successful join tries an invalid ticket first. Only the valid one reaches OnClient.
+	if engines.Load() != 6 || sockets.Load() != 14 || inspectors.Load() != 14 {
+		t.Fatal("unexpected admission counts", engines.Load(), sockets.Load(), inspectors.Load())
 	}
 	for _, raw := range []string{"{", `{"type":"VerifyToken","data":{"token":"bad"}}`, `{"type":c.MessageTypeJoinRoom}`, `{"type":"VerifyToken","data":"invalid"}`} {
 		req, err := http.NewRequest("POST", ins+"/us/placement", strings.NewReader(raw))

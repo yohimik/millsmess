@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/yohimik/millsmess/pkg/bus"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
 )
@@ -42,6 +43,11 @@ func (b *placement) place(ctx context.Context, key string, raw []byte) (reply po
 			return
 		}
 		principal, err := b.ins.VerifyToken.Call(ctx, &m)
+		if err != nil {
+			reply.Error = denied.Error()
+			return
+		}
+		ctx, err = b.ins.Admit(ctx, bus.Client{ConnectionID: c.ID(key), PlayerID: principal.Player})
 		if err != nil {
 			reply.Error = denied.Error()
 			return

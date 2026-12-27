@@ -13,13 +13,19 @@ test('Kit subscribers follow inbound routes and preserve handwritten handlers', 
   t.after(() => rm(dir, { recursive: true, force: true }));
   await generateServices(dir);
   const bus = join(dir, 'pkg', 'bus', 'bus_gen.go');
-  assert.match(await readFile(bus, 'utf8'), /package bus/);
+  const runtime = await readFile(bus, 'utf8');
+  assert.match(runtime, /pubsub.NewStaticPool/);
+  assert.doesNotMatch(runtime, /DynamicPool/);
+  for (const hook of ['OnStart', 'OnSoftShutdown', 'OnHardShutdown', 'OnClient'])
+    assert.ok(runtime.includes(') ' + hook + '('));
   await writeFile(bus, 'stale');
   await assert.rejects(generateServices(dir, true), /bus_gen.go/);
   await generateServices(dir);
   for (const service of services) {
     const code = await readFile(join(dir, 'services', service.toLowerCase(), 'service_gen.go'), 'utf8');
     assert.doesNotMatch(code, /\bany\b|\bTopic\[/);
+    assert.match(code, /type repositories struct/);
+    assert.doesNotMatch(code, /go-redis|pgx|mongo-driver|clickhouse-go/);
     const inbound = messages.filter(m => m.hops.some(([, to]) => to === service)).map(m => m.id);
     const client = await readFile(join(dir, 'services', service.toLowerCase(), 'messages_gen.go'), 'utf8');
     const outbound = messages.filter(m => m.kind === 'events' && m.hops.some(([from]) => from === service)).map(m => m.id);
@@ -28,6 +34,7 @@ test('Kit subscribers follow inbound routes and preserve handwritten handlers', 
     assert.deepEqual([...client.matchAll(/func \(m \*Messages\) Publish(\w+)\(/g)].map(m => m[1]), outbound);
     assert.deepEqual([...client.matchAll(/func \(out Outbound\) Subscribe(\w+)\(/g)].map(m => m[1]), outbound);
     assert.deepEqual([...code.matchAll(/type (\w+)Topic struct/g)].map(m => m[1]), inbound);
+    assert.deepEqual([...code.matchAll(/func \(t (\w+)Topic\) Use\(/g)].map(m => m[1]), inbound);
     assert.deepEqual([...code.matchAll(/func \(EmptyHandlers\) (\w+)\(/g)].map(m => m[1]), inbound);
     const notices = messages.filter(m => m.hops.some(([from, to, channel]) =>
       service === 'Socket' && from === service && to === 'client' && channel === 'Control'));

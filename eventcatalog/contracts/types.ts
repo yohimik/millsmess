@@ -37,6 +37,7 @@ export interface Flow {
   steps: Step[];
 }
 export interface Store {
+  repositories?: Record<string, Record<string, string>>;
   id: string;
   name: string;
   container_type: string;

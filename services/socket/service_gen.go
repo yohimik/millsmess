@@ -9,6 +9,12 @@ import (
 	contracts "github.com/yohimik/millsmess/pkg/contracts"
 )
 
+// repositories contains only interfaces declared by this service's catalog stores.
+// Implementations and connection lifetimes belong to the service constructor.
+type repositories struct {
+	rooms roomRepository
+}
+
 // Handlers receives one typed callback per inbound catalog message.
 type Handlers interface {
 	Connect(context.Context, *contracts.Connect) error
@@ -200,8 +206,11 @@ type keyConnect struct{}
 func (t ConnectTopic) Publish(ctx context.Context, m *contracts.Connect) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyConnect{}, m), contracts.MessageTypeConnect, m != nil)
 }
-func (t ConnectTopic) Subscribe(h func(context.Context, *contracts.Connect) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeConnect, func(ctx context.Context) error {
+func (t ConnectTopic) Subscribe(h func(context.Context, *contracts.Connect) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.Connect) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t ConnectTopic) Use(h func(context.Context, *contracts.Connect) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeConnect, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyConnect{}).(*contracts.Connect)
 		return h(ctx, m)
 	})
@@ -217,8 +226,11 @@ type keyDisconnect struct{}
 func (t DisconnectTopic) Publish(ctx context.Context, m *contracts.Disconnect) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyDisconnect{}, m), contracts.MessageTypeDisconnect, m != nil)
 }
-func (t DisconnectTopic) Subscribe(h func(context.Context, *contracts.Disconnect) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeDisconnect, func(ctx context.Context) error {
+func (t DisconnectTopic) Subscribe(h func(context.Context, *contracts.Disconnect) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.Disconnect) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t DisconnectTopic) Use(h func(context.Context, *contracts.Disconnect) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeDisconnect, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyDisconnect{}).(*contracts.Disconnect)
 		return h(ctx, m)
 	})
@@ -234,8 +246,11 @@ type keyListRegions struct{}
 func (t ListRegionsTopic) Publish(ctx context.Context, m *contracts.ListRegions) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyListRegions{}, m), contracts.MessageTypeListRegions, m != nil)
 }
-func (t ListRegionsTopic) Subscribe(h func(context.Context, *contracts.ListRegions) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeListRegions, func(ctx context.Context) error {
+func (t ListRegionsTopic) Subscribe(h func(context.Context, *contracts.ListRegions) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.ListRegions) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t ListRegionsTopic) Use(h func(context.Context, *contracts.ListRegions) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeListRegions, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyListRegions{}).(*contracts.ListRegions)
 		return h(ctx, m)
 	})
@@ -251,8 +266,13 @@ type keyConnectionSuperseded struct{}
 func (t ConnectionSupersededTopic) Publish(ctx context.Context, m *contracts.ConnectionSuperseded) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyConnectionSuperseded{}, m), contracts.MessageTypeConnectionSuperseded, m != nil)
 }
-func (t ConnectionSupersededTopic) Subscribe(h func(context.Context, *contracts.ConnectionSuperseded) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeConnectionSuperseded, func(ctx context.Context) error {
+func (t ConnectionSupersededTopic) Subscribe(h func(context.Context, *contracts.ConnectionSuperseded) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.ConnectionSuperseded) (context.Context, error) {
+		return ctx, h(ctx, m)
+	})
+}
+func (t ConnectionSupersededTopic) Use(h func(context.Context, *contracts.ConnectionSuperseded) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeConnectionSuperseded, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyConnectionSuperseded{}).(*contracts.ConnectionSuperseded)
 		return h(ctx, m)
 	})
@@ -268,8 +288,13 @@ type keyCloseConnections struct{}
 func (t CloseConnectionsTopic) Publish(ctx context.Context, m *contracts.CloseConnections) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyCloseConnections{}, m), contracts.MessageTypeCloseConnections, m != nil)
 }
-func (t CloseConnectionsTopic) Subscribe(h func(context.Context, *contracts.CloseConnections) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeCloseConnections, func(ctx context.Context) error {
+func (t CloseConnectionsTopic) Subscribe(h func(context.Context, *contracts.CloseConnections) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.CloseConnections) (context.Context, error) {
+		return ctx, h(ctx, m)
+	})
+}
+func (t CloseConnectionsTopic) Use(h func(context.Context, *contracts.CloseConnections) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeCloseConnections, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyCloseConnections{}).(*contracts.CloseConnections)
 		return h(ctx, m)
 	})
@@ -285,8 +310,11 @@ type keyDeleteAccount struct{}
 func (t DeleteAccountTopic) Publish(ctx context.Context, m *contracts.DeleteAccount) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyDeleteAccount{}, m), contracts.MessageTypeDeleteAccount, m != nil)
 }
-func (t DeleteAccountTopic) Subscribe(h func(context.Context, *contracts.DeleteAccount) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeDeleteAccount, func(ctx context.Context) error {
+func (t DeleteAccountTopic) Subscribe(h func(context.Context, *contracts.DeleteAccount) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.DeleteAccount) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t DeleteAccountTopic) Use(h func(context.Context, *contracts.DeleteAccount) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeDeleteAccount, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyDeleteAccount{}).(*contracts.DeleteAccount)
 		return h(ctx, m)
 	})
@@ -302,8 +330,11 @@ type keyGetQuota struct{}
 func (t GetQuotaTopic) Publish(ctx context.Context, m *contracts.GetQuota) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyGetQuota{}, m), contracts.MessageTypeGetQuota, m != nil)
 }
-func (t GetQuotaTopic) Subscribe(h func(context.Context, *contracts.GetQuota) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeGetQuota, func(ctx context.Context) error {
+func (t GetQuotaTopic) Subscribe(h func(context.Context, *contracts.GetQuota) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.GetQuota) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t GetQuotaTopic) Use(h func(context.Context, *contracts.GetQuota) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeGetQuota, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyGetQuota{}).(*contracts.GetQuota)
 		return h(ctx, m)
 	})
@@ -319,8 +350,11 @@ type keyListRooms struct{}
 func (t ListRoomsTopic) Publish(ctx context.Context, m *contracts.ListRooms) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyListRooms{}, m), contracts.MessageTypeListRooms, m != nil)
 }
-func (t ListRoomsTopic) Subscribe(h func(context.Context, *contracts.ListRooms) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeListRooms, func(ctx context.Context) error {
+func (t ListRoomsTopic) Subscribe(h func(context.Context, *contracts.ListRooms) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.ListRooms) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t ListRoomsTopic) Use(h func(context.Context, *contracts.ListRooms) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeListRooms, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyListRooms{}).(*contracts.ListRooms)
 		return h(ctx, m)
 	})
@@ -336,8 +370,11 @@ type keyGetRoom struct{}
 func (t GetRoomTopic) Publish(ctx context.Context, m *contracts.GetRoom) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyGetRoom{}, m), contracts.MessageTypeGetRoom, m != nil)
 }
-func (t GetRoomTopic) Subscribe(h func(context.Context, *contracts.GetRoom) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeGetRoom, func(ctx context.Context) error {
+func (t GetRoomTopic) Subscribe(h func(context.Context, *contracts.GetRoom) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.GetRoom) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t GetRoomTopic) Use(h func(context.Context, *contracts.GetRoom) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeGetRoom, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyGetRoom{}).(*contracts.GetRoom)
 		return h(ctx, m)
 	})
@@ -353,8 +390,11 @@ type keyCreateRoom struct{}
 func (t CreateRoomTopic) Publish(ctx context.Context, m *contracts.CreateRoom) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyCreateRoom{}, m), contracts.MessageTypeCreateRoom, m != nil)
 }
-func (t CreateRoomTopic) Subscribe(h func(context.Context, *contracts.CreateRoom) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeCreateRoom, func(ctx context.Context) error {
+func (t CreateRoomTopic) Subscribe(h func(context.Context, *contracts.CreateRoom) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.CreateRoom) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t CreateRoomTopic) Use(h func(context.Context, *contracts.CreateRoom) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeCreateRoom, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyCreateRoom{}).(*contracts.CreateRoom)
 		return h(ctx, m)
 	})
@@ -370,8 +410,11 @@ type keyUpdateRoom struct{}
 func (t UpdateRoomTopic) Publish(ctx context.Context, m *contracts.UpdateRoom) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyUpdateRoom{}, m), contracts.MessageTypeUpdateRoom, m != nil)
 }
-func (t UpdateRoomTopic) Subscribe(h func(context.Context, *contracts.UpdateRoom) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeUpdateRoom, func(ctx context.Context) error {
+func (t UpdateRoomTopic) Subscribe(h func(context.Context, *contracts.UpdateRoom) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.UpdateRoom) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t UpdateRoomTopic) Use(h func(context.Context, *contracts.UpdateRoom) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeUpdateRoom, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyUpdateRoom{}).(*contracts.UpdateRoom)
 		return h(ctx, m)
 	})
@@ -387,8 +430,11 @@ type keyCloseRoom struct{}
 func (t CloseRoomTopic) Publish(ctx context.Context, m *contracts.CloseRoom) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyCloseRoom{}, m), contracts.MessageTypeCloseRoom, m != nil)
 }
-func (t CloseRoomTopic) Subscribe(h func(context.Context, *contracts.CloseRoom) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeCloseRoom, func(ctx context.Context) error {
+func (t CloseRoomTopic) Subscribe(h func(context.Context, *contracts.CloseRoom) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.CloseRoom) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t CloseRoomTopic) Use(h func(context.Context, *contracts.CloseRoom) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeCloseRoom, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyCloseRoom{}).(*contracts.CloseRoom)
 		return h(ctx, m)
 	})
@@ -404,8 +450,11 @@ type keyJoinRoom struct{}
 func (t JoinRoomTopic) Publish(ctx context.Context, m *contracts.JoinRoom) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyJoinRoom{}, m), contracts.MessageTypeJoinRoom, m != nil)
 }
-func (t JoinRoomTopic) Subscribe(h func(context.Context, *contracts.JoinRoom) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeJoinRoom, func(ctx context.Context) error {
+func (t JoinRoomTopic) Subscribe(h func(context.Context, *contracts.JoinRoom) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.JoinRoom) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t JoinRoomTopic) Use(h func(context.Context, *contracts.JoinRoom) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeJoinRoom, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyJoinRoom{}).(*contracts.JoinRoom)
 		return h(ctx, m)
 	})
@@ -421,8 +470,11 @@ type keyLeaveRoom struct{}
 func (t LeaveRoomTopic) Publish(ctx context.Context, m *contracts.LeaveRoom) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyLeaveRoom{}, m), contracts.MessageTypeLeaveRoom, m != nil)
 }
-func (t LeaveRoomTopic) Subscribe(h func(context.Context, *contracts.LeaveRoom) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeLeaveRoom, func(ctx context.Context) error {
+func (t LeaveRoomTopic) Subscribe(h func(context.Context, *contracts.LeaveRoom) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.LeaveRoom) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t LeaveRoomTopic) Use(h func(context.Context, *contracts.LeaveRoom) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeLeaveRoom, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyLeaveRoom{}).(*contracts.LeaveRoom)
 		return h(ctx, m)
 	})
@@ -438,8 +490,11 @@ type keySetRoomRole struct{}
 func (t SetRoomRoleTopic) Publish(ctx context.Context, m *contracts.SetRoomRole) error {
 	return t.receiver.Emit(context.WithValue(ctx, keySetRoomRole{}, m), contracts.MessageTypeSetRoomRole, m != nil)
 }
-func (t SetRoomRoleTopic) Subscribe(h func(context.Context, *contracts.SetRoomRole) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeSetRoomRole, func(ctx context.Context) error {
+func (t SetRoomRoleTopic) Subscribe(h func(context.Context, *contracts.SetRoomRole) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.SetRoomRole) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t SetRoomRoleTopic) Use(h func(context.Context, *contracts.SetRoomRole) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeSetRoomRole, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keySetRoomRole{}).(*contracts.SetRoomRole)
 		return h(ctx, m)
 	})
@@ -455,8 +510,11 @@ type keySetRoomBlock struct{}
 func (t SetRoomBlockTopic) Publish(ctx context.Context, m *contracts.SetRoomBlock) error {
 	return t.receiver.Emit(context.WithValue(ctx, keySetRoomBlock{}, m), contracts.MessageTypeSetRoomBlock, m != nil)
 }
-func (t SetRoomBlockTopic) Subscribe(h func(context.Context, *contracts.SetRoomBlock) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeSetRoomBlock, func(ctx context.Context) error {
+func (t SetRoomBlockTopic) Subscribe(h func(context.Context, *contracts.SetRoomBlock) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.SetRoomBlock) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t SetRoomBlockTopic) Use(h func(context.Context, *contracts.SetRoomBlock) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeSetRoomBlock, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keySetRoomBlock{}).(*contracts.SetRoomBlock)
 		return h(ctx, m)
 	})
@@ -472,8 +530,11 @@ type keyStartSession struct{}
 func (t StartSessionTopic) Publish(ctx context.Context, m *contracts.StartSession) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyStartSession{}, m), contracts.MessageTypeStartSession, m != nil)
 }
-func (t StartSessionTopic) Subscribe(h func(context.Context, *contracts.StartSession) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeStartSession, func(ctx context.Context) error {
+func (t StartSessionTopic) Subscribe(h func(context.Context, *contracts.StartSession) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.StartSession) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t StartSessionTopic) Use(h func(context.Context, *contracts.StartSession) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeStartSession, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyStartSession{}).(*contracts.StartSession)
 		return h(ctx, m)
 	})
@@ -489,8 +550,13 @@ type keyGetSessionTicket struct{}
 func (t GetSessionTicketTopic) Publish(ctx context.Context, m *contracts.GetSessionTicket) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyGetSessionTicket{}, m), contracts.MessageTypeGetSessionTicket, m != nil)
 }
-func (t GetSessionTicketTopic) Subscribe(h func(context.Context, *contracts.GetSessionTicket) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeGetSessionTicket, func(ctx context.Context) error {
+func (t GetSessionTicketTopic) Subscribe(h func(context.Context, *contracts.GetSessionTicket) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.GetSessionTicket) (context.Context, error) {
+		return ctx, h(ctx, m)
+	})
+}
+func (t GetSessionTicketTopic) Use(h func(context.Context, *contracts.GetSessionTicket) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeGetSessionTicket, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyGetSessionTicket{}).(*contracts.GetSessionTicket)
 		return h(ctx, m)
 	})
@@ -506,8 +572,13 @@ type keyDeliverProjection struct{}
 func (t DeliverProjectionTopic) Publish(ctx context.Context, m *contracts.DeliverProjection) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyDeliverProjection{}, m), contracts.MessageTypeDeliverProjection, m != nil)
 }
-func (t DeliverProjectionTopic) Subscribe(h func(context.Context, *contracts.DeliverProjection) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeDeliverProjection, func(ctx context.Context) error {
+func (t DeliverProjectionTopic) Subscribe(h func(context.Context, *contracts.DeliverProjection) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.DeliverProjection) (context.Context, error) {
+		return ctx, h(ctx, m)
+	})
+}
+func (t DeliverProjectionTopic) Use(h func(context.Context, *contracts.DeliverProjection) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeDeliverProjection, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyDeliverProjection{}).(*contracts.DeliverProjection)
 		return h(ctx, m)
 	})
@@ -523,8 +594,13 @@ type keyMediaDescription struct{}
 func (t MediaDescriptionTopic) Publish(ctx context.Context, m *contracts.MediaDescription) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyMediaDescription{}, m), contracts.MessageTypeMediaDescription, m != nil)
 }
-func (t MediaDescriptionTopic) Subscribe(h func(context.Context, *contracts.MediaDescription) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeMediaDescription, func(ctx context.Context) error {
+func (t MediaDescriptionTopic) Subscribe(h func(context.Context, *contracts.MediaDescription) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.MediaDescription) (context.Context, error) {
+		return ctx, h(ctx, m)
+	})
+}
+func (t MediaDescriptionTopic) Use(h func(context.Context, *contracts.MediaDescription) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeMediaDescription, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyMediaDescription{}).(*contracts.MediaDescription)
 		return h(ctx, m)
 	})
@@ -540,8 +616,13 @@ type keyMediaCandidates struct{}
 func (t MediaCandidatesTopic) Publish(ctx context.Context, m *contracts.MediaCandidates) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyMediaCandidates{}, m), contracts.MessageTypeMediaCandidates, m != nil)
 }
-func (t MediaCandidatesTopic) Subscribe(h func(context.Context, *contracts.MediaCandidates) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeMediaCandidates, func(ctx context.Context) error {
+func (t MediaCandidatesTopic) Subscribe(h func(context.Context, *contracts.MediaCandidates) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.MediaCandidates) (context.Context, error) {
+		return ctx, h(ctx, m)
+	})
+}
+func (t MediaCandidatesTopic) Use(h func(context.Context, *contracts.MediaCandidates) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeMediaCandidates, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyMediaCandidates{}).(*contracts.MediaCandidates)
 		return h(ctx, m)
 	})
@@ -557,8 +638,11 @@ type keyStopMedia struct{}
 func (t StopMediaTopic) Publish(ctx context.Context, m *contracts.StopMedia) error {
 	return t.receiver.Emit(context.WithValue(ctx, keyStopMedia{}, m), contracts.MessageTypeStopMedia, m != nil)
 }
-func (t StopMediaTopic) Subscribe(h func(context.Context, *contracts.StopMedia) error) func() {
-	return t.receiver.Listen(contracts.MessageTypeStopMedia, func(ctx context.Context) error {
+func (t StopMediaTopic) Subscribe(h func(context.Context, *contracts.StopMedia) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.StopMedia) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t StopMediaTopic) Use(h func(context.Context, *contracts.StopMedia) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeStopMedia, func(ctx context.Context) (context.Context, error) {
 		m, _ := ctx.Value(keyStopMedia{}).(*contracts.StopMedia)
 		return h(ctx, m)
 	})
@@ -570,13 +654,20 @@ func (t StopMediaTopic) receive(ctx context.Context, raw []byte) error {
 
 type Service struct {
 	*Messages
-	rooms roomDirectory
+	repositories
 }
 
-func New(ctx context.Context, h Handlers) (*Service, error) {
+// Register middleware and outbound adapters before New starts the service.
+type RegisterHooks func(*Service)
+
+func New(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Service, error) {
 	m, err := NewMessages(ctx)
 	if err != nil {
 		return nil, err
+	}
+	svc := &Service{Messages: m, repositories: newRepositories()}
+	for _, register := range registrations {
+		register(svc)
 	}
 	if h == nil {
 		h = EmptyHandlers{}
@@ -603,5 +694,8 @@ func New(ctx context.Context, h Handlers) (*Service, error) {
 	m.SubscribeMediaDescription(h.MediaDescription)
 	m.SubscribeMediaCandidates(h.MediaCandidates)
 	m.SubscribeStopMedia(h.StopMedia)
-	return &Service{Messages: m}, nil
+	if err := svc.Start(); err != nil {
+		return nil, err
+	}
+	return svc, nil
 }

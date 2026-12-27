@@ -43,6 +43,7 @@ type runtime struct {
 	profile  session.Profile
 	region   string
 	ins      *Service
+	hooks    []RegisterHooks
 	workers  []*target
 	budget   int
 	fleet    *fleet
@@ -53,7 +54,8 @@ type runtime struct {
 	byPlayer map[c.ID][]*peer
 	serial   int64
 
-	connections connectionLimit
+	repositories
+	maxConnections int
 }
 
 type peer struct {

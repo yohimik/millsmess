@@ -138,7 +138,6 @@ github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.0/go.mod h1:VQ9NhjnZWve
 github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.0/go.mod h1:7hfdIePXMOPw/jnaYVoEI0aFf/F5TqFm1RQf+8dcYbg=
 github.com/yohimik/millsmess/pkg/adapters/redisstore v1.0.0-rc.0/go.mod h1:whl1E3m5j+KFU+jnuL6k4fH/L4tRp1XBUG5dAHWRJ8M=
 github.com/yohimik/millsmess/pkg/adapters/tcpserver v1.0.0-rc.0/go.mod h1:ZnVrsSdAJYhdRwyBMTAImffbL2oQqxQPxs2VRG1eGZU=
-github.com/yohimik/millsmess/pkg/adapters/ws v1.0.0-rc.0/go.mod h1:YNL7Fo9YTgLVWKoxBOEkSG7fm0xoWxh4Ybo6zWyzTXU=
 github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.0/go.mod h1:6CYbKChaOg60dlT3T8u7/3DAso4h80ahXPUoWS6eI2k=
 github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.0/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
 github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.0/go.mod h1:k4aATQDVxSXQRCkY88fqpK7+FURLj1dbBBtLjVQAgmY=

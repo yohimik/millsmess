@@ -3,7 +3,10 @@ package socket
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
+	"sync"
+	"sync/atomic"
 
 	"github.com/yohimik/kit/pkg/pubsub"
 )
@@ -34,9 +37,26 @@ type triggerKey struct{}
 // Every target owns an independent Kit pool. Registering a handler on a room
 // observes one broadcast. Registering on a socket observes each delivery to it.
 type triggers struct {
-	pool       pubsub.DynamicPool
+	mu         sync.Mutex
+	listeners  []*listener
+	pool       atomic.Pointer[pubsub.StaticPool]
 	send       func(context.Context, Event) error
 	onListener func(int)
+}
+
+type listener struct {
+	name   string
+	handle pubsub.HandlerFunc
+}
+
+// Only listener edits rebuild this target's snapshot. Membership changes never
+// touch a pool, and callbacks can unsubscribe without locking a delivery.
+func (t *triggers) rebuild() {
+	var pool pubsub.StaticPool
+	for _, l := range t.listeners {
+		pool.Subscribe(l.name, l.handle)
+	}
+	t.pool.Store(&pool)
 }
 
 func (t *triggers) Trigger(ctx context.Context, e Event) error {
@@ -53,18 +73,31 @@ func (t *triggers) listen(name string, handler func(context.Context, Event) erro
 	h := pubsub.HandlerFunc(func(ctx context.Context) (context.Context, error) {
 		return ctx, handler(ctx, ctx.Value(triggerKey{}).(Event))
 	})
-	t.pool.Subscribe(name, h)
+	l := &listener{name, h}
+	t.mu.Lock()
+	t.listeners = append(t.listeners, l)
+	t.rebuild()
 	if t.onListener != nil {
 		t.onListener(1)
 	}
-	return func() {
-		if t.pool.Unsubscribe(name, h) && t.onListener != nil {
+	t.mu.Unlock()
+	return sync.OnceFunc(func() {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		i := slices.Index(t.listeners, l)
+		t.listeners = slices.Delete(t.listeners, i, i+1)
+		t.rebuild()
+		if t.onListener != nil {
 			t.onListener(-1)
 		}
-	}
+	})
 }
 
 func (t *triggers) notify(ctx context.Context, e Event) error {
-	_, err := t.pool.Trigger(context.WithValue(ctx, triggerKey{}, e), e.name)
+	pool := t.pool.Load()
+	if pool == nil {
+		return nil
+	}
+	_, err := pool.Trigger(context.WithValue(ctx, triggerKey{}, e), e.name)
 	return err
 }

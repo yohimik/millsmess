@@ -97,22 +97,21 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 		id := fmt.Sprintf("node-%d", i+1)
 		runner := pool.newWorker(id, limit)
 		handler := &localNode{worker: runner, pending: &pending}
-		svc, err := New(s.Context, handler)
+		svc, err := New(s.Context, handler, append([]RegisterHooks{runner.register}, cfg.Hooks...)...)
 		if err != nil {
 			s.Close()
 			return nil, err
 		}
 		handler.svc = svc
-		s.OnClose(svc.Stop)
-		go runner.Run(svc.Context())
+		s.Manage(svc)
 		targets = append(targets, inspector.Target{ID: id, Commands: localCommands{svc}, Limit: func(context.Context) (int, error) { return limit, nil }})
 	}
-	lobby, api, stop, err := inspector.NewLobby(s.Context, inspector.NewGuests([32]byte{}), module.Describe(), "local", video, 12, targets)
+	lobby, api, _, err := inspector.NewLobby(s.Context, inspector.NewGuests([32]byte{}), module.Describe(), "local", video, 12, targets)
 	if err != nil {
 		s.Close()
 		return nil, err
 	}
-	s.OnClose(stop)
+	s.Manage(lobby.Service())
 	edge, err := socket.Local(s.Context, web, lobby, api, func(ctx context.Context, conn ports.Stream, key, ticket string) {
 		if v, ok := pending.LoadAndDelete(key); ok {
 			record := v.(*admission)
@@ -123,7 +122,7 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 		s.Close()
 		return nil, err
 	}
-	s.OnClose(edge.Close)
+	s.Manage(edge)
 	s.Handle("/", edge)
 	return s, nil
 }

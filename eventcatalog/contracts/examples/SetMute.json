@@ -6,7 +6,7 @@
   "correlationId": "correlationId-example",
   "data": {
     "playerId": "playerId-example",
-    "medium": "text",
+    "medium": "audio",
     "muted": false
   }
 }

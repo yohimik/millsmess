@@ -718,7 +718,7 @@ This document is Mills Mess Engine specification **0.0.0**. It is the normative 
 
 ## 1. Status and conformance
 
-This specification defines the architecture of a clustered, session-based multiplayer game engine: its entities, services, protocols, failure behavior, budgets and conformance obligations. It is general purpose and names no programming language and no library. Every interface is a set of abstract operations, and infrastructure products appear only as reference adapters behind abstract roles. Socket, Inspector and Engine are mandatory, and the seven optional services are Profiles, Statistics, Payment, Inventory, Theater, Social and Feed. This section states the document's status, its normative vocabulary, its conformance targets, the license and the relationship to the draft catalog 1.0.0.
+This specification defines the architecture of a clustered, session-based multiplayer game engine: its entities, services, protocols, failure behavior, budgets and conformance obligations. The wire contracts are language independent. Section 29.1 defines the architecture of the Go services. Every interface is a set of abstract operations, and infrastructure products appear only as reference adapters behind abstract roles. Socket, Inspector and Engine are mandatory, and the seven optional services are Profiles, Statistics, Payment, Inventory, Theater, Social and Feed. This section states the document's status, its normative vocabulary, its conformance targets, the license and the relationship to the draft catalog 1.0.0.
 
 ### 1.1 Document status
 
@@ -799,7 +799,7 @@ Before the first release a contract change replaces the contract in place under 
 ### 1.7 Conformance
 
 1. No capitalized RFC 2119 keyword occurs in the assembled specification, and every normative sentence uses the obligation words of "Conformance language".
-2. The assembled specification names no programming language and no library outside the code-generation targets, the reference portable target, the reference-adapter cells and sentences and the primary references.
+2. The assembled specification names no programming language and no library outside the service architecture in section 29.1, the code-generation targets, the reference portable target, the reference-adapter cells and sentences and the primary references.
 3. Every quoted cross-reference in the assembled specification names an existing section title or a subsection title outside "Glossary" and "Invariants", and a title that exists only as a subsection heading of those appendices fails the check.
 4. Every section that defines behavior ends with a "Conformance" subsection.
 5. A default set outside its stated range is refused with configuration-invalid naming the key.
@@ -2109,7 +2109,7 @@ The room does not run on an engine, so an engine's death never kills a room. The
 | Owner leaves | Unchanged; ownership kept | Unchanged; host migrates by policy | Unchanged |
 | Idle expiry or CloseRoom | Closed; keys deleted when no session is attached | Runs to its end when attached | Members keep their seats until the session ends |
 
-Session continuity and room continuity are separate guarantees. Across adoption the session keeps its sessionId, its roster, its group graph, its mute matrix, its resume token digests and its state up to the last committed snapshot, under a new epoch. Transport connections, unsnapshotted ticks, buffered unreliable frames and text chat do not survive a crash; WebRTC media resumes through ICE restart. A pressure move keeps the same sessionId, roster, group graph, mute matrix and resume token digests and loses nothing beyond the freeze. The target restores the final snapshot taken at the frozen tick, no participant is removed and the epoch advances exactly once. Unflushed sink events become an explicit Gap when an event sink consumer is declared.
+Session continuity and room continuity are separate guarantees. Across adoption the session keeps its sessionId, its roster, its group graph, its mute matrix, its resume token digests and its state up to the last committed snapshot, under a new epoch. Transport connections, unsnapshotted ticks and buffered unreliable frames do not survive a crash; WebRTC media resumes through ICE restart. A pressure move keeps the same sessionId, roster, group graph, mute matrix and resume token digests and loses nothing beyond the freeze. The target restores the final snapshot taken at the frozen tick, no participant is removed and the epoch advances exactly once. Unflushed sink events become an explicit Gap when an event sink consumer is declared.
 
 Total loss of the store dataset is the one event that ends a room while its session lives. Engines rebuild every session index they hold, and the sessions continue to their end, but no room meta exists to receive the result. In the Minimal profile the room is gone for good and its members create a new room. With Profiles present the owner reopens the durable room profile under a new roomId. A room is never reconstructed from a session, because the session does not hold the room's members, blocks or settings.
 
@@ -2236,7 +2236,7 @@ Every limit has a counter and a refusal code; none is enforced by truncation or 
 
 A session is one run of a game module inside one room, owned by exactly one Engine at a time under a lease and an owner epoch. The owner Engine holds the session, its SessionPlayer records, its group graph, its mute matrix and its event ring in RAM. Inspector holds the room, the placement and the lease (see "Inspector"). This section defines these session-scoped entities, their state machines and the rules that decide who sees, hears and controls what. It does not define room lifecycle, transport framing or the boundary of the session object. Those belong to "Room", "Transports and wire codec" and "Portable session object, client prediction and state synchronization".
 
-Every rule in this section holds in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only, no optional service. Players, spectators, observers, groups, chat and both mute kinds need no optional service. The subsection "Optional services and traceless mode" states each change an optional service makes; no other subsection depends on one.
+Every rule in this section holds in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only, no optional service. Players, spectators, observers, groups and both mute kinds need no optional service. A separate service owns session text messaging outside the three-service profile. The subsection "Optional services and traceless mode" states each change an optional service makes; no other subsection depends on one.
 
 ### 7.1 Session
 
@@ -2381,7 +2381,7 @@ A late joiner follows the ordinary attachment sequence. There is no recording ha
 
 A team is a module-level label used by game rules; the Engine stores it and routes nothing by it. A group is an Engine-level set of SessionPlayers with visibility semantics: groupId, name, visibility and members. The session always holds the public group, which contains every player, receives every spectator and cannot be dissolved. A session holds at most 32 groups including the public group, and a player may belong to several groups. A CreateGroup beyond 32 groups fails with group-limit, as an outcome to the module and a reply to a host control, and creates nothing.
 
-Each group has one visibility mode. Open makes data, media and chat visible to members and leaves other groups unaffected. Sealed makes members see and hear only inside the group: a sealed member's media and chat reach only that group's members and its observers, and the member receives media and chat only from inside it. The module may widen game data across a sealed boundary through its Interest answer; nothing widens media or chat across it.
+Each group has one visibility mode. Open makes game data and media visible to members and leaves other groups unaffected. Sealed makes members see and hear only inside the group: a sealed member's media reach only that group's members and its observers, and the member receives media only from inside it. The module may widen game data across a sealed boundary through its Interest answer; nothing widens media across it.
 
 The module or an authorized controller creates, fills, moves and dissolves groups through CreateGroup(name, members, visibility), MoveToGroup(player, group) and DissolveGroup(group). MoveToGroup replaces the player's non-public memberships with the named group, and MoveToGroup to the public group removes them all; overlapping memberships come from CreateGroup with overlapping member lists. Every group command issued during Tick t applies atomically, in issue order, at the boundary before Tick t + 1 as one grouped host event per affected player. Every group change increments the membership revision of each affected player and the session revision, and the mute bitset is recomputed before the next packet is forwarded.
 
@@ -2389,18 +2389,17 @@ A werewolf night phase is one CreateGroup with the wolves and visibility sealed,
 
 ### 7.7 Mute matrix
 
-Two independent server states exist per (player, medium) where medium is audio, video, text or data. Publish-mute stops the source: the Engine tells the source to stop and drops anything it still sends. Forward-mute is a rule of allow or deny per (source player or group, target player or group, medium), evaluated per packet and never revealed to the source. For the data medium the two states are named input-muted and snapshot-hidden.
+Two independent server states exist per (player, medium) where medium is audio, video or data. Publish-mute stops the source: the Engine tells the source to stop and drops anything it still sends. Forward-mute is a rule of allow or deny per (source player or group, target player or group, medium), evaluated per packet and never revealed to the source. For the data medium the two states are named input-muted and snapshot-hidden.
 
 | Medium | Publish-mute | Forward-mute | Source learns |
 | --- | --- | --- | --- |
 | audio | Source told to stop; packets dropped at ingress | Packets dropped for denied targets | Publish-mute only |
 | video | Source told to stop; every layer dropped at ingress | Packets dropped for denied targets | Publish-mute only |
-| text | SendChat refused with publish-muted | Messages withheld from denied targets | Publish-mute only |
 | data | input-muted: inputs dropped with outcome dropped | snapshot-hidden: entities the source seat owns omitted for denied targets | input-muted only |
 
-Specificity decides between rules: seat-to-seat beats seat-to-group, which beats group-to-seat, which beats group-to-group, which beats the default. Between rules of equal specificity deny wins, so a conflict fails closed. The default is allow within a shared group and deny across groups, where a sealed member counts only its sealed groups as shared. Publish-mute overrides every allow, and no allow rule crosses a sealed boundary for audio, video or text.
+Specificity decides between rules: seat-to-seat beats seat-to-group, which beats group-to-seat, which beats group-to-group, which beats the default. Between rules of equal specificity deny wins, so a conflict fails closed. The default is allow within a shared group and deny across groups, where a sealed member counts only its sealed groups as shared. Publish-mute overrides every allow, and no allow rule crosses a sealed boundary for audio or video.
 
-The matrix is materialized as a per-session bitset indexed by (source seat, target seat, medium), 32 KiB at the 256-seat ceiling. It is recomputed from the rules on every membership revision and every SetMute, swapped in at a tick boundary and consulted per packet; rules are never evaluated per packet. An input-muted player's inputs still receive a final outcome, so ackInputSequence advances and prediction is corrected, not stalled. A snapshot-hidden entity leaves the target's world through an explicit removal entry, never through silence.
+The matrix is materialized as a per-session bitset indexed by (source seat, target seat, medium), 24 KiB at the 256-seat ceiling. It is recomputed from the rules on every membership revision and every SetMute, swapped in at a tick boundary and consulted per packet; rules are never evaluated per packet. An input-muted player's inputs still receive a final outcome, so ackInputSequence advances and prediction is corrected, not stalled. A snapshot-hidden entity leaves the target's world through an explicit removal entry, never through silence.
 
 Viewers hold a viewerIndex and no seat, so they never enter the dense bitset. A viewer receives what its subscribed groups allow minus a sparse deny set keyed by (source seat or group, viewerIndex, medium). Spectators and observers never publish by default; an observer publishes only through an explicit forward rule stored as a sparse allow entry (observer, target group, medium).
 
@@ -2433,9 +2432,9 @@ A receiver's game data is the Interest answer for that receiver, intersected wit
 
 Interest classes are coarser than seats: a class is the set of receivers sharing one Interest answer, one group-visibility set and one snapshot-hidden set. Spectators share the public class, and observers share one class per subscribed group set. The profile declares maxInterestClasses, default 8, from 1 to maxPlayers + 2; a receiver whose combination would exceed the cap is encoded on its own against a depth-1 ring. Ring sizes belong to "Transports and wire codec".
 
-The media router enforces sealed-group isolation independently of the module's Interest answer. A regroup takes effect for media on the first packet after the tick boundary and for game data in the StateUpdate of that tick. Text chat is a SendChat command addressed to one group and a ChatMessage event to each receiver the text column of the matrix allows, both on the reliable-ordered lane. The session core never writes chat to the event ring, a snapshot or any store.
+The media router enforces sealed-group isolation independently of the module's Interest answer. A regroup takes effect for media on the first packet after the tick boundary and for game data in the StateUpdate of that tick.
 
-HostEvents records reach a receiver under the same group visibility as game data. A record filtered out by visibility is a declared source of misprediction, corrected at reconciliation. In lockstep mode a sealed group isolates media and chat only and never game data, because lockstep host events travel unfiltered.
+HostEvents records reach a receiver under the same group visibility as game data. A record filtered out by visibility is a declared source of misprediction, corrected at reconciliation. In lockstep mode a sealed group isolates only media, because lockstep host events travel unfiltered.
 
 ### 7.10 Controls and authority
 
@@ -2521,8 +2520,8 @@ In traceless mode the null sink is the only integration adapter, so no custom ev
 14. A late joiner receives a full snapshot of its interest classes followed by the HostEvents of later ticks.
 15. A spectator with spectatorDelay above 0 receives state delayed by that amount and no player media.
 16. A group command issued during tick t is visible to the session object as a grouped host event before Tick t + 1 and not earlier.
-17. After a sealed group is created, no audio, video or chat packet from a member reaches a non-member, and no packet from a non-member reaches a member except through an observer's forward rule.
-18. A seat-to-seat allow rule overrides a group-to-group deny rule for open groups and never crosses a sealed boundary for audio, video or text.
+17. After a sealed group is created, no audio or video packet from a member reaches a non-member, and no packet from a non-member reaches a member except through an observer's forward rule.
+18. A seat-to-seat allow rule overrides a group-to-group deny rule for open groups and never crosses a sealed boundary for audio or video.
 19. Two rules of equal specificity that conflict resolve to deny.
 20. A forward-muted source receives no message, roster change or HostEvents record that reveals the rule.
 21. An input-muted player's inputs are dropped with outcome dropped and ackInputSequence still advances past them.
@@ -4765,7 +4764,7 @@ Every adapter exposes up to three logical lanes. A lane is a delivery promise, n
 
 | Lane | Delivery promise | Delivery class | Carries |
 | --- | --- | --- | --- |
-| reliable-ordered | Exactly once per transport connection, in send order | control: closed JSON envelope; lockstep: simulation encoding | Control, joins, group changes, chat, HostEvents, Desync, SessionMoving, signaling; TickFrame and DigestReport in the lockstep class, compact state patches and requested snapshots on an ordered channel |
+| reliable-ordered | Exactly once per transport connection, in send order | control: closed JSON envelope; lockstep: simulation encoding | Control, joins, group changes, HostEvents, Desync, SessionMoving, signaling; TickFrame and DigestReport in the lockstep class, compact state patches and requested snapshots on an ordered channel |
 | reliable-unordered | Exactly once per transport connection, in any order | bulk: simulation encoding | Full-class updates, fragments, video chunks of the frame envelope |
 | unreliable-sequenced | At most once; never delivered after a frame of the same kind with a higher sequence | tick: simulation encoding | Standard state deltas, inputs, audio frames |
 
@@ -5487,7 +5486,7 @@ In lockstep mode every runner simulates the whole session from the same inputs. 
 
 Default lockstepInputDelay: **3k ticks**; 1 to 8k per profile, so an input for tick t is sent at tick t − 3k, with k the rate factor of "Tick loop and deadline accounting" in "Engine runtime". Default stall deadline: **6k ticks** after the frame fell due; 3 and 6 ticks up to 64 Hz, 6 and 12 at 128 Hz. A seat whose input is still missing then is substituted with an empty input and marked lagging. Lockstep therefore never waits indefinitely on one client. Every runner sends DigestReport(tick, digest) every 30k ticks, 30 up to 64 Hz and 60 at 128 Hz. The server compares it with its own Digest and answers a diverged runner with Desync(tick, expected) followed by SessionSnapshot carrying a complete Snapshot, which the runner restores with gapTicks 0 before its next Tick.
 
-A lockstep profile has no hidden information. Init receives no serverSeed, a SecretRandom draw is a conformance failure the testkit's lockstep harness reports, Interest answers all and serverOnly fields are a schema error. A sealed group isolates media and chat only and never game data, because the validator refuses snapshot-hidden data for a lockstep profile. Without these rules a lockstep game would diverge by construction and receive Desync every 30k ticks, 30 up to 64 Hz and 60 at 128 Hz. A hidden-information mechanism for lockstep is outside this version.
+A lockstep profile has no hidden information. Init receives no serverSeed, a SecretRandom draw is a conformance failure the testkit's lockstep harness reports, Interest answers all and serverOnly fields are a schema error. A sealed group isolates only media, because the validator refuses snapshot-hidden data for a lockstep profile. Without these rules a lockstep game would diverge by construction and receive Desync every 30k ticks, 30 up to 64 Hz and 60 at 128 Hz. A hidden-information mechanism for lockstep is outside this version.
 
 A lockstep profile may set rollback=true; the default is false. A runner with rollback then predicts a missing remote input as a repeat of that seat's last input and reconciles through the restore-and-replay path of "Reconciliation" from the last confirmed tick, under the same replay depth bound. A peer mode without a server runner is outside this version. TickFrame and DigestReport carry no server-only field, so a relay role can replace the server runner in a later version.
 
@@ -5736,7 +5735,7 @@ In traceless mode no replay file is written by any writer, and the determinism t
 
 Engine owns audio and video for every session whose lease it holds. The media router is a selective forwarding unit inside the Engine process, with one forwarding graph per session. The router forwards encoded media, rewrites packet headers per subscriber and selects video layers; it never decodes, mixes or transcodes. Groups, mute rules and observer visibility belong to "Session, players, teams, groups, observer and session events". Lanes, framing and the embedded relay belong to "Transports and wire codec"; Engine WebRTC capture and Statistics playback belong to "Recording", and optional viewer fan-out to "Theater service".
 
-Direct audio/video, groups, both mute kinds, observers, both media transports and the embedded relay work in the Minimal profile without any optional service. Engine recording is off by default and may be enabled in standard mode for WebRTC audio/video chats with recording storage configured. Theater is an optional viewer fan-out service and is absent from the Minimal profile. Neither is required for direct chat.
+Direct audio/video, groups, both mute kinds, observers, both media transports and the embedded relay work in the Minimal profile without any optional service. Engine recording is off by default and may be enabled in standard mode for WebRTC audio/video chats with recording storage configured. Theater is an optional viewer fan-out service and is absent from the Minimal profile. Neither is required for direct audio and video.
 
 ### 14.1 Forwarding unit and media graph
 
@@ -6927,7 +6926,7 @@ Social owns friend requests, friendships, blocks, social settings, last seen, di
 
 Social serves member principals only: member, subscriber, moderator and admin. A guest receives member-required from every Social operation, and no guest playerId enters a Social record. Social is installation-scoped like Profiles. It runs in one region of the installation directory, its home region, which social.homeRegion names. Its own coordination keys exist only in that region's keyspace, and it reaches the Inspector of every region through operations that Inspector exposes to declared services.
 
-Session chat stays in the Engine under the rules of "Session, players, teams, groups, observer and session events" and never enters Social. Social never writes an Inspector key, never calls an Engine and consumes no queue of a service topic of "Integration bus". Of the service topics it publishes only to the delivery topic of every region, and its facts reach the sink topic of its home region through its outbox. It fills no extension role of "Optional services and extension roles", because no mandatory-core path calls Social. The presence tracking it needs is a switch that the validate command derives from its declaration.
+A separate service handles session text messaging. Social never writes an Inspector key, never calls an Engine and consumes no queue of a service topic of "Integration bus". Of the service topics it publishes only to the delivery topic of every region, and its facts reach the sink topic of its home region through its outbox. It fills no extension role of "Optional services and extension roles", because no mandatory-core path calls Social. The presence tracking it needs is a switch that the validate command derives from its declaration.
 
 ### 19.1 Responsibilities and boundaries
 
@@ -6937,7 +6936,7 @@ Each concern has one owner, so no fact has two writers.
 | --- | --- | --- |
 | Social graph | friend requests, friendships, blocks, social settings | member identity: Profiles |
 | Presence | last seen; presence pushes to friends | presence state and its revision: Inspector |
-| Conversations | direct conversations, their index, unread counts, content keys | session chat: Engine |
+| Conversations | direct conversations, their index, unread counts, content keys | session text messaging belongs to a separate service |
 | Message and invite content | journal entries in the versioned journal store | none |
 | Room access by invite | invites and their lifecycle | grants in the room key and the admission decision: Inspector |
 | Display names | none | ResolveNames: Profiles |
@@ -7778,7 +7777,7 @@ The table classifies every protected class by where it may exist in traceless mo
 | Principal identifiers | playerId, guest profileId, ownerProfileId of a guest, the saga messageId derived from a playerId | process memory; Inspector keys with expiry, player locks and saga records included; service queue messages in coordination-store streams with expiry; override entries of {experiments:G} with expiry; delivery to room members | disk, log lines at any level, metric labels, experiment configuration definitions |
 | Usernames | guest display names | process memory; the guest record; delivery to room members | disk, log lines, metrics |
 | Network addresses | client address and port, forwarded headers, ICE candidates | memory of the Socket or Engine that received them; keyed digests in limiter memory | disk, store keys, snapshots, log lines, metrics |
-| Payloads and session state | control and input payloads, chat, host events, snapshots, journal batches | process memory; entitled participants; snapshot and journal keys with expiry | disk, log lines other than experiment-observation lines, metrics |
+| Payloads and session state | control and input payloads, host events, snapshots, journal batches | process memory; entitled participants; snapshot and journal keys with expiry | disk, log lines other than experiment-observation lines, metrics |
 | Media frames | audio and video packets | Engine memory; participants entitled by the mute matrix and groups | disk, store keys |
 | Experiment observations | the ExperimentObject of RecordObservation, the variant AssignVariant gives a subject | Socket and Engine memory; only with privacy.experimentsAllowed=true, the variant and the verified object in one experiment-observation line on standard output | subjectKind, subjectDigest or any other digest of a subject, a clear sessionId, disk, store keys, metric labels other than experiment and variant |
 
@@ -8514,19 +8513,27 @@ In traceless mode the sink's null adapter is the only legal one, because declari
 
 ## 24. Persistence abstraction
 
-Every optional service that stores data owns a separate database. Other services obtain its data through the specified calls or messages. Shared infrastructure preserves separate credentials, repositories and units of work. Each service accesses aggregate storage only through repository contracts per aggregate. A repository offers revision-checked writes, bounded pages and a unit of work that commits an aggregate change together with its outbox entry. Reference adapters implement the contracts on a relational store, a document store, an analytics store, the coordination store, an object store and memory, and one contract test suite runs against every adapter. The content of Social's chat messages and invites is the one exception: it lives in the versioned journal store (see "Versioned journal store"). That store is a separate abstract role whose required reference adapter is a git repository, by the user's decision. The mandatory core uses no repository for simulation or coordination. Optional Engine recording writes files and per-session metadata directly to regional object storage from background workers only. Engine has no history repository. Inspector's keys, the player locks and the saga records are store-side procedures, and the Engine's offload is a procedure call. The service queue is a set of topics and queues of the topic role and the queue role. The Minimal profile runs without a repository by default. In mode=standard it may enable Engine recording with its storage without declaring an optional service; traceless mode forbids it. Theater uses no aggregate repository.
+Every service must access each external database through an injected repository interface. The repository defines operations in the service's vocabulary. Its adapters implement those operations on a supported database or in memory. This rule covers transient state and projections as well as durable aggregates. Each service owns its data. Services exchange data through the specified calls and messages. Shared infrastructure preserves separate credentials, keyspaces and units of work.
 
 ### 24.1 Scope
 
-A repository holds aggregates of one optional service. Inspector's coordination keys, the player locks and saga records, the Engine's snapshots and journals, the event sink and the service queue are not repositories. Inspector's keys, the locks and the saga records need single-tag atomic procedures with fencing that a generic Get and Put cannot express (see "Inspector"). The event sink and the service queue are uses of the topic role and the queue role with at-least-once delivery and optional order. Folding them into the repository list would blur streaming and transactional semantics. A revision check of a repository is never a substitute for the fence of a player lock or the epoch of a session lease.
+Define a narrow interface for each responsibility. The service constructor receives the interfaces its handlers and workers need. At startup, wire repository adapters to shared driver connections or pools within the same service instance and database security boundary. Keep database clients, keys, query syntax, transactions, retries and error translation inside the adapters. Reuse connection setup across repositories. Do not introduce a separate Redis client wrapper for each feature or expose raw commands through a generic store interface.
 
-The versioned journal store is not a repository either. Its streams are append-only, its entries are never changed or removed, and its compare-and-set is the shard head, not an aggregate revision, so Get, Put and Delete cannot express it. Social is its only user in this version and reaches it only through the operations of "Versioned journal store". A unit of work never spans the journal and a repository. The journal writer acknowledges an append after the journal accepted it and then indexes the batch in one unit of work, the rule of "Journal writer and batching". Social's writer leases and rate counters are coordination-store keys with expiry in its home region's keyspace, never repositories. Feed stores nothing in the versioned journal store, because trimming and privacy deletion must remove its items.
+| Repository responsibility | Example operations | Reference implementation |
+| --- | --- | --- |
+| Regional coordination and recovery | Admit a connection, renew a fenced lease, commit a session snapshot against its owner epoch | Redis or Valkey, atomic procedures on one routing tag |
+| Transactional aggregates | Load a profile and commit a revision with its outbox entry | PostgreSQL or MongoDB, one unit of work |
+| Statistics ingestion and history | Append a batch and read a bounded page of match history | ClickHouse, with the replication and deduplication rules of Statistics |
 
-Engine opens no aggregate repository. Its store traffic is the offload worker, the tap flusher, the service queue consumer with the verification reads of the join saga and the procedures of a session move, and the context worker, whose calls to Inventory and the progression owner travel on the service channel. Recording adds only bounded spool and object I/O. Each runs on its own worker with bounded queues, and none is awaited by a tick. Optional services never write Inspector's keys directly: facts bound for those keys leave through the outbox relay to the projection operations.
+The common operations in section 24.2 apply to transactional aggregates. Coordination repositories preserve single-tag atomicity, expiry, fencing and ownership checks. A lease renewal must check the fence and extend expiry in a single operation. Analytics repositories preserve append and read semantics. Keep queue and topic delivery behind the messaging interfaces even when Redis also hosts the streams.
+
+The versioned journal store has its own append contract. Its streams are append-only, its entries are never changed or removed, and its compare-and-set is the shard head, not an aggregate revision, so Get, Put and Delete cannot express it. Social is its only user in this version and reaches it only through the operations of "Versioned journal store". A unit of work never spans the journal and a repository. The journal writer acknowledges an append after the journal accepted it and then indexes the batch in one unit of work, the rule of "Journal writer and batching". Social's coordination repository manages writer leases and rate counters with expiry in its home region's keyspace. Feed stores nothing in the versioned journal store, because trimming and privacy deletion must remove its items.
+
+Engine uses recovery and coordination repositories on background workers and owns no aggregate or history database. Its store traffic is the offload worker, the tap flusher, the service queue consumer with the verification reads of the join saga and the procedures of a session move, and the context worker, whose calls to Inventory and the progression owner travel on the service channel. When enabled in standard mode, recording adds only bounded spool and object I/O. Traceless mode forbids recording. Each runs on its own worker with bounded queues, and none is awaited by a tick. Optional services never write Inspector's keys directly: facts bound for those keys leave through the outbox relay to the projection operations.
 
 ### 24.2 Common repository contract
 
-Every repository offers the four common operations below plus the aggregate-specific queries named in each service's section. Every operation takes the unit of work it runs in. Aggregates are closed structures with a required list, exactly like messages; a repository stores and returns the whole aggregate.
+Every transactional aggregate repository offers the four common operations below plus the aggregate-specific queries named in each service's section. Every operation takes the unit of work it runs in. Aggregates are closed structures with a required list, exactly like messages; a repository stores and returns the whole aggregate.
 
 | Operation | Inputs → outputs | Errors | Postcondition |
 | --- | --- | --- | --- |
@@ -8547,7 +8554,7 @@ A cursor is opaque and encodes the position after the last returned item, not an
 
 ### 24.4 Repositories per aggregate
 
-Each repository belongs to exactly one library, and only that library's code calls it. Two libraries never share a repository or write each other's aggregates; they exchange facts through the outbox relay instead.
+Each aggregate repository belongs to exactly one library, and only that library's code calls it. Two libraries never share an aggregate repository or write each other's aggregates; they exchange facts through the outbox relay instead.
 
 | Repository | Owning library | Aggregate and identity | Specific rule |
 | --- | --- | --- | --- |
@@ -8637,7 +8644,7 @@ Each reference adapter implements the contracts its row names, behind the abstra
 | Relational | PostgreSQL 14 or later | every aggregate repository, outbox, inbox, idempotency | one transaction per unit | revision compared in the write's condition; skip-locked claims |
 | Document | MongoDB 4.0 or later, replica set | every aggregate repository, outbox, inbox, idempotency | multi-document transactions on a replica set | conditional update on revision; atomic claim by lease field |
 | Analytics | ClickHouse 25.3 or later | Statistics event trace and versioned match history tables | none | eventId deduplication at merge; readers tolerate duplicates |
-| Coordination | Redis-protocol store | the live leaderboard projection only | single-tag procedure per board | per-eventId application |
+| Coordination | Redis-protocol store | regional coordination and recovery, Social leases and rate counters, Statistics leaderboard projections | single-tag atomic procedure | fences and epochs for ownership, per-eventId application for projections |
 | Object | S3-compatible object storage, cloud object stores, local file system | encrypted recording files and their per-session metadata, no repository | none | conditional write on the object's entity tag |
 | Versioned journal | git repository on a repository host, one bare repository per shard generation; required by the user's decision | the versioned journal store role: Social's message and invite entries; no aggregate repository | one commit per append batch, all or nothing | fast-forward-only update of refs/heads/journal on the host as compare-and-set; one writer lease per shard |
 | In-memory | none | every contract, the versioned journal store role included | one lock per unit | same revision and cursor semantics as the relational adapter |
@@ -8659,7 +8666,7 @@ Use the writer for authorization, revocation and any read that decides a mutatio
 
 The analytics adapter is append-only through the Statistics ingester and offers no Put with revision and no unit of work. Ingestion batches 10,000 to 100,000 rows or 1 second per table, and readers tolerate duplicates until merges deduplicate them by eventId. Statistics may store versioned sessions, session_events, history_entries and recording_lookup in ClickHouse under the publication and access rules of "Session history record". Revision checks, grants, deletion state, settlements and seasons use its transactional store. Raw trace retention follows privacy.retentionDays, default 30 days. History follows history.retentionDays.
 
-The coordination adapter serves only the live leaderboard projection of "Statistics service": idempotent per-eventId application, bounded page reads and a rebuild into a fresh key followed by an atomic rename under the same tag. Every key it writes carries an expiry, the season horizon + 7 days. It implements no aggregate repository, because the coordination store is volatile and its keys belong to Inspector's single-writer layout.
+The Statistics leaderboard repository uses the coordination store. It applies each eventId idempotently, serves bounded pages and rebuilds into a fresh key before an atomic rename under the same tag. Every key it writes carries an expiry, the season horizon + 7 days. Its keys remain separate from Inspector's single-writer keyspace.
 
 The object driver stores encrypted files and a per-session metadata object. It must support conditional writes for fencing, retries and cleanup. An Engine has no recording repository, history schema or outbox database. The Engine publishes SealedRecording and RecordingRemoved through the existing sink only when Statistics is declared.
 
@@ -8683,7 +8690,7 @@ Retention is a store-side job per repository, never a side effect of a read. The
 
 Erasure of a member runs through the owning repositories. Profiles deletes personal fields through ProfileRepository, keeps a tombstone of the profileId for the revocation window and enqueues ProfileErased and the erasure projection in the same unit. When Statistics is declared, it replaces the member id by a tombstone id within 24 hours; without Statistics no trace exists. Within the same 24 hours Statistics deletes the member's HistoryEntry rows through SessionHistoryRepository. Under history.erasure=pseudonymize, the default, it replaces the member's id by the tombstone id wherever it appears in every SessionHistory: tenure playerId, event actor, roomOwnerId and the history event payload fields playerId, target, controller and point-delta keys. Under history.erasure=remove it deletes the member's tenures, the history events whose actor it is and those whose payload names it as subject, removes its point delta from every result event and replaces its id by the tombstone id wherever else it remains, keeping playerCount. In both modes it deletes the payload of every custom history event whose actor is the member. With Profiles as history owner the summary list goes with the profile in the erasure unit of work. When recording object storage is configured, Profiles enqueues EraseRecordings(profileId, erasureId) to the regional Engine listeners in the same erasure unit of work; Engine workers apply the recording policy within 24 hours after durable acceptance, and a declared Payment or Inventory acts on ProfileErased under the rules of "Payment service" and "Inventory service". Append-only records stay append-only: erasure rewrites the identifying field under the tombstone through the adapter's retention path, never through Delete. When Social is declared, it destroys the member's content keys and deletes its graph, index and participant rows within 24 hours. The member's journal entries stay as ciphertext that no key opens, and no erasure rewrites a journal commit. When Feed is declared, it deletes within 24 hours every item, state, job and exclusion naming the member.
 
-In traceless mode no repository or versioned journal store exists. The Minimal profile also has no repository. Enabled recording adds only object storage and the bounded encrypted spool. No SessionHistory, HistoryEntry or summary list exists there either, so no games history outlives the running session. A declared Social or Feed refuses start in traceless mode (see "Detection of absent services"). The coordination adapter is the only repository adapter that touches the coordination store, and it runs only with Statistics. Beyond it, Social's writer leases and rate counters are the only coordination-store keys an optional service writes itself, each with an expiry. Adding Profiles adds its relational or document store and its outbox. Each further optional service adds only the repositories of its own row, and Social adds the versioned journal store with its repository host and mirrors.
+Traceless mode and the Minimal profile use transient coordination and recovery repositories. Neither requires an aggregate database or versioned journal store. Enabled recording adds only object storage and the bounded encrypted spool. No SessionHistory, HistoryEntry or summary list exists there either, so no games history outlives the running session. A declared Social or Feed refuses start in traceless mode (see "Detection of absent services"). Statistics and Social use separate coordination repositories for leaderboard projections and expiring writer leases and rate counters respectively. Adding Profiles adds its relational or document store and its outbox. Each further optional service adds only the repositories of its own row, and Social adds the versioned journal store with its repository host and mirrors.
 
 ### 24.11 Repository contract test suite
 
@@ -8702,12 +8709,15 @@ One suite runs against every adapter that hosts a contract, the in-memory adapte
 - Claim exclusivity: two relays claiming at once never receive the same entry.
 - Append-only: Put of an existing audit id and any audit Delete answer append-only.
 - Commit unknown: a unit retried after commit-unknown under the same idempotency key applies its change once.
+- A stale lease renewal cannot extend expiry or replace the current owner. The in-memory and Redis repositories return the same error and preserve the same state under a controlled clock.
+- A snapshot written with an old owner epoch leaves the committed recovery state unchanged.
+- Replaying a Statistics batch leaves one logical event per eventId in history reads, including before a background merge.
 
 These are required runtime tests, **not tests already performed by this specification**. Record the adapter, product version, topology and seed for every run.
 
 ### 24.12 Conformance
 
-1. Every optional service reads and writes its aggregates only through its repositories, and no Engine tick calls a repository.
+1. Every service accesses external databases only through its repository interfaces. No Engine tick calls a repository.
 2. A Put whose expectedRevision differs from the stored revision answers stale-revision and changes nothing.
 3. Two concurrent Puts with the same expectedRevision produce exactly one new revision.
 4. A Put of an aggregate with a zero, empty or false field stores that value.
@@ -8731,10 +8741,10 @@ These are required runtime tests, **not tests already performed by this specific
 22. Two instances starting at once apply each migration once under the advisory lock.
 23. The previous library release reads and writes the schema after the new release's migrations.
 24. The Minimal profile opens no aggregate or history database even with recording.enabled=true. Only the configured object store and spool receive captured files.
-25. A join saga and a session move complete in a Minimal profile deployment without any repository call or broker connection.
+25. A join saga and a session move complete through coordination and recovery repositories in the Minimal profile without an aggregate database or external broker.
 26. The git reference adapter and the in-memory adapter pass the journal contract suite of "Versioned journal store", and no repository holds the body of a journal entry.
 27. A RevokeInvite outbox entry stays unacknowledged until the region it names acknowledges it or its until passes.
-28. A Minimal profile deployment, and every deployment in traceless mode, opens no connection to a repository host.
+28. A Minimal profile deployment, and every deployment in traceless mode, opens no connection to a versioned journal repository host.
 29. Every unit of work of social and of feed commits inside one store, and no unit spans a repository and the versioned journal store.
 30. A deployment declaring Statistics holds every Progression in Statistics' relational or document store, one declaring Profiles without Statistics holds it in Profiles' store, and no other library opens a ProgressionRepository.
 31. A CommitProgress unit rolled back leaves no Progression change, no tenure entry, no idempotency record and no AchievementUnlocked outbox entry visible, and a committed one has all of them.
@@ -10665,7 +10675,7 @@ A library is the unit of source, tests, version, tag and license. Fifteen librar
 
 The dependency graph is acyclic and has two hard rules. No mandatory library (kernel, socket, inspector, engine, session, contracts) depends on an optional one; optional libraries attach through the five extension roles whose interfaces and null adapters live in kernel. social and feed fill no extension role: they attach only through the optional service route of "Socket", the operations Inspector exposes to declared services and the delivery topic of "Delivery to principals". No mandatory library therefore carries a social or feed path. The versioned journal store role lives in the social library, because Social is its only user in this version (see "Versioned journal store"). The statistics wrapper is the only library that composes two service libraries, so Statistics runs as one service or as two without a third code path. testkit is a test dependency only: no image links it. A Minimal profile image therefore links contracts, session, kernel and its own service library and nothing else.
 
-session depends on contracts alone, so a session object builds and compiles to the portable target without any engine code. WebAssembly is the reference portable target. Repository contracts live in kernel, so every service reaches its stores through the adapters of "Persistence abstraction", never through a store client of its own. The topic role and the queue role live in kernel as well. Socket, Inspector, Engine and every optional service therefore publish to topics and consume from queues only through the operations of "Integration bus", never through a broker client of their own. The coordination-store stream adapter that kernel carries is the only adapter of both roles in the Minimal profile and in traceless mode. The Engine library includes its WebRTC media recording integration and storage workers. recording.enabled activates them; no separate recording library, service or image is deployed. Theater attaches independently through the Theater stream role.
+session depends on contracts alone, so a session object builds and compiles to the portable target without any engine code. WebAssembly is the reference portable target. Services depend on the repository contracts of "Persistence abstraction". Only repository adapters hold database clients. The topic role and the queue role live in kernel as well. Socket, Inspector, Engine and every optional service therefore publish to topics and consume from queues only through the operations of "Integration bus", never through a broker client of their own. The coordination-store stream adapter that kernel carries is the only adapter of both roles in the Minimal profile and in traceless mode. The Engine library includes its WebRTC media recording integration and storage workers. recording.enabled activates them; no separate recording library, service or image is deployed. Theater attaches independently through the Theater stream role.
 
 The A/B testing tool is the experiments feature of kernel. It is no library, service, image, store, extension role or topic of its own, so the optional services stay seven and both dependency rules above hold unchanged. The feature has the three parts of "A/B testing tool": experiment definitions checked by the definition validator, AssignVariant and the experiment endpoint. The kernel also ships the experiments report command. The definition validator checks an ExperimentDefinition and the experiment schema vocabulary it carries, and Validate runs it on the definitions of the configuration. AssignVariant(definition, subjectKey) → variant and overridden, or not-enrolled, is a pure function whose keyed hash the conformance vectors fix, so every process in every region computes the same variant and no assignment is ever stored. The experiment endpoint verifies a submitted JSON object against its experiment's definition and on success emits exactly one structured log line through the logging interface of "Observability and logging". The experiments report command of the operator tooling reads experiment lines as JSON lines from a file or standard input and contacts no store and no service.
 
@@ -10680,6 +10690,23 @@ Each service library exposes one entry operation that its reference image calls.
 | PrintEffective | configuration → listing of every key, value and source | none | Source is default or environment; secret values are redacted |
 
 Build-time registrations are the game modules, keyed by gameBuild and artifact kind, and the extension libraries an image links. Run adds the checks that need a running dependency, such as the store persistence check of "Anonymous traceless mode". A start refused by any check exits non-zero and names the key.
+
+#### Service events and middleware
+
+Each Go service instance owns its event registrations. Use `github.com/yohimik/kit/pkg/pubsub` with `Static` for an individual hook or `StaticPool` for events selected by key. Register all handlers during construction, before triggering any event. The first trigger freezes every registration in a static pool, including handlers for shutdown and events that have yet to run. Independent instances must have independent registrations and lifetimes.
+
+Expose typed registration and trigger functions for each hook. A service may define additional hooks and register multiple handlers per hook. The following hooks describe the common lifecycle and client path.
+
+| Hook | When it runs | Handler responsibilities |
+| --- | --- | --- |
+| `onStart` | Once after configuration validation and dependency wiring | Start workers and listeners. Advertise readiness only after all startup handlers succeed. |
+| `onClient` | Once per newly accepted client in services that accept clients | Run admission middleware. Verify credentials before joining rooms or exposing a client to application handlers. |
+| `onSoftShutdown` | On the first graceful stop request | Withdraw readiness, stop accepting new work and drain in-flight work within the configured deadline. |
+| `onHardShutdown` | On a forced stop or drain timeout, including during startup | Cancel remaining work and close outstanding connections. Allow this path to run without a prior soft stop. |
+
+Compose handlers as ordered middleware. Each handler receives the context returned by its predecessor and returns a non-nil context and an error or nil. The first error stops the chain and reaches the trigger caller. A failed admission closes the pending connection. A failed startup leaves the instance unready and releases resources already acquired. The service owns final cleanup independently of handler success. Repeated stop requests must be safe and each shutdown hook runs at most once.
+
+These hooks are local to the service instance. Keep them out of the wire catalog. Use the generated `Publish` and `Subscribe` functions for service messages. Runtime changes to Socket room membership affect delivery targets and leave service middleware registrations unchanged. Inject repository interfaces into handlers and workers as specified in [Persistence abstraction](#24-persistence-abstraction).
 
 ### 29.2 Game developer surface
 
@@ -10888,6 +10915,10 @@ A client written independently against this specification and the published repr
 34. A 60 Hz session of 16 players calling Observe on every tick keeps its p99 tick below 80% of the period while Socket is unreachable and drops submissions beyond 10 per second and 64 queued with a counter, and with Socket reachable each accepted call yields one record carrying gameId, sessionId, ownerEpoch and tick.
 35. Variant answers the same variant on the server runner and on the client runner, a game that lists no experiment makes no ReadVariants call, and with experiments.enabled=false no context bundle calls ReadVariants and every experiment operation answers feature-unavailable.
 36. The Minimal profile with experiments.enabled=true serves the experiment endpoint with no process beyond Socket, Inspector, Engine and the coordination store, and a traceless start with experiments.enabled=true fails without privacy.experimentsAllowed=true.
+37. Register three handlers for one hook. The second sees the first handler's context and returns an error. The caller receives that error and the third handler never runs.
+38. Trigger startup on one instance. Late registration on that static pool fails, its previously registered shutdown hooks still fire, and another instance can register and start independently.
+39. Failed startup releases partial resources. Graceful shutdown drains accepted work. A forced stop before or during a drain cancels outstanding work and repeated requests close each resource only once.
+40. A rejected client never joins a room or reaches application middleware. Changing room membership during delivery leaves the registered handler order unchanged.
 
 ## 30. Contracts and code generation
 
@@ -12352,8 +12383,8 @@ Every term holds in the Minimal profile unless its definition names an optional 
 | Team | A team is a module-level label for game rules that the Engine stores and never routes by. | "Session, players, teams, groups, observer and session events" |
 | Group | A group is an Engine-level set of SessionPlayers with groupId, name, visibility and members, at most 32 per session including the public group, changed without a saga. | "Session, players, teams, groups, observer and session events" |
 | Public group | The public group is the group that contains every player, receives every spectator and exists for the whole session. | "Session, players, teams, groups, observer and session events" |
-| Open group | An open group makes data, media and chat visible to its members and leaves other groups unaffected. | "Session, players, teams, groups, observer and session events" |
-| Sealed group | A sealed group confines its members' media and chat to the group and its observers, and its members receive media and chat only from inside it. | "Session, players, teams, groups, observer and session events" |
+| Open group | An open group makes game data and media visible to its members and leaves other groups unaffected. | "Session, players, teams, groups, observer and session events" |
+| Sealed group | A sealed group confines its members' media to the group and its observers, and its members receive media only from inside it. | "Session, players, teams, groups, observer and session events" |
 | Mute matrix | The mute matrix is the per-session set of publish-mute states and forward-mute rules per player or group and medium, materialized as a bitset at tick boundaries. | "Session, players, teams, groups, observer and session events" |
 | Publish-mute | Publish-mute is the mute state that stops a source and drops anything it still sends, and it is the only mute a source learns about. | "Session, players, teams, groups, observer and session events" |
 | Forward-mute | Forward-mute is an allow or deny rule per source, target and medium that the bitset applies per packet and that is never revealed to the source. | "Session, players, teams, groups, observer and session events" |
@@ -12782,7 +12813,7 @@ Every term holds in the Minimal profile unless its definition names an optional 
 
 | Term | Definition | Section |
 | --- | --- | --- |
-| Repository | A repository is the contract through which one optional service reads and writes one aggregate, with revision-checked writes and bounded pages. | "Persistence abstraction" |
+| Repository | A repository is a service-facing interface for a specific data responsibility. Its adapters implement the same operations and errors across supported stores. | "Persistence abstraction" |
 | Aggregate | An aggregate is a closed structure with a required list that a repository stores and returns whole. | "Persistence abstraction" |
 | Unit of work | A unit of work is the atomic change that groups repository operations of one library on one store, never spanning two stores or two services. | "Persistence abstraction" |
 | Outbox | The outbox is the repository that records a fact inside the unit of work of its cause so that a cross-store side effect happens at least once and is never lost. | "Persistence abstraction" |
@@ -13147,7 +13178,7 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 69. A connection generation never grants membership, and a membership revision never changes on reconnect or re-attach alone (see "Session, players, teams, groups, observer and session events").
 70. Every group, mute and visibility change applies at a tick boundary; a group change increments the membership revision of every affected player, and every group or visibility change increments the session revision (see "Session, players, teams, groups, observer and session events").
 71. The public group exists for the whole session and contains every player (see "Session, players, teams, groups, observer and session events").
-72. No audio, video or chat crosses a sealed group's boundary except through an observer's explicit forward rule into a group it observes (see "Session, players, teams, groups, observer and session events").
+72. No audio or video crosses a sealed group's boundary except through an observer's explicit forward rule into a group it observes (see "Session, players, teams, groups, observer and session events").
 73. A forward-mute rule is never revealed to its source through a message, roster change, HostEvents record or media feedback (see "Session, players, teams, groups, observer and session events").
 74. Between conflicting rules of equal specificity deny wins, and publish-mute overrides every allow rule (see "Session, players, teams, groups, observer and session events").
 75. A hidden observer is absent from every roster projection, snapshot, HostEvents record, presence fan-out and media computation that its observed groups receive (see "Session, players, teams, groups, observer and session events").
@@ -13884,13 +13915,11 @@ These travel on the reliable-ordered lane of an attachment in the control envelo
 | SessionMoving | event | source Engine, at the freeze | every attachment of the session | session | control | Engine | "Transports and wire codec" |
 | SessionRoster | event | Engine | clients of the session, without hidden observers | session | control | Engine | "Session, players, teams, groups, observer and session events" |
 | SessionEnded | event | Engine, after Inspector accepted ReportSessionResult | every live attachment | session | control | Engine | "Engine runtime" |
-| SendChat | command | client | Engine | session | control | Engine | "Session, players, teams, groups, observer and session events" |
-| ChatMessage | event | Engine | each receiver of the addressed group that the text column of the mute matrix allows | session | control | Engine | "Session, players, teams, groups, observer and session events" |
 | `v1:media.description` | event | client or Engine | other peer through Socket | session | control | Engine | "Transports and wire codec" |
 | `v1:media.candidates` | event | client or Engine | other peer through Socket | session | control | Engine | "Transports and wire codec" |
 | `v1:media.stop` | command | client | Engine through Socket | session | control | Engine | "Transports and wire codec" |
 
-HostEvents belongs to the required core: without it a client runner cannot reproduce a server tick. The player context bundle reaches a session only as the OnPlayerContext host event and a progression write's outcome only as the OnProgressionResult host event. Both are host event records inside HostEvents rather than messages of their own. In server-authoritative mode each reaches only its subject's attachment, in lockstep mode every runner, and neither reaches the sink topic. A rate step reaches a client as the RateChanged host event record inside HostEvents, carrying the new tick rate and effective send rate, never as a new AttachAck. Desync exists only for a profile with syncModel lockstep, beside TickFrame and DigestReport of "Engine simulation channel". SessionRoster is the roster projection with sessionId, ownerEpoch and revision. SendChat addresses one group, a text mute refuses it, and the Engine writes no chat to the event ring, a snapshot or any store.
+HostEvents belongs to the required core: without it a client runner cannot reproduce a server tick. The player context bundle reaches a session only as the OnPlayerContext host event and a progression write's outcome only as the OnProgressionResult host event. Both are host event records inside HostEvents rather than messages of their own. In server-authoritative mode each reaches only its subject's attachment, in lockstep mode every runner, and neither reaches the sink topic. A rate step reaches a client as the RateChanged host event record inside HostEvents, carrying the new tick rate and effective send rate, never as a new AttachAck. Desync exists only for a profile with syncModel lockstep, beside TickFrame and DigestReport of "Engine simulation channel". SessionRoster is the roster projection with sessionId, ownerEpoch and revision.
 
 `v1:media.description` and `v1:media.candidates` are the only signaling messages of a peer connection, for its first negotiation, every renegotiation and every ICE restart. They travel on a gateway attachment stream of the control connection that opens with the first `v1:media.description` message, which carries the admission ticket. The Engine holds an Attach and the first `v1:media.description` message unanswered until the verification of the ticket's bound id passes, as "Transports and wire codec" states.
 
@@ -15145,7 +15174,7 @@ Every code of this table and the next is internal. A client sees recovering, no-
 | media-disabled | SetTrackPublication(publish) for a medium the profile or installation disables | reply | no |
 | codec-unsupported | no codec in common at SetTrackPublication(publish), or a subscriber cannot decode a track | reply; notice | no |
 | down-track-budget | a down-track beyond the medium's budget was not created | notice | after change |
-| publish-muted, publish-unmuted | the router paused or resumed a publisher's tracks of one medium | notice; reply to SendChat | no |
+| publish-muted, publish-unmuted | the router paused or resumed a publisher's tracks of one medium | notice | no |
 
 ### E.15 Persistence and integration bus codes
 

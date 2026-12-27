@@ -115,21 +115,6 @@ type CapacityAvailableData struct {
 	MemoryBytes   Counter `json:"memoryBytes"`
 }
 
-type ChatMessage struct {
-	MessageID     ID              `json:"messageId"`
-	Type          string          `json:"type"`
-	Version       string          `json:"version"`
-	OccurredAt    Timestamp       `json:"occurredAt"`
-	CorrelationID ID              `json:"correlationId"`
-	Data          ChatMessageData `json:"data"`
-}
-
-type ChatMessageData struct {
-	GroupID  ID     `json:"groupId"`
-	PlayerID ID     `json:"playerId"`
-	Text     string `json:"text"`
-}
-
 type ClaimAssigned struct {
 	MessageID           ID                `json:"messageId"`
 	Type                string            `json:"type"`
@@ -910,20 +895,6 @@ type RoomStateData struct {
 	OwnerEpoch     *Counter `json:"ownerEpoch,omitempty"`
 }
 
-type SendChat struct {
-	MessageID     ID           `json:"messageId"`
-	Type          string       `json:"type"`
-	Version       string       `json:"version"`
-	OccurredAt    Timestamp    `json:"occurredAt"`
-	CorrelationID ID           `json:"correlationId"`
-	Data          SendChatData `json:"data"`
-}
-
-type SendChatData struct {
-	GroupID ID     `json:"groupId"`
-	Text    string `json:"text"`
-}
-
 type Session struct {
 	SessionID  ID      `json:"sessionId"`
 	EngineID   ID      `json:"engineId"`
@@ -1406,8 +1377,6 @@ const (
 	MessageTypeSessionMoving        = "v1:session.moving"
 	MessageTypeSessionRoster        = "v1:session.roster"
 	MessageTypeSessionEnded         = "v1:session.ended"
-	MessageTypeSendChat             = "v1:chat.send"
-	MessageTypeChatMessage          = "v1:chat.message"
 	MessageTypeMediaDescription     = "v1:media.description"
 	MessageTypeMediaCandidates      = "v1:media.candidates"
 	MessageTypeStopMedia            = "v1:media.stop"
@@ -1537,10 +1506,6 @@ func MessageID(name string) string {
 		return "SessionRoster"
 	case MessageTypeSessionEnded:
 		return "SessionEnded"
-	case MessageTypeSendChat:
-		return "SendChat"
-	case MessageTypeChatMessage:
-		return "ChatMessage"
 	case MessageTypeMediaDescription:
 		return "MediaDescription"
 	case MessageTypeMediaCandidates:
@@ -1596,7 +1561,7 @@ func MessageID(name string) string {
 // SocketKind distinguishes JSON simulation frames from controls on the public socket.
 func SocketKind(name string) string {
 	switch name {
-	case MessageTypeConnect, MessageTypeDisconnect, MessageTypeListRegions, MessageTypeSocketDraining, MessageTypeCredentialExpiring, MessageTypeDeleteAccount, MessageTypeGetQuota, MessageTypeListRooms, MessageTypeGetRoom, MessageTypeCreateRoom, MessageTypeUpdateRoom, MessageTypeCloseRoom, MessageTypeJoinRoom, MessageTypeLeaveRoom, MessageTypeSetRoomRole, MessageTypeSetRoomBlock, MessageTypeStartSession, MessageTypeGetSessionTicket, MessageTypeRoomState, MessageTypeRoomMemberChanged, MessageTypePresenceChanged, MessageTypeAttachRedirect, MessageTypeAttach, MessageTypeAttachAck, MessageTypeDetach, MessageTypeHostEvents, MessageTypeDesync, MessageTypeSessionMoving, MessageTypeSessionRoster, MessageTypeSessionEnded, MessageTypeSendChat, MessageTypeChatMessage, MessageTypeMediaDescription, MessageTypeMediaCandidates, MessageTypeStopMedia, MessageTypeCreateGroup, MessageTypeMoveToGroup, MessageTypeDissolveGroup, MessageTypeSetMute, MessageTypeSetVisibility, MessageTypeKick, MessageTypeEndSession, MessageTypeTransferHost, MessageTypeSetTrackPublication, MessageTypeSetSubscriptions, MessageTypeTrackChanged, MessageTypeMediaNotice, MessageTypeLayerRequest, MessageTypeKeyframeRequest, MessageTypeMediaCapabilities:
+	case MessageTypeConnect, MessageTypeDisconnect, MessageTypeListRegions, MessageTypeSocketDraining, MessageTypeCredentialExpiring, MessageTypeDeleteAccount, MessageTypeGetQuota, MessageTypeListRooms, MessageTypeGetRoom, MessageTypeCreateRoom, MessageTypeUpdateRoom, MessageTypeCloseRoom, MessageTypeJoinRoom, MessageTypeLeaveRoom, MessageTypeSetRoomRole, MessageTypeSetRoomBlock, MessageTypeStartSession, MessageTypeGetSessionTicket, MessageTypeRoomState, MessageTypeRoomMemberChanged, MessageTypePresenceChanged, MessageTypeAttachRedirect, MessageTypeAttach, MessageTypeAttachAck, MessageTypeDetach, MessageTypeHostEvents, MessageTypeDesync, MessageTypeSessionMoving, MessageTypeSessionRoster, MessageTypeSessionEnded, MessageTypeMediaDescription, MessageTypeMediaCandidates, MessageTypeStopMedia, MessageTypeCreateGroup, MessageTypeMoveToGroup, MessageTypeDissolveGroup, MessageTypeSetMute, MessageTypeSetVisibility, MessageTypeKick, MessageTypeEndSession, MessageTypeTransferHost, MessageTypeSetTrackPublication, MessageTypeSetSubscriptions, MessageTypeTrackChanged, MessageTypeMediaNotice, MessageTypeLayerRequest, MessageTypeKeyframeRequest, MessageTypeMediaCapabilities:
 		return "control"
 	case MessageTypeInputFrame, MessageTypeStateUpdate, MessageTypeTickFrame, MessageTypeDigestReport, MessageTypeSessionSnapshot, MessageTypeFragment:
 		return "frame"

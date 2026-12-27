@@ -49,7 +49,6 @@ initials:
   adapter-placement: 0.0.0
   adapter-redisstore: 0.0.0
   adapter-tcpserver: 0.0.0
-  adapter-ws: 0.0.0
   engine: 0.0.0
   inspector: 0.0.0
   socket: 0.0.0
@@ -127,7 +126,6 @@ dependencies:
     - {provider: adapter-kafka, keep: true}
     - {provider: adapter-gcpubsub, keep: true}
     - {provider: adapter-redisstore, keep: true}
-    - {provider: adapter-ws, keep: true}
     - {provider: adapter-dgrrws, keep: true}
     - {provider: go-session, keep: true}
     - {provider: go-sessionengine, keep: true}
@@ -148,7 +146,6 @@ dependencies:
     - {provider: contracts-go, keep: true}
     - {provider: go-bus, keep: true}
     - {provider: go-ports, keep: true}
-    - {provider: adapter-ws, keep: true}
     - {provider: adapter-dgrrws, keep: true}
     - {provider: adapter-placement, keep: true}
     - {provider: typescript-client, keep: true}
@@ -157,8 +154,8 @@ dependencies:
   adapter-guestapi: [contracts-go, go-ports]
   adapter-native: [go-ports]
   adapter-pion: [go-ports]
+  adapter-redisstore: [contracts-go]
   adapter-tcpserver: [go-ports]
-  adapter-ws: [go-bus, go-ports]
   star-skiff:
     - {provider: engine, keep: true}
     - {provider: inspector, keep: true}
@@ -398,12 +395,6 @@ packages:
   adapter-tcpserver:
     path: pkg/adapters/tcpserver
     tagFormat: "pkg/adapters/tcpserver/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-  adapter-ws:
-    path: pkg/adapters/ws
-    tagFormat: "pkg/adapters/ws/v{version}"
     versionGroup: millsmess
     scripts: *module
     flow: *verify

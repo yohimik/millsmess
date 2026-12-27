@@ -3,7 +3,7 @@
   "id": "SetMute",
   "name": "v1:media.setMute",
   "version": "1.0.0",
-  "summary": "Change the server-enforced mute matrix.",
+  "summary": "Mute or unmute audio or video for a participant.",
   "schemaPath": "schema.json",
   "owners": [
     "platform"
@@ -11,7 +11,7 @@
 }
 ---
 
-Change the server-enforced mute matrix.
+Mute or unmute audio or video for a participant.
 
 Wire name `v1:media.setMute`
 
@@ -34,7 +34,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
   "v1:media.setMute",
   {
     "playerId": "playerId-example",
-    "medium": "text",
+    "medium": "audio",
     "muted": false,
     "stream": 1
   }
@@ -52,7 +52,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
   "correlationId": "correlationId-example",
   "data": {
     "playerId": "playerId-example",
-    "medium": "text",
+    "medium": "audio",
     "muted": false
   }
 }
@@ -64,6 +64,6 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 
 ## Sequence diagrams
 
-### Session and gameplay
+### Media
 
-- [Deliver chat and enforce a mute](/docs/flows/SessionChat/1.0.0) — Only eligible group participants receive messages from an active attachment.
+- [Publish, subscribe and remove a track](/docs/flows/TrackLifecycle/1.0.0) — The Engine filters subscriptions against visibility, mute and bandwidth rules.

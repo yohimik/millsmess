@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"sync"
 	"sync/atomic"
 
 	"github.com/yohimik/millsmess/internal/backends"
@@ -33,7 +34,7 @@ func Main(module sessionengine.Module) {
 func run(ctx context.Context, args []string, module sessionengine.Module) error {
 	flags := flag.NewFlagSet("engine", flag.ContinueOnError)
 	export := flags.String("export-profile", "", "write the registered game profile and exit")
-	start := configure(flags, ctx, module)
+	start := configure(flags, context.WithoutCancel(ctx), module)
 	return server.Run(ctx, args, flags, func() (*server.Server, error) {
 		profile := module.Describe()
 		if err := profile.Validate(); err != nil {
@@ -49,6 +50,7 @@ func run(ctx context.Context, args []string, module sessionengine.Module) error 
 
 type BackendConfig = backends.Config
 type Config struct {
+	Hooks                           []RegisterHooks
 	Zone                            string
 	ICEAddr, ICEIP                  string
 	Region, WSDriver, CapacityClass string
@@ -135,49 +137,56 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 		}
 	}
 	n := newPool(module, media).newWorker(id, limit)
-	n.region, n.store = region, b.Store
-	svc, err := New(s.Context, n)
-	if err != nil {
-		s.Close()
-		return nil, err
-	}
-	s.OnClose(svc.Stop)
-	if err = b.Store.Ping(s.Context); err != nil {
-		s.Close()
-		return nil, err
-	}
+	n.region, n.placements, n.admissions = region, b.Repositories, b.Repositories
+	var group power
 	if cfg.Zone != "" {
-		group, err := gce.New(s.Context, cfg.Backends.Project, cfg.Zone, "stare-"+region)
+		group, err = gce.New(s.Context, cfg.Backends.Project, cfg.Zone, "stare-"+region)
 		if err != nil {
 			s.Close()
 			return nil, err
 		}
-		go n.manageIdle(s.Context, group)
 	}
-	go n.Run(svc.Context())
 	var stopped atomic.Bool
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		if err := svc.ConsumeInbox(s.Context, b.Queue); err != nil && s.Context.Err() == nil {
-			log.Printf("engine inbox stopped: %v", err)
+	register := func(svc *Service) {
+		svc.OnStart(func(ctx context.Context) (context.Context, error) { return ctx, b.Repositories.Ping(ctx) })
+		n.register(svc)
+		for _, bind := range cfg.Hooks {
+			bind(svc)
 		}
-		stopped.Store(true)
-	}()
-	s.OnClose(func() { <-done })
+		var workers sync.WaitGroup
+		svc.OnClose(workers.Wait)
+		svc.OnStart(func(ctx context.Context) (context.Context, error) {
+			if group != nil {
+				workers.Go(func() { n.manageIdle(ctx, group) })
+			}
+			workers.Go(func() {
+				defer stopped.Store(true)
+				if err := svc.ConsumeInbox(ctx, b.Queue); err != nil && ctx.Err() == nil {
+					log.Printf("engine inbox stopped: %v", err)
+				}
+			})
+			return ctx, nil
+		})
+	}
+	svc, err := New(s.Context, n, register)
+	if err != nil {
+		s.Close()
+		return nil, err
+	}
+	s.Manage(svc)
 	s.HandleFunc("GET /session", func(out http.ResponseWriter, r *http.Request) {
 		ws.Accept(s.Context, func(ctx context.Context, conn ports.Stream) { n.link(ctx, svc, r, conn) })(out, r)
 	})
 	// Only this Engine can consume its regional handoffs.
 	s.HandleFunc("GET /"+region+"/capacity", func(out http.ResponseWriter, r *http.Request) {
-		if stopped.Load() || b.Store.Ping(r.Context()) != nil {
+		if stopped.Load() || b.Repositories.Ping(r.Context()) != nil {
 			out.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
 		_, _ = out.Write([]byte(strconv.Itoa(limit)))
 	})
 	s.HandleFunc("POST /"+region+"/placements/{message}", func(out http.ResponseWriter, r *http.Request) {
-		if stopped.Load() || b.Store.WaitPlaced(r.Context(), r.PathValue("message")) != nil {
+		if stopped.Load() || b.Repositories.WaitPlaced(r.Context(), r.PathValue("message")) != nil {
 			out.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}

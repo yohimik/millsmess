@@ -41,6 +41,16 @@ func (s *Socket) deliver(ctx context.Context, event Event) error {
 
 // The three namespaces never overlap, even for identical IDs.
 type roomKey struct{ connection, user, group c.ID }
+
+// Live sockets and their delivery groups are process-local.
+type roomRepository interface {
+	resolve(*Service, roomKey) *Room
+}
+
+func newRepositories() repositories {
+	return repositories{rooms: &roomDirectory{}}
+}
+
 type roomDirectory struct {
 	mu        sync.Mutex
 	entries   map[roomKey]weak.Pointer[Room]
@@ -62,7 +72,10 @@ func (s *Service) Room(id c.ID) *Room     { return s.room(roomKey{group: id}) }
 // Members and callers retain a room. Empty, unreferenced rooms can be
 // collected without breaking handles kept across disconnects and reconnects.
 func (s *Service) room(key roomKey) *Room {
-	d := &s.rooms
+	return s.rooms.resolve(s, key)
+}
+
+func (d *roomDirectory) resolve(s *Service, key roomKey) *Room {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if existing := d.entries[key].Value(); existing != nil {
@@ -74,7 +87,7 @@ func (s *Service) room(key roomKey) *Room {
 	r := &Room{service: s, key: key}
 	r.queue.init()
 	r.send = r.broadcast
-	r.onListener = r.trackListener
+	r.onListener = func(delta int) { d.trackListener(r, delta) }
 	ref := weak.Make(r)
 	d.entries[key] = ref
 	owner := weak.Make(d)
@@ -93,8 +106,7 @@ func (s *Service) room(key roomKey) *Room {
 }
 
 // A registered handler keeps an empty room addressable until it unsubscribes.
-func (r *Room) trackListener(delta int) {
-	d := &r.service.rooms
+func (d *roomDirectory) trackListener(r *Room, delta int) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.listeners == nil {

@@ -40,14 +40,7 @@ This development topology uses plaintext internal transports and ephemeral state
 
 ## WebSocket driver
 
-Star Skiff defaults to `WS_DRIVER=coder`. To use [dgrr WebSocket](../../pkg/adapters/dgrrws) for the public Socket endpoint and private Engine link on both shards, run the following after building the images.
-
-```sh
-WS_DRIVER=dgrr dispat run start --since all
-dispat run smoke --since all
-```
-
-For the in-process game, run `WS_DRIVER=dgrr dispat run video --since all`. Clients use the same guest token, URLs and `mme.v1` subprotocol with either driver. Star Skiff keeps native TCP and UDP listeners disabled.
+Both shards use [dgrr WebSocket](../../pkg/adapters/dgrrws) for the public Socket endpoint and private Engine link. Leave `WS_DRIVER` unset or set it to `dgrr`. Clients connect with a guest token and the `mme.v1` subprotocol. Star Skiff keeps native TCP and UDP listeners disabled.
 
 ## Google Cloud Pub/Sub
 

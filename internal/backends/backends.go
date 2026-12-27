@@ -17,6 +17,8 @@ func Topic(region string) string { return "mme." + region + ".engine.node-1" }
 
 type Config struct {
 	Redis, Kafka, Driver, Project string
+	// Repositories supplied by the caller remain caller-owned.
+	Repositories ports.EngineRepositories
 }
 
 func FromEnv() Config {
@@ -24,26 +26,29 @@ func FromEnv() Config {
 }
 
 type Backends struct {
-	Store ports.Handoff
-	Queue ports.Queue
+	Repositories ports.EngineRepositories
+	Queue        ports.Queue
 }
 
 func (cfg Config) Open(s *server.Server, inbox string) (Backends, error) {
 	addr := cfg.Redis
-	if addr == "" {
+	if cfg.Repositories == nil && addr == "" {
 		return Backends{}, errors.New("REDIS_ADDR required")
 	}
 	q, err := cfg.OpenQueue(s, inbox)
 	if err != nil {
 		return Backends{}, err
 	}
-	store := redisstore.Open(addr)
-	s.OnClose(store.Close)
-	return Backends{store, q}, nil
+	if cfg.Repositories == nil {
+		repositories := redisstore.Open(addr)
+		s.OnClose(repositories.Close)
+		cfg.Repositories = repositories
+	}
+	return Backends{cfg.Repositories, q}, nil
 }
 
 func (b Backends) Ready(ctx context.Context) bool {
-	return b.Store.Ping(ctx) == nil && b.Queue.Ping(ctx) == nil
+	return b.Repositories.Ping(ctx) == nil && b.Queue.Ping(ctx) == nil
 }
 
 func (cfg Config) OpenQueue(s *server.Server, inbox string) (ports.Queue, error) {

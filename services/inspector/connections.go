@@ -11,6 +11,10 @@ import (
 	c "github.com/yohimik/millsmess/pkg/contracts"
 )
 
+type connectionRepository interface {
+	admit(context.Context, *c.AdmitConnection, Principal) (<-chan []byte, error)
+}
+
 // Only the default Inspector serves this installation-wide admission order.
 // A response stream is the revocation path back to the exact Socket replica.
 type connectionLimit struct {
@@ -87,7 +91,9 @@ func (a *runtime) AdmitConnection(ctx context.Context, m *c.AdmitConnection) err
 		return denied
 	}
 	// Retain the stream lifetime only, without the decoded token in Kit's context.
-	out.events, err = a.connections.admit(out.live, m, p)
+	grant := *m
+	grant.Data.Token = ""
+	out.events, err = a.connections.admit(out.live, &grant, p)
 	return err
 }
 

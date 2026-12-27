@@ -26,15 +26,3 @@ type Queue interface {
 type Confirmations interface {
 	WaitPlaced(ctx context.Context, message string) error
 }
-
-// Handoff holds expiring placement confirmations and one-use admission records.
-type Handoff interface {
-	Confirmations
-	Refuse(ctx context.Context, message string) error
-	Place(ctx context.Context, session, room, message string) error
-	Room(ctx context.Context, session string) (string, error)
-	Admit(ctx context.Context, region, connection string, payload []byte) error
-	Take(ctx context.Context, region, connection string) ([]byte, error)
-	Ping(context.Context) error
-	Close()
-}

@@ -6,8 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coder/websocket"
-	"github.com/yohimik/millsmess/pkg/adapters/ws"
+	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
 	"github.com/yohimik/millsmess/services/socket"
 )
 
@@ -20,16 +19,17 @@ func TestAbruptDisconnect(t *testing.T) {
 	}
 	defer s.Stop()
 	done := make(chan error, 1)
-	server := httptest.NewServer(s.Gateway(ws.Transport{}, func(ctx context.Context, stream socket.Stream) {
+	transport := dgrrws.Transport{}
+	server := httptest.NewServer(s.Gateway(transport, func(ctx context.Context, stream socket.Stream) {
 		_, _, err := stream.Read(ctx)
 		done <- err
 	}))
 	defer server.Close()
-	c, _, err := websocket.Dial(ctx, "ws"+server.URL[4:], &websocket.DialOptions{Subprotocols: []string{"mme.v1"}})
+	c, err := transport.Dial(ctx, "ws"+server.URL[4:], nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.CloseNow()
+	c.Close()
 	select {
 	case err := <-done:
 		if err == nil {

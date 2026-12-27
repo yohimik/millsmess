@@ -48,9 +48,10 @@ Use Node 26.15.1 LTS, pnpm 11.15 and Go 1.27.5. From the repository root run `di
 
 ### Publish and subscribe
 
-Each service exposes `svc.Messages`. Use `engine.NewMessages(ctx)`, `inspector.NewMessages(ctx)` or `socket.NewMessages(ctx)` for a standalone client. Call `Stop()` on the owner when finished. Each client owns two Kit pools, so publishing a bidirectional message cannot invoke its inbound listeners by accident.
+Each service exposes `svc.Messages`. Use `engine.NewMessages(ctx)`, `inspector.NewMessages(ctx)` or `socket.NewMessages(ctx)` for a standalone client. Call `Stop()` on the owner when finished. Each client owns separate inbound and outbound Kit static pools. Service construction freezes both before startup handlers run. For a standalone client, register listeners before the first publication in each direction or call `Start()` to freeze both explicitly.
 
-- `SubscribeX(handler)` receives an inbound catalog message and returns an unsubscribe function.
+- `SubscribeX(handler)` registers an inbound handler. Both inbound and outbound subscriptions return `false` after the pool freezes. Service subscriptions last for the instance lifetime.
+- `svc.X.Use(handler)` registers typed middleware for the message. It returns an updated context and an error. Each handler receives the previous context, and the first error stops delivery.
 - `PublishX(ctx, event)` sends an event produced by this service to its outbound adapters. Queries keep their existing request and reply semantics.
 - `Outbound.SubscribeX(handler)` attaches a transport adapter or an in-process consumer. Delivery is synchronous. The first handler error reaches the publisher. With no subscribers, publication succeeds without sending anything.
 
@@ -59,15 +60,23 @@ This example links Engine to Inspector in one process. A network adapter would s
 ```go
 func forward(ctx context.Context, source *engine.Messages, sink *inspector.Messages,
     event *contracts.PlacementReply, handle func(context.Context, *contracts.PlacementReply) error) error {
-    unsubscribe := sink.SubscribePlacementReply(handle)
-    defer unsubscribe()
-    unlink := source.Outbound.SubscribePlacementReply(sink.PlacementReply.Publish)
-    defer unlink()
+    if !sink.SubscribePlacementReply(handle) ||
+        !source.Outbound.SubscribePlacementReply(sink.PlacementReply.Publish) {
+        return errors.New("register before startup")
+    }
     return source.PublishPlacementReply(ctx, event)
 }
 ```
 
 ### Register handlers at startup
+
+Pass registration functions to `New(ctx, handlers, register...)`. The server entry points accept `engine.Config.Hooks`, `socket.Config.Hooks` and `inspector.WithHooks(...)`. Register all middleware during construction. The service runs the registered middleware in order before the corresponding application handler.
+
+- `OnStart` runs once before readiness. On failure, hard shutdown and unconditional cleanup release partial resources.
+- `OnClient` receives a verified `bus.Client` with connection and player IDs. Inspector checks it before recording presence, Socket before room membership and Engine before seat allocation. Reject a client by returning an error.
+- `server.Shutdown(ctx)` withdraws readiness, triggers `OnSoftShutdown` and drains active requests including upgraded sockets. The command entry points allow five seconds. On timeout or explicit `server.Close()`, `OnHardShutdown` runs once. Register unconditional cleanup with `OnClose` during construction.
+
+Socket and room listeners keep their separate `OnX` unsubscribe API. Changing listeners replaces only that target's static pool snapshot. Joining or leaving a room changes no handler registrations.
 
 Embed the generated `EmptyHandlers` in a separate Go file. Override the operations your application supports. This example demonstrates a typed subscriber for an internal consumer.
 
@@ -97,12 +106,14 @@ func start(ctx context.Context, apply func(context.Context, *c.InputFrame) error
 
 - Call `defer svc.Stop()` after successful construction. Passing `nil` for the handlers installs empty callbacks.
 - Use `svc.Receive(ctx, "client", "Simulation", raw)` for a frame from an authenticated client. The listener supplies the trusted sender and channel. The receiver checks the route and embedded JSON Schema before decoding. The application still checks credentials, permissions and session state. Allowlist implemented operations at public endpoints because empty handlers return success.
-- For trusted in-process messages use `svc.InputFrame.Publish(ctx, frame)`. Publication runs subscribers synchronously and skips wire validation. `unsubscribe := svc.Messages.SubscribeInputFrame(handler)` attaches another typed handler. Call `unsubscribe()` when finished.
+- For trusted in-process messages use `svc.InputFrame.Publish(ctx, frame)`. Publication runs subscribers synchronously and skips wire validation. Register additional handlers with `svc.Messages.SubscribeInputFrame(handler)` during construction.
 - Inspector uses concrete methods such as `svc.VerifyToken.Call(ctx, req)` and `ReplyVerifyToken(ctx, principal)` for a single inline result. See the [guest handlers](inspector/guest.go).
 
 ## Adapter boundaries
 
 Implement the [Go interfaces](../pkg/ports) and select drivers at startup. Each service wires its own transports. The generated Kit dispatcher remains in process.
+
+The [catalog stores](../eventcatalog/contracts/stores.json) declare the repository interfaces for each service. Socket resolves live delivery rooms in memory. Inspector orders connections in memory. Engine injects [placement and admission repositories](../pkg/ports/repositories.go) into its worker. Their [Redis implementation](../pkg/adapters/redisstore/handoff.go) shares one regional pool and owns keys, expiry, transactions and membership encoding. An embedded Engine accepts caller-owned implementations through `cfg.Backends.Repositories`. Leave this unset to open and close Redis with the server.
 
 - Inspector publishes typed [Engine commands](inspector/commands.go) through a publisher and waits for placement through a separate confirmation interface. The GraphQL adapter calls Inspector for guest access.
 - [Engine](engine/inbox.go) checks the trusted inbox route and catalog schema. Permanent rejections complete delivery. Storage errors request redelivery. A native listener accepts a frame handler and the Engine lifetime context.

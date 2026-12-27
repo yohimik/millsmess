@@ -83,6 +83,8 @@ for (const store of stores) {
     '| Owner | Read | Write |\n| --- | --- | --- |\n| ' + [owner, readers, writers].join(' | ') + ' |',
     '## Database options',
     technology,
+    ...Object.entries(store.repositories ?? {}).map(([service, ports]) =>
+      service + ' accesses this store through ' + Object.values(ports).map(port => '`' + port + '`').join(' and ') + '.'),
     '## Replication and failover',
     replication,
     '## Entities and keys',

@@ -74,7 +74,7 @@ func TestAdmissionRejectsInvalidToken(t *testing.T) {
 	for status, body := range map[int]string{403: string(raw), 400: strings.Repeat("x", 65537)} {
 		w := httptest.NewRecorder()
 		b.watch(w, httptest.NewRequest("POST", "/connections", strings.NewReader(body)))
-		if w.Code != status || len(b.connections.users) != 0 {
+		if w.Code != status || len(b.connections.(*connectionLimit).users) != 0 {
 			t.Fatal(w.Code)
 		}
 	}

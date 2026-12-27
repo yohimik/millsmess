@@ -2,7 +2,7 @@
 
 This package contains the Mills Mess Engine specification under GPL-3.0-or-later. [SPEC.md](./SPEC.md) defines the architecture of a clustered, session-based multiplayer game engine: its entities, services, protocols, failure behavior, budgets and conformance obligations.
 
-The specification is general purpose. It names no programming language and no library; interfaces are abstract operations, and infrastructure products appear only as reference adapters behind abstract roles. The catalog in `eventcatalog/` covers the three required services. This specification also describes the optional services.
+The specification defines service boundaries and protocols independently of implementation language. The [Go service architecture](./SPEC.md#service-events-and-middleware) uses static Kit pubsub events and ordered middleware. Every service accesses external databases through [repository interfaces](./SPEC.md#241-scope). The catalog in `eventcatalog/` covers the three required services. This specification also describes the optional services.
 
 ## Building a game
 

@@ -905,38 +905,6 @@
     "semantics": "Emit only after Inspector accepts ReportSessionResult. Drain the reliable queue before closing attachments."
   },
   {
-    "id": "SendChat",
-    "name": "v1:chat.send",
-    "kind": "commands",
-    "version": "1.0.0",
-    "hops": [
-      [
-        "client",
-        "Engine",
-        "Session"
-      ]
-    ],
-    "delivery": "control",
-    "summary": "Send a text message to a session group.",
-    "semantics": "The Engine checks membership, rate and text mute rules before sending to eligible receivers."
-  },
-  {
-    "id": "ChatMessage",
-    "name": "v1:chat.message",
-    "kind": "events",
-    "version": "1.0.0",
-    "hops": [
-      [
-        "Engine",
-        "client",
-        "Session"
-      ]
-    ],
-    "delivery": "control",
-    "summary": "Deliver one authorized session chat message.",
-    "semantics": "The sender identity comes from the attachment. No durable conversation is created."
-  },
-  {
     "id": "MediaDescription",
     "name": "v1:media.description",
     "kind": "events",
@@ -1080,7 +1048,7 @@
       ]
     ],
     "delivery": "control",
-    "summary": "Change the server-enforced mute matrix.",
+    "summary": "Mute or unmute audio or video for a participant.",
     "semantics": "Require an active host attachment and a grant in hostControls. Apply once at the tick boundary and expose only authorized host events."
   },
   {

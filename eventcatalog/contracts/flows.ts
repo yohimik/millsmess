@@ -374,16 +374,6 @@ const play: Flow[] = [
     ]
   },
   {
-    id:'SessionChat', name:'Deliver chat and enforce a mute',
-    summary:'Only eligible group participants receive messages from an active attachment.',
-    description:'The Engine derives the sender from the attachment. A mute applies to the selected medium. An unauthorized delivery produces no chat event and no stored conversation.',
-    steps:[
-      ['Player','Engine','SendChat'],['Engine','Peer','ChatMessage'],
-      ['Owner','Engine','SetMute','Mute text for the sender'],['Engine','Player','HostEvents'],
-      ['Player','Engine','SendChat'],['Engine','Player',null,'Refuse muted message']
-    ]
-  },
-  {
     id:'SimulationRepair', name:'Recover a missing state baseline',
     summary:'A client requests a full update when a delta cannot be applied.',
     description:'On reconnect, an invalid patch or a missing baseline the client requests a fresh view. Only that client receives a full response. In Staring Contest the ordered WebRTC state channel carries the one-byte request and eight-byte reply. The standard envelope uses InputFrame.resync.',
@@ -438,6 +428,7 @@ const media: Flow[] = [
     steps:[
       ['Player','Engine','SetTrackPublication','publish'],['Peer','Engine','SetSubscriptions'],
       ['Engine','Peer','TrackChanged','added'],['Engine','Player','LayerRequest'],
+      ['Owner','Engine','SetMute','Mute the publisher’s video'],['Engine','Player','MediaNotice','Video publication paused'],
       ['Player','Engine','SetTrackPublication','publish over quota'],['Engine','Player','MediaNotice','Track refused'],
       ['Player','Engine','SetTrackPublication','unpublish'],['Engine','Peer','TrackChanged','removed']
     ]

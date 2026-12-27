@@ -1,6 +1,7 @@
 [
   {
     "id": "SocketDatabase",
+    "repositories": { "Socket": { "rooms": "roomRepository" } },
     "name": "Socket connections",
     "container_type": "database",
     "owner": "Socket",
@@ -16,6 +17,7 @@
   },
   {
     "id": "InspectorDatabase",
+    "repositories": { "Inspector": { "connections": "connectionRepository" } },
     "name": "Inspector guests and rooms",
     "container_type": "database",
     "owner": "Inspector",
@@ -63,6 +65,7 @@
   },
   {
     "id": "CoordinationStore",
+    "repositories": { "Engine": { "placements": "ports.PlacementRepository", "admissions": "ports.AdmissionRepository" } },
     "name": "Placement and fencing",
     "container_type": "database",
     "readers": ["Inspector", "Engine"],

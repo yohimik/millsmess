@@ -19,7 +19,7 @@ func check(t *testing.T, err error) {
 }
 
 type store struct {
-	ports.Handoff
+	ports.AdmissionRepository
 	refused bool
 }
 
@@ -29,15 +29,15 @@ func (s *store) Refuse(context.Context, string) error { s.refused = true; return
 
 func (s *store) Room(ctx context.Context, key string) (string, error) { return "", ctx.Err() }
 
-func (s *store) Take(ctx context.Context, region, key string) ([]byte, error) {
-	return []byte("{}"), ctx.Err()
+func (s *store) Take(ctx context.Context, region, key string) (*c.SyncRoomMember, error) {
+	return &c.SyncRoomMember{}, ctx.Err()
 }
 
 func TestPlacement(t *testing.T) {
 	db := &store{}
 	module := testGame()
 	w := newPool(module, nil).newWorker("us-1", 1)
-	w.region, w.store = "us", db
+	w.region, w.placements, w.admissions = "us", db, db
 	ctx := t.Context()
 	if w.PlaceSession(ctx, &c.PlaceSession{}) != ErrRejected || w.SyncRoomMember(ctx, &c.SyncRoomMember{}) != ErrRejected {
 		t.Fatal("expired command")

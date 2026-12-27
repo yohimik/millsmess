@@ -50,9 +50,9 @@
     },
     {
       "id": "5",
-      "title": "v1:track.setPublication — publish over quota",
+      "title": "v1:media.setMute — Mute the publisher’s video",
       "message": {
-        "id": "SetTrackPublication",
+        "id": "SetMute",
         "version": "1.0.0"
       },
       "next_step": {
@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "v1:media.notice — Track refused",
+      "title": "v1:media.notice — Video publication paused",
       "message": {
         "id": "MediaNotice",
         "version": "1.0.0"
@@ -72,7 +72,7 @@
     },
     {
       "id": "7",
-      "title": "v1:track.setPublication — unpublish",
+      "title": "v1:track.setPublication — publish over quota",
       "message": {
         "id": "SetTrackPublication",
         "version": "1.0.0"
@@ -83,6 +83,28 @@
     },
     {
       "id": "8",
+      "title": "v1:media.notice — Track refused",
+      "message": {
+        "id": "MediaNotice",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "9"
+      }
+    },
+    {
+      "id": "9",
+      "title": "v1:track.setPublication — unpublish",
+      "message": {
+        "id": "SetTrackPublication",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "10"
+      }
+    },
+    {
+      "id": "10",
       "title": "v1:track.changed — removed",
       "message": {
         "id": "TrackChanged",
@@ -105,10 +127,13 @@ sequenceDiagram
     participant Player as Player
     participant Engine as Engine
     participant Peer as Peer
+    participant Owner as Owner
     Player->>Engine: v1:track.setPublication — publish
     Peer->>Engine: v1:media.setSubscriptions
     Engine->>Peer: v1:track.changed — added
     Engine->>Player: v1:media.requestLayer
+    Owner->>Engine: v1:media.setMute — Mute the publisher’s video
+    Engine->>Player: v1:media.notice — Video publication paused
     Player->>Engine: v1:track.setPublication — publish over quota
     Engine->>Player: v1:media.notice — Track refused
     Player->>Engine: v1:track.setPublication — unpublish

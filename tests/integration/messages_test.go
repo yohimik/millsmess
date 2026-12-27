@@ -19,15 +19,15 @@ func TestServiceMessages(t *testing.T) {
 	source, err := engine.NewMessages(ctx)
 	check(t, err)
 	defer source.Stop()
-	sink, err := inspector.New(ctx, nil)
+	sink, err := inspector.NewMessages(ctx)
 	check(t, err)
 	defer sink.Stop()
 	// In process, an adapter can forward the concrete value without a wire codec.
-	unlink := source.Outbound.SubscribePlacementReply(sink.PlacementReply.Publish)
+	linked := source.Outbound.SubscribePlacementReply(sink.PlacementReply.Publish)
 	msg := &c.PlacementReply{Type: c.MessageTypePlacementReply, MessageID: id()}
 	refused := errors.New("refused")
 	calls := 0
-	off := sink.Messages.SubscribePlacementReply(func(_ context.Context, got *c.PlacementReply) error {
+	listening := sink.SubscribePlacementReply(func(_ context.Context, got *c.PlacementReply) error {
 		if got != msg {
 			t.Fatal("wrong message")
 		}
@@ -37,15 +37,8 @@ func TestServiceMessages(t *testing.T) {
 	if err := source.PublishPlacementReply(ctx, msg); err != refused || calls != 1 {
 		t.Fatal(err, calls)
 	}
-	unlink()
-	check(t, source.PublishPlacementReply(ctx, msg))
-	if calls != 1 {
-		t.Fatal("adapter remained registered")
-	}
-	off()
-	check(t, sink.PlacementReply.Publish(ctx, msg))
-	if calls != 1 {
-		t.Fatal("listener remained registered")
+	if !linked || !listening || source.Outbound.SubscribePlacementReply(sink.PlacementReply.Publish) {
+		t.Fatal("outbound registration did not freeze")
 	}
 	if err := source.PublishPlacementReply(ctx, nil); err != bus.ErrPayload {
 		t.Fatal(err)
@@ -106,6 +99,7 @@ func TestAllServicePublishers(t *testing.T) {
 		Producers []string
 	}
 	check(t, json.Unmarshal(read(t, "../../eventcatalog/generated/routes.json"), &routes))
+	var deliveries []func()
 	for _, route := range routes {
 		if route.Kind != "events" {
 			continue
@@ -115,33 +109,37 @@ func TestAllServicePublishers(t *testing.T) {
 			if !ok {
 				continue
 			}
-			t.Run(from+"/"+route.ID, func(t *testing.T) {
-				publish := client.MethodByName("Publish" + route.ID)
-				subscribe := client.Elem().FieldByName("Outbound").MethodByName("Subscribe" + route.ID)
-				msg := reflect.New(publish.Type().In(1).Elem())
-				if msg.Elem().Type().Name() != route.ID {
-					t.Fatal(msg.Type())
+			publish := client.MethodByName("Publish" + route.ID)
+			subscribe := client.Elem().FieldByName("Outbound").MethodByName("Subscribe" + route.ID)
+			msg := reflect.New(publish.Type().In(1).Elem())
+			if msg.Elem().Type().Name() != route.ID {
+				t.Fatal(msg.Type())
+			}
+			check(t, json.Unmarshal(read(t, "../../eventcatalog/contracts/examples/"+route.ID+".json"), msg.Interface()))
+			calls := 0
+			handler := reflect.MakeFunc(subscribe.Type().In(0), func(args []reflect.Value) []reflect.Value {
+				if args[1].Interface() != msg.Interface() {
+					t.Fatal("message changed")
 				}
-				check(t, json.Unmarshal(read(t, "../../eventcatalog/contracts/examples/"+route.ID+".json"), msg.Interface()))
-				calls := 0
-				handler := reflect.MakeFunc(subscribe.Type().In(0), func(args []reflect.Value) []reflect.Value {
-					if args[1].Interface() != msg.Interface() {
-						t.Fatal("message changed")
-					}
-					calls++
-					return []reflect.Value{reflect.Zero(reflect.TypeFor[error]())}
-				})
-				off := subscribe.Call([]reflect.Value{handler})[0]
+				calls++
+				return []reflect.Value{reflect.Zero(reflect.TypeFor[error]())}
+			})
+			if !subscribe.Call([]reflect.Value{handler})[0].Bool() {
+				t.Fatal("frozen", route.ID)
+			}
+			deliveries = append(deliveries, func() {
 				for range 2 {
 					if err := publish.Call([]reflect.Value{reflect.ValueOf(ctx), msg})[0]; !err.IsNil() {
 						t.Fatal(err.Interface())
 					}
-					off.Call(nil)
 				}
-				if calls != 1 {
+				if calls != 2 {
 					t.Fatal("unexpected subscription count", calls)
 				}
 			})
 		}
+	}
+	for _, deliver := range deliveries {
+		deliver()
 	}
 }

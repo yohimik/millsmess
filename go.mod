@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	cloud.google.com/go/pubsub/v2 v2.10.0
 	github.com/alicebob/miniredis/v2 v2.35.0
-	github.com/coder/websocket v1.8.17
+	github.com/gobwas/ws v1.6.1
 	github.com/pion/rtcp v1.2.21
 	github.com/pion/webrtc/v4 v4.2.31
 	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261223045904-d440928ec96b
@@ -20,7 +20,6 @@ require (
 	github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/adapters/redisstore v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/adapters/tcpserver v1.0.0-rc.0
-	github.com/yohimik/millsmess/pkg/adapters/ws v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.0
@@ -42,7 +41,6 @@ require (
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/gobwas/httphead v0.1.0 // indirect
-	github.com/gobwas/ws v1.6.1 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/s2a-go v0.1.11 // indirect
 	github.com/google/uuid v1.6.0 // indirect

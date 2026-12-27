@@ -65,7 +65,7 @@ services:
     environment:
       <<: &backends
         KAFKA_ADDR: kafka:9092
-      WS_DRIVER: ${WS_DRIVER:-coder}
+      WS_DRIVER: ${WS_DRIVER:-dgrr}
       MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
       REDIS_ADDR: redis-us:6379
       REGION: us
@@ -84,7 +84,7 @@ services:
     pull_policy: never
     environment:
       <<: *backends
-      WS_DRIVER: ${WS_DRIVER:-coder}
+      WS_DRIVER: ${WS_DRIVER:-dgrr}
       MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
       REDIS_ADDR: redis-eu:6379
       REGION: eu
@@ -115,7 +115,7 @@ services:
     volumes: &browser ["./dist:/web:ro"]
     image: millsmess/socket:1.0.0-rc.0
     environment:
-      WS_DRIVER: ${WS_DRIVER:-coder}
+      WS_DRIVER: ${WS_DRIVER:-dgrr}
       REGION: us
       REGION_DIRECTORY: *directory
       ENGINE_URL: ws://engine-us:8080
@@ -130,7 +130,7 @@ services:
     image: millsmess/socket:1.0.0-rc.0
     pull_policy: never
     environment:
-      WS_DRIVER: ${WS_DRIVER:-coder}
+      WS_DRIVER: ${WS_DRIVER:-dgrr}
       REGION: eu
       REGION_DIRECTORY: *directory
       ENGINE_URL: ws://engine-eu:8080

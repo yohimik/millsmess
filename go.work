@@ -12,7 +12,6 @@ use (
 	./pkg/adapters/placement
 	./pkg/adapters/redisstore
 	./pkg/adapters/tcpserver
-	./pkg/adapters/ws
 	./pkg/bus
 	./pkg/contracts
 	./pkg/sessionengine

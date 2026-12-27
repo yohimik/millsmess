@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 
 	c "github.com/yohimik/millsmess/pkg/contracts"
@@ -20,12 +19,12 @@ func (e *worker) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
 
 	err := e.Allocate(string(m.Data.RoomID), m.Data.SessionID, int(p.MaxPlayers))
 	if err == ErrFull {
-		return e.store.Refuse(ctx, string(m.MessageID))
+		return e.placements.Refuse(ctx, string(m.MessageID))
 	}
 	if err != nil {
 		return ErrRejected
 	}
-	return e.store.Place(ctx, string(m.Data.SessionID), string(m.Data.RoomID), string(m.MessageID))
+	return e.placements.Place(ctx, string(m.Data.SessionID), string(m.Data.RoomID), string(m.MessageID))
 }
 
 func (e *worker) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
@@ -40,15 +39,14 @@ func (e *worker) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error 
 	if d.Action != "join" || d.Role == nil || *d.Role != "player" {
 		return ErrRejected
 	}
-	room, err := e.store.Room(ctx, string(d.SessionID))
+	room, err := e.placements.Room(ctx, string(d.SessionID))
 	if err != nil {
 		return err
 	}
 	if room != string(d.RoomID) {
 		return ErrRejected
 	}
-	raw, _ := json.Marshal(m)
-	return e.store.Admit(ctx, e.region, string(d.ConnectionID), raw)
+	return e.admissions.Admit(ctx, e.region, m)
 }
 
 // Only the private Socket link supplies the connection ID and expected ticket.
@@ -59,16 +57,12 @@ func (w *worker) link(ctx context.Context, svc *Service, r *http.Request, conn p
 	if key == "" || ticket == "" {
 		return
 	}
-	raw, err := w.store.Take(ctx, w.region, key)
-	if err != nil {
-		return
-	}
-	var m c.SyncRoomMember
-	if json.Unmarshal(raw, &m) != nil || m.ExpiresAt <= now() {
+	m, err := w.admissions.Take(ctx, w.region, key)
+	if err != nil || m == nil || m.ExpiresAt <= now() || string(m.RegionID) != w.region {
 		return
 	}
 
 	if string(m.Data.ConnectionID) == key {
-		w.Serve(ctx, svc, conn, ticket, &m)
+		w.Serve(ctx, svc, conn, ticket, m)
 	}
 }

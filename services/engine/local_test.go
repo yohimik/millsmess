@@ -24,7 +24,7 @@ func TestStartAndStop(t *testing.T) {
 	if _, err := Local(t.Context(), testGame(), 1, false, FromEnv(), socket.FromEnv()); err == nil {
 		t.Fatal("invalid driver")
 	}
-	t.Setenv("WS_DRIVER", "coder")
+	t.Setenv("WS_DRIVER", "dgrr")
 	live, stop := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer stop()
 	check(t, testRun(live, []string{"-listen", "127.0.0.1:0", "-video"}))

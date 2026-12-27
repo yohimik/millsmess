@@ -20,6 +20,7 @@ import (
 )
 
 type Config struct {
+	Hooks []RegisterHooks
 	// OnConnect runs after both local subscriptions are ready, before the next read.
 	OnConnect                                                   func(*Service, *Socket)
 	Directory, AllowedOrigin, SiteBucket                        string
@@ -34,7 +35,7 @@ func FromEnv() Config {
 func Main() { server.Main(run) }
 
 func run(ctx context.Context, args []string) error {
-	return server.Run(ctx, args, flag.NewFlagSet("socket", flag.ContinueOnError), func() (*server.Server, error) { return NewServer(ctx, FromEnv()) })
+	return server.Run(ctx, args, flag.NewFlagSet("socket", flag.ContinueOnError), func() (*server.Server, error) { return NewServer(context.WithoutCancel(ctx), FromEnv()) })
 }
 
 func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
@@ -87,12 +88,12 @@ func Local(ctx context.Context, cfg Config, placement LocalInspector, api http.H
 
 func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, api http.Handler, session LocalSession) (*server.Server, error) {
 	s := server.New(ctx)
-	svc, err := New(s.Context, p)
+	svc, err := New(s.Context, p, append([]RegisterHooks{p.register}, cfg.Hooks...)...)
 	if err != nil {
 		s.Close()
 		return nil, err
 	}
-	s.OnClose(svc.Stop)
+	s.Manage(svc)
 	g := gateway{service: svc, local: session, onConnect: cfg.OnConnect}
 	gatewayHandler := svc.Gateway(ws, func(ctx context.Context, conn Stream) { g.play(ctx, publicStream{conn}) })
 	s.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {

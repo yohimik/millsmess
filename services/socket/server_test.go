@@ -35,7 +35,7 @@ func TestGatewayFailures(t *testing.T) {
 		t.Fatal("connection")
 	}
 	p.Player = "guest"
-	if g.Connect(ctx, nil) != denied {
+	if g.verify(ctx, nil) != denied {
 		t.Fatal("already connected")
 	}
 
@@ -50,7 +50,7 @@ func TestGatewayFailures(t *testing.T) {
 	if _, err := NewServer(ctx, FromEnv()); err == nil {
 		t.Fatal("invalid driver")
 	}
-	t.Setenv("WS_DRIVER", "coder")
+	t.Setenv("WS_DRIVER", "dgrr")
 	cancelCtx, cancel := context.WithCancel(ctx)
 	cancel()
 	if _, err := NewServer(cancelCtx, FromEnv()); err == nil {

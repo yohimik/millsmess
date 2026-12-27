@@ -16,8 +16,7 @@ The [three services](../services) supply concrete implementations of the [interf
 | --- | --- | --- |
 | `adapter-kafka` | Publisher, Subscriber | [Kafka with franz-go](adapters/kafka) |
 | `adapter-gcpubsub` | Publisher, Subscriber | [Google Cloud Pub/Sub v2](adapters/gcpubsub) |
-| `adapter-redisstore` | Confirmations, Handoff | [Redis](adapters/redisstore) |
-| `adapter-ws` | Acceptor, Dialer, Stream | [coder WebSocket](adapters/ws) |
+| `adapter-redisstore` | PlacementRepository, AdmissionRepository, Confirmations | [Regional Redis repositories](adapters/redisstore) |
 | `adapter-dgrrws` | Acceptor, Dialer, Stream | [dgrr WebSocket](adapters/dgrrws) |
 | `adapter-native` | Native | [gnet TCP and UDP](adapters/native) |
 | `adapter-tcpserver` | Native | [maurice2k TCP](adapters/tcpserver) |
@@ -30,7 +29,7 @@ See the [game setup](../examples/arena/README.md#google-cloud-pubsub) for queue 
 
 ## Transport selection
 
-Pass `dgrrws.Transport{Text: true}` to `Socket.Gateway` or use it to dial the private Engine link. The adapter uses [dgrr/websocket](https://github.com/dgrr/websocket) for frame encoding, decoding and masking. [gobwas/ws](https://github.com/gobwas/ws) handles the HTTP handshake, subprotocol negotiation and buffered data. Both WebSocket adapters negotiate `mme.v1`. Public frames are text tuples with a `stream` field. The private Engine link keeps binary stream IDs. See [Star Skiff](../examples/arena/README.md#websocket-driver) for runtime selection.
+Use `dgrrws.Transport{Text: true}` for the public Socket endpoint and `dgrrws.Transport{}` for the private Engine link. The adapter uses [dgrr/websocket](https://github.com/dgrr/websocket) for frame encoding, decoding and masking. [gobwas/ws](https://github.com/gobwas/ws) handles the HTTP handshake, `mme.v1` negotiation and buffered data. Public frames are text tuples with a `stream` field. The private Engine link keeps binary stream IDs.
 
 For private TCP endpoints, inject the [tcpserver adapter](adapters/tcpserver/tcpserver.go) into the Engine instance. The frame handler receives the peer address, stream byte and payload. Copy any bytes you retain after the callback returns.
 

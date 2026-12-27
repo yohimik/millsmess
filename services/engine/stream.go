@@ -20,26 +20,16 @@ func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, t
 	if err != nil || time.Now().After(deadline) || ticket == "" {
 		return
 	}
-	p := &peer{Player: m.Data.PlayerID, generation: m.Data.ControlGeneration, ticket: ticket, deadline: deadline, updates: make(chan []byte, 1)}
-	a.mu.Lock()
-	r := a.rooms[string(m.Data.RoomID)]
-	if r == nil || a.draining {
-		a.mu.Unlock()
+	if m.Data.ConnectionID == "" || m.Data.PlayerID == "" {
 		return
 	}
-	p.room = r
-	r.mu.Lock()
-	err = r.node.Load().seat(p, m)
-	if err == nil && r.owner == "" {
-		r.owner = p.Player
-	}
-	r.mu.Unlock()
-	a.mu.Unlock()
-	if err != nil {
-		return
-	}
+	p := &peer{admission: m, Player: m.Data.PlayerID, generation: m.Data.ControlGeneration, ticket: ticket, deadline: deadline, updates: make(chan []byte, 1)}
 	defer p.media.close()
-	defer a.release(p)
+	defer func() {
+		if p.attached {
+			a.release(p)
+		}
+	}()
 	ctx, cancel := context.WithCancel(context.WithValue(parent, peerKey{}, p))
 	defer cancel()
 	simulation := rate.NewLimiter(60, 60)
@@ -55,6 +45,11 @@ func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, t
 		p.output = nil
 		attached := p.attached
 		if err := a.dispatch(ctx, node, p, h, stream, raw); err != nil {
+			// A bad ticket can be retried. Once middleware has seen a verified
+			// client, its rejection is final and must never leak an internal error.
+			if !attached && p.verified {
+				return
+			}
 			p.output = map[string]any{"type": h.Type, "messageId": id(), "occurredAt": now(), "version": c.ProtocolVersion, "correlationId": h.CorrelationID, "data": map[string]any{"error": map[string]string{"code": err.Error()}, "requestId": h.MessageID}}
 		}
 		if p.output == nil {

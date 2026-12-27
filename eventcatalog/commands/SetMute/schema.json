@@ -57,7 +57,6 @@
                 "medium": {
                   "type": "string",
                   "enum": [
-                    "text",
                     "audio",
                     "video"
                   ]
@@ -134,7 +133,6 @@
         "medium": {
           "type": "string",
           "enum": [
-            "text",
             "audio",
             "video"
           ]

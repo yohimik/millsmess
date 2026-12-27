@@ -23,6 +23,8 @@ Inspector and Engine exchange placement and admission decisions through scoped d
 
 Valkey or Redis with primary reads and atomic procedures per routing tag. This logical view requires no additional database or replicated copy. Route room, player, engine and region tags to Inspector and session tags to Engine.
 
+Engine accesses this store through `ports.PlacementRepository` and `ports.AdmissionRepository`.
+
 ## Replication and failover
 
 In the game deployment Inspector asks the selected Engine for capacity and confirmation over private HTTP. Engine uses local Redis for the session index (10 minutes), placement results and one-use admission (10 seconds). Failure blocks new placements only in that region. In replicated deployments these procedures use the replicas of the Inspector and Engine databases. They have no independent replica set. Read the current primary for admission and ownership decisions. Retry a failed transition with the same identity and verify its fence after promotion.

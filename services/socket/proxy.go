@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/yohimik/millsmess/pkg/bus"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
 )
@@ -74,7 +75,17 @@ func (g *proxy) call(ctx context.Context, m any) error {
 	return nil
 }
 
-func (g *proxy) Connect(ctx context.Context, m *c.Connect) error {
+func (g *proxy) register(svc *Service) {
+	svc.Connect.Use(func(ctx context.Context, m *c.Connect) (context.Context, error) {
+		if err := g.verify(ctx, m); err != nil {
+			return ctx, err
+		}
+		p := current(ctx)
+		return svc.Admit(ctx, bus.Client{ConnectionID: p.connection, PlayerID: p.Player})
+	})
+}
+
+func (g *proxy) verify(ctx context.Context, m *c.Connect) error {
 	p := current(ctx)
 	if p.Player != "" {
 		return denied
@@ -86,6 +97,11 @@ func (g *proxy) Connect(ctx context.Context, m *c.Connect) error {
 	if p.Player == "" || p.generation == "" || !time.Now().Before(p.Expiry) {
 		return denied
 	}
+	return nil
+}
+
+func (g *proxy) Connect(ctx context.Context, m *c.Connect) error {
+	p := current(ctx)
 	raw, _ := json.Marshal(c.AdmitConnection{MessageID: id(), Type: c.MessageTypeAdmitConnection, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID,
 		Data: c.AdmitConnectionData{ConnectionID: p.connection, Generation: p.generation, Token: m.Data.Token}})
 	var err error

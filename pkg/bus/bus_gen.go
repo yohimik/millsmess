@@ -24,6 +24,12 @@ type Route struct{ From, Channel, Message string }
 type Receiver struct {
 	*service.Service
 	Pool
+	outbound          Pool
+	start, soft, hard func() error
+	close             func()
+	mu                sync.Mutex
+	sealed            bool
+	cleanup           []func()
 }
 
 // Pool dispatches trusted in-process messages on one Kit pool.
@@ -32,9 +38,68 @@ type Pool struct {
 	events pubsub.Poolx
 }
 
-func NewPool(ctx context.Context) Pool {
-	return Pool{live: ctx, events: pubsub.NewDynamicPool(pubsub.DynamicPoolOptions{})}
+func (r *Receiver) Outgoing() Pool { return r.outbound }
+
+// Local hooks use private keys, independent of wire names and transport routes.
+type hook uint8
+
+const (
+	onStart hook = iota
+	onSoftShutdown
+	onHardShutdown
+	onClient
+)
+
+type Middleware func(context.Context) (context.Context, error)
+
+// Client contains only the verified identity, never credentials or a ticket.
+type Client struct{ ConnectionID, PlayerID contracts.ID }
+type clientKey struct{}
+
+func (r *Receiver) OnStart(h Middleware) bool {
+	return r.events.Subscribe(onStart, pubsub.HandlerFunc(h))
 }
+func (r *Receiver) OnSoftShutdown(h Middleware) bool {
+	return r.events.Subscribe(onSoftShutdown, pubsub.HandlerFunc(h))
+}
+func (r *Receiver) OnHardShutdown(h Middleware) bool {
+	return r.events.Subscribe(onHardShutdown, pubsub.HandlerFunc(h))
+}
+func (r *Receiver) OnClient(h func(context.Context, Client) (context.Context, error)) bool {
+	return r.events.Subscribe(onClient, pubsub.HandlerFunc(func(ctx context.Context) (context.Context, error) {
+		return h(ctx, ctx.Value(clientKey{}).(Client))
+	}))
+}
+func (r *Receiver) Admit(ctx context.Context, client Client) (context.Context, error) {
+	if err := r.live.Err(); err != nil {
+		return ctx, err
+	}
+	if err := ctx.Err(); err != nil {
+		return ctx, err
+	}
+	return r.events.Trigger(context.WithValue(ctx, clientKey{}, client), onClient)
+}
+
+func (r *Receiver) Start() error        { return r.start() }
+func (r *Receiver) SoftShutdown() error { return r.soft() }
+func (r *Receiver) HardShutdown() error { return r.hard() }
+
+// OnClose registers unconditional cleanup during construction, in reverse order.
+func (r *Receiver) OnClose(f func()) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.sealed || f == nil {
+		return false
+	}
+	r.cleanup = append(r.cleanup, f)
+	return true
+}
+func (r *Receiver) seal() {
+	r.mu.Lock()
+	r.sealed = true
+	r.mu.Unlock()
+}
+func (r *Receiver) Stop() { r.close() }
 
 type packetKey struct{}
 type packet struct {
@@ -49,13 +114,45 @@ func New(ctx context.Context, name string) (*Receiver, error) {
 	// This pool belongs to the service. Socket targets own independent pools.
 	s := service.NewWithContext(ctx, service.Options{
 		OverrideSettings: service.Settings{Name: name},
-		Dependencies:     service.Dependencies{Events: pubsub.NewDynamicPool(pubsub.DynamicPoolOptions{})},
+		Dependencies:     service.Dependencies{Events: pubsub.NewStaticPool(pubsub.StaticPoolOptions{})},
 	})
 	if err := s.Load(); err != nil {
 		s.Stop()
 		return nil, err
 	}
-	return &Receiver{s, Pool{live: s.Context(), events: s.Events()}}, nil
+	r := &Receiver{Service: s, Pool: Pool{live: s.Context(), events: s.Events()},
+		outbound: Pool{live: s.Context(), events: pubsub.NewStaticPool(pubsub.StaticPoolOptions{})}}
+	r.close = sync.OnceFunc(func() {
+		r.seal()
+		s.Stop()
+		for i := len(r.cleanup) - 1; i >= 0; i-- {
+			r.cleanup[i]()
+		}
+	})
+	r.hard = sync.OnceValue(func() error {
+		defer r.Stop()
+		_, err := r.events.Trigger(context.WithoutCancel(r.live), onHardShutdown)
+		return err
+	})
+	r.soft = sync.OnceValue(func() error {
+		_, err := r.events.Trigger(r.live, onSoftShutdown)
+		return err
+	})
+	r.start = sync.OnceValue(func() error {
+		r.seal()
+		if err := r.live.Err(); err != nil {
+			r.HardShutdown()
+			return err
+		}
+		// Freeze both directions before any startup handler can publish.
+		r.outbound.events.Trigger(r.live, onStart)
+		_, err := r.events.Trigger(r.live, onStart)
+		if err != nil {
+			r.HardShutdown()
+		}
+		return err
+	})
+	return r, nil
 }
 
 // Bind registers a generated decoder for an exact catalog route.
@@ -92,15 +189,14 @@ func (p Pool) Emit(ctx context.Context, name string, valid bool) error {
 	_, err := p.events.Trigger(context.WithValue(ctx, eventKey{}, name), name)
 	return err
 }
-func (p Pool) Listen(name string, h func(context.Context) error) func() {
+func (p Pool) Listen(name string, h Middleware) bool {
 	f := pubsub.HandlerFunc(func(ctx context.Context) (context.Context, error) {
 		if ctx.Value(eventKey{}) != name {
 			return ctx, ErrPayload
 		}
-		return ctx, h(ctx)
+		return h(ctx)
 	})
-	p.events.Subscribe(name, f)
-	return func() { p.events.Unsubscribe(name, f) }
+	return p.events.Subscribe(name, f)
 }
 
 var ErrReply = errors.New("missing or duplicate query response")

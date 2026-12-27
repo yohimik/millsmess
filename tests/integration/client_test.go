@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"maps"
+	"net"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/coder/websocket"
+	"github.com/gobwas/ws"
+	"github.com/gobwas/ws/wsutil"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 )
 
@@ -24,19 +27,45 @@ func check(t *testing.T, err error) {
 }
 
 type client struct {
-	t   *testing.T
-	ctx context.Context
-	*websocket.Conn
+	t    *testing.T
+	ctx  context.Context
+	conn net.Conn
+	rw   io.ReadWriter
 }
 
-func connect(t *testing.T, url string, protocols ...string) client {
+func connect(t *testing.T, url string) client {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	t.Cleanup(cancel)
-	conn, _, err := websocket.Dial(ctx, "ws"+url[4:]+"/ws", &websocket.DialOptions{Subprotocols: protocols})
+	conn, reader, handshake, err := (ws.Dialer{Protocols: []string{"mme.v1"}}).Dial(ctx, "ws"+url[4:]+"/ws")
 	check(t, err)
-	t.Cleanup(func() { conn.CloseNow() })
-	return client{t, ctx, conn}
+	t.Cleanup(func() { conn.Close() })
+	if handshake.Protocol != "mme.v1" {
+		t.Fatal("unexpected socket protocol", handshake.Protocol)
+	}
+	deadline, _ := ctx.Deadline()
+	check(t, conn.SetDeadline(deadline))
+	var rw io.ReadWriter = conn
+	if reader != nil {
+		// The handshake may have read the first frame along with the HTTP headers.
+		rw = struct {
+			io.Reader
+			io.Writer
+		}{reader, conn}
+	}
+	return client{t, ctx, conn, rw}
+}
+
+func (p client) Read(ctx context.Context) (ws.OpCode, []byte, error) {
+	stop := context.AfterFunc(ctx, func() { p.conn.Close() })
+	defer stop()
+	data, op, err := wsutil.ReadServerData(p.rw)
+	return op, data, err
+}
+
+func (p client) write(op ws.OpCode, raw []byte) {
+	p.t.Helper()
+	check(p.t, wsutil.WriteClientMessage(p.conn, op, raw))
 }
 
 func (p client) send(stream uint16, value any) {
@@ -65,7 +94,7 @@ func (p client) command(stream uint16, name string, data object) {
 	}
 	raw, err := json.Marshal([2]any{name, fields})
 	check(p.t, err)
-	check(p.t, p.Write(p.ctx, websocket.MessageText, raw))
+	p.write(ws.OpText, raw)
 }
 
 func (p client) packet() (uint16, string, object) {
@@ -74,7 +103,7 @@ func (p client) packet() (uint16, string, object) {
 	check(p.t, err)
 	var pair []json.RawMessage
 	check(p.t, json.Unmarshal(raw, &pair))
-	if typ != websocket.MessageText || len(pair) != 2 {
+	if typ != ws.OpText || len(pair) != 2 {
 		p.t.Fatal("bad socket tuple")
 	}
 	var name string
@@ -139,7 +168,7 @@ func guestToken(t *testing.T, url string) string {
 func guest(t *testing.T, url string) client {
 	t.Helper()
 	token := guestToken(t, url)
-	p := connect(t, url, "mme.v1")
+	p := connect(t, url)
 	p.command(0, c.MessageTypeConnect, object{"token": token})
 	return p
 }
