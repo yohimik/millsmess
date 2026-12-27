@@ -1,7 +1,4 @@
-variable "image_version" {
-  type    = string
-  default = "1.0.0-rc.1"
-}
+variable "image_version" { type = string }
 
 locals {
   registry = "us-central1-docker.pkg.dev/${var.project_id}/stare"

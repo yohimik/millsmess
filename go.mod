@@ -8,6 +8,7 @@ require (
 	github.com/coder/websocket v1.8.17
 	github.com/pion/rtcp v1.2.21
 	github.com/pion/webrtc/v4 v4.2.31
+	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261223045904-d440928ec96b
 	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.0
@@ -24,7 +25,6 @@ require (
 	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/session v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/sessionengine v1.0.0-rc.0
-	github.com/twmb/franz-go/pkg/kfake v0.0.0-20261223045904-d440928ec96b
 	golang.org/x/time v0.16.0
 )
 

@@ -22,7 +22,11 @@ jobs:
         with:
           dependencies: 'false'
       - id: plan
-        run: node scripts/ci.ts plan
+        run: |
+          dispat status --strict --log-format json
+          dispat if --changed --log-format json \
+            --then 'echo releasing=true >> "$GITHUB_OUTPUT"' \
+            --else 'echo releasing=false >> "$GITHUB_OUTPUT"'
 
   verify:
     needs: plan
@@ -56,6 +60,7 @@ jobs:
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db
       - name: Publish all packages and roll out the cloud deployment
         env:
+          GOFLAGS: -overlay=${{ github.workspace }}/.dispat/workspace/overlay.json
           MILLSMESS_DEPLOY: millsmess
           GITHUB_TOKEN: ${{ github.token }}
         run: dispat release --strict --require-release --log-format json

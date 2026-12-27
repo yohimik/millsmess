@@ -1,16 +1,53 @@
 tagFormat: infra/v{version}
-changelog:
-  enabled: false
-github:
-  enabled: false
+changelog: {enabled: false}
+github: {enabled: false}
 scripts:
-  tests: &unit node --test version.test.ts
-  test:unit: *unit
-  site: node site.ts
-  images: node images.ts
-  tf-check: node release.ts check
-  tf-plan: node release.ts plan
-  tf-apply: node release.ts apply
-  deploy: [node images.ts, node release.ts apply, node site.ts]
+  tf-check:
+    - terraform fmt -check -recursive
+    - dispat for . bootstrap --do 'TF_DATA_DIR="$PWD/.terraform/check-$DISPAT_INDEX" terraform -chdir="$DISPAT_ITEM" init -backend=false -input=false'
+    - dispat for . bootstrap --do 'TF_DATA_DIR="$PWD/.terraform/check-$DISPAT_INDEX" terraform -chdir="$DISPAT_ITEM" validate'
+
+  tf-plan: |
+    set -eu
+    export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token --project=millsmess)"
+    terraform init -reconfigure -input=false -backend-config=bucket=millsmess-stare-tfstate
+    terraform plan -input=false -out=tfplan -var=project_id=millsmess -var="image_version=${TF_VAR_image_version:-v$DISPAT_NEW_VERSION}"
+
+  tf-apply:
+    - dispat exec release-guard
+    - GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token --project=millsmess)" terraform apply -input=false tfplan
+
+  images: |
+    set -eu
+    dispat exec release-guard
+    export REGISTRY=us-central1-docker.pkg.dev
+    export VERSION="${TF_VAR_image_version:-v$DISPAT_NEW_VERSION}"
+    export AUTH_DIR="$(mktemp -d)"
+    trap 'rm -rf "$AUTH_DIR"' EXIT
+    export DOCKER_HOST="$(docker context inspect --format '{{.Endpoints.docker.Host}}')"
+    unset DOCKER_CONTEXT
+    dispat if DOCKER_HOST=unix:///var/run/docker.sock --then true \
+      --elif "DOCKER_HOST=unix://$HOME/.docker/run/docker.sock" --then true \
+      --else 'echo "Use a local Docker socket" >&2; exit 1'
+    gcloud auth print-access-token --project=millsmess |
+      docker --config "$AUTH_DIR" login -u oauth2accesstoken --password-stdin "$REGISTRY"
+    dispat for socket engine inspector --do '
+      set -eu
+      image="$REGISTRY/millsmess/stare/$DISPAT_ITEM:$VERSION"
+      docker build --platform linux/amd64 -f ../services/Dockerfile --target "$DISPAT_ITEM" \
+        --build-arg GAME_DIR=examples/staring-contest -t "$image" ..
+      docker --config "$AUTH_DIR" push "$image"
+    '
+
+  site:
+    - dispat exec release-guard
+    - gcloud storage rsync --project=millsmess --recursive --cache-control=no-cache --exclude='^index[.]html$' ../examples/staring-contest/dist gs://millsmess-stare-client
+    - gcloud storage cp --project=millsmess --cache-control=no-cache ../examples/staring-contest/dist/index.html gs://millsmess-stare-client/
+
+  deploy:
+    - dispat exec images --for cwd
+    - dispat exec tf-apply --for cwd
+    - dispat exec site --for cwd
+
 flow:
   build: tf-plan

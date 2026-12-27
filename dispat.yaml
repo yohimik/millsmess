@@ -52,7 +52,34 @@ initials:
   infra: 0.0.0
 
 scripts:
-  release-guard: node scripts/release-guard.ts
+  release-guard: >-
+    dispat if MILLSMESS_DEPLOY=millsmess --then true
+    --else 'echo "Set MILLSMESS_DEPLOY=millsmess for the approved cloud release" >&2; exit 1'
+
+  # go.work provides local modules even before their initial tags exist.
+  # Build a read-only overlay for the Go tool without touching release manifests.
+  workspace: |
+    set -eu
+    export OVERLAY="$PWD/.dispat/workspace"
+    mkdir -p "$OVERLAY"
+    dispat for $(go work edit -json | jq -r '.Use[].DiskPath') --do '
+      mkdir -p "$OVERLAY/$DISPAT_ITEM"
+      sed -E "/^([[:space:]]*|require )github.com\\/yohimik\\/millsmess\\/pkg\\//d" "$DISPAT_ITEM/go.mod" > "$OVERLAY/$DISPAT_ITEM/go.mod"
+    '
+    go work edit -json | jq --arg root "$PWD" --arg dir "$OVERLAY" '
+      {Replace: [.Use[].DiskPath | ltrimstr(".") | . + "/go.mod" |
+        {key: ($root + .), value: ($dir + .)}] | from_entries}
+    ' > "$OVERLAY/overlay.json"
+
+  # Both examples use the stock images and one game-specific Engine.
+  game-images: >-
+    dispat for inspector socket --do
+    'dispat exec build --for "pkg:$DISPAT_ITEM" --in "pkg:$DISPAT_ITEM"'
+
+  release-pins:
+    - dispat for -p 'go-*,adapter-*,contracts-go' --do 'go mod edit -require="github.com/yohimik/millsmess/${DISPAT_DIR#"$PWD/"}@v$VERSION"'
+    - pnpm pkg set version="$VERSION"
+    - pnpm install --lockfile-only --no-frozen-lockfile
 run:
   allowBranch: main
   beforeAll: release-guard
@@ -142,16 +169,24 @@ packages:
         - pnpm --dir ../../clients/typescript pack --pack-destination ../../.dispat/assets
       release-game:
         - dispat exec pack-js --for cwd
-        - node ../../scripts/release-assets.ts
-        - pnpm --dir ../.. install --lockfile-only --no-frozen-lockfile
-        - node ../../infra/deploy.ts
+        - VERSION="$DISPAT_NEW_VERSION" dispat exec release-pins --in root
+        - tar -czf ../../.dispat/assets/catalog-$DISPAT_NEW_VERSION.tgz -C ../../eventcatalog/dist .
+        - |
+          set -eu
+          assets="$(cd ../../.dispat/assets && pwd)"
+          dispat for client contracts wasm-engine --do 'test -s "../../.dispat/assets/millsmess-$DISPAT_ITEM-$DISPAT_NEW_VERSION.tgz"'
+          echo "DISPAT_EXPORT_GITHUB=$(echo "$assets"/*-"$DISPAT_NEW_VERSION".tgz) $PWD/public/blink.wasm $PWD/../arena/public/skiff.wasm" >> "$DISPAT_OUTPUT"
+        - TF_VAR_image_version="v$DISPAT_NEW_VERSION" dispat exec deploy --for pkg:infra --in pkg:infra
       sync-deps: pnpm --dir ../.. install --no-frozen-lockfile
       play: [node assets.ts, pnpm dev]
       blink: node ../../engine/wasm/build.ts --stare
       check: [go test ., pnpm typecheck]
       tests: &stare-unit [go test -race ., node --test vision.test.ts]
       test:unit: *stare-unit
-      test:integration: node ../../scripts/compose-test.ts staring-contest
+      test:integration:
+        - dispat exec game-images --in root
+        - dispat for config build stare-up stare-smoke --do 'dispat exec "$DISPAT_ITEM" --for cwd'
+      test:cleanup: docker compose down
       generate: [go run . -export-profile profile.json, pnpm build]
       build: [node ../../engine/wasm/build.ts --stare, go run . -export-profile profile.json, pnpm build, docker compose build]
       config: docker compose config --quiet
@@ -165,7 +200,9 @@ packages:
     versionGroup: millsmess
     ignore: [node_modules/**, dist/**, .eventcatalog-core/**, .astro/**, .cache/**]
     scripts:
-      deps: [node ../scripts/workspace.ts, pnpm --dir .. install --frozen-lockfile]
+      deps:
+        - dispat exec workspace --in root
+        - pnpm --dir .. install --frozen-lockfile
       dev: pnpm dev
       preview: pnpm preview
       brand: pnpm brand
@@ -388,7 +425,10 @@ packages:
       stop: docker compose down
       video: [pnpm build, env WEB_DIR=dist go run -tags mme_dev . -listen 127.0.0.1:8090 -engines 2 -video]
       integration: go test -race -count=1 -tags mme_dev ../../tests/integration/...
-      test:integration: node ../../scripts/compose-test.ts star-skiff
+      test:integration:
+        - dispat exec game-images --in root
+        - dispat for config build start smoke --do 'dispat exec "$DISPAT_ITEM" --for cwd'
+      test:cleanup: docker compose down
       test:coverage: node ../../scripts/test-services.ts
       smoke: node ../../tests/integration/smoke.ts
     flow: *verify

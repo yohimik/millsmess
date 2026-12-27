@@ -26,7 +26,7 @@ dispat compute --check
 dispat status --strict --require-release
 ```
 
-For the existing deployment, build the release, save and review the plan, then publish. Use a fresh RC image version for changes to a deployed container. The release build and publish stages read `DISPAT_NEW_VERSION`. Manual commands default to the deployed `1.0.0-rc.1`. For a new manual release export `TF_VAR_image_version` with the intended RC before planning and keep it through deployment.
+For the existing deployment, build the release, save and review the plan, then publish. Use a fresh RC image version for changes to a deployed container. The release build and publish stages read `DISPAT_NEW_VERSION`. Manual commands use the same release tag by default. To override it, export `TF_VAR_image_version` before planning and keep it through deployment.
 
 ```sh
 dispat run build --package inspector,socket,staring-contest --since all

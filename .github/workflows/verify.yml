@@ -36,8 +36,12 @@ jobs:
         env:
           SINCE: ${{ inputs.since }}
           TASK: ${{ matrix.task }}
-          PACKAGE: ${{ matrix.package }}
-        run: node scripts/ci.ts
+          PACKAGE: ${{ matrix.package || '*' }}
+          GOFLAGS: -overlay=${{ github.workspace }}/.dispat/workspace/overlay.json
+        run: dispat run "$TASK" --since "$SINCE" --consumers --package "$PACKAGE" --log-format json
+      - name: Stop the game
+        if: always() && matrix.task == 'test:integration'
+        run: dispat run test:cleanup --since "${{ inputs.since }}" --consumers --package "${{ matrix.package }}" --log-format json
       - name: Check generated files
         if: matrix.task == 'build' || matrix.task == 'check'
         run: git diff --exit-code

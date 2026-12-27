@@ -11,7 +11,7 @@
     "noEmit": true
   },
   "include": [
-    "scripts/**/*.ts", "infra/*.ts", "tests/**/*.ts", "specs/mme/*.ts", "examples/**/*.ts",
+    "scripts/**/*.ts", "tests/**/*.ts", "specs/mme/*.ts", "examples/**/*.ts",
     "eventcatalog/eventcatalog.config.ts", "eventcatalog/contracts/**/*.ts",
     "eventcatalog/scripts/**/*.ts", "eventcatalog/generators/**/*.ts", "eventcatalog/tests/**/*.ts",
     "engine/wasm/build.ts", "engine/wasm/tests/*.ts", "clients/typescript/tests/*.ts"

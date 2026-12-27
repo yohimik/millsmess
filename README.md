@@ -81,7 +81,7 @@ Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml)
 
 The manual [Release workflow](.github/workflows/release.yml) checks the Dispat plan on main. An empty plan skips every later job. Otherwise the same checks run with `--since all`. One job releases the tested revision with `dispat release`, tags the Go modules under their import paths, publishes the GitHub prerelease and deploys the [cloud game](infra/README.md). The JavaScript packages use exact versions and ship as release archives. They remain private on npm.
 
-Before the first tags exist, run `dispat run deps --since all` then set `export GOFLAGS="-overlay=$PWD/.dispat/workspace/overlay.json"` in the repository root for local tests. The generated overlay lets Go use the local modules in go.work. Consumers use the published versions directly.
+The Dispat workspace preparation uses jq. Before the first tags exist, run `dispat run deps --since all` then set `export GOFLAGS="-overlay=$PWD/.dispat/workspace/overlay.json"` in the repository root for local tests. The generated overlay lets Go use the local modules in go.work. Consumers use the published versions directly.
 
 | Dispat packages | Responsibility |
 | --- | --- |
