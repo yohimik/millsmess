@@ -21,7 +21,7 @@ Submit redundant inputs or acknowledge state.
 
 ## Handling
 
-Apply each in-window sequence once. An empty entries array acknowledges state without supplying input.
+Apply each in-window sequence once. An empty entries array can acknowledge state or request a full baseline with resync. Staring Contest sends a single 0xff byte on its ordered WebRTC state channel when it opens, after network recovery or on an invalid patch. Eye samples use the independent unordered input channel.
 
 Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
 

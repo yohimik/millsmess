@@ -49,7 +49,7 @@ type proxy struct {
 func (g *proxy) call(ctx context.Context, m any) error {
 	p := current(ctx)
 	body, _ := json.Marshal(m)
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	raw, err := g.inspector.Call(ctx, string(p.connection), body)
 	if err != nil {
@@ -75,8 +75,6 @@ func (g *proxy) Connect(ctx context.Context, m *c.Connect) error {
 	if current(ctx).Player != "" {
 		return denied
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
 	return g.call(ctx, &c.VerifyToken{Type: "VerifyToken", Version: c.ProtocolVersion, MessageID: id(), CorrelationID: m.CorrelationID, OccurredAt: now(), Data: c.VerifyTokenData{Token: m.Data.Token}})
 }
 

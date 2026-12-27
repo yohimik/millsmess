@@ -1,5 +1,5 @@
 # Merge with compose.yaml for a pre-provisioned Pub/Sub project or emulator.
-# Only the three queue clients need access to Google Cloud.
+# Only the four queue clients need access to Google Cloud.
 x-pubsub: &pubsub
   QUEUE_DRIVER: pubsub
   GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:?Set GOOGLE_CLOUD_PROJECT to the Pub/Sub project ID}
@@ -9,7 +9,10 @@ x-pubsub: &pubsub
 services:
   kafka:
     profiles: [kafka]
-  inspector:
+  inspector-us:
+    depends_on: !override {}
+    environment: *pubsub
+  inspector-eu:
     depends_on: !override {}
     environment: *pubsub
   engine-us:

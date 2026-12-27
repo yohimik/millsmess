@@ -14,7 +14,7 @@ func (e *worker) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
 		return ErrRejected
 	}
 	p := m.Data.Profile
-	if string(p.GameID) != e.profile.GameID || string(p.GameBuild) != e.profile.GameBuild || p.TickRate != int64(e.profile.TickRate) || p.SendRate != p.TickRate || p.SimulationEncoding != "json" || p.MaxPlayers < 1 || p.MaxPlayers > int64(e.profile.MaxPlayers) {
+	if string(p.GameID) != e.profile.GameID || string(p.GameBuild) != e.profile.GameBuild || p.TickRate != int64(e.profile.TickRate) || p.SendRate != p.TickRate || string(p.SimulationEncoding) != e.profile.Encoding() || p.MaxPlayers < 1 || p.MaxPlayers > int64(e.profile.MaxPlayers) {
 		return ErrRejected
 	}
 

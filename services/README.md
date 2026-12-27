@@ -10,7 +10,9 @@ Implement [session.Session](../pkg/session/session.go) and pass a profile and a 
 
 [Inspector](inspector/cmd/inspector/main.go) and [Socket](socket/cmd/socket/main.go) have independent stock commands and [image targets](Dockerfile). Inspector reads a generated profile at startup. Socket serves static files from `WEB_DIR`. The `/demo` route serves `demo.html` in that directory unless `DEMO_PAGE` overrides it. The Engine target builds the main package selected by `GAME_DIR`. Both stock binaries are independent of game code.
 
-[Staring Contest](../examples/staring-contest) opts into public two-seat pairing with `matchPairs` and WebRTC input with `rtcInput`. Inspector can load an exported profile from `MILLSMESS_PROFILE` when a mounted file is unavailable. A configured regional VM starts on authenticated demand. Rooms return `engine-starting` until the private occupancy probe succeeds. The game retries on the existing connection.
+[Staring Contest](../examples/staring-contest) opts into public two-seat pairing with `matchPairs`. Game profiles default to binary. Engine sends changes from a fixed-width game view over ordered WebRTC and accepts a one-byte snapshot request. The separate unordered channel carries inputs. Star Skiff opts into `simulationEncoding` set to `json` for its WebSocket demo. Inspector can load an exported profile from `MILLSMESS_PROFILE` when a mounted file is unavailable. A configured regional VM starts on authenticated demand. Rooms return `engine-starting` until the private occupancy probe succeeds. The game retries on the existing connection.
+
+Each regional Socket and Inspector reads `REGION` and the same JSON `REGION_DIRECTORY`. The [Compose example](../examples/staring-contest/compose.yaml) configures the public Socket addresses, private Inspector addresses, revision and default. The default regional Inspector also serves central discovery. Socket serves the public projection at `GET /regions` and sends placement to its own region. Only Inspectors receive the shared 32-byte hex `AUTH_SIGNING_KEY`. The checked-in key is for local development only.
 
 ## Embed a service
 

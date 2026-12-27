@@ -2,14 +2,16 @@ package inspector
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/yohimik/millsmess/internal/backends"
+	"github.com/yohimik/millsmess/internal/regions"
 	"github.com/yohimik/millsmess/internal/server"
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	"github.com/yohimik/millsmess/pkg/adapters/guestapi"
@@ -52,37 +54,45 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config) (*serve
 		s.Close()
 		return nil, err
 	}
-	guests := NewGuests([32]byte{})
-	for _, region := range []string{"us", "eu"} {
-		id := region + "-1"
-		endpoint := os.Getenv("ENGINE_HTTP_" + strings.ToUpper(region))
-		client, err := placementclient.NewEngine(endpoint, region, &http.Client{Timeout: 5 * time.Second})
-		if err != nil {
-			s.Close()
-			return nil, err
-		}
-		worker := Target{ID: id, Commands: EngineCommands{Topic: backends.Topic(region), Publisher: queue, Confirmations: client}, Limit: client.Limit}
-		lobby, api, stop, err := NewLobby(s.Context, guests, profile, region, profile.RTCInput, 512, []Target{worker})
-		if err != nil {
-			s.Close()
-			return nil, err
-		}
-		s.OnClose(stop)
-		if zone := os.Getenv("ENGINE_ZONE_" + strings.ToUpper(region)); zone != "" {
-			vm, err := gce.New(s.Context, cfg.Project, zone, "stare-"+region)
-			if err != nil {
-				s.Close()
-				return nil, err
-			}
-			rt := lobby.(*placement).runtime
-			rt.warming = true
-			go rt.manage(s.Context, &fleet{power: vm, endpoint: endpoint})
-		}
-		if region == "us" {
-			s.Handle("POST /graphql", api)
-		}
-		s.Handle("POST /"+region+"/placement", lobby)
+	region := os.Getenv("REGION")
+	directory, _, err := regions.Parse(os.Getenv("REGION_DIRECTORY"), region)
+	if err != nil {
+		s.Close()
+		return nil, err
 	}
+	key, err := hex.DecodeString(os.Getenv("AUTH_SIGNING_KEY"))
+	if err != nil || len(key) != 32 || [32]byte(key) == [32]byte{} {
+		s.Close()
+		return nil, errors.New("AUTH_SIGNING_KEY must be 32 nonzero random bytes in hex")
+	}
+	guests := NewGuests([32]byte(key))
+	id := region + "-1"
+	endpoint := os.Getenv("ENGINE_HTTP")
+	client, err := placementclient.NewEngine(endpoint, region, &http.Client{Timeout: 5 * time.Second})
+	if err != nil {
+		s.Close()
+		return nil, err
+	}
+	worker := Target{ID: id, Commands: EngineCommands{Topic: backends.Topic(region), Publisher: queue, Confirmations: client}, Limit: client.Limit}
+	lobby, api, stop, err := NewLobby(s.Context, guests, profile, region, profile.Encoding() == "binary", 512, []Target{worker})
+	if err != nil {
+		s.Close()
+		return nil, err
+	}
+	s.OnClose(stop)
+	if zone := os.Getenv("ENGINE_ZONE"); zone != "" {
+		vm, err := gce.New(s.Context, cfg.Project, zone, "stare-"+region)
+		if err != nil {
+			s.Close()
+			return nil, err
+		}
+		lobby.(*placement).fleet = &fleet{power: vm, endpoint: endpoint}
+	}
+	if directory.Default == region {
+		s.Handle("GET /regions", directory.Public())
+	}
+	s.Handle("POST /graphql", api)
+	s.Handle("POST /"+region+"/placement", lobby)
 	s.Health(func(ctx context.Context) bool { return queue.Ping(ctx) == nil })
 	return s, nil
 }

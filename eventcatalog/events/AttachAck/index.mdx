@@ -21,7 +21,7 @@ Establish a generation, clock and recovery token.
 
 ## Handling
 
-Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence.
+Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence. For compact games verify the layout hash and request the initial baseline on the negotiated state channel. sendRate limits how often changes can arrive.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 

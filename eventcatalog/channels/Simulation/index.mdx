@@ -15,6 +15,6 @@
 }
 ---
 
-Binary by default. A JSON game uses full decimal counters and a discriminated frame. Games using JSON are limited to 30 ticks and 15 sends per second. Codec packets and fragmentation belong to transport adapters.
+Games default to a compact binary format defined by their schema. sendRate is a ceiling. After the client requests its baseline, Engine sends only changed visible values. A client can request a fresh baseline after a network interruption. Staring Contest uses direct WebRTC with an unordered input channel and a reliable ordered state channel. A JSON game uses full decimal counters and a discriminated frame. Games using JSON are limited to 30 ticks and 15 sends per second. Codec packets and fragmentation belong to transport adapters.
 
 <NodeGraph />

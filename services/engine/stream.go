@@ -23,7 +23,7 @@ func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, t
 	p := &peer{Player: m.Data.PlayerID, generation: m.Data.ControlGeneration, ticket: ticket, deadline: deadline, updates: make(chan []byte, 1)}
 	a.mu.Lock()
 	r := a.rooms[string(m.Data.RoomID)]
-	if r == nil {
+	if r == nil || a.draining {
 		a.mu.Unlock()
 		return
 	}
@@ -64,7 +64,7 @@ func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, t
 		if conn.Write(ctx, stream, buf) != nil {
 			return
 		}
-		if !attached && p.attached {
+		if !attached && p.attached && a.profile.Encoding() == "json" {
 			go func() {
 				for {
 					select {
@@ -90,7 +90,7 @@ func (a *pool) dispatch(ctx context.Context, node *Service, p *peer, h header, s
 		p.stream = stream
 		return node.Receive(ctx, "client", "Session", raw)
 	}
-	if stream == p.stream && h.Kind == "InputFrame" && !a.profile.RTCInput {
+	if stream == p.stream && h.Kind == "InputFrame" && a.profile.Encoding() == "json" {
 		return node.Receive(ctx, "client", "Simulation", raw)
 	}
 	if stream != p.stream && h.Type == "WebRTCSignal" && a.media != nil {

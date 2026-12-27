@@ -46,6 +46,13 @@ func TestSinglePort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	state, err := pc.CreateDataChannel("state", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answerState := make(chan byte, 1)
+	state.OnOpen(func() { _ = state.Send([]byte{0xff}) })
+	state.OnMessage(func(m webrtc.DataChannelMessage) { answerState <- m.Data[1] })
 	_, err = pc.CreateDataChannel("ignored", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -92,5 +99,20 @@ func TestSinglePort(t *testing.T) {
 		}
 	case <-time.After(8 * time.Second):
 		t.Fatal("data channel")
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for pub.StateRevision() == 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if pub.StateRevision() != 1 || !pub.SendState([]byte{0xff, 19}) {
+		t.Fatal("baseline request")
+	}
+	select {
+	case b := <-answerState:
+		if b != 19 {
+			t.Fatal(b)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("missing state")
 	}
 }

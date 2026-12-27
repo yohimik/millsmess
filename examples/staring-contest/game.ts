@@ -1,8 +1,8 @@
-import { MillsClient, issueGuestToken, type StateUpdate } from '@millsmess/client/browser';
+import { MillsClient, issueGuestToken } from '@millsmess/client/browser';
 import { measure, packet, Prediction } from './vision.ts';
+import profile from './profile.json' with { type: 'json' };
+import { ContestState } from './state.ts';
 
-type Player = { ID: string; Camera: string; Progress: number; Status: number };
-type State = { Players: (Player | null)[]; Start: number; Finish: number; Reason: string; Winner: string };
 const el = (id: string) => document.getElementById(id)!;
 const button = (id: string) => el(id) as HTMLButtonElement;
 const video = (id: string) => el(id) as HTMLVideoElement;
@@ -12,7 +12,7 @@ const id = () => crypto.randomUUID();
 const local = video('self'),
   remote = video('remote');
 const route = /^\/(us|eu)-([A-Z2-7]{8})$/.exec(location.pathname);
-const labels = ['Eyes open', 'Blink', 'Face missing', 'Move closer', 'One face only'];
+const labels = ['Eyes open', 'Blink', 'Face missing', 'Move closer', 'One face only', 'Right blink', 'Left blink'];
 const reasons: Record<string, string> = {
   left: 'Opponent left',
   blink: 'Blink detected',
@@ -38,6 +38,18 @@ button('invite').onclick = async () => {
 };
 remote.onclick = () => void remote.play().then(() => (el('audio').hidden = true));
 button('audio').onclick = () => remote.click();
+type Directory = { defaultId: 'us' | 'eu'; regions: { regionId: string; socketAddresses: string[] }[] };
+let selected = false;
+document.querySelector('fieldset')!.onchange = () => { selected = true; };
+const directory = fetch('/regions')
+  .then(async (response): Promise<Directory> => response.json())
+  .then((data) => {
+    if (!selected && !route && !document.querySelector('fieldset')!.disabled) {
+      document.querySelector<HTMLInputElement>('input[value="' + data.defaultId + '"]')!.checked = true;
+    }
+    return data;
+  })
+  .catch(() => undefined);
 document.querySelector('form')!.onsubmit = (event) => {
   event.preventDefault();
   const region = document.querySelector<HTMLInputElement>('input:checked')!.value;
@@ -52,12 +64,12 @@ async function join(region: 'us' | 'eu', roomId?: string) {
     media: MediaStream | undefined,
     detector: import('@mediapipe/tasks-vision').FaceLandmarker | undefined;
   let ticket = '',
-    me = '',
-    feed = '',
+    seat = -1,
+    subscribed = false,
     next = 1,
     seq = 0,
     stopped = false,
-    published = false,
+    clock = 0,
     started = false;
   let predictor: Prediction | undefined, channel: RTCDataChannel | undefined;
   let timer = 0,
@@ -67,6 +79,7 @@ async function join(region: 'us' | 'eu', roomId?: string) {
     if (stopped) return;
     stopped = true;
     clearTimeout(timer);
+    clearInterval(clock);
     local.cancelVideoFrameCallback?.(callback);
     detector?.close();
     media?.getTracks().forEach((t) => t.stop());
@@ -99,10 +112,34 @@ async function join(region: 'us' | 'eu', roomId?: string) {
     const stream = ++next;
     const pc = new RTCPeerConnection({ iceServers: [] });
     peers.set(stream, pc);
+    let disconnected = false;
+    let state: RTCDataChannel | undefined;
+    const requestBaseline = () => {
+      if (state?.readyState === 'open') state.send(new Uint8Array([255]));
+    };
     pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'disconnected') disconnected = true;
+      if (pc.connectionState === 'connected' && disconnected) {
+        disconnected = false;
+        requestBaseline();
+      }
       if (pc.connectionState === 'failed') fail(Error('WebRTC connection failed'));
     };
     if (!source) {
+      state = pc.createDataChannel('state', { ordered: true });
+      state.binaryType = 'arraybuffer';
+      state.onopen = requestBaseline;
+      state.onmessage = ({ data }) => {
+        if (stopped) return;
+        const before = view.fields;
+        if (!(data instanceof ArrayBuffer) || !view.apply(new Uint8Array(data))) {
+          view.fields = undefined;
+          requestBaseline();
+          return;
+        }
+        update(view.fields!, before);
+      };
+      state.onclose = () => fail(Error('State channel closed'));
       channel = pc.createDataChannel('input', { ordered: false, maxRetransmits: 0 });
       channel.onopen = () => {
         clearTimeout(timer);
@@ -111,6 +148,7 @@ async function join(region: 'us' | 'eu', roomId?: string) {
       channel.onclose = () => fail(Error('Eye tracking channel closed'));
     } else {
       const received = new MediaStream();
+      remote.onplaying = () => (el('waiting').hidden = true);
       remote.srcObject = received;
       pc.ontrack = ({ track }) => {
         received.addTrack(track);
@@ -156,7 +194,7 @@ async function join(region: 'us' | 'eu', roomId?: string) {
     try {
       const result = detector!.detectForVideo(local, now);
       const eyes = measure(result.faceLandmarks, local.videoHeight / local.videoWidth);
-      const status = predictor!.sample(++seq, now, eyes);
+      const status = predictor!.sample(now, eyes);
       const progress = predictor!.progress;
       el('status').textContent = status
         ? labels[status]
@@ -166,53 +204,51 @@ async function join(region: 'us' | 'eu', roomId?: string) {
             ? 'Ready'
             : 'Unverified';
       dots.forEach((dot, i) => dot.classList.toggle('done', i < (progress & 7)));
-      if (channel?.readyState === 'open' && channel.bufferedAmount < 128) channel.send(packet(seq, eyes));
+      if (channel?.readyState === 'open' && channel.bufferedAmount < 128) channel.send(packet(++seq, eyes));
       callback = local.requestVideoFrameCallback(sample);
     } catch (error) {
       fail(error);
     }
   }
-  function update(frame: StateUpdate) {
-    if (stopped) return;
-    const state: State = JSON.parse(atob(frame.data.payload));
-    const own = state.Players.find((p) => p?.ID === me);
-    const rival = state.Players.find((p) => p && p.ID !== me);
-    if (!own) return;
-    const tick = Number(frame.tick);
-    if (state.Reason) {
+  const view = new ContestState();
+  function update(fields: Uint8Array, previous?: Uint8Array) {
+    const own = fields[seat], rival = fields[1 - seat];
+    const phase = fields[2] & 127;
+    if (phase >= 2) {
+      const reason = ['', '', 'blink', 'lost', 'distance', 'multiple', 'draw', 'left'][phase];
+      const won = (fields[2] >> 7) === seat && reason !== 'draw';
+      const auto = won && reason === 'left';
+      const elapsed = new DataView(fields.buffer, fields.byteOffset).getUint32(3);
       close();
       el('message').setAttribute('aria-live', 'polite');
-      const won = state.Winner === me,
-        auto = won && state.Reason === 'left';
       say(
-        state.Reason === 'draw' ? 'Draw!' : won ? 'You win!' : 'You lost',
-        reasons[state.Reason] +
-          (state.Start ? ' · ' + seconds((state.Finish || tick) - state.Start) : '') +
+        reason === 'draw' ? 'Draw!' : won ? 'You win!' : 'You lost',
+        reasons[reason] + (elapsed ? ' · ' + seconds(elapsed) : '') +
           (auto ? ' · Finding another opponent…' : ''),
       );
       el('again').hidden = auto;
       if (auto) setTimeout(again, 2000);
       return;
     }
-    if (!published) return;
-    if (rival?.Camera && !feed) {
-      feed = rival.Camera;
-      void negotiate(feed).catch(fail);
+    if ((rival & 32) && !subscribed) {
+      subscribed = true;
+      void negotiate('opponent').catch(fail);
     }
     el('waiting').hidden = !!remote.videoWidth;
-    el('other').textContent = rival ? (rival.Progress === 4 ? 'Ready' : 'Unverified') : 'Waiting';
-    if (seq === 0) return;
-    started = state.Start > 0;
-    predictor?.reconcile(tick, Number(frame.ack.ackInputSequence), own.Progress);
-    el('progress').hidden = started;
-    el('message').setAttribute('aria-live', started ? 'off' : 'polite');
-    if (started) say(seconds(tick - state.Start), 'Keep both eyes open and stay in frame.');
-    else if (own.Progress === 4)
-      say(
-        'Ready!',
-        rival ? 'Waiting for your opponent to verify.' : 'Looking for an opponent in your region.',
-      );
-    else say('Blink 3 times', 'Blink quickly, at most 250 ms apart. Then hold your eyes open.');
+    el('other').textContent = rival ? ((rival & 15) === 4 ? 'Ready' : 'Unverified') : 'Waiting';
+    if (previous?.[seat] !== own) predictor?.correct(own & 15);
+    el('progress').hidden = phase === 1;
+    el('message').setAttribute('aria-live', phase === 1 ? 'off' : 'polite');
+    if (phase === 1) {
+      if (started) return;
+      started = true;
+      const start = performance.now();
+      const display = () => say(seconds((performance.now() - start) * 0.06), 'Keep both eyes open and stay in frame.');
+      display();
+      clock = window.setInterval(display, 33);
+    } else if ((own & 15) === 4) {
+      say('Ready!', rival ? 'Waiting for your opponent to verify.' : 'Looking for an opponent in your region.');
+    } else say('Blink 3 times', 'Either eye counts. Blink at most 750 ms apart, then hold for 750 ms.');
   }
   try {
     button('join').disabled = true;
@@ -220,12 +256,16 @@ async function join(region: 'us' | 'eu', roomId?: string) {
     document.querySelector('fieldset')!.disabled = true;
     document.querySelector<HTMLInputElement>('input[value="' + region + '"]')!.checked = true;
     el('notice').textContent = 'Connecting to ' + (region === 'eu' ? 'Europe' : 'the United States') + '…';
-    const options = { region, timeoutMs: 45000 };
-    const guest = await issueGuestToken(options);
-    me = guest.playerId;
+    const config = await directory;
+    const address = config?.regions.find((r) => r.regionId === region)?.socketAddresses[0];
+    if (!address) throw Error('Region unavailable. Reload to refresh the list.');
+    const remoteSocket = address.startsWith('wss://');
+    const options = remoteSocket
+      ? { baseURL: address.replace('wss:', 'https:'), timeoutMs: 45000 }
+      : { region, timeoutMs: 45000 };
+    const guest = await issueGuestToken(remoteSocket ? {} : options);
     ws = await MillsClient.connect(guest.token, {
       ...options,
-      onState: update,
       onClose: () => fail(Error('Connection closed')),
       onError: fail,
       onSignal: (signal, stream) => {
@@ -235,6 +275,8 @@ async function join(region: 'us' | 'eu', roomId?: string) {
       },
     });
     const deadline = Date.now() + 180000;
+    const createKey = id();
+    const joinKey = id();
     while (!stopped) {
       try {
         if (!roomId)
@@ -242,26 +284,30 @@ async function join(region: 'us' | 'eu', roomId?: string) {
             await ws.createRoom({
               gameId: 'stare',
               regionId: region,
-              idempotencyKey: id(),
+              idempotencyKey: createKey,
               settings: { visibility: 'public', maxPlayers: 2, maxSpectators: 0 },
             })
           ).roomId;
         const result = await ws.joinRoom({
           roomId,
           role: 'player',
-          simulationEncodings: ['json'],
-          idempotencyKey: id(),
+          simulationEncodings: ['binary'],
+          idempotencyKey: joinKey,
         });
+        if (result.schemaHash !== profile.schemaHash) throw Error('Game version changed. Reload to reconnect.');
         ticket = result.ticket;
-        await ws.attach({
+        const ack = await ws.attach({
           protocol: 1,
           supported: [1],
-          schemaHash: result.schemaHash,
+          schemaHash: profile.schemaHash,
           clientBuild: 'web',
-          simulationEncodings: ['json'],
+          simulationEncodings: ['binary'],
           nextInputSequence: '1',
           ticket,
         });
+        seat = ack.roster.find((p) => p.playerId === guest.playerId)?.seat ?? -1;
+        if (ack.simulationEncoding !== 'binary' || (seat !== 0 && seat !== 1))
+          throw Error('Incompatible game session');
         break;
       } catch (err) {
         if (!(err instanceof Error) || err.message !== 'engine-starting' || Date.now() > deadline) throw err;
@@ -304,7 +350,6 @@ async function join(region: 'us' | 'eu', roomId?: string) {
     }
     timer = window.setTimeout(() => fail(Error('Media connection timed out')), 20000);
     await negotiate('');
-    published = true;
   } catch (err) {
     fail(err);
   }

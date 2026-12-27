@@ -222,7 +222,7 @@ definitions.AttachData.anyOf = ['ticket','resumeToken'].map(key => ({ properties
 event('AttachAck',outbound,{ requestId:id, protocol:literal(1), ...epoch, generation:counter, serverTick:counter,
   tickRate:rate, sendRate:rate, simulationEncoding:encoding, lanes:list(ref('LaneBinding'),3,1), snapshotSchemaHash:digest,
   syncModel:choice('server-authoritative','lockstep'), role:literal('predicted'), seed:counter, roster:list(ref('SessionPlayer'),576), options:bytes, resumeToken:token },
-  'Establish a generation, clock and recovery token.', 'Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence.');
+  'Establish a generation, clock and recovery token.', 'Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence. For compact games verify the layout hash and request the initial baseline on the negotiated state channel. sendRate limits how often changes can arrive.');
 event('Detach',both(routes.attachment),{ reason:id },'Close one attachment.', 'A transport loss can retain a seat for the resume window. A committed leave is terminal.');
 event('HostEvents',outbound,{ tick:counter, events:list(ref('HostEvent'),256,1) },'Deliver visible host decisions before a state update.', 'Replay events at their authoritative ticks. Respect group visibility and apply rate changes before prediction.');
 event('Desync',outbound,{ tick:counter, digest },'Report a lockstep digest mismatch.', 'Pause divergent prediction and restore from an authoritative SessionSnapshot.');
@@ -269,9 +269,9 @@ const unreliable = { lane:literal('unreliable-sequenced') };
 const reliable = { lane:literal('reliable-unordered') };
 const ordered = { lane:literal('reliable-ordered') };
 event('InputFrame','stream',{ entries:list(ref('InputEntry'),6), resync:flag },
-  'Submit redundant inputs or acknowledge state.', 'Apply each in-window sequence once. An empty entries array acknowledges state without supplying input.',{ ...unreliable, ack:ref('Ack') });
+  'Submit redundant inputs or acknowledge state.', 'Apply each in-window sequence once. An empty entries array can acknowledge state or request a full baseline with resync. Staring Contest sends a single 0xff byte on its ordered WebRTC state channel when it opens, after network recovery or on an invalid patch. Eye samples use the independent unordered input channel.',{ ...unreliable, ack:ref('Ack') });
 event('StateUpdate',reverse(routes.stream),{ interestClass:byte, baselineAge:byte, partIndex:byte, partCount:int(1,255), payload:bytes },
-  'Advance the acknowledged state baseline.', 'A full update resets the baseline. Request resync for an unavailable delta base. Acknowledging receipt does not confirm an input outcome.',{ lane:choice('reliable-unordered','unreliable-sequenced'), ack:ref('StateAck') });
+  'Send only changed visible values.', 'Compare visible quantized fields with the receiver baseline. Omit unchanged values and send nothing for an empty patch. Include explicit removals. Answer an initial or resync request with a full visible baseline for that receiver. Use the compact game binary layout by default. Staring Contest uses a reliable ordered WebRTC state channel directly from Engine. Each change is a byte index and a byte value. A requested snapshot is 0xff followed by seven bytes. Socket carries signaling only during play.',{ lane:choice('reliable-ordered','reliable-unordered','unreliable-sequenced'), ack:ref('StateAck') });
 event('TickFrame',reverse(routes.stream),{ inputs:bytes },'Release ordered lockstep inputs for a tick.', 'Advance the runner only with the authoritative input set for the next tick.',ordered);
 event('DigestReport','stream',{ digest },'Report a lockstep state digest.', 'Compare at the same tick and request a snapshot on divergence.',ordered);
 event('SessionSnapshot',reverse(routes.stream),{ snapshot:bytes, digest },'Restore lockstep state at a known tick.', 'Validate the digest and schema before resuming the ordered tick stream.',reliable);

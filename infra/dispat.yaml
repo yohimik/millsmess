@@ -1,6 +1,5 @@
 tagFormat: infra/v{version}
 changelog: {enabled: false}
-github: {enabled: false}
 scripts:
   tf-check:
     - terraform fmt -check -recursive
@@ -44,10 +43,14 @@ scripts:
     - gcloud storage rsync --project=millsmess --recursive --cache-control=no-cache --exclude='^index[.]html$' ../examples/staring-contest/dist gs://millsmess-stare-client
     - gcloud storage cp --project=millsmess --cache-control=no-cache ../examples/staring-contest/dist/index.html gs://millsmess-stare-client/
 
+  release-deploy:
+    - dispat exec tf-plan --for cwd
+    - dispat exec deploy --for cwd
+
   deploy:
     - dispat exec images --for cwd
     - dispat exec tf-apply --for cwd
     - dispat exec site --for cwd
 
 flow:
-  build: tf-plan
+  build: tf-check

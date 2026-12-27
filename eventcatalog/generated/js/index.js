@@ -1628,7 +1628,7 @@ export function validateMessage(value, channel) {
   if (value.type === 'SessionPressure' && (value.messageId !== value.data.offerId || value.expiresAt !== value.data.offerUntil)) return false;
   if (value.kind === 'Fragment' && value.data.fragmentIndex >= value.data.fragmentCount) return false;
   if (value.kind === 'StateUpdate' && (value.data.partIndex >= value.data.partCount ||
-    (value.data.baselineAge === 0 && value.lane !== 'reliable-unordered'))) return false;
+    (value.data.baselineAge === 0 && value.lane === 'unreliable-sequenced'))) return false;
   return true;
 }
 export function parseMessage(text, channel) {

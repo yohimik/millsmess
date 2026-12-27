@@ -116,6 +116,10 @@ func (p client) join(code any) string {
 	return result["ticket"].(string)
 }
 
+func (p client) resync() {
+	p.send(1, c.InputFrame{Lane: "unreliable-sequenced", Kind: "InputFrame", Generation: "1", Sequence: "1", Tick: "1", Ack: c.Ack{AckSequence: "1"}, Data: c.InputFrameData{Entries: []c.InputEntry{}, Resync: true}})
+}
+
 func (p client) state(ack c.Counter, n int) snapshot {
 	for {
 		var frame c.StateUpdate

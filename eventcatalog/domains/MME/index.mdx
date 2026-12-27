@@ -234,6 +234,8 @@ Access is checked separately. For example, `GetQuota` reads the caller’s limit
 
 ## From temporary access to simulation
 
+The diagram uses logical message names. Games default to compact binary layouts. In Staring Contest, Socket carries admission, attachment and WebRTC signaling. Engine and browser exchange game data directly over WebRTC. The browser sends eye measurements on the unordered `input` channel. The reliable ordered `state` channel carries a one-byte baseline request, an eight-byte reply and two bytes per changed field. A quiet view sends no update.
+
 ```mermaid
 sequenceDiagram
     participant C as Client
@@ -265,8 +267,16 @@ sequenceDiagram
     S-->>C: Admission ticket
     C->>E: Attach
     E-->>C: AttachAck
-    C->>E: InputFrame
-    E-->>C: StateUpdate
+    C->>E: InputFrame (request baseline)
+    E-->>C: StateUpdate (requested snapshot)
+    C->>E: InputFrame (game input)
+    opt Visible values changed
+        E-->>C: StateUpdate (changed fields only)
+    end
+    opt Client detects a missing baseline or network interruption
+        C->>E: InputFrame (request resync)
+        E-->>C: StateUpdate (requesting client only)
+    end
     C->>S: Disconnect
     S->>I: ReportPresence (closed)
     I-->>S: Closure recorded

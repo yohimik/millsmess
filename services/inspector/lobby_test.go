@@ -31,7 +31,7 @@ func testRuntime(t *testing.T) *runtime {
 	for _, id := range []string{"a", "b"} {
 		workers = append(workers, Target{ID: id, Commands: fakeCommands{}, Limit: func(context.Context) (int, error) { return 1, nil }})
 	}
-	b, _, stop, err := NewLobby(t.Context(), NewGuests([32]byte{}), session.Profile{GameID: "counter", MaxPlayers: 6}, "local", false, budget, workers)
+	b, _, stop, err := NewLobby(t.Context(), NewGuests([32]byte{}), session.Profile{SimulationEncoding: "json", GameID: "counter", MaxPlayers: 6}, "local", false, budget, workers)
 	check(t, err)
 	t.Cleanup(stop)
 	return b.(*placement).runtime

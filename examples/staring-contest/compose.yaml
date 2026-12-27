@@ -95,15 +95,25 @@ services:
       MILLSMESS_ICE_IP: ${STARE_ICE_IP:-127.0.0.1}
     ports: ["42001:42001/tcp", "42001:42001/udp"]
 
-  inspector:
+  inspector-us: &inspector
     <<: *service
     image: millsmess/inspector:1.0.0-rc.0
     volumes: ["./profile.json:/profile.json:ro"]
-    environment:
+    environment: &identity
       <<: *backends
-      ENGINE_HTTP_US: http://engine-us:8080
-      ENGINE_HTTP_EU: http://engine-eu:8080
+      REGION: us
+      REGION_DIRECTORY: &directory '{"defaultId":"us","directoryRevision":1,"regions":[{"regionId":"us","inspectorAddress":"http://inspector-us:8080","socketAddresses":["/us/ws"]},{"regionId":"eu","inspectorAddress":"http://inspector-eu:8080","socketAddresses":["/eu/ws"]}]}'
+      # Development only. Cloud Run injects a random key from Secret Manager.
+      AUTH_SIGNING_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      ENGINE_HTTP: http://engine-us:8080
     depends_on: *storage
+
+  inspector-eu:
+    <<: *inspector
+    environment:
+      <<: *identity
+      REGION: eu
+      ENGINE_HTTP: http://engine-eu:8080
 
   socket-us:
     <<: *service
@@ -112,10 +122,10 @@ services:
     environment:
       WS_DRIVER: ${WS_DRIVER:-coder}
       REGION: us
-      INSPECTOR_URL: http://inspector:8080
+      REGION_DIRECTORY: *directory
       ENGINE_URL: ws://engine-us:8080
     depends_on:
-      inspector: { condition: service_healthy }
+      inspector-us: { condition: service_healthy }
       engine-us: { condition: service_healthy }
     ports: ["127.0.0.1:${STARE_US_PORT:-8180}:8080"]
 
@@ -127,9 +137,9 @@ services:
     environment:
       WS_DRIVER: ${WS_DRIVER:-coder}
       REGION: eu
-      INSPECTOR_URL: http://inspector:8080
+      REGION_DIRECTORY: *directory
       ENGINE_URL: ws://engine-eu:8080
     depends_on:
-      inspector: { condition: service_healthy }
+      inspector-eu: { condition: service_healthy }
       engine-eu: { condition: service_healthy }
     ports: ["127.0.0.1:${STARE_EU_PORT:-8181}:8080"]

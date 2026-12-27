@@ -4753,6 +4753,7 @@
         "lane": {
           "type": "string",
           "enum": [
+            "reliable-ordered",
             "reliable-unordered",
             "unreliable-sequenced"
           ]

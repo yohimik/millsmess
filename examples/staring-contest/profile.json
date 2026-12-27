@@ -1,9 +1,9 @@
 {
   "matchPairs": true,
-  "rtcInput": true,
+  "simulationEncoding": "binary",
   "gameId": "stare",
-  "gameBuild": "v1",
-  "schemaHash": "bacf2df14cbd6535e1332151b2157321",
+  "gameBuild": "v2",
+  "schemaHash": "b2b304b87fda4625a5a9747ca5c81af3",
   "maxPlayers": 2,
   "tickRate": 60
 }

@@ -223,6 +223,8 @@ test('frame delivery follows the negotiated lane and valid part bounds', async (
   const digest = await sample('DigestReport');
   assert.equal(digest.lane, 'reliable-ordered');
   const update = await sample('StateUpdate');
+  assert(validateMessage({ ...update, lane: 'reliable-ordered' }));
+  assert(validateMessage({ ...update, lane: 'reliable-unordered' }));
   assert(!validateMessage({ ...update, lane: 'unreliable-sequenced' }));
   for (const [name, index, count] of [
     ['Fragment', 'fragmentIndex', 'fragmentCount'],

@@ -6,11 +6,14 @@ const (
 	missing
 	distant
 	multiple
+	rightBlink
+	leftBlink
 )
 
 const (
-	window = 15 // 250 ms at 60 ticks/second
-	ready  = 4
+	window     = 45 // 750 ms at 60 ticks/second
+	staleTicks = 15 // Face loss remains independent of the verification window.
+	ready      = 4
 )
 
 // Both dimensions are in units of 1/1024 of the frame width.
@@ -18,9 +21,9 @@ const (
 //
 //go:wasmexport classify
 func classify(eyes uint32) int32 {
-	left, right := eyes>>24, eyes>>8&255
-	if left == 0 {
-		if right != 0 {
+	right, left := eyes>>24, eyes>>8&255
+	if right == 0 {
+		if left != 0 {
 			return multiple
 		}
 		return missing
@@ -28,10 +31,21 @@ func classify(eyes uint32) int32 {
 	if min(left, right) < 42 {
 		return distant
 	}
-	if (eyes>>16&255)*100 <= 16*left && (eyes&255)*100 <= 16*right {
+	rightClosed := (eyes>>16&255)*100 <= 16*right
+	leftClosed := (eyes&255)*100 <= 16*left
+	switch {
+	case rightClosed && leftClosed:
 		return blink
+	case rightClosed:
+		return rightBlink
+	case leftClosed:
+		return leftBlink
 	}
 	return open
+}
+
+func blinking(status int32) bool {
+	return status == blink || status == rightBlink || status == leftBlink
 }
 
 // Pack the streak, last edge time and lid state for replay in the browser.
@@ -39,7 +53,9 @@ func classify(eyes uint32) int32 {
 //
 //go:wasmexport predict
 func predict(state uint32, tick uint32, observation int32) uint32 {
-	if observation > blink {
+	if blinking(observation) {
+		observation = blink
+	} else if observation != open {
 		return 0
 	}
 	if state == ready {

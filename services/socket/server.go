@@ -8,9 +8,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 
 	browser "github.com/yohimik/millsmess/clients/typescript"
 	"github.com/yohimik/millsmess/engine/wasm"
+	"github.com/yohimik/millsmess/internal/regions"
 	"github.com/yohimik/millsmess/internal/server"
 	"github.com/yohimik/millsmess/internal/transport"
 	placementhttp "github.com/yohimik/millsmess/pkg/adapters/placement"
@@ -18,11 +20,13 @@ import (
 )
 
 type Config struct {
+	Directory, AllowedOrigin, SiteBucket                        string
+	directory                                                   regions.Directory
 	Region, InspectorURL, EngineURL, WSDriver, WebDir, DemoPage string
 }
 
 func FromEnv() Config {
-	return Config{Region: os.Getenv("REGION"), InspectorURL: os.Getenv("INSPECTOR_URL"), EngineURL: os.Getenv("ENGINE_URL"), WSDriver: os.Getenv("WS_DRIVER"), WebDir: os.Getenv("WEB_DIR"), DemoPage: os.Getenv("DEMO_PAGE")}
+	return Config{Directory: os.Getenv("REGION_DIRECTORY"), AllowedOrigin: os.Getenv("GAME_ORIGIN"), SiteBucket: os.Getenv("SITE_BUCKET"), Region: os.Getenv("REGION"), InspectorURL: os.Getenv("INSPECTOR_URL"), EngineURL: os.Getenv("ENGINE_URL"), WSDriver: os.Getenv("WS_DRIVER"), WebDir: os.Getenv("WEB_DIR"), DemoPage: os.Getenv("DEMO_PAGE")}
 }
 
 func Main() { server.Main(run) }
@@ -33,6 +37,13 @@ func run(ctx context.Context, args []string) error {
 
 func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 	region, ins, eng := cfg.Region, cfg.InspectorURL, cfg.EngineURL
+	if cfg.Directory != "" {
+		var err error
+		cfg.directory, ins, err = regions.Parse(cfg.Directory, region)
+		if err != nil {
+			return nil, err
+		}
+	}
 	base, err := url.Parse(ins)
 	if err != nil || base.Host == "" || eng == "" || (region != "us" && region != "eu") {
 		return nil, invalid
@@ -66,7 +77,18 @@ func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, api htt
 	}
 	s.OnClose(svc.Stop)
 	g := gateway{service: svc, local: session}
-	s.HandleFunc("GET /ws", svc.Gateway(ws, g.play))
+	gatewayHandler := svc.Gateway(ws, g.play)
+	s.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
+		if cfg.AllowedOrigin != "" && len(r.Header.Values("Origin")) == 1 && r.Header.Get("Origin") == cfg.AllowedOrigin {
+			// The game and this regional Socket have different public hostnames.
+			r = r.Clone(r.Context())
+			r.Header.Del("Origin")
+		}
+		gatewayHandler(w, r)
+	})
+	if cfg.Directory != "" {
+		s.Handle("GET /regions", cfg.directory.Public())
+	}
 	s.Handle("POST /graphql", api)
 	mountWeb(s.ServeMux, cfg)
 	s.Health(nil)
@@ -84,6 +106,10 @@ func mountWeb(mux *http.ServeMux, cfg Config) {
 		w.Header().Set("Content-Type", "text/javascript")
 		w.Write(browser.Module)
 	})
+	if cfg.SiteBucket != "" {
+		mux.Handle("GET /", site(&url.URL{Scheme: "https", Host: "storage.googleapis.com", Path: "/" + cfg.SiteBucket}))
+		return
+	}
 	dir := cfg.WebDir
 	if dir == "" {
 		dir = "web"
@@ -94,4 +120,18 @@ func mountWeb(mux *http.ServeMux, cfg Config) {
 	}
 	mux.HandleFunc("GET /demo", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, demo) })
 	mux.Handle("/", http.FileServer(http.Dir(dir)))
+}
+
+// Serve only anonymous object requests. Room links boot the same game page.
+func site(bucket *url.URL) http.Handler {
+	return &httputil.ReverseProxy{Rewrite: func(p *httputil.ProxyRequest) {
+		r := p.Out
+		r.Header = make(http.Header)
+		r.URL.RawQuery = ""
+		if r.URL.Path == "/" || strings.HasPrefix(r.URL.Path, "/us-") || strings.HasPrefix(r.URL.Path, "/eu-") {
+			r.URL.Path = "/index.html"
+			r.URL.RawPath = ""
+		}
+		p.SetURL(bucket)
+	}}
 }

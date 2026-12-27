@@ -137,5 +137,6 @@ func TestIndependentGames(t *testing.T) {
 	survivor := play(second)
 	stopFirst()
 	play(second)
+	survivor.resync()
 	survivor.state("0", 1)
 }

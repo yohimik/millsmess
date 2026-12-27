@@ -726,7 +726,7 @@
     ],
     "delivery": "control",
     "summary": "Establish a generation, clock and recovery token.",
-    "semantics": "Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence."
+    "semantics": "Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence. For compact games verify the layout hash and request the initial baseline on the negotiated state channel. sendRate limits how often changes can arrive."
   },
   {
     "id": "Detach",
@@ -1126,7 +1126,7 @@
     ],
     "delivery": "frame",
     "summary": "Submit redundant inputs or acknowledge state.",
-    "semantics": "Apply each in-window sequence once. An empty entries array acknowledges state without supplying input."
+    "semantics": "Apply each in-window sequence once. An empty entries array can acknowledge state or request a full baseline with resync. Staring Contest sends a single 0xff byte on its ordered WebRTC state channel when it opens, after network recovery or on an invalid patch. Eye samples use the independent unordered input channel."
   },
   {
     "id": "StateUpdate",
@@ -1140,8 +1140,8 @@
       ]
     ],
     "delivery": "frame",
-    "summary": "Advance the acknowledged state baseline.",
-    "semantics": "A full update resets the baseline. Request resync for an unavailable delta base. Acknowledging receipt does not confirm an input outcome."
+    "summary": "Send only changed visible values.",
+    "semantics": "Compare visible quantized fields with the receiver baseline. Omit unchanged values and send nothing for an empty patch. Include explicit removals. Answer an initial or resync request with a full visible baseline for that receiver. Use the compact game binary layout by default. Staring Contest uses a reliable ordered WebRTC state channel directly from Engine. Each change is a byte index and a byte value. A requested snapshot is 0xff followed by seven bytes. Socket carries signaling only during play."
   },
   {
     "id": "TickFrame",

@@ -147,6 +147,8 @@ func TestWebRTCRelay(t *testing.T) {
 	if err := signal(other, recv); err != "message-invalid" {
 		t.Fatal("unknown source", err)
 	}
+	// The signaling loop may have consumed the only camera change.
+	host.resync()
 	recv.Source = host.camera()
 	if err := signal(other, recv); err != "" {
 		t.Fatal(err)

@@ -1,10 +1,10 @@
-# The Mills Mess Engine specification is its own package. Nothing is released yet:
-# 0.0.0 is the unreleased baseline and the first release will be 1.0.0.
 tagFormat: specs/mme/v{version}
 
 scripts:
   verify-spec: node verify.ts
-  tests: node --test test.ts
+  tests: &spec-unit node --test test.ts
+  test:unit: *spec-unit
+  check: node verify.ts
 
 # The specification has no dependency manifests. Its normative version markers
 # are literal text, so native auto-versioning updates exactly those markers.
@@ -24,4 +24,4 @@ autoVersion:
 flow:
   beforeVersion: [verify-spec]
   build: verify-spec
-  publish: [changelog, commit]
+  test: tests

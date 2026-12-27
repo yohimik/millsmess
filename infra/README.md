@@ -1,20 +1,22 @@
 # Staring contest deployment
 
-The [infra Dispat package](dispat.yaml) shares the fixed RC train. The site uses the existing `millsmess-dev` DNS zone in project `millsmess`. A global HTTPS load balancer serves the public Cloud Storage client, rewrites room URLs to the app shell and sends `/us/` and `/eu/` API requests to regional Cloud Run Socket services.
+The [infra Dispat package](dispat.yaml) shares the millsmess major and minor release group. Cloud DNS maps the game hostname to the default region's Cloud Run Socket. Socket serves the public Cloud Storage objects and routes room links to the app shell. The public directory at `/regions` selects the initial region and lists regional WebSocket endpoints. Change `default_region` and increment `directory_revision` to move central discovery between the US and Europe.
 
-A single internal Cloud Run Inspector owns guest signing and live matchmaking. It starts a pre-provisioned VM for each region with authenticated demand. The Engine runs on Container-Optimized OS with a private control port and one public Pion ICE port, 42000 over TCP and UDP. The US and EU VMs have distinct public IPs. Each accepts up to 32 simultaneous sessions. The VPC and host firewalls restrict port 8080 to the game subnets. No TURN fallback is provided.
+Each regional Socket calls its internal Inspector. Inspectors share a signing key through Secret Manager. Guest access works across both regions. Each Inspector manages its own in-memory lobby and runs with a single active instance limit. Both Cloud Run services use request billing and a minimum of zero per region. A process restart can lose pending lobby reservations.
 
-Inspector checks occupancy over the VPC. It waits one minute after the last regional connection closes before stopping the VM. The occupancy check protects sessions that outlive an Inspector restart. A stopped VM keeps its disk and IP. The always-on Inspector, load balancing, allocated addresses, disks, registry and storage can incur charges while no one plays.
+The first authenticated placement wakes the regional managed instance group. Overlapping requests share a readiness probe, and every wake uses an absolute target of one VM. Each Container-Optimized OS VM accepts up to 32 sessions. It discovers its ephemeral address from metadata and advertises one Pion ICE port, 42000 over TCP and UDP. The VPC and host firewalls restrict port 8080 to the game subnets. No TURN or recording is configured.
+
+Engine checks for occupied seats every five seconds. After a minute idle it fences new admissions and requests a group size of zero. Termination releases the public IP and deletes the boot disk. Terraform ignores runtime group size. The deployment has no external load balancer, reserved IP or always-on VM. Storage, registry, DNS, secrets and service usage can still incur charges. Check group size and startup logs if a container never starts, since the idle timer runs in Engine.
 
 Google Cloud Pub/Sub supplies an ordered topic and subscription per regional Engine. Each regional Engine VM runs one Redis container bound to loopback with a 128 MiB dataset limit, no replicas, snapshots or append-only log. Boot waits for a successful Redis ping. Stopping the VM discards the regional index, placement results and single-use admissions. Inspector uses the private Engine capacity and confirmation routes. Neither Cloud Run service connects to Redis. There is no separate managed Redis charge.
 
-The sample runs both regional lobbies in one Inspector process and offers the US and EU choices in the client. The regional Inspector pools and configurable default described in the platform specification are a deployment target. The site bucket contains public assets only. Terraform state lives separately in the private versioned bucket `gs://millsmess-stare-tfstate` under `staring-contest`. Keep the Terraform plan, state and local credentials out of Git.
+The site bucket contains public assets only. Terraform state lives separately in the private versioned bucket `gs://millsmess-stare-tfstate` under `staring-contest`. Keep the Terraform plan, state and local credentials out of Git.
 
 ## GitHub releases
 
 The [bootstrap configuration](bootstrap/main.tf) is an administrator operation with isolated Terraform state. It creates a deployment identity for manual runs of the release workflow on main in this repository. Store its provider name and service account email as GitHub Actions secrets `GCP_WIF_PROVIDER` and `GCP_RELEASER_SA`. Authentication uses GitHub OIDC. No private key is exported.
 
-The game depends on the infra package. Infra saves the Terraform plan during the release build. The game's publish stage pushes images tagged with the release tag (for example `v1.0.0-rc.0`), applies the saved plan and publishes the static files. The release account can update the existing game services and VM metadata. An administrator provisions new cloud resources and manages deployment permissions separately.
+The game depends on the infra package. Infra validates both Terraform configurations. The game's publish stage plans the rollout, pushes images tagged with the release tag (for example `v1.0.0-rc.0`), applies the saved plan and publishes the static files. The release account can update the existing game services and regional instance templates and groups. An administrator provisions new cloud resources and manages deployment permissions separately.
 
 ## Manual deployment
 
@@ -34,6 +36,6 @@ dispat run tf-plan --package infra --since all
 MILLSMESS_DEPLOY=millsmess dispat run deploy --package infra --since all
 ```
 
-The deploy stage builds linux/amd64 images, pushes the three images to the private Artifact Registry repository, applies the saved plan and uploads the HTML after its assets. A running VM loads updated metadata on its next boot. Deploy between matches because Inspector's guest key and lobby live in memory. To publish only a rebuilt static client use `MILLSMESS_DEPLOY=millsmess dispat run site --package infra --since all`.
+The deploy stage builds linux/amd64 images, pushes the three images to the private Artifact Registry repository, applies the saved plan and uploads the HTML after its assets. New instances use the latest template. Deploy between matches because the lobby lives in memory. To publish only a rebuilt static client use `MILLSMESS_DEPLOY=millsmess dispat run site --package infra --since all`.
 
-Project bootstrap requires Compute Engine, Cloud Run, Artifact Registry, Pub/Sub, IAM, Cloud DNS and Cloud Storage APIs, the delegated DNS zone and the private state bucket. Provision the registry before the first image push. The service accounts and VM power permissions are managed in Terraform. Ordinary checks and builds do not publish or start cloud resources.
+Project bootstrap requires Compute Engine, Cloud Run, Artifact Registry, Pub/Sub, IAM, Cloud DNS, Secret Manager and Cloud Storage APIs, the delegated DNS zone and the private state bucket. Provision the registry before the first image push and store a random 32-byte hex key without a trailing newline in the configured version of `stare-guest` (currently version 2). The service accounts and VM power permissions are managed in Terraform. Ordinary checks and builds do not publish or start cloud resources.

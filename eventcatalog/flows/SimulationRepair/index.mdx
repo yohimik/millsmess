@@ -6,10 +6,9 @@
   "steps": [
     {
       "id": "1",
-      "title": "InputFrame",
-      "message": {
-        "id": "InputFrame",
-        "version": "1.0.0"
+      "title": "Network recovers or baseline is invalid",
+      "actor": {
+        "name": "Client"
       },
       "next_step": {
         "id": "2"
@@ -17,9 +16,9 @@
     },
     {
       "id": "2",
-      "title": "StateUpdate — Delta lacks local baseline",
+      "title": "InputFrame — Request resync on the state channel (0xff)",
       "message": {
-        "id": "StateUpdate",
+        "id": "InputFrame",
         "version": "1.0.0"
       },
       "next_step": {
@@ -28,9 +27,9 @@
     },
     {
       "id": "3",
-      "title": "InputFrame — Request resync",
+      "title": "StateUpdate — Replace the requesting client view atomically",
       "message": {
-        "id": "InputFrame",
+        "id": "StateUpdate",
         "version": "1.0.0"
       },
       "next_step": {
@@ -39,9 +38,9 @@
     },
     {
       "id": "4",
-      "title": "StateUpdate — Full baseline",
-      "message": {
-        "id": "StateUpdate",
+      "title": "No new visible values, no packet",
+      "service": {
+        "id": "Engine",
         "version": "1.0.0"
       },
       "next_step": {
@@ -50,9 +49,9 @@
     },
     {
       "id": "5",
-      "title": "InputFrame — Acknowledge baseline",
+      "title": "StateUpdate — Next changed byte only (index and value)",
       "message": {
-        "id": "InputFrame",
+        "id": "StateUpdate",
         "version": "1.0.0"
       }
     }
@@ -71,13 +70,13 @@ sequenceDiagram
     autonumber
     participant client as Client
     participant Engine as Engine
-    client->>Engine: InputFrame
-    Engine->>client: StateUpdate — Delta lacks local baseline
-    client->>Engine: InputFrame — Request resync
-    Engine->>client: StateUpdate — Full baseline
-    client->>Engine: InputFrame — Acknowledge baseline
+    client-->>client: Network recovers or baseline is invalid
+    client->>Engine: InputFrame — Request resync on the state channel (0xff)
+    Engine->>client: StateUpdate — Replace the requesting client view atomically
+    Engine-->>Engine: No new visible values, no packet
+    Engine->>client: StateUpdate — Next changed byte only (index and value)
 ```
 
-The Engine accepts an input sequence once. A missing baseline triggers resync. Full updates use the reliable unordered lane. The next input acknowledges the restored state.
+On reconnect, an invalid patch or a missing baseline the client requests a fresh view. Only that client receives a full response. In Staring Contest the ordered WebRTC state channel carries the one-byte request and eight-byte reply. The standard envelope uses InputFrame.resync.
 
 <NodeGraph />

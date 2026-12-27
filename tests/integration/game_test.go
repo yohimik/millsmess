@@ -14,7 +14,7 @@ import (
 const hash = "0123456789abcdef0123456789abcdef"
 
 func testGame() sessionengine.Module {
-	return engine.Register(session.Profile{GameID: "counter", GameBuild: "test", SchemaHash: hash, TickRate: 30, MaxPlayers: 8}, func() session.Session { return &counter{} })
+	return engine.Register(session.Profile{SimulationEncoding: "json", GameID: "counter", GameBuild: "test", SchemaHash: hash, TickRate: 30, MaxPlayers: 8}, func() session.Session { return &counter{} })
 }
 
 type counter struct {

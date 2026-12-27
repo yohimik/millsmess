@@ -16,13 +16,13 @@ import (
 	pb "cloud.google.com/go/pubsub/v2/apiv1/pubsubpb"
 	"cloud.google.com/go/pubsub/v2/pstest"
 	"github.com/alicebob/miniredis/v2"
+	"github.com/twmb/franz-go/pkg/kfake"
 	"github.com/yohimik/millsmess/internal/backends"
 	"github.com/yohimik/millsmess/internal/server"
 	"github.com/yohimik/millsmess/pkg/ports"
 	"github.com/yohimik/millsmess/services/engine"
 	"github.com/yohimik/millsmess/services/inspector"
 	"github.com/yohimik/millsmess/services/socket"
-	"github.com/twmb/franz-go/pkg/kfake"
 )
 
 func testService(t *testing.T, app *server.Server, err error) string {
@@ -96,17 +96,24 @@ func exerciseRegions(t *testing.T) {
 		t.Setenv("ENGINE_HTTP_"+strings.ToUpper(region), testService(t, app, err))
 	}
 	t.Setenv("REDIS_ADDR", "")
-	app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv())
-	ins := testService(t, app, err)
-	t.Setenv("INSPECTOR_URL", ins)
+	t.Setenv("AUTH_SIGNING_KEY", strings.Repeat("12", 32))
+	var ins string
 	urls := map[string]string{}
 	for _, region := range []string{"us", "eu"} {
 		t.Setenv("REGION", region)
 		eng := os.Getenv("ENGINE_HTTP_" + strings.ToUpper(region))
+		t.Setenv("ENGINE_HTTP", eng)
+		t.Setenv("REGION_DIRECTORY", testRegions("http://inspector-us", "http://inspector-eu"))
+		app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv())
+		addr := testService(t, app, err)
+		if region == "us" {
+			ins = addr
+		}
+		t.Setenv("REGION_DIRECTORY", testRegions(ins, addr))
 		t.Setenv("ENGINE_URL", "ws"+eng[4:])
 		app, err = socket.NewServer(t.Context(), socket.FromEnv())
 		urls[region] = testService(t, app, err)
-		for _, path := range []string{"/", "/client.js", "/session.js", "/demo", "/region", "/counter.wasm"} {
+		for _, path := range []string{"/", "/client.js", "/session.js", "/demo", "/regions", "/region", "/counter.wasm"} {
 			resp, err := http.Get(urls[region] + path)
 			check(t, err)
 			b, err := io.ReadAll(resp.Body)
@@ -222,15 +229,32 @@ func TestUnavailableStorage(t *testing.T) {
 	defer kafka.Close()
 	t.Setenv("KAFKA_ADDR", kafka.ListenAddrs()[0])
 	t.Setenv("REGION", "us")
+	t.Setenv("ENGINE_ZONE", "us-central1-a")
+	t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", t.TempDir()+"/missing.json")
+	if _, err := engine.NewServer(t.Context(), testGame(), engine.FromEnv()); err == nil {
+		t.Fatal("missing Engine power credentials")
+	}
+	t.Setenv("ENGINE_ZONE", "")
 	eng, err := engine.NewServer(t.Context(), testGame(), engine.FromEnv())
 	check(t, err)
 	defer eng.Close()
-	t.Setenv("ENGINE_HTTP_US", "")
+	t.Setenv("AUTH_SIGNING_KEY", strings.Repeat("12", 32))
+	t.Setenv("REGION_DIRECTORY", testRegions("http://us", "http://eu"))
+	t.Setenv("ENGINE_HTTP", "")
 	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv()); err == nil {
 		t.Fatal("missing regional endpoint")
 	}
-	t.Setenv("ENGINE_HTTP_US", "http://engine-us")
-	t.Setenv("ENGINE_HTTP_EU", "http://engine-eu")
+	t.Setenv("ENGINE_HTTP", "http://engine-us")
+	t.Setenv("ENGINE_ZONE", "us-central1-a")
+	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv()); err == nil {
+		t.Fatal("missing Inspector power credentials")
+	}
+	t.Setenv("ENGINE_ZONE", "")
+	t.Setenv("AUTH_SIGNING_KEY", "")
+	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv()); err == nil {
+		t.Fatal("shared key required")
+	}
+	t.Setenv("AUTH_SIGNING_KEY", strings.Repeat("12", 32))
 	app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv())
 	check(t, err)
 	defer app.Close()
@@ -260,4 +284,8 @@ func TestUnavailableStorage(t *testing.T) {
 	if _, err := inspector.NewServer(ctx, testGame().Describe(), backends.FromEnv()); err == nil {
 		t.Fatal("cancelled inspector")
 	}
+}
+
+func testRegions(us, eu string) string {
+	return `{"defaultId":"us","directoryRevision":1,"regions":[{"regionId":"us","inspectorAddress":"` + us + `","socketAddresses":["/us/ws"]},{"regionId":"eu","inspectorAddress":"` + eu + `","socketAddresses":["/eu/ws"]}]}`
 }

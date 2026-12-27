@@ -62,6 +62,10 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 	if q.Source == "off" {
 		p.room.mu.Lock()
 		p.player.Camera = ""
+		if p.outputState != nil {
+			p.outputState.stop()
+			p.outputState = nil
+		}
 		old := *m
 		*m = conference{}
 		p.room.mu.Unlock()
@@ -72,7 +76,7 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 	if q.Source == "" {
 		camera := string(id())
 		var receive func([]byte)
-		if w.profile.RTCInput {
+		if w.profile.Encoding() == "binary" {
 			receive = p.receiver(ctx, camera)
 		}
 		pub, answer, err := w.media.Publish(ctx, q.SDP, receive)
@@ -84,6 +88,12 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 		old := m.publisher
 		m.publisher = pub
 		p.player.Camera = camera
+		if receive != nil {
+			if p.outputState != nil {
+				p.outputState.stop()
+			}
+			p.outputState = newStateStream(ctx, pub)
+		}
 		p.room.mu.Unlock()
 		if old != nil {
 			old.Close()
@@ -92,7 +102,7 @@ func (w *worker) WebRTCSignal(ctx context.Context, msg *c.WebRTCSignal) error {
 		var source ports.Publication
 		p.room.mu.Lock()
 		for _, player := range p.room.players {
-			if player.Camera == q.Source && player != p.player {
+			if player != p.player && (player.Camera == q.Source || (q.Source == "opponent" && w.profile.MatchPairs && player.Camera != "")) {
 				source = player.peer.media.publisher
 			}
 		}

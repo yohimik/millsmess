@@ -30,7 +30,7 @@ The [shared Dockerfile](../../services/Dockerfile) builds two stock images and o
 | US | [Play](http://127.0.0.1:8080/) | [Demo](http://127.0.0.1:8080/demo) | `mme.us.engine.node-1` |
 | EU | [Play](http://127.0.0.1:8081/) | [Demo](http://127.0.0.1:8081/demo) | `mme.eu.engine.node-1` |
 
-The shards simulate two regions on a single Docker host. Each has one Socket, one Engine and one private Redis instance. Both regions share Inspector and a single-node Kafka broker. Inspector issues guest tokens through GraphQL and verifies them on the private placement endpoint. The token can be used in either region. Use the invite URL from the correct Socket to reach the original room.
+The shards simulate two regions on a single Docker host. Each has one Socket, one Inspector, one Engine and one private Redis instance. The two Inspectors share a signing key and a single-node Kafka broker. Inspector issues guest tokens through GraphQL and verifies them on the private placement endpoint. The token can be used in either region. Use the invite URL from the correct Socket to reach the original room.
 
 Each Engine reads `MILLSMESS_ENGINE_MAX_SESSIONS` at startup. For example, set it to `2` before starting Compose to allow two concurrent sessions **per region** in this topology. The example uses the small class, with a default and ceiling of 64. Recreate the Engine containers to apply a changed environment value. Inspector reads the declared limit from the regional Engine over private HTTP and skips full targets. Engine also enforces the limit locally. Existing sessions can still accept players within their seat and load budgets.
 

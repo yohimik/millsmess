@@ -46,8 +46,16 @@ type Media interface {
 	Publish(context.Context, string, func([]byte)) (Publication, string, error)
 }
 
+// StateChannel is reliable and ordered. A nonzero revision identifies a
+// snapshot request. A rejected write leaves the sender's baseline intact.
+type StateChannel interface {
+	StateRevision() uint64
+	SendState([]byte) bool
+}
+
 // Publication can add independent receive-only feeds to an existing stream.
 type Publication interface {
+	StateChannel
 	io.Closer
 	Subscribe(context.Context, string) (io.Closer, string, error)
 }

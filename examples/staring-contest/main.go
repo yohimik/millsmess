@@ -4,7 +4,6 @@ package main
 
 import (
 	"encoding/binary"
-	"encoding/json"
 
 	"github.com/yohimik/millsmess/pkg/session"
 	"github.com/yohimik/millsmess/services/engine"
@@ -12,16 +11,17 @@ import (
 
 func main() {
 	engine.Main(engine.Register(session.Profile{
-		GameID: "stare", GameBuild: "v1", SchemaHash: "bacf2df14cbd6535e1332151b2157321",
-		TickRate: 60, MaxPlayers: 2, MatchPairs: true, RTCInput: true,
+		GameID: "stare", GameBuild: "v2", SchemaHash: "b2b304b87fda4625a5a9747ca5c81af3",
+		TickRate: 60, MaxPlayers: 2, MatchPairs: true, SimulationEncoding: "binary",
 	}, func() session.Session { return &contest{} }))
 }
 
 type player struct {
 	session.Player
-	Progress uint32
-	Status   int32
-	last     int64
+	Progress                uint32
+	LeftBlinks, RightBlinks uint32
+	Status                  int32
+	last                    int64
 }
 type contest struct {
 	Players [2]*player
@@ -45,14 +45,27 @@ func (s *contest) OnInput(seat int, _, tick int64, data []byte) {
 		return
 	}
 	p := s.Players[seat]
+	if s.Start != 0 && p.Status != open {
+		return
+	}
 	p.last = tick
-	p.Status = classify(binary.BigEndian.Uint32(data))
+	next := classify(binary.BigEndian.Uint32(data))
+	if (next == blink || next == leftBlink) && p.Status != blink && p.Status != leftBlink {
+		p.LeftBlinks++
+	}
+	if (next == blink || next == rightBlink) && p.Status != blink && p.Status != rightBlink {
+		p.RightBlinks++
+	}
+	p.Status = next
 	if s.Start == 0 {
 		p.Progress = predict(p.Progress, uint32(tick), p.Status)
 	}
 }
 func (s *contest) Tick(tick int64) {
 	if s.Reason != "" {
+		if s.Finish == 0 {
+			s.Finish = tick
+		}
 		return
 	}
 	verified := 0
@@ -60,7 +73,7 @@ func (s *contest) Tick(tick int64) {
 		if p == nil {
 			continue
 		}
-		if tick-p.last > window {
+		if tick-p.last > staleTicks {
 			p.Status = missing
 			p.Progress = 0
 		}
@@ -78,18 +91,42 @@ func (s *contest) Tick(tick int64) {
 			}
 			s.Finish = tick
 			s.Winner = s.Players[1-seat].ID
-			s.Reason = [...]string{"", "blink", "lost", "distance", "multiple"}[p.Status]
+			s.Reason = [...]string{"", "blink", "lost", "distance", "multiple", "blink", "blink"}[p.Status]
 		}
 	}
 	if verified == 2 {
 		s.Start = tick
 	}
 }
+
+// Each seat occupies one byte. Never replicate the sample timestamp, input
+// sequence, camera ID or running clock. Only the result needs elapsed ticks.
 func (s *contest) Commit(v session.View) []byte {
+	data := make([]byte, 7)
 	for _, p := range v.Players {
-		s.Players[p.Seat].Camera = p.Camera
+		player := s.Players[p.Seat]
+		value := byte(player.Progress&15) | 0x10
+		if p.Camera != "" {
+			value |= 0x20
+		}
+		data[p.Seat] = value
 	}
-	data, _ := json.Marshal(s)
+	if s.Start != 0 {
+		data[2] = 1
+	}
+	if s.Reason != "" {
+		for code, reason := range [...]string{"", "", "blink", "lost", "distance", "multiple", "draw", "left"} {
+			if s.Reason == reason {
+				data[2] = byte(code)
+			}
+		}
+		if p := s.Players[1]; p != nil && s.Winner == p.ID {
+			data[2] |= 0x80
+		}
+		if s.Start != 0 && s.Finish > s.Start {
+			binary.BigEndian.PutUint32(data[3:], uint32(s.Finish-s.Start))
+		}
+	}
 	return data
 }
 func (s *contest) End() { s.Init() }

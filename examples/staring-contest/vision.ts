@@ -32,9 +32,8 @@ type Rules = {
 export class Prediction {
   rules: Rules;
   progress = 0;
-  history: { seq: number; time: number; status: number }[] = [];
+  history: { time: number; progress: number }[] = [];
   tick = 1;
-  offset = 0;
   constructor(rules: Rules) {
     this.rules = rules;
     rules._initialize();
@@ -43,24 +42,24 @@ export class Prediction {
     const { instance } = await WebAssembly.instantiate(await (await fetch('/blink.wasm')).arrayBuffer());
     return new Prediction(instance.exports as Rules);
   }
-  sample(seq: number, time: number, eyes: number) {
+  sample(time: number, eyes: number) {
     const status = this.rules.classify(eyes);
-    this.history.push({ seq, time, status });
-    if (this.history.length > 40) this.history.shift();
-    this.advance(time, status);
+    this.tick = Math.max(this.tick, Math.round(time * 0.06));
+    const last = this.progress & 15;
+    this.progress = this.rules.predict(this.progress, this.tick, status);
+    if ((this.progress & 15) !== last) this.history.push({ time, progress: this.progress & 15 });
+    this.history = this.history.filter((s) => time - s.time < 1500);
     return status;
   }
-  advance(time: number, status: number) {
-    this.tick = Math.max(this.tick, Math.round(time * 0.06) + this.offset);
-    this.progress = this.rules.predict(this.progress, this.tick, status);
-  }
-  reconcile(tick: number, ack: number, progress: number) {
-    const last = this.history.find((s) => s.seq === ack);
-    if (!last) return;
-    this.history = this.history.filter((s) => s.seq > ack);
-    this.offset = tick - Math.round(last.time * 0.06);
-    this.tick = tick;
-    this.progress = progress;
-    for (const input of this.history) this.advance(input.time, input.status);
+  // Match a confirmed transition against the local prediction. Preserve
+  // newer predicted edges that are still travelling to Engine.
+  correct(progress: number) {
+    const match = this.history.findIndex((s) => s.progress === progress);
+    if (match >= 0) {
+      this.history.splice(0, match + 1);
+      return;
+    }
+    this.history = [];
+    this.progress = progress === 4 || progress === 0 ? progress : (this.tick << 4) | progress;
   }
 }

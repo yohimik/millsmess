@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	engine.Main(engine.Register(session.Profile{
+	engine.Main(engine.Register(session.Profile{SimulationEncoding: "json",
 		GameID: "skiff", GameBuild: "v1", SchemaHash: "34adc980baff17247afb09a277f4d480",
 		MaxPlayers: 6, TickRate: 30,
 	}, func() session.Session { return &skiff{} }))

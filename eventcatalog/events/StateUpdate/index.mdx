@@ -3,7 +3,7 @@
   "id": "StateUpdate",
   "name": "StateUpdate",
   "version": "1.0.0",
-  "summary": "Advance the acknowledged state baseline.",
+  "summary": "Send only changed visible values.",
   "schemaPath": "schema.json",
   "owners": [
     "platform"
@@ -11,7 +11,7 @@
 }
 ---
 
-Advance the acknowledged state baseline.
+Send only changed visible values.
 
 ## Route
 
@@ -21,7 +21,7 @@ Advance the acknowledged state baseline.
 
 ## Handling
 
-A full update resets the baseline. Request resync for an unavailable delta base. Acknowledging receipt does not confirm an input outcome.
+Compare visible quantized fields with the receiver baseline. Omit unchanged values and send nothing for an empty patch. Include explicit removals. Answer an initial or resync request with a full visible baseline for that receiver. Use the compact game binary layout by default. Staring Contest uses a reliable ordered WebRTC state channel directly from Engine. Each change is a byte index and a byte value. A requested snapshot is 0xff followed by seven bytes. Socket carries signaling only during play.
 
 Match the attachment generation and lane before applying the frame. The example uses JSON simulation encoding. Binary sessions use the negotiated layout.
 
@@ -29,7 +29,7 @@ Match the attachment generation and lane before applying the frame. The example 
 
 ```json
 {
-  "lane": "reliable-unordered",
+  "lane": "reliable-ordered",
   "kind": "StateUpdate",
   "generation": "1",
   "sequence": "1",

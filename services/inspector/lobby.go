@@ -45,7 +45,7 @@ type runtime struct {
 	ins     *Service
 	workers []*target
 	budget  int
-	warming bool
+	fleet   *fleet
 	video   bool
 	mu      sync.Mutex
 	rooms   map[string]*room
@@ -162,7 +162,7 @@ func (a *runtime) CreateRoom(ctx context.Context, q *c.CreateRoom) error {
 	p := current(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.warming {
+	if a.fleet != nil && !a.fleet.ready(ctx, time.Now()) {
 		return errors.New("engine-starting")
 	}
 	d := q.Data
@@ -246,7 +246,7 @@ func (a *runtime) start(ctx context.Context, p *peer, r *room, correlation c.ID)
 	session := id()
 	msg := &c.PlaceSession{
 		MessageID: id(), CorrelationID: correlation, Type: "PlaceSession", Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: session, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: "1",
-		Data: c.PlaceSessionData{RoomID: c.ID(r.code), SessionID: session, EngineID: c.ID(w.ID), Mode: "allocate", Profile: c.GameProfile{GameID: c.ID(a.profile.GameID), GameBuild: c.ID(a.profile.GameBuild), SimulationEncoding: "json", TickRate: int64(a.profile.TickRate), SendRate: int64(a.profile.TickRate), Migratable: true, MaxPlayers: int64(r.limit)}}}
+		Data: c.PlaceSessionData{RoomID: c.ID(r.code), SessionID: session, EngineID: c.ID(w.ID), Mode: "allocate", Profile: c.GameProfile{GameID: c.ID(a.profile.GameID), GameBuild: c.ID(a.profile.GameBuild), SimulationEncoding: c.SimulationEncoding(a.profile.Encoding()), TickRate: int64(a.profile.TickRate), SendRate: int64(a.profile.TickRate), Migratable: true, MaxPlayers: int64(r.limit)}}}
 
 	if err := w.Commands.PlaceSession(ctx, msg); err != nil {
 		return capacity
@@ -266,11 +266,18 @@ func (a *runtime) membership(p *peer, r *room, epoch int64, correlation c.ID) *c
 		Data: c.SyncRoomMemberData{SessionID: r.session, RoomID: c.ID(r.code), PlayerID: p.Player, ConnectionID: p.connection, ControlGeneration: p.generation}}
 }
 
+func acceptsEncoding(offered *[]c.SimulationEncoding, encoding string) bool {
+	if offered == nil {
+		return encoding == "binary"
+	}
+	return slices.Contains(*offered, c.SimulationEncoding(encoding))
+}
+
 func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	p := current(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.warming {
+	if a.fleet != nil && !a.fleet.ready(ctx, time.Now()) {
 		return errors.New("engine-starting")
 	}
 	r := a.rooms[string(q.Data.RoomID)]
@@ -278,7 +285,7 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	if r == nil || r.session == "" {
 		return errors.New("room-closed")
 	}
-	if p.joined || (p.room != nil && p.room != r) || q.Data.Role != "player" || q.Data.SimulationEncodings == nil || !slices.Contains(*q.Data.SimulationEncodings, "json") {
+	if p.joined || (p.room != nil && p.room != r) || q.Data.Role != "player" || !acceptsEncoding(q.Data.SimulationEncodings, a.profile.Encoding()) {
 		return denied
 	}
 

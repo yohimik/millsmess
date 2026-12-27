@@ -126,7 +126,7 @@
     },
     {
       "id": "12",
-      "title": "InputFrame",
+      "title": "InputFrame — Request initial baseline",
       "message": {
         "id": "InputFrame",
         "version": "1.0.0"
@@ -137,9 +137,42 @@
     },
     {
       "id": "13",
-      "title": "StateUpdate",
+      "title": "StateUpdate — Full visible baseline",
       "message": {
         "id": "StateUpdate",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "14"
+      }
+    },
+    {
+      "id": "14",
+      "title": "InputFrame — Input changes a visible value",
+      "message": {
+        "id": "InputFrame",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "15"
+      }
+    },
+    {
+      "id": "15",
+      "title": "StateUpdate — Changed fields only",
+      "message": {
+        "id": "StateUpdate",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "16"
+      }
+    },
+    {
+      "id": "16",
+      "title": "Unchanged view sends no packet",
+      "service": {
+        "id": "Engine",
         "version": "1.0.0"
       }
     }
@@ -173,8 +206,11 @@ sequenceDiagram
     client->>Engine: Attach
     Engine-->>CoordinationStore: Check committed join, fence and lease
     Engine->>client: AttachAck
-    client->>Engine: InputFrame
-    Engine->>client: StateUpdate
+    client->>Engine: InputFrame — Request initial baseline
+    Engine->>client: StateUpdate — Full visible baseline
+    client->>Engine: InputFrame — Input changes a visible value
+    Engine->>client: StateUpdate — Changed fields only
+    Engine-->>Engine: Unchanged view sends no packet
 ```
 
 If SyncRoomMember arrives before commit, the Engine parks the join. On timeout it refuses the attachment with saga-incomplete. The client can repeat the original request.

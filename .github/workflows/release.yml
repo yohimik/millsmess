@@ -64,3 +64,7 @@ jobs:
           MILLSMESS_DEPLOY: millsmess
           GITHUB_TOKEN: ${{ github.token }}
         run: dispat release --strict --require-release --log-format json
+      - name: Verify a published GitHub release for every new package tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: dispat exec verify-releases --log-format json

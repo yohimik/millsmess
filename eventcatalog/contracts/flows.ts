@@ -119,7 +119,9 @@ const rooms: Flow[] = [
       ['Inspector','CoordinationStore',null,'Commit saga and release player lock'],
       ['Inspector','Socket',null,'Issue ticket bound to the committed fence'], ['Socket','client',null,'Return ticket'],
       ['client','Engine','Attach'], ['Engine','CoordinationStore',null,'Check committed join, fence and lease'],
-      ['Engine','client','AttachAck'], ['client','Engine','InputFrame'], ['Engine','client','StateUpdate']
+      ['Engine','client','AttachAck'], ['client','Engine','InputFrame','Request initial baseline'], ['Engine','client','StateUpdate','Full visible baseline'],
+      ['client','Engine','InputFrame','Input changes a visible value'], ['Engine','client','StateUpdate','Changed fields only'],
+      ['Engine','Engine',null,'Unchanged view sends no packet']
     ]
   },
   {
@@ -365,11 +367,11 @@ const play: Flow[] = [
   {
     id:'SimulationRepair', name:'Recover a missing state baseline',
     summary:'A client requests a full update when a delta cannot be applied.',
-    description:'The Engine accepts an input sequence once. A missing baseline triggers resync. Full updates use the reliable unordered lane. The next input acknowledges the restored state.',
+    description:'On reconnect, an invalid patch or a missing baseline the client requests a fresh view. Only that client receives a full response. In Staring Contest the ordered WebRTC state channel carries the one-byte request and eight-byte reply. The standard envelope uses InputFrame.resync.',
     steps:[
-      ['client','Engine','InputFrame'],['Engine','client','StateUpdate','Delta lacks local baseline'],
-      ['client','Engine','InputFrame','Request resync'],['Engine','client','StateUpdate','Full baseline'],
-      ['client','Engine','InputFrame','Acknowledge baseline']
+      ['client','client',null,'Network recovers or baseline is invalid'],
+      ['client','Engine','InputFrame','Request resync on the state channel (0xff)'],['Engine','client','StateUpdate','Replace the requesting client view atomically'],
+      ['Engine','Engine',null,'No new visible values, no packet'],['Engine','client','StateUpdate','Next changed byte only (index and value)']
     ]
   },
   {

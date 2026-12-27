@@ -15,7 +15,7 @@ import (
 const hash = "0123456789abcdef0123456789abcdef"
 
 func testGame() sessionengine.Module {
-	return Register(session.Profile{GameID: "counter", GameBuild: "test", SchemaHash: hash, TickRate: 30, MaxPlayers: 8}, func() session.Session { return &counter{} })
+	return Register(session.Profile{SimulationEncoding: "json", GameID: "counter", GameBuild: "test", SchemaHash: hash, TickRate: 30, MaxPlayers: 8}, func() session.Session { return &counter{} })
 }
 
 type counter struct {
@@ -57,7 +57,7 @@ func (s *counter) End() { s.ended = true }
 func TestSimulation(t *testing.T) {
 	sim := &counter{}
 	r := &room{game: sessionengine.New(sim)}
-	w := &worker{}
+	w := &worker{pool: newPool(testGame(), nil)}
 	r.node.Store(w)
 	r.step(&worker{})
 	if r.game.Tick() != 0 {
@@ -90,6 +90,25 @@ func TestSimulation(t *testing.T) {
 	r.step(w)
 	if len(p.updates) != 1 || sim.n != 255 {
 		t.Fatal("latest input or bounded updates", sim.n)
+	}
+	<-p.updates
+	check(t, w.InputFrame(ctx, &c.InputFrame{Generation: "1"}))
+	r.step(w)
+	if len(p.updates) != 0 {
+		t.Fatal("unchanged JSON view")
+	}
+	check(t, w.InputFrame(ctx, &c.InputFrame{Generation: "1", Data: c.InputFrameData{Resync: true}}))
+	r.step(w)
+	if len(p.updates) != 1 {
+		t.Fatal("missing requested resync")
+	}
+	m.Data.Resync = true
+	check(t, w.InputFrame(ctx, m))
+	r.step(w)
+	<-p.updates
+	r.step(w)
+	if len(p.updates) != 1 {
+		t.Fatal("dropped resync not retried")
 	}
 }
 

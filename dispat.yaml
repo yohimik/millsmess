@@ -2,6 +2,9 @@ runtime: {type: os}
 logFormat: pretty
 concurrency: [3, 1]
 autoVersion: {enabled: true, range: exact}
+# Consumers of a changed module must pick up its exact new version.
+parser:
+  propagation: {depth: all}
 tagFormat: "{name}/v{version}"
 commit:
   enabled: true
@@ -10,7 +13,7 @@ commit:
   include: [go.mod, package.json, pnpm-lock.yaml]
   name: "github-actions[bot]"
   email: "41898282+github-actions[bot]@users.noreply.github.com"
-github: {enabled: true, allPackages: false}
+github: {enabled: true, allPackages: true}
 # Legacy docs(catalog) and chore(catalog) scopes predate the package rename.
 nonPackageScopes: [release, catalog]
 
@@ -18,9 +21,12 @@ nonPackageScopes: [release, catalog]
 # counter come from the release-intent commit and subsequent package tags.
 versionGroups:
   millsmess:
-    versioning: fixed
+    versioning:
+      semver: fixedMajorMinor
+      counter: independent
 
 initials:
+  specs: 0.0.0
   eventcatalog: 0.0.0
   generator-go: 0.0.0
   generator-js: 0.0.0
@@ -56,6 +62,17 @@ scripts:
     dispat if MILLSMESS_DEPLOY=millsmess --then true
     --else 'echo "Set MILLSMESS_DEPLOY=millsmess for the approved cloud release" >&2; exit 1'
 
+  # A successful tag push alone does not guarantee a GitHub release page.
+  verify-releases: |
+    set -eu
+    tags=$(git tag --points-at HEAD --list 'v[0-9]*' '*/v[0-9]*')
+    published=$(gh api --paginate 'repos/{owner}/{repo}/releases?per_page=100' --jq '.[] | select(.draft == false) | .tag_name')
+    export published
+    dispat for $tags --require-items --keep-going --do '
+      printf "%s\n" "$published" | grep -Fxq -- "$DISPAT_ITEM" ||
+        { echo "Missing GitHub release for $DISPAT_ITEM" >&2; exit 1; }
+    '
+
   # go.work provides local modules even before their initial tags exist.
   # Build a read-only overlay for the Go tool without touching release manifests.
   workspace: |
@@ -77,12 +94,19 @@ scripts:
     'dispat exec build --for "pkg:$DISPAT_ITEM" --in "pkg:$DISPAT_ITEM"'
 
   release-pins:
-    - dispat for -p 'go-*,adapter-*,contracts-go' --do 'go mod edit -require="github.com/yohimik/millsmess/${DISPAT_DIR#"$PWD/"}@v$VERSION"'
-    - pnpm pkg set version="$VERSION"
+    - |
+      dispat for -p 'go-*,adapter-*,contracts-go' --do '
+        set -eu
+        key=$(echo "$DISPAT_ITEM" | tr "a-z-" "A-Z_")
+        version=$(printenv "DISPAT_WORKSPACE_${key}_VERSION")
+        go mod edit -require="github.com/yohimik/millsmess/${DISPAT_DIR#"$PWD/"}@v$version"
+      '
+    - pnpm pkg set version="$DISPAT_WORKSPACE_STARING_CONTEST_VERSION"
     - pnpm install --lockfile-only --no-frozen-lockfile
 run:
   allowBranch: main
   beforeAll: release-guard
+  beforeCommit: release-pins
 
 # Keep the code generation and Go build dependencies that have no package manifest.
 dependencies:
@@ -96,6 +120,7 @@ dependencies:
   go-ports: [contracts-go]
   go-sessionengine: [go-session]
   engine:
+    - {provider: adapter-gce, keep: true}
     - {provider: contracts-go, keep: true}
     - {provider: go-bus, keep: true}
     - {provider: go-ports, keep: true}
@@ -154,6 +179,9 @@ dependencies:
     - {provider: wasm-engine, keep: true}
 
 packages:
+  specs:
+    path: specs/mme
+    versionGroup: millsmess
   infra:
     path: infra
     versionGroup: millsmess
@@ -163,20 +191,9 @@ packages:
     versionGroup: millsmess
     ignore: [node_modules/**, dist/**, public/vision/**]
     scripts:
-      pack-js:
-        - pnpm --dir ../../eventcatalog/generated/js pack --pack-destination ../../../.dispat/assets
-        - pnpm --dir ../../engine/wasm pack --pack-destination ../../.dispat/assets
-        - pnpm --dir ../../clients/typescript pack --pack-destination ../../.dispat/assets
       release-game:
-        - dispat exec pack-js --for cwd
-        - VERSION="$DISPAT_NEW_VERSION" dispat exec release-pins --in root
-        - tar -czf ../../.dispat/assets/catalog-$DISPAT_NEW_VERSION.tgz -C ../../eventcatalog/dist .
-        - |
-          set -eu
-          assets="$(cd ../../.dispat/assets && pwd)"
-          dispat for client contracts wasm-engine --do 'test -s "../../.dispat/assets/millsmess-$DISPAT_ITEM-$DISPAT_NEW_VERSION.tgz"'
-          echo "DISPAT_EXPORT_GITHUB=$(echo "$assets"/*-"$DISPAT_NEW_VERSION".tgz) $PWD/public/blink.wasm $PWD/../arena/public/skiff.wasm" >> "$DISPAT_OUTPUT"
-        - TF_VAR_image_version="v$DISPAT_NEW_VERSION" dispat exec deploy --for pkg:infra --in pkg:infra
+        - echo "DISPAT_EXPORT_GITHUB=$PWD/public/blink.wasm" >> "$DISPAT_OUTPUT"
+        - TF_VAR_image_version="v$DISPAT_NEW_VERSION" dispat exec release-deploy --for pkg:infra --in pkg:infra
       sync-deps: pnpm --dir ../.. install --no-frozen-lockfile
       play: [node assets.ts, pnpm dev]
       blink: node ../../engine/wasm/build.ts --stare
@@ -212,7 +229,13 @@ packages:
       check: &catalog-check [node scripts/validate.ts, node scripts/generate.ts --check]
       tests: *catalog-check
       test:unit: *catalog-check
-    flow: &verify {build: build, test: tests}
+      archive: |
+        set -eu
+        mkdir -p ../.dispat/assets
+        archive="$PWD/../.dispat/assets/catalog-$DISPAT_NEW_VERSION.tgz"
+        tar -czf "$archive" -C dist .
+        echo "DISPAT_EXPORT_GITHUB=$archive" >> "$DISPAT_OUTPUT"
+    flow: {build: build, test: tests, publish: archive}
 
   generator-go:
     path: eventcatalog/generators/go
@@ -223,7 +246,7 @@ packages:
       check: node index.ts --check
       tests: &generator-unit node index.ts --check
       test:unit: *generator-unit
-    flow: *verify
+    flow: &verify {build: build, test: tests}
 
   generator-js:
     path: eventcatalog/generators/javascript
@@ -250,7 +273,12 @@ packages:
       build: pnpm --dir ../.. test:types
       tests: &contracts-unit [pnpm --dir ../.. test:contracts, pnpm --dir ../.. test:types]
       test:unit: *contracts-unit
-    flow: *verify
+      archive: &js-archive |
+        set -eu
+        dir="$(mktemp -d)"
+        pnpm pack --pack-destination "$dir"
+        echo "DISPAT_EXPORT_GITHUB=$(echo "$dir"/*.tgz)" >> "$DISPAT_OUTPUT"
+    flow: &js-release {build: build, test: tests, publish: archive}
 
   typescript-client:
     path: clients/typescript
@@ -261,7 +289,8 @@ packages:
       check: pnpm check
       tests: &client-unit [pnpm check, pnpm test:node-types, pnpm test]
       test:unit: *client-unit
-    flow: *verify
+      archive: *js-archive
+    flow: *js-release
 
   wasm-engine:
     path: engine/wasm
@@ -272,7 +301,8 @@ packages:
       build: [pnpm build, pnpm build:game]
       tests: &wasm-unit [pnpm check, pnpm test, go test -count=1 ../../examples/arena/game]
       test:unit: *wasm-unit
-    flow: *verify
+      archive: *js-archive
+    flow: *js-release
 
   contracts-go:
     path: pkg/contracts
@@ -418,8 +448,8 @@ packages:
       check: [go vet ./..., go test -run ^TestProfile$ ., pnpm --dir ../.. typecheck, pnpm typecheck]
       generate: [pnpm build, go run . -export-profile profile.json]
       build: [pnpm build, go run . -export-profile profile.json, docker compose build]
-      tests: [pnpm --dir ../.. typecheck, pnpm build, node --test ../../specs/mme/test.ts, node ../../scripts/test-services.ts]
-      test:unit: [go test -race ./..., node --test ../../specs/mme/test.ts]
+      tests: [pnpm --dir ../.. typecheck, pnpm build, node ../../scripts/test-services.ts]
+      test:unit: go test -race ./...
       config: docker compose config --quiet
       start: docker compose up --no-build -d --wait --wait-timeout 180
       stop: docker compose down
@@ -431,4 +461,5 @@ packages:
       test:cleanup: docker compose down
       test:coverage: node ../../scripts/test-services.ts
       smoke: node ../../tests/integration/smoke.ts
-    flow: *verify
+      archive: echo "DISPAT_EXPORT_GITHUB=$PWD/public/skiff.wasm" >> "$DISPAT_OUTPUT"
+    flow: {build: build, test: tests, publish: archive}

@@ -79,7 +79,7 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 	}
 	var media ports.Media
 	s := server.New(ctx)
-	video = video || module.Describe().RTCInput
+	video = video || module.Describe().Encoding() == "binary"
 	if video {
 		if cfg.ICEAddr == "" {
 			cfg.ICEAddr = ":0"

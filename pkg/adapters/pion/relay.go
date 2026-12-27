@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/rtcp"
@@ -53,8 +54,10 @@ func (m multiplexers) Close() error { return errors.Join(m.udp.Close(), m.tcp.Cl
 
 type publication struct {
 	*webrtc.PeerConnection
-	relay  Relay
-	tracks []*webrtc.TrackLocalStaticRTP
+	relay    Relay
+	tracks   []*webrtc.TrackLocalStaticRTP
+	state    atomic.Pointer[webrtc.DataChannel]
+	revision atomic.Uint64
 }
 
 func (r Relay) remote(sdp string) (*webrtc.PeerConnection, error) {
@@ -78,9 +81,18 @@ func (r Relay) Publish(ctx context.Context, sdp string, receive func([]byte)) (p
 	if err != nil {
 		return nil, "", err
 	}
+	pub := &publication{PeerConnection: pc, relay: r}
 	if receive != nil {
 		pc.OnDataChannel(func(dc *webrtc.DataChannel) {
 			retries := dc.MaxRetransmits()
+			if dc.Label() == "state" && dc.Ordered() && retries == nil && dc.MaxPacketLifeTime() == nil && pub.state.CompareAndSwap(nil, dc) {
+				dc.OnMessage(func(m webrtc.DataChannelMessage) {
+					if !m.IsString && len(m.Data) == 1 && m.Data[0] == 0xff {
+						pub.revision.Add(1)
+					}
+				})
+				return
+			}
 			if dc.Label() != "input" || dc.Ordered() || retries == nil || *retries != 0 {
 				_ = dc.Close()
 				return
@@ -114,7 +126,15 @@ func (r Relay) Publish(ctx context.Context, sdp string, receive func([]byte)) (p
 		pc.Close()
 		return nil, "", err
 	}
-	return &publication{pc, r, tracks}, desc, nil
+	pub.tracks = tracks
+	return pub, desc, nil
+}
+
+func (p *publication) StateRevision() uint64 { return p.revision.Load() }
+
+func (p *publication) SendState(data []byte) bool {
+	dc := p.state.Load()
+	return dc != nil && dc.ReadyState() == webrtc.DataChannelStateOpen && dc.BufferedAmount() < 4096 && dc.Send(data) == nil
 }
 
 func (p *publication) Subscribe(ctx context.Context, sdp string) (io.Closer, string, error) {

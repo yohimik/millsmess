@@ -58,7 +58,10 @@ resource "google_project_iam_custom_role" "deploy" {
     "artifactregistry.repositories.get", "artifactregistry.repositories.getIamPolicy",
     "compute.addresses.get", "compute.backendBuckets.get", "compute.backendServices.get",
     "compute.firewalls.get", "compute.globalAddresses.get", "compute.globalForwardingRules.get",
-    "compute.instances.get", "compute.instances.getIamPolicy",
+    "compute.instanceTemplates.get", "compute.instanceTemplates.create", "compute.instanceTemplates.useReadOnly",
+    "compute.instanceGroupManagers.get", "compute.globalOperations.get",
+    "compute.subnetworks.useExternalIp", "run.domainmappings.get", "secretmanager.secrets.getIamPolicy",
+    "resourcemanager.projects.getIamPolicy",
     "compute.networks.get", "compute.networks.use", "compute.subnetworks.get", "compute.subnetworks.use",
     "compute.regionNetworkEndpointGroups.get", "compute.sslCertificates.get",
     "compute.targetHttpsProxies.get", "compute.urlMaps.get", "compute.zoneOperations.get",
@@ -81,19 +84,23 @@ resource "google_project_iam_member" "deploy" {
 resource "google_project_iam_custom_role" "rollout" {
   role_id     = "stareRollout"
   title       = "Deploy game images"
-  permissions = ["compute.instances.setMetadata", "run.services.update"]
+  permissions = ["run.services.update", "compute.instanceGroupManagers.update", "compute.instanceTemplates.delete"]
 }
 
-resource "google_compute_instance_iam_member" "engine" {
-  for_each      = { us = "us-central1-a", eu = "europe-west1-b" }
-  instance_name = "stare-${each.key}"
-  zone          = each.value
-  role          = google_project_iam_custom_role.rollout.name
-  member        = local.member
+
+
+resource "google_project_iam_member" "engine" {
+  project = "millsmess"
+  role    = google_project_iam_custom_role.rollout.name
+  member  = local.member
+  condition {
+    title      = "game-engine-rollouts"
+    expression = "resource.name.endsWith('/zones/us-central1-a/instanceGroupManagers/stare-us') || resource.name.endsWith('/zones/europe-west1-b/instanceGroupManagers/stare-eu') || resource.name.extract('/global/instanceTemplates/{name}').startsWith('stare-')"
+  }
 }
 
 resource "google_cloud_run_v2_service_iam_member" "runtime" {
-  for_each = { stare-inspector = "us-central1", stare-socket-us = "us-central1", stare-socket-eu = "europe-west1" }
+  for_each = { stare-inspector = "us-central1", stare-inspector-eu = "europe-west1", stare-socket-us = "us-central1", stare-socket-eu = "europe-west1" }
   name     = each.key
   location = each.value
   role     = google_project_iam_custom_role.rollout.name

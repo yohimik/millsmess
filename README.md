@@ -28,7 +28,7 @@ Implement [session.Session](pkg/session/session.go) and register a profile and f
 
 ## Play Star Skiff
 
-Each game owns its Compose project. To launch the [Star Skiff stack](examples/arena/compose.yaml) with two regional Socket and Engine pairs, one Redis per region, a shared Inspector and Kafka, run
+Each game owns its Compose project. To launch the [Star Skiff stack](examples/arena/compose.yaml) with a Socket, Inspector, Engine and Redis in each region and one shared Kafka broker, run
 
 ```sh
 dispat run build --package inspector,socket,star-skiff --since all
@@ -66,7 +66,7 @@ Edit the TypeScript sources for scripts and the [EventCatalog configuration](eve
 
 See [Contributing](CONTRIBUTING.md) for module isolation and test conventions. Run `dispat run integration --since all` for the [cross-service suite](tests/integration).
 
-[dispat.yaml](dispat.yaml) defines one fixed release group for all 29 packages. The first target is `1.0.0-rc.0`. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
+[dispat.yaml](dispat.yaml) puts all 30 packages, including the specification and infrastructure, in one `fixedMajorMinor` group. Major and minor releases move the group together. Packages have independent RC counters and can ship independent patches and each gets a GitHub release under its own tag. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
 
 From the repository root run
 
@@ -79,7 +79,7 @@ dispat run build --since all
 
 Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml) runs [parallel checks](.github/workflows/verify.yml) for packages selected by `HEAD~1` and their consumers with JSON logs. Unit, integration, coverage, both games, build and Terraform checks run on separate workers. Docker builds the game images and TinyGo modules.
 
-The manual [Release workflow](.github/workflows/release.yml) checks the Dispat plan on main. An empty plan skips every later job. Otherwise the same checks run with `--since all`. One job releases the tested revision with `dispat release`, tags the Go modules under their import paths, publishes the GitHub prerelease and deploys the [cloud game](infra/README.md). The JavaScript packages use exact versions and ship as release archives. They remain private on npm.
+The manual [Release workflow](.github/workflows/release.yml) checks the Dispat plan on main. An empty plan skips every later job. Otherwise the same checks run with `--since all`. One job releases the tested revision with `dispat release`, tags the Go modules under their import paths, publishes separate GitHub prereleases and deploys the [cloud game](infra/README.md). The job runs `dispat exec verify-releases` and fails if any package tag on the release commit lacks a published GitHub release. The JavaScript packages use exact versions and ship as release archives. They remain private on npm.
 
 The Dispat workspace preparation uses jq. Before the first tags exist, run `dispat run deps --since all` then set `export GOFLAGS="-overlay=$PWD/.dispat/workspace/overlay.json"` in the repository root for local tests. The generated overlay lets Go use the local modules in go.work. Consumers use the published versions directly.
 
@@ -93,6 +93,7 @@ The Dispat workspace preparation uses jq. Before the first tags exist, run `disp
 | `go-bus` | Build and test the generated [in-process Kit dispatcher](pkg/bus) |
 | `go-ports` | Compile the [service and adapter interfaces](pkg/ports) |
 | `adapter-*` | Build and test each of the eleven [adapter modules](pkg/README.md#go-adapters) independently |
+| `specs` | Validate and version the [specification](specs/mme) |
 | `engine`, `inspector`, `socket` | Build and test the three [service packages](services) |
 | `go-session` | Define the [session interface and game profile](pkg/session) |
 | `go-sessionengine` | Drive [one game session](pkg/sessionengine/runner.go) through its callbacks and return each committed snapshot |

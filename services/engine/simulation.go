@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -49,7 +50,7 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	d := m.Data
-	if r.game == nil || p.attached || d.Protocol != 1 || !slices.Contains(d.Supported, int64(1)) || d.Ticket == nil || *d.Ticket != p.ticket || time.Now().After(p.deadline) || string(d.SchemaHash) != w.profile.SchemaHash || !slices.Contains(d.SimulationEncodings, "json") {
+	if r.game == nil || p.attached || d.Protocol != 1 || !slices.Contains(d.Supported, int64(1)) || d.Ticket == nil || *d.Ticket != p.ticket || time.Now().After(p.deadline) || string(d.SchemaHash) != w.profile.SchemaHash || !slices.Contains(d.SimulationEncodings, c.SimulationEncoding(w.profile.Encoding())) {
 		return denied
 	}
 	p.attached = true
@@ -59,9 +60,13 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 		seat := int64(pl.Seat)
 		roster = append(roster, c.SessionPlayer{PlayerID: pl.ID, Seat: &seat, Role: "player", Host: pl.ID == r.owner, Generation: "1", JoinedAtTick: "0"})
 	}
-	ack := c.AttachAckData{RequestID: m.MessageID, Protocol: 1, OwnerEpoch: count(r.epoch), Generation: "1", ServerTick: count(r.game.Tick()), TickRate: int64(w.profile.TickRate), SendRate: int64(w.profile.TickRate), SimulationEncoding: "json", SnapshotSchemaHash: c.Digest(w.profile.SchemaHash), SyncModel: "server-authoritative", Role: "predicted", Seed: "1", Roster: roster, Options: "AA==", ResumeToken: rand.Text()}
+	ack := c.AttachAckData{RequestID: m.MessageID, Protocol: 1, OwnerEpoch: count(r.epoch), Generation: "1", ServerTick: count(r.game.Tick()), TickRate: int64(w.profile.TickRate), SendRate: int64(w.profile.TickRate), SimulationEncoding: c.SimulationEncoding(w.profile.Encoding()), SnapshotSchemaHash: c.Digest(w.profile.SchemaHash), SyncModel: "server-authoritative", Role: "predicted", Seed: "1", Roster: roster, Options: "AA==", ResumeToken: rand.Text()}
+	transport := "websocket"
+	if w.profile.Encoding() == "binary" {
+		transport = "webrtc-datachannel"
+	}
 	for _, lane := range []c.Lane{"reliable-ordered", "reliable-unordered", "unreliable-sequenced"} {
-		ack.Lanes = append(ack.Lanes, c.LaneBinding{Lane: lane, Mtu: 1200, Transport: "websocket"})
+		ack.Lanes = append(ack.Lanes, c.LaneBinding{Lane: lane, Mtu: 1200, Transport: transport})
 	}
 	p.output = c.AttachAck{MessageID: id(), Type: "AttachAck", Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID, Data: ack}
 	return nil
@@ -69,8 +74,16 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 
 func (w *worker) InputFrame(ctx context.Context, m *c.InputFrame) error {
 	p := current(ctx)
-	if !p.attached || m.Generation != "1" || len(m.Data.Entries) != 1 {
+	if !p.attached || m.Generation != "1" || len(m.Data.Entries) > 1 {
 		return invalid
+	}
+	if len(m.Data.Entries) == 0 {
+		if m.Data.Resync {
+			p.room.mu.Lock()
+			p.lastJSON = nil
+			p.room.mu.Unlock()
+		}
+		return nil
 	}
 	payload, err := base64.StdEncoding.DecodeString(string(m.Data.Entries[0].Payload))
 	if err != nil || len(payload) == 0 {
@@ -82,6 +95,9 @@ func (w *worker) InputFrame(ctx context.Context, m *c.InputFrame) error {
 	}
 	p.room.mu.Lock()
 	defer p.room.mu.Unlock()
+	if m.Data.Resync {
+		p.lastJSON = nil
+	}
 	p.room.game.Input(p.player.Seat, seq, payload)
 	return nil
 }
@@ -100,13 +116,21 @@ func (r *room) step(w *worker) {
 		view.Players = append(view.Players, p.member())
 	}
 	payload := r.game.Step(view)
-	tick := count(r.game.Tick())
 	if len(view.Players) == 0 {
 		return
 	}
+	if w.profile.Encoding() == "binary" {
+		for _, p := range r.players {
+			if p.peer.attached && p.peer.outputState != nil {
+				p.peer.outputState.offer(payload)
+			}
+		}
+		return
+	}
+	tick := count(r.game.Tick())
 	frame := c.StateUpdate{Lane: "reliable-unordered", Kind: "StateUpdate", Generation: "1", Sequence: tick, Tick: tick, Data: c.StateUpdateData{PartCount: 1, Payload: c.Bytes(base64.StdEncoding.EncodeToString(payload))}}
 	for _, p := range r.players {
-		if !p.peer.attached {
+		if !p.peer.attached || bytes.Equal(p.peer.lastJSON, payload) {
 			continue
 		}
 		ack := count(r.game.Sequence(p.Seat))
@@ -114,6 +138,7 @@ func (r *room) step(w *worker) {
 		raw, _ := json.Marshal(frame)
 		select {
 		case p.peer.updates <- raw:
+			p.peer.lastJSON = payload
 		default:
 		} // slow peers cannot stall the tick
 	}

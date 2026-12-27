@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,39 +18,37 @@ func (p *fakePower) SetRunning(_ context.Context, want bool) error {
 	p.calls = append(p.calls, want)
 	return nil
 }
-func TestPower(t *testing.T) {
-	a := testRuntime(t)
-	p := &fakePower{}
-	f := &fleet{power: p, endpoint: ":"}
-	now := time.Now()
-	if _, err := f.reconcile(t.Context(), now, true); err == nil {
-		t.Fatal("invalid address")
-	}
-	for _, test := range []struct {
-		status        int
-		active, ready bool
-		after         int
-		calls         int
-	}{
-		{503, true, false, 0, 1}, {204, true, true, 1, 1}, {204, false, false, 20, 1}, {200, false, false, 62, 1}, {204, false, false, 63, 2}, {204, false, false, 64, 2},
-	} {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(test.status) }))
-		f.endpoint = srv.URL
-		got, err := f.reconcile(t.Context(), now.Add(time.Duration(test.after)*time.Second), test.active)
-		srv.Close()
-		if err != nil || got != test.ready || len(p.calls) != test.calls {
-			t.Fatal(test, p.calls, err)
+func TestConcurrentColdStart(t *testing.T) {
+	var online atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if online.Load() {
+			w.WriteHeader(204)
+		} else {
+			w.WriteHeader(503)
 		}
+	}))
+	defer srv.Close()
+	a := testRuntime(t)
+	a.budget = 100
+	p := &fakePower{}
+	a.fleet = &fleet{power: p, endpoint: srv.URL}
+	var wg sync.WaitGroup
+	for range 64 {
+		_, ctx := newParticipant(t, a)
+		wg.Go(func() {
+			err := a.CreateRoom(ctx, &c.CreateRoom{})
+			if err == nil || err.Error() != "engine-starting" {
+				t.Errorf("unexpected readiness: %v", err)
+			}
+		})
 	}
-	if !p.calls[0] || p.calls[1] {
+	wg.Wait()
+	if len(p.calls) != 1 || !p.calls[0] {
 		t.Fatal(p.calls)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 2300*time.Millisecond)
-	defer cancel()
-	newParticipant(t, a)
-	a.manage(ctx, f)
-	if !a.warming || len(p.calls) != 3 {
-		t.Fatal("should wake closed engine")
+	online.Store(true)
+	if !a.fleet.ready(t.Context(), time.Now().Add(5*time.Second)) || len(p.calls) != 1 {
+		t.Fatal("failed to observe running instance")
 	}
 }
 func TestPublicPairs(t *testing.T) {
@@ -59,11 +59,11 @@ func TestPublicPairs(t *testing.T) {
 	third, x := newParticipant(t, a)
 	req := &c.CreateRoom{Data: c.CreateRoomData{GameID: "counter", RegionID: "local", Settings: c.RoomSettings{Visibility: "public", MaxPlayers: 2}}}
 	join := &c.JoinRoom{Data: c.JoinRoomData{Role: "player", SimulationEncodings: &[]c.SimulationEncoding{"json"}}}
-	a.warming = true
+	a.fleet = &fleet{next: time.Now().Add(time.Minute)}
 	if a.CreateRoom(h, req) == nil || a.JoinRoom(h, join) == nil {
 		t.Fatal("warming")
 	}
-	a.warming = false
+	a.fleet = nil
 	check(t, a.CreateRoom(h, req))
 	check(t, a.CreateRoom(o, req))
 	if host.room != other.room || host.room.node == nil {

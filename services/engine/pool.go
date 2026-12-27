@@ -26,11 +26,13 @@ func now() c.Timestamp { return stamp(time.Now()) }
 // pool holds live games that can move between workers in one process.
 // Operations acquire the pool lock before a room lock. Ticks only lock the room.
 type pool struct {
-	module  sessionengine.Module
-	profile session.Profile
-	media   ports.Media
-	mu      sync.Mutex
-	rooms   map[string]*room
+	module     sessionengine.Module
+	profile    session.Profile
+	media      ports.Media
+	mu         sync.Mutex
+	rooms      map[string]*room
+	draining   bool
+	lastActive time.Time
 }
 
 type worker struct {
@@ -67,17 +69,19 @@ const (
 )
 
 type peer struct {
-	Player     c.ID
-	generation c.Counter
-	room       *room
-	player     *participant
-	ticket     string
-	deadline   time.Time
-	attached   bool
-	stream     uint16
-	updates    chan []byte
-	output     any
-	media      conference
+	Player      c.ID
+	generation  c.Counter
+	room        *room
+	player      *participant
+	ticket      string
+	deadline    time.Time
+	attached    bool
+	stream      uint16
+	updates     chan []byte
+	lastJSON    []byte
+	output      any
+	media       conference
+	outputState *stateStream
 }
 
 type peerKey struct{}
@@ -103,6 +107,10 @@ type room struct {
 func (w *worker) Allocate(code string, sessionID c.ID, limit int) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.draining {
+		return ErrFull
+	}
+	w.lastActive = time.Now()
 	if r := w.pool.rooms[code]; r != nil {
 		if r.session != sessionID || r.limit != limit || r.node.Load() != w {
 			return ErrRejected

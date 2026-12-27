@@ -14,6 +14,7 @@ import (
 	"github.com/yohimik/millsmess/internal/backends"
 	"github.com/yohimik/millsmess/internal/server"
 	"github.com/yohimik/millsmess/internal/transport"
+	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	"github.com/yohimik/millsmess/pkg/adapters/pion"
 	"github.com/yohimik/millsmess/pkg/ports"
 	"github.com/yohimik/millsmess/pkg/session"
@@ -48,6 +49,7 @@ func run(ctx context.Context, args []string, module sessionengine.Module) error 
 
 type BackendConfig = backends.Config
 type Config struct {
+	Zone                            string
 	ICEAddr, ICEIP                  string
 	Region, WSDriver, CapacityClass string
 	MaxSessions                     int
@@ -55,7 +57,7 @@ type Config struct {
 }
 
 func FromEnv() Config {
-	cfg := Config{ICEAddr: os.Getenv("MILLSMESS_ICE_ADDR"), ICEIP: os.Getenv("MILLSMESS_ICE_IP"), Region: os.Getenv("REGION"), WSDriver: os.Getenv("WS_DRIVER"), CapacityClass: os.Getenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS"), Backends: backends.FromEnv()}
+	cfg := Config{Zone: os.Getenv("ENGINE_ZONE"), ICEAddr: os.Getenv("MILLSMESS_ICE_ADDR"), ICEIP: os.Getenv("MILLSMESS_ICE_IP"), Region: os.Getenv("REGION"), WSDriver: os.Getenv("WS_DRIVER"), CapacityClass: os.Getenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS"), Backends: backends.FromEnv()}
 	if raw, set := os.LookupEnv("MILLSMESS_ENGINE_MAX_SESSIONS"); set {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n < 1 {
@@ -125,7 +127,7 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 	}
 	id := region + "-1"
 	var media ports.Media
-	if cfg.ICEAddr != "" || module.Describe().RTCInput {
+	if cfg.ICEAddr != "" || module.Describe().Encoding() == "binary" {
 		media, err = cfg.openMedia(s)
 		if err != nil {
 			s.Close()
@@ -143,6 +145,14 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 	if err = b.Store.Ping(s.Context); err != nil {
 		s.Close()
 		return nil, err
+	}
+	if cfg.Zone != "" {
+		group, err := gce.New(s.Context, cfg.Backends.Project, cfg.Zone, "stare-"+region)
+		if err != nil {
+			s.Close()
+			return nil, err
+		}
+		go n.manageIdle(s.Context, group)
 	}
 	go n.Run(svc.Context())
 	var stopped atomic.Bool
@@ -177,16 +187,13 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 	s.HandleFunc("GET /occupancy", func(out http.ResponseWriter, r *http.Request) {
 		n.mu.Lock()
 		defer n.mu.Unlock()
-		if stopped.Load() {
+		if stopped.Load() || n.draining {
 			out.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		for _, room := range n.pool.rooms {
-			if len(room.players) > 0 {
-				return
-			}
+		if !n.occupied() {
+			out.WriteHeader(http.StatusNoContent)
 		}
-		out.WriteHeader(http.StatusNoContent)
 	})
 	s.Health(func(ctx context.Context) bool { return !stopped.Load() && b.Ready(ctx) })
 	return s, nil

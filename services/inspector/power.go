@@ -7,77 +7,40 @@ import (
 	"time"
 )
 
-// Only authenticated regional connections can wake an Engine. Inspector
-// reconciles periodically, including after a restart during an idle period.
 type power interface {
 	SetRunning(context.Context, bool) error
 }
+
 type fleet struct {
-	power            power
-	endpoint         string
-	lastActive, next time.Time
+	power    power
+	endpoint string
+	next     time.Time
 }
 
-func (f *fleet) reconcile(ctx context.Context, now time.Time, active bool) (bool, error) {
-	if active {
-		f.lastActive = now
-	} else if now.Sub(f.lastActive) < time.Minute {
-		return false, nil
-	}
+// Called under the regional lobby lock. All players share one readiness
+// probe and wake request per retry interval until Engine is reachable.
+func (f *fleet) ready(ctx context.Context, now time.Time) bool {
 	if now.Before(f.next) {
-		return false, nil
+		return false
 	}
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	probe, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	probe, stop := context.WithTimeout(ctx, time.Second)
-	defer stop()
-	req, err := http.NewRequestWithContext(probe, "GET", f.endpoint+"/occupancy", nil)
+	req, err := http.NewRequestWithContext(probe, http.MethodGet, f.endpoint+"/occupancy", nil)
 	if err != nil {
-		return false, err
+		return false
 	}
 	res, err := http.DefaultClient.Do(req)
 	if err == nil {
 		res.Body.Close()
-		if res.StatusCode == http.StatusOK || res.StatusCode == http.StatusNoContent {
-			if active {
-				return true, nil
-			}
-			// Protect live sessions if Inspector was restarted.
-			if res.StatusCode == http.StatusOK {
-				return false, nil
-			}
+		if res.StatusCode == 200 || res.StatusCode == 204 {
+			return true
 		}
 	}
-	if !active {
-		f.next = now.Add(time.Minute)
+	wake, stop := context.WithTimeout(ctx, 4*time.Second)
+	defer stop()
+	if err := f.power.SetRunning(wake, true); err != nil {
+		log.Printf("Engine wake: %v", err)
 	}
-	return false, f.power.SetRunning(ctx, active)
-}
-
-func (a *runtime) manage(ctx context.Context, f *fleet) {
-	ticker := time.NewTicker(2 * time.Second)
-	defer ticker.Stop()
-	f.lastActive = time.Now()
-	wasActive := false
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case now := <-ticker.C:
-			a.mu.Lock()
-			active := len(a.online) > 0
-			a.mu.Unlock()
-			if active != wasActive {
-				f.next = time.Time{}
-				wasActive = active
-			}
-			ready, err := f.reconcile(ctx, now, active)
-			if err != nil {
-				log.Printf("Engine power %s: %v", a.region, err)
-			}
-			a.mu.Lock()
-			a.warming = !ready
-			a.mu.Unlock()
-		}
-	}
+	f.next = time.Now().Add(3 * time.Second)
+	return false
 }

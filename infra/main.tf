@@ -1,7 +1,7 @@
 locals {
   regions = {
-    us = { region = "us-central1", zone = "us-central1-a", cidr = "10.10.0.0/24", ip = "10.10.0.10" }
-    eu = { region = "europe-west1", zone = "europe-west1-b", cidr = "10.20.0.0/24", ip = "10.20.0.10" }
+    us = { region = "us-central1", zone = "us-central1-a", cidr = "10.10.0.0/24", ip = "10.10.0.11" }
+    eu = { region = "europe-west1", zone = "europe-west1-b", cidr = "10.20.0.0/24", ip = "10.20.0.11" }
   }
   domain = "staring-contest.millsmess.dev"
 }
@@ -68,11 +68,7 @@ resource "google_artifact_registry_repository_iam_member" "pull" {
   role       = "roles/artifactregistry.reader"
   member     = "serviceAccount:${google_service_account.runtime["engine"].email}"
 }
-resource "google_compute_address" "ice" {
-  for_each = local.regions
-  region   = each.value.region
-  name     = "stare-ice-${each.key}"
-}
+
 resource "google_compute_firewall" "media" {
   name          = "stare-ice"
   network       = google_compute_network.game.id

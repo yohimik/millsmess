@@ -35,15 +35,15 @@ The [service diagram](./SPEC.md#23-deployment-profiles) shows which services are
 
 ## Status and versioning
 
-The document is a draft for review. `VERSION` holds the unreleased baseline `0.0.0`; the first release will be `1.0.0`. The handshake protocol integer is `1` and the catalog label is `1.0.0`, independent of the document version. Nothing is released and the repository is private, so the specification replaces the draft catalog in place with no compatibility obligation.
+The draft specification joins the same major and minor release group as the services, clients and examples. It has independent patches and its own GitHub releases. The handshake protocol integer is `1` and the catalog label is `1.0.0`, independent of the document version.
 
 ## Distribution and verification
 
 The package keeps its own tag format, `specs/mme/v{version}`, in [dispat.yaml](./dispat.yaml). Native auto-versioning rewrites `VERSION` and the two version declarations in `SPEC.md` and nothing else.
 
 ```sh
-node verify.ts
-node --test test.ts
+dispat run check --package specs --since all
+dispat run test:unit --package specs --since all
 ```
 
 Node 26 runs both TypeScript scripts directly. The verifier checks the version declarations, the license material, every relative link and every table-of-contents entry, and refuses symlinked inputs. During a build it also checks `DISPAT_NEW_VERSION`. The test suite runs the verifier against the committed folder and against disposable fixtures that must pass or fail.

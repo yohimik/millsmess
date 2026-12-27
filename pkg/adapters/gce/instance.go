@@ -1,4 +1,4 @@
-// Package gce controls the power state of a single pre-provisioned Engine.
+// Package gce controls the power state of a regional singleton Engine group.
 package gce
 
 import (
@@ -17,7 +17,7 @@ type Instance struct {
 
 func New(ctx context.Context, project, zone, name string) (Instance, error) {
 	c, err := google.DefaultClient(ctx, "https://www.googleapis.com/auth/cloud-platform")
-	return Instance{URL: fmt.Sprintf("https://compute.googleapis.com/compute/v1/projects/%s/zones/%s/instances/%s", project, zone, name), Client: c}, err
+	return Instance{URL: fmt.Sprintf("https://compute.googleapis.com/compute/v1/projects/%s/zones/%s/instanceGroupManagers/%s", project, zone, name), Client: c}, err
 }
 
 func (i Instance) request(ctx context.Context, method, path string, reply any) error {
@@ -39,17 +39,19 @@ func (i Instance) request(ctx context.Context, method, path string, reply any) e
 	return json.NewDecoder(res.Body).Decode(reply)
 }
 
-// SetRunning is idempotent while a previous operation is still in progress.
+// Resize to an absolute size. Concurrent Inspectors, retries and lost responses
+// can never increment the number of desired instances beyond one.
 func (i Instance) SetRunning(ctx context.Context, want bool) error {
-	var vm struct{ Status string }
-	if err := i.request(ctx, "GET", "", &vm); err != nil {
+	var group struct{ TargetSize int }
+	if err := i.request(ctx, "GET", "", &group); err != nil {
 		return err
 	}
-	if want && vm.Status == "TERMINATED" {
-		return i.request(ctx, "POST", "/start", nil)
+	size := 0
+	if want {
+		size = 1
 	}
-	if !want && vm.Status == "RUNNING" {
-		return i.request(ctx, "POST", "/stop", nil)
+	if group.TargetSize == size {
+		return nil
 	}
-	return nil
+	return i.request(ctx, "POST", fmt.Sprintf("/resize?size=%d", size), nil)
 }
