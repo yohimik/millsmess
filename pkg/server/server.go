@@ -14,32 +14,55 @@ import (
 )
 
 type Server struct {
-	*http.ServeMux
-	Context  context.Context
-	cancel   context.CancelFunc
-	closers  []func()
-	services []Lifecycle
-	mu       sync.Mutex
-	active   int
-	draining bool
-	drained  chan struct{}
-	finish   sync.Once
-	err      error
+	*HTTPRouter
+	Context             context.Context
+	cancel              context.CancelFunc
+	closers             []func()
+	services            []Lifecycle
+	mu                  sync.Mutex
+	active              int
+	draining            bool
+	drained             chan struct{}
+	start, soft, finish sync.Once
+	startErr, softErr   error
+	err                 error
 }
 
 type Lifecycle interface {
-	SoftShutdown() error
-	HardShutdown() error
-	Stop()
+	Start() error
+	SoftStop() error
+	HardStop() error
 }
 
 func New(parent context.Context) *Server {
 	ctx, cancel := context.WithCancel(parent)
-	return &Server{ServeMux: http.NewServeMux(), Context: ctx, cancel: cancel, drained: make(chan struct{})}
+	return &Server{HTTPRouter: NewHTTPRouter(), Context: ctx, cancel: cancel, drained: make(chan struct{})}
 }
 
 func (s *Server) OnClose(f func())         { s.closers = append(s.closers, f) }
 func (s *Server) Manage(service Lifecycle) { s.services = append(s.services, service) }
+
+// Start initializes managed services before the server can advertise readiness.
+func (s *Server) Start() error {
+	s.start.Do(func() {
+		s.HTTPRouter.Freeze()
+		for _, svc := range s.services {
+			if s.startErr = svc.Start(); s.startErr != nil {
+				s.Close()
+				return
+			}
+		}
+	})
+	return s.startErr
+}
+
+// Ready starts a configured host, rolling back partial startup on error.
+func (s *Server) Ready() (*Server, error) {
+	if err := s.Start(); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
 
 // Count upgraded WebSockets too. net/http no longer tracks hijacked connections.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -63,7 +86,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	stop := context.AfterFunc(s.Context, cancel)
 	defer stop()
-	s.ServeMux.ServeHTTP(w, r.WithContext(ctx))
+	s.HTTPRouter.ServeHTTP(w, r.WithContext(ctx))
 }
 
 func (s *Server) drain() {
@@ -75,50 +98,52 @@ func (s *Server) drain() {
 	s.draining = true
 }
 
-// SoftShutdown withdraws readiness before invoking the service hooks.
-func (s *Server) SoftShutdown() error {
-	s.drain()
-	for _, svc := range s.services {
-		if err := svc.SoftShutdown(); err != nil {
-			return err
+// SoftStop withdraws readiness, drains HTTP and upgraded connections, then
+// stops dependents before their providers. HardStop can interrupt a drain.
+func (s *Server) SoftStop() error {
+	s.soft.Do(func() {
+		s.drain()
+		select {
+		case <-s.drained:
+		case <-s.Context.Done():
+			s.softErr = s.Context.Err()
+			return
 		}
-	}
-	return nil
+		for i := len(s.services) - 1; i >= 0; i-- {
+			if err := s.services[i].SoftStop(); err != nil {
+				s.softErr = err
+				s.Close()
+				return
+			}
+		}
+		s.cleanup(false)
+	})
+	return s.softErr
 }
 
-// Shutdown also bounds a soft hook that is waiting on the service context.
 func (s *Server) Shutdown(ctx context.Context) error {
 	force := context.AfterFunc(ctx, s.Close)
 	defer force()
-	if err := s.SoftShutdown(); err != nil {
-		s.Close()
-		return err
-	}
+	err := s.SoftStop()
 	if ctx.Err() != nil {
 		s.Close()
 		return errors.Join(ctx.Err(), s.err)
 	}
-	select {
-	case <-s.drained:
-		s.cleanup(false)
-	case <-s.Context.Done():
-		s.Close()
-	}
-	return errors.Join(ctx.Err(), s.err)
+	return err
 }
-
-func (s *Server) Close()              { s.drain(); s.cleanup(true) }
-func (s *Server) HardShutdown() error { s.Close(); return s.err }
-func (s *Server) Stop()               { s.drain(); s.cleanup(false) }
+func (s *Server) Close() { _ = s.HardStop() }
+func (s *Server) HardStop() error {
+	s.drain()
+	s.cleanup(true)
+	return s.err
+}
 
 func (s *Server) cleanup(force bool) {
 	s.finish.Do(func() {
 		s.cancel()
-		for i := len(s.services) - 1; i >= 0; i-- {
-			if force {
-				s.err = errors.Join(s.err, s.services[i].HardShutdown())
-			} else {
-				s.services[i].Stop()
+		if force {
+			for i := len(s.services) - 1; i >= 0; i-- {
+				s.err = errors.Join(s.err, s.services[i].HardStop())
 			}
 		}
 		for i := len(s.closers) - 1; i >= 0; i-- {
@@ -164,6 +189,9 @@ func Run(ctx context.Context, args []string, flags *flag.FlagSet, start func() (
 		return err
 	}
 	defer s.Close()
+	if err = s.Start(); err != nil {
+		return err
+	}
 	log.Printf("MME %s http://%s", flags.Name(), *addr)
 	return listen(ctx, *addr, s)
 }

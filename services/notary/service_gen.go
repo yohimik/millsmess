@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/yohimik/millsmess/pkg/server"
+
 	"github.com/yohimik/millsmess/pkg/bus"
 	contracts "github.com/yohimik/millsmess/pkg/contracts"
 )
@@ -187,30 +189,49 @@ func (t DeleteAccountTopic) receive(ctx context.Context, raw []byte) error {
 
 type Service struct {
 	*Messages
+	HTTP    *server.HTTPRouter
+	GraphQL *server.Router
 }
 
-// Register middleware and outbound adapters before New starts the service.
+// RegisterHooks installs instance-local middleware before default message handlers.
 type RegisterHooks func(*Service)
 
-func New(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Service, error) {
-	m, err := NewMessages(ctx)
+// New constructs an unstarted service with empty pools.
+func New(ctx context.Context) (*Service, error) {
+	m, err := newMessages(ctx)
 	if err != nil {
 		return nil, err
 	}
-	svc := &Service{Messages: m}
-	for _, register := range registrations {
-		register(svc)
+	return &Service{Messages: m, HTTP: server.NewHTTPRouter(), GraphQL: server.NewRouter()}, nil
+}
+
+// NewDefault installs catalog routes, service defaults and optional middleware.
+// Neither constructor connects to external services or freezes subscriptions.
+func NewDefault(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Service, error) {
+	svc, err := New(ctx)
+	if err != nil {
+		return nil, err
 	}
+	svc.bindQueues()
 	if h == nil {
 		h = EmptyHandlers{}
 	}
-	m.SubscribeIssueGuestToken(h.IssueGuestToken)
-	m.SubscribeListRegions(h.ListRegions)
-	m.SubscribeVerifyToken(h.VerifyToken)
-	m.SubscribeAdmitConnection(h.AdmitConnection)
-	m.SubscribeDeleteAccount(h.DeleteAccount)
-	if err := svc.Start(); err != nil {
-		return nil, err
+	if defaults, ok := h.(interface{ register(*Service) }); ok {
+		defaults.register(svc)
 	}
+	for _, register := range registrations {
+		register(svc)
+	}
+	svc.SubscribeIssueGuestToken(h.IssueGuestToken)
+	svc.SubscribeListRegions(h.ListRegions)
+	svc.SubscribeVerifyToken(h.VerifyToken)
+	svc.SubscribeAdmitConnection(h.AdmitConnection)
+	svc.SubscribeDeleteAccount(h.DeleteAccount)
 	return svc, nil
+}
+
+func (s *Service) Start() error {
+	s.HTTP.Freeze()
+	s.GraphQL.Freeze()
+	return s.Receiver.Start()
 }

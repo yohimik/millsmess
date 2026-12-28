@@ -10686,18 +10686,22 @@ Build-time registrations are the game modules, keyed by gameBuild and artifact k
 
 #### Service events and middleware
 
-Each Go service instance owns its event registrations. Use `github.com/yohimik/kit/pkg/pubsub` with `Static` for an individual hook or `StaticPool` for events selected by key. Register all handlers during construction, before triggering any event. The first trigger freezes every registration in a static pool, including handlers for shutdown and events that have yet to run. Independent instances must have independent registrations and lifetimes.
+Compose each Go service around a Kit service instance. `New(ctx)` constructs an unstarted instance with all listener lists empty. `NewDefault(ctx, handlers, register...)` attaches catalog bindings, service defaults and optional registrations before returning. Both constructors defer external connections and worker startup to `Start()`. Each instance owns separate Kit static pools for system events, queue dispatch, inbound messages, outbound messages, HTTP and any GraphQL API. Complete registration before startup. The first trigger freezes the entire affected pool. Instances must have independent registrations and lifetimes.
 
-Expose typed registration and trigger functions for each hook. A service may define additional hooks and register multiple handlers per hook. The following hooks describe the common lifecycle and client path.
+Expose `Start()`, `SoftStop()` and `HardStop()`. Register multiple ordered listeners on the static `SystemEventsPool`.
 
 | Hook | When it runs | Handler responsibilities |
 | --- | --- | --- |
-| `onStart` | Once after configuration validation and dependency wiring | Start workers and listeners. Advertise readiness only after all startup handlers succeed. |
-| `onClient` | Once per newly accepted client in services that accept clients | Run admission middleware. Verify credentials before joining rooms or exposing a client to application handlers. |
-| `onSoftShutdown` | On the first graceful stop request | Withdraw readiness, stop accepting new work and drain in-flight work within the configured deadline. |
-| `onHardShutdown` | On a forced stop or drain timeout, including during startup | Cancel remaining work and close outstanding connections. Allow this path to run without a prior soft stop. |
+| `BeforeStart` / `AfterStart` | Around startup | Check prerequisites, run `OnStart` initializers to connect to external systems and start listeners, then finish readiness checks. |
+| `OnClient` | Once per newly accepted client in services that accept clients | Verify credentials and run admission middleware before room membership or application delivery. |
+| `BeforeSoftStop` / `AfterSoftStop` | Around graceful stop | The HTTP host withdraws readiness and drains active requests and upgraded connections before stopping services in reverse dependency order. |
+| `BeforeHardStop` / `AfterHardStop` | Around forced stop, including startup failure or a drain timeout | Cancel remaining work and release outstanding resources even if the before hook fails. This path can run without a prior soft stop. |
 
 Compose handlers as ordered middleware. Each handler receives the context returned by its predecessor and returns a non-nil context and an error or nil. The first error stops the chain and reaches the trigger caller. A failed admission closes the pending connection. A failed startup leaves the instance unready and releases resources already acquired. The service owns final cleanup independently of handler success. Repeated stop requests must be safe and each shutdown hook runs at most once.
+
+Route broker deliveries through a separate static `MessagingPool` keyed by trusted queue name. Generate methods directly available on the owning services from the catalog hops. Producers publish with `PublishEngineInbox(message, ctx)` and attach transports with `Outbound.SubscribeEngineInbox(handler)`. Consumers register queue-wide listeners with `SubscribeEngineInbox(handler)` and individual command or query listeners with `SubscribePlaceSession(handler)` or `SubscribeVerifyToken(handler)`. Generate concrete Go types for messages and restrict queue membership to declared variants. Validate the sender, route and payload before typed dispatch.
+
+Use static pools to route HTTP by method and path pattern and GraphQL by the validated schema root field. For example, Notary dispatches `POST /graphql` and `Mutation.issueGuestToken` separately. Use the same `Before` and `After` phases for both. A before error skips the handler. After listeners observe the dispatch result including rejected calls. Preserve the HTTP writer for upgrades. GraphQL aliases and operation names must never select middleware.
 
 These hooks are local to the service instance. Keep them out of the wire catalog. Use the generated `Publish` and `Subscribe` functions for service messages. Runtime changes to Socket room membership affect delivery targets and leave service middleware registrations unchanged. Inject repository interfaces into handlers and workers as specified in [Persistence abstraction](#24-persistence-abstraction).
 

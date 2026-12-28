@@ -10,9 +10,11 @@ import (
 	"github.com/graphql-go/graphql"
 
 	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/server"
 )
 
 type GraphQL struct {
+	Router   *server.Router
 	Accounts ports.Accounts
 	Allow    func(string) bool
 }
@@ -32,10 +34,16 @@ func (api GraphQL) Handler(lifetime time.Duration, issue ports.GuestHandler) htt
 	if api.Accounts != nil {
 		api.registration(mutations, access)
 	}
+	queries := graphql.Fields{
+		"guestTokenLifetimeSeconds": {Type: graphql.NewNonNull(graphql.Int), Resolve: func(graphql.ResolveParams) (any, error) { return int(lifetime / time.Second), nil }},
+	}
+	if api.Router == nil {
+		api.Router = server.NewRouter()
+	}
+	api.bind("Query", queries)
+	api.bind("Mutation", mutations)
 	schema := mustSchema(graphql.SchemaConfig{
-		Query: graphql.NewObject(graphql.ObjectConfig{Name: "Query", Fields: graphql.Fields{
-			"guestTokenLifetimeSeconds": {Type: graphql.NewNonNull(graphql.Int), Resolve: func(graphql.ResolveParams) (any, error) { return int(lifetime / time.Second), nil }},
-		}}),
+		Query:    graphql.NewObject(graphql.ObjectConfig{Name: "Query", Fields: queries}),
 		Mutation: graphql.NewObject(graphql.ObjectConfig{Name: "Mutation", Fields: mutations}),
 	})
 
@@ -52,6 +60,36 @@ func (api GraphQL) Handler(lifetime time.Duration, issue ports.GuestHandler) htt
 		w.Header().Set("Cache-Control", "no-store")
 		result := graphql.Do(graphql.Params{Schema: schema, Context: context.WithValue(r.Context(), graphRequest{}, r), RequestString: q.Query, OperationName: q.OperationName, VariableValues: q.Variables})
 		json.NewEncoder(w).Encode(result)
+	}
+}
+
+// GraphQL validates variables and resolves aliases before dispatch. The pool key
+// is the schema field, independent of the client-supplied operation name.
+type resolutionKey struct{}
+type resolution struct {
+	params graphql.ResolveParams
+	value  any
+}
+
+func (api GraphQL) bind(root string, fields graphql.Fields) {
+	for field, definition := range fields {
+		name := root + "." + field
+		resolve := definition.Resolve
+		if !api.Router.Subscribe(name, func(ctx context.Context) (context.Context, error) {
+			call := ctx.Value(resolutionKey{}).(*resolution)
+			params := call.params
+			params.Context = ctx
+			value, err := resolve(params)
+			call.value = value
+			return ctx, err
+		}) {
+			panic("GraphQL registration after startup")
+		}
+		definition.Resolve = func(params graphql.ResolveParams) (any, error) {
+			call := &resolution{params: params}
+			err := api.Router.Dispatch(context.WithValue(params.Context, resolutionKey{}, call), name)
+			return call.value, err
+		}
 	}
 }
 

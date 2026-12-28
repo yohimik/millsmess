@@ -33,7 +33,7 @@ func testRuntime(t *testing.T, options ...Option) *runtime {
 	}
 	b, err := NewLobby(t.Context(), session.Profile{SimulationEncoding: "json", GameID: "counter", MaxPlayers: 6}, "local", false, budget, workers, options...)
 	check(t, err)
-	t.Cleanup(b.Service().Stop)
+	t.Cleanup(func() { b.Service().HardStop() })
 	return b.(*placement).runtime
 }
 

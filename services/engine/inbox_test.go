@@ -12,11 +12,11 @@ func (fakeInbox) Consume(ctx context.Context, handle func(context.Context, []byt
 }
 
 func TestMalformedDeliveryIsFinal(t *testing.T) {
-	s, err := New(t.Context(), nil)
+	s, err := NewDefault(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Stop()
+	defer s.HardStop()
 	if err = s.ConsumeInbox(t.Context(), fakeInbox{}); err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 // Messages owns the Socket inbound bindings and a separate outbound Kit pool.
-// Call Stop when the client or its enclosing Service shuts down.
+// Call HardStop when the standalone client shuts down.
 type Messages struct {
 	*bus.Receiver
 	Outbound             Outbound
@@ -36,59 +36,104 @@ type Messages struct {
 	StopMedia            StopMediaTopic
 }
 
-// Outbound lets transport adapters subscribe only to events this service emits.
+// Outbound lets transport adapters subscribe to events and queue commands this service emits.
 type Outbound struct{ pool bus.Pool }
 
 // NewMessages builds a standalone client without installing application handlers.
 func NewMessages(ctx context.Context) (*Messages, error) {
+	m, err := newMessages(ctx)
+	if err == nil {
+		m.bindQueues()
+	}
+	return m, err
+}
+
+func newMessages(ctx context.Context) (*Messages, error) {
 	r, err := bus.New(ctx, "Socket")
 	if err != nil {
 		return nil, err
 	}
 	m := &Messages{Receiver: r, Outbound: Outbound{pool: r.Outgoing()}}
 	m.Connect = ConnectTopic{r}
-	r.Bind(contracts.MessageTypeConnect, m.Connect.receive, bus.Route{From: "client", Channel: "Control"})
 	m.Disconnect = DisconnectTopic{r}
-	r.Bind(contracts.MessageTypeDisconnect, m.Disconnect.receive, bus.Route{From: "client", Channel: "Control"})
 	m.ConnectionSuperseded = ConnectionSupersededTopic{r}
-	r.Bind(contracts.MessageTypeConnectionSuperseded, m.ConnectionSuperseded.receive, bus.Route{From: "Notary", Channel: "PlayerDisconnects"})
 	m.CloseConnections = CloseConnectionsTopic{r}
-	r.Bind(contracts.MessageTypeCloseConnections, m.CloseConnections.receive, bus.Route{From: "Notary", Channel: "AccountAccess"})
 	m.DeleteAccount = DeleteAccountTopic{r}
-	r.Bind(contracts.MessageTypeDeleteAccount, m.DeleteAccount.receive, bus.Route{From: "client", Channel: "Control"})
 	m.GetQuota = GetQuotaTopic{r}
-	r.Bind(contracts.MessageTypeGetQuota, m.GetQuota.receive, bus.Route{From: "client", Channel: "Control"})
 	m.ListRooms = ListRoomsTopic{r}
-	r.Bind(contracts.MessageTypeListRooms, m.ListRooms.receive, bus.Route{From: "client", Channel: "Control"})
 	m.GetRoom = GetRoomTopic{r}
-	r.Bind(contracts.MessageTypeGetRoom, m.GetRoom.receive, bus.Route{From: "client", Channel: "Control"})
 	m.CreateRoom = CreateRoomTopic{r}
-	r.Bind(contracts.MessageTypeCreateRoom, m.CreateRoom.receive, bus.Route{From: "client", Channel: "Control"})
 	m.UpdateRoom = UpdateRoomTopic{r}
-	r.Bind(contracts.MessageTypeUpdateRoom, m.UpdateRoom.receive, bus.Route{From: "client", Channel: "Control"})
 	m.CloseRoom = CloseRoomTopic{r}
-	r.Bind(contracts.MessageTypeCloseRoom, m.CloseRoom.receive, bus.Route{From: "client", Channel: "Control"})
 	m.JoinRoom = JoinRoomTopic{r}
-	r.Bind(contracts.MessageTypeJoinRoom, m.JoinRoom.receive, bus.Route{From: "client", Channel: "Control"})
 	m.LeaveRoom = LeaveRoomTopic{r}
-	r.Bind(contracts.MessageTypeLeaveRoom, m.LeaveRoom.receive, bus.Route{From: "client", Channel: "Control"})
 	m.SetRoomRole = SetRoomRoleTopic{r}
-	r.Bind(contracts.MessageTypeSetRoomRole, m.SetRoomRole.receive, bus.Route{From: "client", Channel: "Control"})
 	m.SetRoomBlock = SetRoomBlockTopic{r}
-	r.Bind(contracts.MessageTypeSetRoomBlock, m.SetRoomBlock.receive, bus.Route{From: "client", Channel: "Control"})
 	m.StartSession = StartSessionTopic{r}
-	r.Bind(contracts.MessageTypeStartSession, m.StartSession.receive, bus.Route{From: "client", Channel: "Control"})
 	m.GetSessionTicket = GetSessionTicketTopic{r}
-	r.Bind(contracts.MessageTypeGetSessionTicket, m.GetSessionTicket.receive, bus.Route{From: "client", Channel: "Control"})
 	m.DeliverProjection = DeliverProjectionTopic{r}
-	r.Bind(contracts.MessageTypeDeliverProjection, m.DeliverProjection.receive, bus.Route{From: "Inspector", Channel: "SocketTopic"})
 	m.MediaDescription = MediaDescriptionTopic{r}
-	r.Bind(contracts.MessageTypeMediaDescription, m.MediaDescription.receive, bus.Route{From: "client", Channel: "Session"}, bus.Route{From: "Engine", Channel: "Session"})
 	m.MediaCandidates = MediaCandidatesTopic{r}
-	r.Bind(contracts.MessageTypeMediaCandidates, m.MediaCandidates.receive, bus.Route{From: "client", Channel: "Session"}, bus.Route{From: "Engine", Channel: "Session"})
 	m.StopMedia = StopMediaTopic{r}
-	r.Bind(contracts.MessageTypeStopMedia, m.StopMedia.receive, bus.Route{From: "client", Channel: "Session"})
 	return m, nil
+}
+
+// BindChannel uses a trusted queue name for a catalog channel.
+func (m *Messages) BindChannel(queue, channel string) bool {
+	switch channel {
+
+	case "Control":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "client", Channel: channel, Message: contracts.MessageTypeConnect}:          m.Connect.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeDisconnect}:       m.Disconnect.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeDeleteAccount}:    m.DeleteAccount.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeGetQuota}:         m.GetQuota.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeListRooms}:        m.ListRooms.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeGetRoom}:          m.GetRoom.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeCreateRoom}:       m.CreateRoom.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeUpdateRoom}:       m.UpdateRoom.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeCloseRoom}:        m.CloseRoom.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeJoinRoom}:         m.JoinRoom.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeLeaveRoom}:        m.LeaveRoom.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeSetRoomRole}:      m.SetRoomRole.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeSetRoomBlock}:     m.SetRoomBlock.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeStartSession}:     m.StartSession.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeGetSessionTicket}: m.GetSessionTicket.receive,
+		})
+
+	case "PlayerDisconnects":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "Notary", Channel: channel, Message: contracts.MessageTypeConnectionSuperseded}: m.ConnectionSuperseded.receive,
+		})
+
+	case "AccountAccess":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "Notary", Channel: channel, Message: contracts.MessageTypeCloseConnections}: m.CloseConnections.receive,
+		})
+
+	case "SocketTopic":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "Inspector", Channel: channel, Message: contracts.MessageTypeDeliverProjection}: m.DeliverProjection.receive,
+		})
+
+	case "Session":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "client", Channel: channel, Message: contracts.MessageTypeMediaDescription}: m.MediaDescription.receive,
+			{From: "Engine", Channel: channel, Message: contracts.MessageTypeMediaDescription}: m.MediaDescription.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeMediaCandidates}:  m.MediaCandidates.receive,
+			{From: "Engine", Channel: channel, Message: contracts.MessageTypeMediaCandidates}:  m.MediaCandidates.receive,
+			{From: "client", Channel: channel, Message: contracts.MessageTypeStopMedia}:        m.StopMedia.receive,
+		})
+	}
+	return false
+}
+
+func (m *Messages) bindQueues() {
+	m.BindChannel("Control", "Control")
+	m.BindChannel("PlayerDisconnects", "PlayerDisconnects")
+	m.BindChannel("AccountAccess", "AccountAccess")
+	m.BindChannel("SocketTopic", "SocketTopic")
+	m.BindChannel("Session", "Session")
 }
 
 func (m *Messages) SubscribeConnect(handler func(context.Context, *contracts.Connect) error) bool {
@@ -173,6 +218,12 @@ func (m *Messages) SubscribeMediaCandidates(handler func(context.Context, *contr
 
 func (m *Messages) SubscribeStopMedia(handler func(context.Context, *contracts.StopMedia) error) bool {
 	return m.StopMedia.Subscribe(handler)
+}
+
+// SubscribeSocketTopic registers a single handler for every allowed queue member.
+func (m *Messages) SubscribeSocketTopic(handler func(context.Context, contracts.SocketTopicMessage) error) bool {
+	return handler != nil &&
+		m.SubscribeDeliverProjection(func(ctx context.Context, v *contracts.DeliverProjection) error { return handler(ctx, v) })
 }
 
 type publishedPlayerConnected struct{}

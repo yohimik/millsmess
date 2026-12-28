@@ -46,44 +46,49 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config, options
 	if err := profile.Validate(); err != nil {
 		return nil, err
 	}
-	s := server.New(ctx)
-	broker, err := cfg.Open(s.Context, "")
-	if err != nil {
-		s.Close()
-		return nil, err
-	}
-	s.OnClose(broker.Close)
 	region := os.Getenv("REGION")
 	if region != "eu" && region != "us" {
-		s.Close()
 		return nil, errors.New("invalid REGION")
 	}
-	id := region + "-1"
-	endpoint := os.Getenv("ENGINE_HTTP")
-	client, err := placementclient.NewEngine(endpoint, region, &http.Client{Timeout: 5 * time.Second})
+	endpoint, zone := os.Getenv("ENGINE_HTTP"), os.Getenv("ENGINE_ZONE")
+	s := server.New(ctx)
+	var broker ports.Queue
+	setup := func(a *runtime) {
+		a.hooks = append(a.hooks, func(svc *Service) {
+			transport := &EngineCommands{Topic: queue.Topic(region)}
+			svc.Outbound.SubscribeEngineInbox(transport.send)
+			svc.OnStart(func(ctx context.Context) (context.Context, error) {
+				client, err := placementclient.NewEngine(endpoint, region, &http.Client{Timeout: 5 * time.Second})
+				if err != nil {
+					return ctx, err
+				}
+				broker, err = cfg.Open(ctx, "")
+				if err != nil {
+					return ctx, err
+				}
+				s.OnClose(broker.Close)
+				transport.Publisher, transport.Confirmations = broker, client
+				a.workers = append(a.workers, &target{Target: Target{ID: region + "-1", Commands: queuedCommands{svc.Messages}, Limit: client.Limit}})
+				if zone != "" {
+					vm, err := gce.New(ctx, cfg.Project, zone, "stare-"+region)
+					if err != nil {
+						return ctx, err
+					}
+					a.fleet = &fleet{power: vm, endpoint: endpoint}
+				}
+				return ctx, nil
+			})
+		})
+	}
+	lobby, err := newLobby(s.Context, profile, region, profile.Encoding() == "binary", 512, nil, append([]Option{setup}, options...)...)
 	if err != nil {
 		s.Close()
 		return nil, err
 	}
-	worker := Target{ID: id, Commands: EngineCommands{Topic: queue.Topic(region), Publisher: broker, Confirmations: client}, Limit: client.Limit}
-	if zone := os.Getenv("ENGINE_ZONE"); zone != "" {
-		vm, err := gce.New(s.Context, cfg.Project, zone, "stare-"+region)
-		if err != nil {
-			s.Close()
-			return nil, err
-		}
-		options = append(options, func(a *runtime) { a.fleet = &fleet{power: vm, endpoint: endpoint} })
-	}
-	lobby, err := NewLobby(s.Context, profile, region, profile.Encoding() == "binary", 512, []Target{worker}, options...)
-	if err != nil {
-		s.Close()
-		return nil, err
-	}
+	s.HTTPRouter = lobby.Service().HTTP
 	s.Manage(lobby.Service())
-	// The deployment restricts ingress to the regional Socket service account.
-	s.Handle("POST /"+region+"/placement", lobby)
 	s.Health(func(ctx context.Context) bool { return broker.Ping(ctx) == nil })
-	return s, nil
+	return s.Ready()
 }
 
 type Lobby interface {
@@ -103,6 +108,17 @@ func (b *placement) Service() *Service { return b.ins }
 
 // NewLobby binds one region to its placement workers.
 func NewLobby(ctx context.Context, profile session.Profile, region string, video bool, budget int, workers []Target, options ...Option) (Lobby, error) {
+	lobby, err := newLobby(ctx, profile, region, video, budget, workers, options...)
+	if err != nil {
+		return nil, err
+	}
+	if err = lobby.Service().Start(); err != nil {
+		return nil, err
+	}
+	return lobby, nil
+}
+
+func newLobby(ctx context.Context, profile session.Profile, region string, video bool, budget int, workers []Target, options ...Option) (Lobby, error) {
 	a := &runtime{
 		profile: profile, region: region, video: video, budget: budget,
 		rooms: map[string]*room{}, online: map[c.ID]*peer{}, byPlayer: map[c.ID][]*peer{},
@@ -113,10 +129,12 @@ func NewLobby(ctx context.Context, profile session.Profile, region string, video
 	for _, w := range workers {
 		a.workers = append(a.workers, &target{Target: w})
 	}
-	svc, err := New(ctx, a, a.hooks...)
+	svc, err := NewDefault(ctx, a, a.hooks...)
 	if err != nil {
 		return nil, err
 	}
 	a.ins = svc
-	return &placement{runtime: a}, nil
+	lobby := &placement{runtime: a}
+	svc.HTTP.Handle("POST /"+region+"/placement", lobby)
+	return lobby, nil
 }

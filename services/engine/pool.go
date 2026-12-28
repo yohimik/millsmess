@@ -37,6 +37,7 @@ type pool struct {
 
 type worker struct {
 	EmptyHandlers
+	open   func(context.Context) error
 	region string
 	repositories
 	*pool

@@ -33,12 +33,12 @@ func subscribe(t *testing.T, s *Service, id, player c.ID, conn Stream) (*Socket,
 
 func TestRoomIsolation(t *testing.T) {
 	ctx := t.Context()
-	s, err := New(ctx, nil)
+	s, err := New(ctx)
 	check(t, err)
-	defer s.Stop()
-	other, err := New(ctx, nil)
+	defer s.HardStop()
+	other, err := New(ctx)
 	check(t, err)
-	defer other.Stop()
+	defer other.HardStop()
 	event := SocketDraining(c.SocketDrainingData{Deadline: now()})
 	user := s.ByUserID("shared")
 	first := &testWriter{err: errors.New("write failed")}
@@ -60,7 +60,7 @@ func TestRoomIsolation(t *testing.T) {
 	if err := sock.Trigger(ctx, event); err != context.Canceled || first.writes != 1 || second.writes != 2 {
 		t.Fatal("stale socket or missing sibling", err)
 	}
-	s.Stop()
+	s.HardStop()
 	if err := user.Trigger(ctx, event); err != context.Canceled {
 		t.Fatal("stopped service", err)
 	}
@@ -68,9 +68,9 @@ func TestRoomIsolation(t *testing.T) {
 
 func TestTargetContracts(t *testing.T) {
 	ctx := t.Context()
-	s, err := New(ctx, nil)
+	s, err := New(ctx)
 	check(t, err)
-	defer s.Stop()
+	defer s.HardStop()
 	out := &testWriter{}
 	sock, _ := subscribe(t, s, "conn", "player", out)
 	user := s.ByUserID(sock.UserID())
@@ -116,9 +116,9 @@ func (w *blockedWriter) Write(ctx context.Context, _ uint16, _ []byte) error {
 func TestDisconnectDuringRoomTrigger(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	s, err := New(ctx, nil)
+	s, err := New(ctx)
 	check(t, err)
-	defer s.Stop()
+	defer s.HardStop()
 	blocked := &blockedWriter{started: make(chan struct{})}
 	_, leave := subscribe(t, s, "first", "player", blocked)
 	stale, replacement := &testWriter{}, &testWriter{}
@@ -145,9 +145,9 @@ func TestDisconnectDuringRoomTrigger(t *testing.T) {
 }
 
 func TestPrivateRevocationScope(t *testing.T) {
-	s, err := New(t.Context(), &proxy{})
+	s, err := NewDefault(t.Context(), &proxy{})
 	check(t, err)
-	defer s.Stop()
+	defer s.HardStop()
 	calls := 0
 	target := eviction{"conn", "2", func() { calls++ }}
 	raw, _ := json.Marshal(c.ConnectionSuperseded{MessageID: id(), Type: c.MessageTypeConnectionSuperseded, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: c.ConnectionSupersededData{ConnectionID: "conn", Generation: "1"}})

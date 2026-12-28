@@ -19,10 +19,10 @@ func TestServiceMessages(t *testing.T) {
 	ctx := t.Context()
 	source, err := engine.NewMessages(ctx)
 	check(t, err)
-	defer source.Stop()
+	defer source.HardStop()
 	sink, err := inspector.NewMessages(ctx)
 	check(t, err)
-	defer sink.Stop()
+	defer sink.HardStop()
 	// In process, an adapter can forward the concrete value without a wire codec.
 	linked := source.Outbound.SubscribePlacementReply(sink.PlacementReply.Publish)
 	msg := &c.PlacementReply{Type: c.MessageTypePlacementReply, MessageID: id()}
@@ -49,7 +49,7 @@ func TestServiceMessages(t *testing.T) {
 	if err := source.PublishPlacementReply(cancelled, msg); err != context.Canceled {
 		t.Fatal(err)
 	}
-	source.Stop()
+	source.HardStop()
 	if err := source.PublishPlacementReply(ctx, msg); err != context.Canceled {
 		t.Fatal(err)
 	}
@@ -62,10 +62,10 @@ func TestBidirectionalMessagePools(t *testing.T) {
 	ctx := t.Context()
 	a, err := socket.NewMessages(ctx)
 	check(t, err)
-	defer a.Stop()
+	defer a.HardStop()
 	b, err := socket.NewMessages(ctx)
 	check(t, err)
-	defer b.Stop()
+	defer b.HardStop()
 	event := &c.MediaCandidates{Type: c.MessageTypeMediaCandidates}
 	inbound, outbound := 0, 0
 	a.SubscribeMediaCandidates(func(context.Context, *c.MediaCandidates) error { inbound++; return nil })
@@ -87,25 +87,25 @@ func TestAllServicePublishers(t *testing.T) {
 	ctx := t.Context()
 	s, err := socket.NewMessages(ctx)
 	check(t, err)
-	defer s.Stop()
+	defer s.HardStop()
 	i, err := inspector.NewMessages(ctx)
 	check(t, err)
-	defer i.Stop()
+	defer i.HardStop()
 	e, err := engine.NewMessages(ctx)
 	check(t, err)
-	defer e.Stop()
+	defer e.HardStop()
 	n, err := notary.NewMessages(ctx)
 	check(t, err)
-	defer n.Stop()
+	defer n.HardStop()
 	clients := map[string]reflect.Value{"Notary": reflect.ValueOf(n), "Socket": reflect.ValueOf(s), "Inspector": reflect.ValueOf(i), "Engine": reflect.ValueOf(e)}
 	var routes []struct {
-		ID, Kind  string
-		Producers []string
+		ID, Kind, Delivery string
+		Producers          []string
 	}
 	check(t, json.Unmarshal(read(t, "../../eventcatalog/generated/routes.json"), &routes))
 	var deliveries []func()
 	for _, route := range routes {
-		if route.Kind != "events" {
+		if route.Kind != "events" && route.Delivery != "queue" {
 			continue
 		}
 		for _, from := range route.Producers {

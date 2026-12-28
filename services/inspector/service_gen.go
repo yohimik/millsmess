@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/yohimik/millsmess/pkg/server"
+
 	"github.com/yohimik/millsmess/pkg/bus"
 	contracts "github.com/yohimik/millsmess/pkg/contracts"
 )
@@ -500,46 +502,64 @@ func (t SessionMovedTopic) receive(ctx context.Context, raw []byte) error {
 
 type Service struct {
 	*Messages
+	HTTP *server.HTTPRouter
 }
 
-// Register middleware and outbound adapters before New starts the service.
+// RegisterHooks installs instance-local middleware before default message handlers.
 type RegisterHooks func(*Service)
 
-func New(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Service, error) {
-	m, err := NewMessages(ctx)
+// New constructs an unstarted service with empty pools.
+func New(ctx context.Context) (*Service, error) {
+	m, err := newMessages(ctx)
 	if err != nil {
 		return nil, err
 	}
-	svc := &Service{Messages: m}
-	for _, register := range registrations {
-		register(svc)
+	return &Service{Messages: m, HTTP: server.NewHTTPRouter()}, nil
+}
+
+// NewDefault installs catalog routes, service defaults and optional middleware.
+// Neither constructor connects to external services or freezes subscriptions.
+func NewDefault(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Service, error) {
+	svc, err := New(ctx)
+	if err != nil {
+		return nil, err
 	}
+	svc.bindQueues()
 	if h == nil {
 		h = EmptyHandlers{}
 	}
-	m.SubscribeReportPresence(h.ReportPresence)
-	m.SubscribeSocketHeartbeat(h.SocketHeartbeat)
-	m.SubscribeGetQuota(h.GetQuota)
-	m.SubscribeListRooms(h.ListRooms)
-	m.SubscribeGetRoom(h.GetRoom)
-	m.SubscribeCreateRoom(h.CreateRoom)
-	m.SubscribeUpdateRoom(h.UpdateRoom)
-	m.SubscribeCloseRoom(h.CloseRoom)
-	m.SubscribeJoinRoom(h.JoinRoom)
-	m.SubscribeLeaveRoom(h.LeaveRoom)
-	m.SubscribeSetRoomRole(h.SetRoomRole)
-	m.SubscribeSetRoomBlock(h.SetRoomBlock)
-	m.SubscribeStartSession(h.StartSession)
-	m.SubscribeGetSessionTicket(h.GetSessionTicket)
-	m.SubscribePlacementReply(h.PlacementReply)
-	m.SubscribeDrainEngine(h.DrainEngine)
-	m.SubscribeMigrateSession(h.MigrateSession)
-	m.SubscribeReportSessionResult(h.ReportSessionResult)
-	m.SubscribeSessionPressure(h.SessionPressure)
-	m.SubscribeCapacityAvailable(h.CapacityAvailable)
-	m.SubscribeSessionMoved(h.SessionMoved)
-	if err := svc.Start(); err != nil {
-		return nil, err
+	if defaults, ok := h.(interface{ register(*Service) }); ok {
+		defaults.register(svc)
 	}
+	for _, register := range registrations {
+		register(svc)
+	}
+	svc.SubscribeReportPresence(h.ReportPresence)
+	svc.SubscribeSocketHeartbeat(h.SocketHeartbeat)
+	svc.SubscribeGetQuota(h.GetQuota)
+	svc.SubscribeListRooms(h.ListRooms)
+	svc.SubscribeGetRoom(h.GetRoom)
+	svc.SubscribeCreateRoom(h.CreateRoom)
+	svc.SubscribeUpdateRoom(h.UpdateRoom)
+	svc.SubscribeCloseRoom(h.CloseRoom)
+	svc.SubscribeJoinRoom(h.JoinRoom)
+	svc.SubscribeLeaveRoom(h.LeaveRoom)
+	svc.SubscribeSetRoomRole(h.SetRoomRole)
+	svc.SubscribeSetRoomBlock(h.SetRoomBlock)
+	svc.SubscribeStartSession(h.StartSession)
+	svc.SubscribeGetSessionTicket(h.GetSessionTicket)
+	svc.SubscribePlacementReply(h.PlacementReply)
+	svc.SubscribeDrainEngine(h.DrainEngine)
+	svc.SubscribeMigrateSession(h.MigrateSession)
+	svc.SubscribeReportSessionResult(h.ReportSessionResult)
+	svc.SubscribeSessionPressure(h.SessionPressure)
+	svc.SubscribeCapacityAvailable(h.CapacityAvailable)
+	svc.SubscribeSessionMoved(h.SessionMoved)
 	return svc, nil
+}
+
+func (s *Service) Start() error {
+	s.HTTP.Freeze()
+
+	return s.Receiver.Start()
 }

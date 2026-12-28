@@ -26,24 +26,24 @@ func read(t *testing.T, path string) []byte {
 
 func TestAllCatalogHops(t *testing.T) {
 	ctx := t.Context()
-	s, err := socket.New(ctx, nil)
+	s, err := socket.NewDefault(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Stop()
-	i, err := inspector.New(ctx, nil)
+	defer s.HardStop()
+	i, err := inspector.NewDefault(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer i.Stop()
-	e, err := engine.New(ctx, nil)
+	defer i.HardStop()
+	e, err := engine.NewDefault(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer e.Stop()
-	n, err := notary.New(ctx, nil)
+	defer e.HardStop()
+	n, err := notary.NewDefault(ctx, nil)
 	check(t, err)
-	defer n.Stop()
+	defer n.HardStop()
 	receivers := map[string]*bus.Receiver{"Notary": n.Receiver, "Socket": s.Receiver, "Inspector": i.Receiver, "Engine": e.Receiver}
 	var routes []struct {
 		ID   string
@@ -86,7 +86,7 @@ func TestTypedSubscription(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Stop()
+	defer s.HardStop()
 	count := 0
 	registered := s.Connect.Subscribe(func(ctx context.Context, m *c.Connect) error {
 		if m.Data.Token != "signed" {
@@ -108,18 +108,14 @@ func TestTypedSubscription(t *testing.T) {
 	if s.Connect.Publish(ctx, nil) != bus.ErrPayload {
 		t.Fatal("nil")
 	}
-	if _, err := s.Events().Trigger(ctx, c.MessageTypeConnect); err != bus.ErrPayload {
-		t.Fatal(err)
-	}
-	route := bus.Route{From: "client", Channel: "Control", Message: c.MessageTypeConnect}
-	if _, err := s.Events().Trigger(ctx, route); err != bus.ErrRoute {
+	if err := s.Receive(ctx, "untrusted", "Control", []byte(`{"type":"v1:player.connect"}`)); err != bus.ErrRoute {
 		t.Fatal("wire route bypassed validation", err)
 	}
 	cancel()
 	if s.Connect.Publish(ctx, m) != context.Canceled {
 		t.Fatal("cancel")
 	}
-	s.Stop()
+	s.HardStop()
 	if s.Connect.Publish(t.Context(), m) != context.Canceled {
 		t.Fatal("stop")
 	}
@@ -127,33 +123,33 @@ func TestTypedSubscription(t *testing.T) {
 
 func TestCancelledLifecycle(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	s, err := socket.New(ctx, nil)
+	s, err := socket.New(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.Stop()
+	s.HardStop()
 	if err := s.Connect.Publish(t.Context(), &c.Connect{}); err != context.Canceled {
 		t.Fatal(err)
 	}
 	cancel()
-	if _, err := engine.New(ctx, nil); err != context.Canceled {
+	if _, err := engine.New(ctx); err != context.Canceled {
 		t.Fatal(err)
 	}
-	if _, err := socket.New(ctx, nil); err != context.Canceled {
+	if _, err := socket.New(ctx); err != context.Canceled {
 		t.Fatal(err)
 	}
-	if _, err := inspector.New(ctx, nil); err != context.Canceled {
+	if _, err := inspector.New(ctx); err != context.Canceled {
 		t.Fatal(err)
 	}
 }
 
 func TestMissingReply(t *testing.T) {
 	ctx := t.Context()
-	s, err := notary.New(ctx, nil)
+	s, err := notary.New(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Stop()
+	defer s.HardStop()
 	if _, err := s.VerifyToken.Call(ctx, &c.VerifyToken{}); err != bus.ErrReply {
 		t.Fatal(err)
 	}

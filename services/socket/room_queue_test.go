@@ -13,9 +13,9 @@ import (
 )
 
 func TestTypedTriggerPools(t *testing.T) {
-	s, err := New(t.Context(), nil)
+	s, err := New(t.Context())
 	check(t, err)
-	defer s.Stop()
+	defer s.HardStop()
 	group := s.Room("shared")
 	out1, out2 := &testWriter{}, &testWriter{}
 	a, drop := subscribe(t, s, "a", "shared", out1)
@@ -76,9 +76,9 @@ func TestTypedTriggerPools(t *testing.T) {
 }
 
 func TestAllGeneratedTriggerHandlers(t *testing.T) {
-	s, err := New(t.Context(), nil)
+	s, err := New(t.Context())
 	check(t, err)
-	defer s.Stop()
+	defer s.HardStop()
 	sock, _ := subscribe(t, s, "a", "u", &testWriter{})
 	var target Target = sock
 	var names []string
@@ -139,9 +139,9 @@ type countWriter struct {
 func (w *countWriter) Write(context.Context, uint16, []byte) error { w.sent.Add(1); return nil }
 
 func TestConcurrentRoomRing(t *testing.T) {
-	s, err := New(t.Context(), nil)
+	s, err := New(t.Context())
 	check(t, err)
-	defer s.Stop()
+	defer s.HardStop()
 	stable := &countWriter{}
 	group := s.Room("race")
 	anchor, _ := subscribe(t, s, "anchor", "fixed", stable)
@@ -179,9 +179,9 @@ func TestConcurrentRoomRing(t *testing.T) {
 }
 
 func TestEmptyRoomSubscription(t *testing.T) {
-	s, err := New(t.Context(), nil)
+	s, err := New(t.Context())
 	check(t, err)
-	defer s.Stop()
+	defer s.HardStop()
 	calls := 0
 	s.Room("waiting").OnSocketDraining(func(context.Context, c.SocketDrainingData) error { calls++; return nil })
 	runtime.GC()

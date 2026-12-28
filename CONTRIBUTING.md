@@ -18,9 +18,11 @@ Each service maintains its own Dockerfile. Each game owns its Dockerfile and Com
 
 ## Service events and middleware
 
-Build each service instance around [Kit pubsub](https://github.com/yohimik/kit/tree/main/pkg/pubsub). Use `pubsub.Static` for one event or `pubsub.StaticPool` for a keyed set. Register every handler before the first trigger, including shutdown handlers. The first trigger freezes the whole static pool.
+Compose each service with a Kit service instance. `New(ctx)` leaves every pool empty. `NewDefault(ctx, handlers, register...)` installs catalog bindings, defaults and middleware. Both return unstarted instances. Connect external dependencies and run listeners in `Start()`. Keep `SoftStop()` and `HardStop()` safe after partial startup and repeated requests.
 
-Expose typed hooks such as `onStart`, `onSoftShutdown`, `onHardShutdown` and `onClient`. Add hooks for other service responsibilities as needed. Allow multiple handlers per hook. Compose them as ordered middleware. Pass the returned context to the next handler and stop on the first error. Keep cleanup safe after partial startup and repeated shutdown requests.
+Use separate instance-local [Kit static pools](https://github.com/yohimik/kit/tree/main/pkg/pubsub) for system events, queue names, typed inbound and outbound messages, HTTP patterns and GraphQL root fields. Register before startup. The first trigger freezes an entire pool. Use `BeforeStart`, `AfterStart`, `BeforeSoftStop`, `AfterSoftStop`, `BeforeHardStop` and `AfterHardStop` on `SystemEventsPool`. Run resource setup in `OnStart` and verified admission checks in `OnClient`. Chain handlers in order and pass the derived context forward. The first error stops the chain. Register unconditional cleanup with `OnClose`.
+
+Route HTTP by method and pattern, and GraphQL by schema field, with `Before` and `After` listeners for each key. Generate queue methods using catalog names, such as `PublishEngineInbox(message, ctx)` and `SubscribeEngineInbox(handler)`. Keep queries and commands typed, such as `SubscribeVerifyToken(handler)` and `SubscribePlaceSession(handler)`. Bind physical queues from trusted configuration.
 
 Keep hooks local to the service. Changes to live Socket room membership must leave the fixed handler list intact. Use generated `Publish` and `Subscribe` APIs for messages that cross service boundaries. See [service events](specs/mme/SPEC.md#service-events-and-middleware) for lifecycle and test requirements.
 

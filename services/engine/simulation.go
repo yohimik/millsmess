@@ -55,7 +55,7 @@ func (w *worker) register(svc *Service) {
 		p.verified = true
 		return svc.Admit(ctx, bus.Client{PlayerID: p.Player, ConnectionID: p.admission.Data.ConnectionID})
 	})
-	svc.OnSoftShutdown(func(ctx context.Context) (context.Context, error) {
+	svc.BeforeSoftStop(func(ctx context.Context) (context.Context, error) {
 		w.mu.Lock()
 		w.draining = true
 		w.mu.Unlock()
@@ -64,6 +64,11 @@ func (w *worker) register(svc *Service) {
 	var workers sync.WaitGroup
 	svc.OnClose(workers.Wait)
 	svc.OnStart(func(ctx context.Context) (context.Context, error) {
+		if w.open != nil {
+			if err := w.open(ctx); err != nil {
+				return ctx, err
+			}
+		}
 		workers.Go(func() { w.Run(ctx) })
 		return ctx, nil
 	})

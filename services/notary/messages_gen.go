@@ -9,7 +9,7 @@ import (
 )
 
 // Messages owns the Notary inbound bindings and a separate outbound Kit pool.
-// Call Stop when the client or its enclosing Service shuts down.
+// Call HardStop when the standalone client shuts down.
 type Messages struct {
 	*bus.Receiver
 	Outbound        Outbound
@@ -20,27 +20,70 @@ type Messages struct {
 	DeleteAccount   DeleteAccountTopic
 }
 
-// Outbound lets transport adapters subscribe only to events this service emits.
+// Outbound lets transport adapters subscribe to events and queue commands this service emits.
 type Outbound struct{ pool bus.Pool }
 
 // NewMessages builds a standalone client without installing application handlers.
 func NewMessages(ctx context.Context) (*Messages, error) {
+	m, err := newMessages(ctx)
+	if err == nil {
+		m.bindQueues()
+	}
+	return m, err
+}
+
+func newMessages(ctx context.Context) (*Messages, error) {
 	r, err := bus.New(ctx, "Notary")
 	if err != nil {
 		return nil, err
 	}
 	m := &Messages{Receiver: r, Outbound: Outbound{pool: r.Outgoing()}}
 	m.IssueGuestToken = IssueGuestTokenTopic{r}
-	r.Bind(contracts.MessageTypeIssueGuestToken, m.IssueGuestToken.receive, bus.Route{From: "client", Channel: "GraphQL"})
 	m.ListRegions = ListRegionsTopic{r}
-	r.Bind(contracts.MessageTypeListRegions, m.ListRegions.receive, bus.Route{From: "client", Channel: "Discovery"})
 	m.VerifyToken = VerifyTokenTopic{r}
-	r.Bind(contracts.MessageTypeVerifyToken, m.VerifyToken.receive, bus.Route{From: "Socket", Channel: "TokenVerification"})
 	m.AdmitConnection = AdmitConnectionTopic{r}
-	r.Bind(contracts.MessageTypeAdmitConnection, m.AdmitConnection.receive, bus.Route{From: "Socket", Channel: "PlayerConnects"})
 	m.DeleteAccount = DeleteAccountTopic{r}
-	r.Bind(contracts.MessageTypeDeleteAccount, m.DeleteAccount.receive, bus.Route{From: "Socket", Channel: "AccountAccess"})
 	return m, nil
+}
+
+// BindChannel uses a trusted queue name for a catalog channel.
+func (m *Messages) BindChannel(queue, channel string) bool {
+	switch channel {
+
+	case "GraphQL":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "client", Channel: channel, Message: contracts.MessageTypeIssueGuestToken}: m.IssueGuestToken.receive,
+		})
+
+	case "Discovery":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "client", Channel: channel, Message: contracts.MessageTypeListRegions}: m.ListRegions.receive,
+		})
+
+	case "TokenVerification":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeVerifyToken}: m.VerifyToken.receive,
+		})
+
+	case "PlayerConnects":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeAdmitConnection}: m.AdmitConnection.receive,
+		})
+
+	case "AccountAccess":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeDeleteAccount}: m.DeleteAccount.receive,
+		})
+	}
+	return false
+}
+
+func (m *Messages) bindQueues() {
+	m.BindChannel("GraphQL", "GraphQL")
+	m.BindChannel("Discovery", "Discovery")
+	m.BindChannel("TokenVerification", "TokenVerification")
+	m.BindChannel("PlayerConnects", "PlayerConnects")
+	m.BindChannel("AccountAccess", "AccountAccess")
 }
 
 func (m *Messages) SubscribeIssueGuestToken(handler func(context.Context, *contracts.IssueGuestToken) error) bool {

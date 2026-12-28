@@ -49,6 +49,20 @@ for (const [name, definition] of definitions) {
     }
   }
 }
+// A queue accepts only its declared message pointers. No wire fields are added.
+const queues = new Map<string, Set<string>>();
+for (const { id, delivery, hops } of messages) {
+  if (delivery !== 'queue') continue;
+  for (const [, , queue] of hops) {
+    if (!queues.has(queue)) queues.set(queue, new Set());
+    queues.get(queue)!.add(id);
+  }
+}
+for (const [queue, ids] of queues) {
+  go += `type ${queue}Message interface { in${queue}() }\n`;
+  for (const id of ids) go += `func (*${id}) in${queue}() {}\n`;
+  go += '\n';
+}
 go += `const ProtocolVersion = "1.0.0"\n\nconst (\n${messages.map(m=>`\tMessageType${m.id} = "${m.name}"`).join('\n')}\n)\n`;
 go += `
 // MessageID maps a versioned dispatch name back to its schema definition.

@@ -8,6 +8,7 @@ import (
 	"github.com/yohimik/millsmess/pkg/bus"
 	contracts "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/server"
 )
 
 // repositories contains only interfaces declared by this service's catalog stores.
@@ -645,52 +646,70 @@ func (t FragmentTopic) receive(ctx context.Context, raw []byte) error {
 
 type Service struct {
 	*Messages
+	HTTP *server.HTTPRouter
 }
 
-// Register middleware and outbound adapters before New starts the service.
+// RegisterHooks installs instance-local middleware before default message handlers.
 type RegisterHooks func(*Service)
 
-func New(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Service, error) {
-	m, err := NewMessages(ctx)
+// New constructs an unstarted service with empty pools.
+func New(ctx context.Context) (*Service, error) {
+	m, err := newMessages(ctx)
 	if err != nil {
 		return nil, err
 	}
-	svc := &Service{Messages: m}
-	for _, register := range registrations {
-		register(svc)
+	return &Service{Messages: m, HTTP: server.NewHTTPRouter()}, nil
+}
+
+// NewDefault installs catalog routes, service defaults and optional middleware.
+// Neither constructor connects to external services or freezes subscriptions.
+func NewDefault(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Service, error) {
+	svc, err := New(ctx)
+	if err != nil {
+		return nil, err
 	}
+	svc.bindQueues()
 	if h == nil {
 		h = EmptyHandlers{}
 	}
-	m.SubscribeSyncRoomMember(h.SyncRoomMember)
-	m.SubscribePlaceSession(h.PlaceSession)
-	m.SubscribeDrain(h.Drain)
-	m.SubscribeSessionPressure(h.SessionPressure)
-	m.SubscribeClaimAssigned(h.ClaimAssigned)
-	m.SubscribeCapacityAvailable(h.CapacityAvailable)
-	m.SubscribeMigrationClaimed(h.MigrationClaimed)
-	m.SubscribeAttach(h.Attach)
-	m.SubscribeDetach(h.Detach)
-	m.SubscribeMediaDescription(h.MediaDescription)
-	m.SubscribeMediaCandidates(h.MediaCandidates)
-	m.SubscribeStopMedia(h.StopMedia)
-	m.SubscribeCreateGroup(h.CreateGroup)
-	m.SubscribeMoveToGroup(h.MoveToGroup)
-	m.SubscribeDissolveGroup(h.DissolveGroup)
-	m.SubscribeSetMute(h.SetMute)
-	m.SubscribeSetVisibility(h.SetVisibility)
-	m.SubscribeKick(h.Kick)
-	m.SubscribeEndSession(h.EndSession)
-	m.SubscribeTransferHost(h.TransferHost)
-	m.SubscribeSetTrackPublication(h.SetTrackPublication)
-	m.SubscribeSetSubscriptions(h.SetSubscriptions)
-	m.SubscribeKeyframeRequest(h.KeyframeRequest)
-	m.SubscribeMediaCapabilities(h.MediaCapabilities)
-	m.SubscribeInputFrame(h.InputFrame)
-	m.SubscribeDigestReport(h.DigestReport)
-	m.SubscribeFragment(h.Fragment)
-	if err := svc.Start(); err != nil {
-		return nil, err
+	if defaults, ok := h.(interface{ register(*Service) }); ok {
+		defaults.register(svc)
 	}
+	for _, register := range registrations {
+		register(svc)
+	}
+	svc.SubscribeSyncRoomMember(h.SyncRoomMember)
+	svc.SubscribePlaceSession(h.PlaceSession)
+	svc.SubscribeDrain(h.Drain)
+	svc.SubscribeSessionPressure(h.SessionPressure)
+	svc.SubscribeClaimAssigned(h.ClaimAssigned)
+	svc.SubscribeCapacityAvailable(h.CapacityAvailable)
+	svc.SubscribeMigrationClaimed(h.MigrationClaimed)
+	svc.SubscribeAttach(h.Attach)
+	svc.SubscribeDetach(h.Detach)
+	svc.SubscribeMediaDescription(h.MediaDescription)
+	svc.SubscribeMediaCandidates(h.MediaCandidates)
+	svc.SubscribeStopMedia(h.StopMedia)
+	svc.SubscribeCreateGroup(h.CreateGroup)
+	svc.SubscribeMoveToGroup(h.MoveToGroup)
+	svc.SubscribeDissolveGroup(h.DissolveGroup)
+	svc.SubscribeSetMute(h.SetMute)
+	svc.SubscribeSetVisibility(h.SetVisibility)
+	svc.SubscribeKick(h.Kick)
+	svc.SubscribeEndSession(h.EndSession)
+	svc.SubscribeTransferHost(h.TransferHost)
+	svc.SubscribeSetTrackPublication(h.SetTrackPublication)
+	svc.SubscribeSetSubscriptions(h.SetSubscriptions)
+	svc.SubscribeKeyframeRequest(h.KeyframeRequest)
+	svc.SubscribeMediaCapabilities(h.MediaCapabilities)
+	svc.SubscribeInputFrame(h.InputFrame)
+	svc.SubscribeDigestReport(h.DigestReport)
+	svc.SubscribeFragment(h.Fragment)
 	return svc, nil
+}
+
+func (s *Service) Start() error {
+	s.HTTP.Freeze()
+
+	return s.Receiver.Start()
 }

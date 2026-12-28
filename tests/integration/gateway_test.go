@@ -13,11 +13,11 @@ import (
 func TestAbruptDisconnect(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	s, err := socket.New(ctx, nil)
+	s, err := socket.New(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Stop()
+	defer s.HardStop()
 	done := make(chan error, 1)
 	transport := dgrrws.Transport{}
 	server := httptest.NewServer(s.Gateway(transport, func(ctx context.Context, stream socket.Stream) {

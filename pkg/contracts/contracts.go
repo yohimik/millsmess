@@ -1345,6 +1345,28 @@ type VerifyTokenData struct {
 	Token string `json:"token"`
 }
 
+type EngineInboxMessage interface{ inEngineInbox() }
+
+func (*SyncRoomMember) inEngineInbox()   {}
+func (*PlaceSession) inEngineInbox()     {}
+func (*Drain) inEngineInbox()            {}
+func (*ClaimAssigned) inEngineInbox()    {}
+func (*MigrationClaimed) inEngineInbox() {}
+
+type InspectorWorkMessage interface{ inInspectorWork() }
+
+func (*PlacementReply) inInspectorWork() {}
+func (*SessionMoved) inInspectorWork()   {}
+
+type FleetMessage interface{ inFleet() }
+
+func (*SessionPressure) inFleet()   {}
+func (*CapacityAvailable) inFleet() {}
+
+type SocketTopicMessage interface{ inSocketTopic() }
+
+func (*DeliverProjection) inSocketTopic() {}
+
 const ProtocolVersion = "1.0.0"
 
 const (

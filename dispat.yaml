@@ -199,7 +199,7 @@ dependencies:
   adapter-placement: [contracts-go, go-ports]
   socket: [adapter-gce, go-server, contracts-go, go-bus, go-ports, adapter-dgrrws, adapter-placement]
   adapter-dgrrws: [go-bus, go-ports]
-  adapter-guestapi: [contracts-go, go-ports]
+  adapter-guestapi: [contracts-go, go-ports, go-server]
   adapter-native: [go-ports]
   adapter-pion: [go-ports]
   adapter-redisstore: [contracts-go]

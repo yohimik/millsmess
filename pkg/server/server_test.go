@@ -11,21 +11,25 @@ import (
 )
 
 type lifecycle struct {
-	soft          chan struct{}
 	err           error
 	stops, forced atomic.Int32
 }
 
-func (l *lifecycle) SoftShutdown() error { close(l.soft); return l.err }
-func (l *lifecycle) HardShutdown() error { l.forced.Add(1); return nil }
-func (l *lifecycle) Stop()               { l.stops.Add(1) }
+func (l *lifecycle) Start() error { return nil }
+func (l *lifecycle) SoftStop() error {
+	if l.err == nil {
+		l.stops.Add(1)
+	}
+	return l.err
+}
+func (l *lifecycle) HardStop() error { l.forced.Add(1); return nil }
 
 func TestDrain(t *testing.T) {
 	for _, mode := range []string{"graceful", "timeout", "force", "failed-hook"} {
 		t.Run(mode, func(t *testing.T) {
 			parent := New(t.Context())
 			child := New(parent.Context)
-			l := &lifecycle{soft: make(chan struct{})}
+			l := &lifecycle{}
 			if mode == "failed-hook" {
 				l.err = errors.New("fail")
 			}
@@ -39,6 +43,9 @@ func TestDrain(t *testing.T) {
 				case <-r.Context().Done():
 				}
 			})
+			if err := parent.Start(); err != nil {
+				t.Fatal(err)
+			}
 			go func() {
 				defer close(done)
 				parent.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/active", nil))
@@ -48,14 +55,22 @@ func TestDrain(t *testing.T) {
 			defer cancel()
 			result := make(chan error, 1)
 			go func() { result <- parent.Shutdown(ctx) }()
-			<-l.soft
+			for {
+				parent.mu.Lock()
+				draining := parent.draining
+				parent.mu.Unlock()
+				if draining {
+					break
+				}
+				time.Sleep(time.Millisecond)
+			}
 			w := httptest.NewRecorder()
 			parent.ServeHTTP(w, httptest.NewRequest("GET", "/active", nil))
 			if w.Code != 503 {
 				t.Fatal("admitted while draining")
 			}
 			switch mode {
-			case "graceful":
+			case "graceful", "failed-hook":
 				close(release)
 			case "timeout":
 				cancel()

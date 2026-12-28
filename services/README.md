@@ -54,7 +54,7 @@ Use Node 26.15.1 LTS, pnpm 11.15 and Go 1.27.5. From the repository root run `di
 
 ### Publish and subscribe
 
-Each service exposes `svc.Messages`. Use `engine.NewMessages(ctx)`, `notary.NewMessages(ctx)`, `inspector.NewMessages(ctx)` or `socket.NewMessages(ctx)` for a standalone client. Call `Stop()` on the owner when finished. Each client owns separate inbound and outbound Kit static pools. Service construction freezes both before startup handlers run. For a standalone client, register listeners before the first publication in each direction or call `Start()` to freeze both explicitly.
+Each service exposes `svc.Messages`. Use `engine.NewMessages(ctx)`, `notary.NewMessages(ctx)`, `inspector.NewMessages(ctx)` or `socket.NewMessages(ctx)` for a standalone client. Call `SoftStop()` on the owner when finished. Each client owns separate inbound and outbound Kit static pools. `Start()` freezes both before startup handlers run. For a standalone client, register listeners before the first publication in each direction or call `Start()` to freeze both explicitly.
 
 - `SubscribeX(handler)` registers an inbound handler. Both inbound and outbound subscriptions return `false` after the pool freezes. Service subscriptions last for the instance lifetime.
 - `svc.X.Use(handler)` registers typed middleware for the message. It returns an updated context and an error. Each handler receives the previous context, and the first error stops delivery.
@@ -76,11 +76,18 @@ func forward(ctx context.Context, source *engine.Messages, sink *inspector.Messa
 
 ### Register handlers at startup
 
-Pass registration functions to `New(ctx, handlers, register...)`. The server entry points accept `engine.Config.Hooks`, `socket.Config.Hooks` and `inspector.WithHooks(...)`. Register all middleware during construction. The service runs the registered middleware in order before the corresponding application handler.
+Each service composes a Kit service with instance-local static pools. Choose `New(ctx)` for a completely empty service or `NewDefault(ctx, handlers, register...)` for catalog bindings, default listeners and optional middleware. A nil handler set installs `EmptyHandlers`. Both constructors leave registration open until `Start()`. The ready-to-use server entry points call `Start()` for you and accept `engine.Config.Hooks`, `socket.Config.Hooks`, `inspector.WithHooks(...)` and `notary.WithHooks(...)`.
 
-- `OnStart` runs once before readiness. On failure, hard shutdown and unconditional cleanup release partial resources.
-- `OnClient` receives a verified `bus.Client` with connection and player IDs. Inspector checks it before recording presence, Socket before room membership and Engine before seat allocation. Reject a client by returning an error.
-- `server.Shutdown(ctx)` withdraws readiness, triggers `OnSoftShutdown` and drains active requests including upgraded sockets. The command entry points allow five seconds. On timeout or explicit `server.Close()`, `OnHardShutdown` runs once. Register unconditional cleanup with `OnClose` during construction.
+- `SystemEventsPool.BeforeStart` runs before `OnStart` opens dependencies and starts workers. `AfterStart` completes before readiness. Startup failure triggers `HardStop()`.
+- `OnClient` receives verified connection and player IDs. Inspector checks admission before recording presence, Socket before room membership and Engine before seat allocation.
+- `server.Shutdown(ctx)` stops accepting requests, drains active HTTP and upgraded connections, then calls `SoftStop()`. `BeforeSoftStop` and `AfterSoftStop` surround graceful cleanup. A failed drain or timeout forces `HardStop()`, with `BeforeHardStop` and `AfterHardStop`. The binaries allow five seconds to drain. `OnClose` callbacks run once in reverse order.
+- Attach `svc.HTTP.Before("POST /graphql", middleware)` and `svc.HTTP.After("POST /graphql", observer)` around HTTP dispatch. Notary also supports `svc.GraphQL.Before("Mutation.issueGuestToken", middleware)` and the matching `After` hook. Middleware returns a derived context and an error. Observers receive the context and dispatch error, including rejection. Aliases and operation names cannot change the schema field key.
+
+### Queue, query and command methods
+
+Each generated service embeds its message client. Methods are available directly on the service. Inspector calls `svc.PublishEngineInbox(message, ctx)`. Attach a transport with `svc.Outbound.SubscribeEngineInbox(handler)`. Engine can register `svc.SubscribeEngineInbox(handler)` for all validated messages on that queue and `svc.SubscribePlaceSession(handler)` for one command. Notary receives the verification query through `svc.SubscribeVerifyToken(handler)`. Handlers take the context followed by the typed message and return an error.
+
+`svc.BindChannel("us.engine.inbox", "EngineInbox")` maps a configured queue name to the catalog decoder. `svc.Receive(ctx, "Inspector", "us.engine.inbox", raw)` dispatches through the independent `MessagingPool`. Supply the sender from the transport. The generated decoder verifies the sender, message name and schema before calling typed handlers. Use `MessagingPool.Subscribe(queue, handler)` for a custom raw delivery adapter. The queue publisher invokes local outbound subscribers synchronously. A transport subscriber performs broker I/O.
 
 Socket and room listeners keep their separate `OnX` unsubscribe API. Changing listeners replaces only that target's static pool snapshot. Joining or leaving a room changes no handler registrations.
 
@@ -106,11 +113,14 @@ func (s *simulation) InputFrame(ctx context.Context, frame *c.InputFrame) error 
 }
 
 func start(ctx context.Context, apply func(context.Context, *c.InputFrame) error) (*engine.Service, error) {
-    return engine.New(ctx, &simulation{apply: apply})
+    svc, err := engine.NewDefault(ctx, &simulation{apply: apply})
+    if err != nil { return nil, err }
+    if err := svc.Start(); err != nil { return nil, err }
+    return svc, nil
 }
 ```
 
-- Call `defer svc.Stop()` after successful construction. Passing `nil` for the handlers installs empty callbacks.
+- Call `svc.SoftStop()` when done and `svc.HardStop()` if graceful shutdown fails.
 - Use `svc.Receive(ctx, "client", "Simulation", raw)` for a frame from an authenticated client. The listener supplies the trusted sender and channel. The receiver checks the route and embedded JSON Schema before decoding. The application still checks credentials, permissions and session state. Allowlist implemented operations at public endpoints because empty handlers return success.
 - For trusted in-process messages use `svc.InputFrame.Publish(ctx, frame)`. Publication runs subscribers synchronously and skips wire validation. Register additional handlers with `svc.Messages.SubscribeInputFrame(handler)` during construction.
 - Notary uses concrete methods such as `svc.VerifyToken.Call(ctx, req)` and `ReplyVerifyToken(ctx, principal)` for a single inline result. See the [guest handlers](notary/guest.go).

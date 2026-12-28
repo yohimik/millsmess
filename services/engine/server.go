@@ -121,34 +121,35 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 		return nil, err
 	}
 	s := server.New(ctx)
-	b, err := cfg.Backends.Open(s, queue.Topic(region))
-	if err != nil {
-		s.Close()
-		return nil, err
-	}
-	id := region + "-1"
-	var media ports.Media
-	if cfg.ICEAddr != "" || module.Describe().Encoding() == "binary" {
-		media, err = cfg.openMedia(s)
-		if err != nil {
-			s.Close()
-			return nil, err
-		}
-	}
-	n := newPool(module, media).newWorker(id, limit)
-	n.region, n.placements, n.admissions = region, b.Repositories, b.Repositories
+	inbox := queue.Topic(region)
+	var b Backends
 	var group power
-	if cfg.Zone != "" {
-		group, err = gce.New(s.Context, cfg.Backends.QueueConfig.Project, cfg.Zone, "stare-"+region)
+	n := newPool(module, nil).newWorker(region+"-1", limit)
+	n.region = region
+	n.open = func(ctx context.Context) error {
+		var err error
+		b, err = cfg.Backends.Open(s, inbox)
 		if err != nil {
-			s.Close()
-			return nil, err
+			return err
 		}
+		if err = b.Repositories.Ping(ctx); err != nil {
+			return err
+		}
+		n.placements, n.admissions = b.Repositories, b.Repositories
+		if cfg.ICEAddr != "" || module.Describe().Encoding() == "binary" {
+			n.media, err = cfg.openMedia(s)
+			if err != nil {
+				return err
+			}
+		}
+		if cfg.Zone != "" {
+			group, err = gce.New(ctx, cfg.Backends.QueueConfig.Project, cfg.Zone, "stare-"+region)
+		}
+		return err
 	}
 	var stopped atomic.Bool
 	register := func(svc *Service) {
-		svc.OnStart(func(ctx context.Context) (context.Context, error) { return ctx, b.Repositories.Ping(ctx) })
-		n.register(svc)
+		svc.BindChannel(inbox, "EngineInbox")
 		for _, bind := range cfg.Hooks {
 			bind(svc)
 		}
@@ -160,18 +161,19 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 			}
 			workers.Go(func() {
 				defer stopped.Store(true)
-				if err := svc.ConsumeInbox(ctx, b.Queue); err != nil && ctx.Err() == nil {
+				if err := svc.consumeInbox(ctx, inbox, b.Queue); err != nil && ctx.Err() == nil {
 					log.Printf("engine inbox stopped: %v", err)
 				}
 			})
 			return ctx, nil
 		})
 	}
-	svc, err := New(s.Context, n, register)
+	svc, err := NewDefault(s.Context, n, register)
 	if err != nil {
 		s.Close()
 		return nil, err
 	}
+	s.HTTPRouter = svc.HTTP
 	s.Manage(svc)
 	s.HandleFunc("GET /session", func(out http.ResponseWriter, r *http.Request) {
 		ws.Accept(s.Context, func(ctx context.Context, conn ports.Stream) { n.link(ctx, svc, r, conn) })(out, r)
@@ -204,5 +206,5 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 		}
 	})
 	s.Health(func(ctx context.Context) bool { return !stopped.Load() && b.Ready(ctx) })
-	return s, nil
+	return s.Ready()
 }

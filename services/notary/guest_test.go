@@ -16,11 +16,11 @@ func TestGuest(t *testing.T) {
 	g := NewGuests([32]byte{})
 	now := time.Now()
 	g.now = func() time.Time { return now }
-	s, err := New(ctx, g)
+	s, err := NewDefault(ctx, g)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Stop()
+	defer s.HardStop()
 	http := g.PublicAPI(guestapi.GraphQL{}, s)
 	post := func(body string) string {
 		w := httptest.NewRecorder()

@@ -73,7 +73,7 @@ A solid arrow names a control message or a simulation frame. An open arrow names
 
 ## Use the bindings
 
-The [service generator](generators/services/index.ts) builds static Kit pools, typed subscriptions, middleware and publishers from the declared hops. The `repositories` entries in [stores.json](contracts/stores.json) map each service's fields to database-independent interfaces. The generator verifies store access and emits those dependencies in the corresponding service package. Constructors supply the implementations. See [service registration](../services/README.md#register-handlers-at-startup) for lifecycle and admission hooks. These hooks stay local to each instance.
+The [service generator](generators/services/index.ts) builds static Kit pools, typed subscriptions, middleware and publishers from the declared hops. Every service embeds its generated client. Queue producers expose methods such as `PublishEngineInbox(message, ctx)`. Consumers expose `SubscribeEngineInbox(handler)` and individual query and command methods such as `SubscribeVerifyToken(handler)` and `SubscribePlaceSession(handler)`. The Go generator derives queue membership from the same hops. The `repositories` entries in [stores.json](contracts/stores.json) map each service's fields to database-independent interfaces. The generator verifies store access and emits those dependencies in the corresponding service package. Constructors supply the implementations. See [service registration](../services/README.md#register-handlers-at-startup) for lifecycle and admission hooks. These hooks stay local to each instance.
 
 The private [JavaScript package](generated/js/) exports ESM validators, route metadata and TypeScript declarations. Pass the receiving channel to restrict dispatch. The caller still checks the sender, lease, expiry and current state. Socket delegates access token verification to Inspector.
 
@@ -101,7 +101,7 @@ if (validateSocketPacket(packet) && packet[0] === 'v1:media.candidates' && 'cand
 
 ## Scope
 
-Each message has a sender and a receiver in the four-service deployment, including its clients and operators. The catalog excludes events that require an external consumer. Engine reads `recording.enabled` only at startup. The three services can save encrypted audio, video and gameplay event files. History and playback queries require Statistics and are outside this catalog. Experiments, optional service integrations, game extensions and process-local operator and handoff protocols are outside these flows.
+Each message has a sender and a receiver in the four-service deployment, including its clients and operators. The catalog excludes events that require an external consumer. Engine reads `recording.enabled` only at startup. When recording is enabled, Engine can save encrypted audio, video and gameplay event files. History and playback queries require Statistics and are outside this catalog. Experiments, optional service integrations, game extensions and process-local operator and handoff protocols are outside these flows.
 
 Bindings cover the guest token request and result, control messages, queued work and simulation frames with a JSON representation. The [Engine transport notes](content/Engine.md) describe binary media packets. Transport adapters handle packet limits and WebRTC.
 

@@ -331,6 +331,17 @@ func TestUnavailableStorage(t *testing.T) {
 		t.Fatal("missing regional endpoint")
 	}
 	t.Setenv("ENGINE_HTTP", "http://engine-us")
+	for _, driver := range []string{"kafka", "unknown"} {
+		cfg := queue.Config{Driver: driver}
+		if host, err := inspector.NewServer(t.Context(), testGame().Describe(), cfg); err == nil || host != nil {
+			t.Fatal("inspector admitted invalid queue", driver)
+		}
+		engCfg := engine.FromEnv()
+		engCfg.Backends.QueueConfig = cfg
+		if host, err := engine.NewServer(t.Context(), testGame(), engCfg); err == nil || host != nil {
+			t.Fatal("engine admitted invalid queue", driver)
+		}
+	}
 	t.Setenv("ENGINE_ZONE", "us-central1-a")
 	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv()); err == nil {
 		t.Fatal("missing Inspector power credentials")

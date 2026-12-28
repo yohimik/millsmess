@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/yohimik/millsmess/pkg/server"
+
 	"github.com/yohimik/millsmess/pkg/bus"
 	contracts "github.com/yohimik/millsmess/pkg/contracts"
 )
@@ -652,47 +654,66 @@ func (t StopMediaTopic) receive(ctx context.Context, raw []byte) error {
 
 type Service struct {
 	*Messages
+	HTTP *server.HTTPRouter
+
 	repositories
 }
 
-// Register middleware and outbound adapters before New starts the service.
+// RegisterHooks installs instance-local middleware before default message handlers.
 type RegisterHooks func(*Service)
 
-func New(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Service, error) {
-	m, err := NewMessages(ctx)
+// New constructs an unstarted service with empty pools.
+func New(ctx context.Context) (*Service, error) {
+	m, err := newMessages(ctx)
 	if err != nil {
 		return nil, err
 	}
-	svc := &Service{Messages: m, repositories: newRepositories()}
-	for _, register := range registrations {
-		register(svc)
+	return &Service{Messages: m, HTTP: server.NewHTTPRouter(), repositories: newRepositories()}, nil
+}
+
+// NewDefault installs catalog routes, service defaults and optional middleware.
+// Neither constructor connects to external services or freezes subscriptions.
+func NewDefault(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Service, error) {
+	svc, err := New(ctx)
+	if err != nil {
+		return nil, err
 	}
+	svc.bindQueues()
 	if h == nil {
 		h = EmptyHandlers{}
 	}
-	m.SubscribeConnect(h.Connect)
-	m.SubscribeDisconnect(h.Disconnect)
-	m.SubscribeConnectionSuperseded(h.ConnectionSuperseded)
-	m.SubscribeCloseConnections(h.CloseConnections)
-	m.SubscribeDeleteAccount(h.DeleteAccount)
-	m.SubscribeGetQuota(h.GetQuota)
-	m.SubscribeListRooms(h.ListRooms)
-	m.SubscribeGetRoom(h.GetRoom)
-	m.SubscribeCreateRoom(h.CreateRoom)
-	m.SubscribeUpdateRoom(h.UpdateRoom)
-	m.SubscribeCloseRoom(h.CloseRoom)
-	m.SubscribeJoinRoom(h.JoinRoom)
-	m.SubscribeLeaveRoom(h.LeaveRoom)
-	m.SubscribeSetRoomRole(h.SetRoomRole)
-	m.SubscribeSetRoomBlock(h.SetRoomBlock)
-	m.SubscribeStartSession(h.StartSession)
-	m.SubscribeGetSessionTicket(h.GetSessionTicket)
-	m.SubscribeDeliverProjection(h.DeliverProjection)
-	m.SubscribeMediaDescription(h.MediaDescription)
-	m.SubscribeMediaCandidates(h.MediaCandidates)
-	m.SubscribeStopMedia(h.StopMedia)
-	if err := svc.Start(); err != nil {
-		return nil, err
+	if defaults, ok := h.(interface{ register(*Service) }); ok {
+		defaults.register(svc)
 	}
+	for _, register := range registrations {
+		register(svc)
+	}
+	svc.SubscribeConnect(h.Connect)
+	svc.SubscribeDisconnect(h.Disconnect)
+	svc.SubscribeConnectionSuperseded(h.ConnectionSuperseded)
+	svc.SubscribeCloseConnections(h.CloseConnections)
+	svc.SubscribeDeleteAccount(h.DeleteAccount)
+	svc.SubscribeGetQuota(h.GetQuota)
+	svc.SubscribeListRooms(h.ListRooms)
+	svc.SubscribeGetRoom(h.GetRoom)
+	svc.SubscribeCreateRoom(h.CreateRoom)
+	svc.SubscribeUpdateRoom(h.UpdateRoom)
+	svc.SubscribeCloseRoom(h.CloseRoom)
+	svc.SubscribeJoinRoom(h.JoinRoom)
+	svc.SubscribeLeaveRoom(h.LeaveRoom)
+	svc.SubscribeSetRoomRole(h.SetRoomRole)
+	svc.SubscribeSetRoomBlock(h.SetRoomBlock)
+	svc.SubscribeStartSession(h.StartSession)
+	svc.SubscribeGetSessionTicket(h.GetSessionTicket)
+	svc.SubscribeDeliverProjection(h.DeliverProjection)
+	svc.SubscribeMediaDescription(h.MediaDescription)
+	svc.SubscribeMediaCandidates(h.MediaCandidates)
+	svc.SubscribeStopMedia(h.StopMedia)
 	return svc, nil
+}
+
+func (s *Service) Start() error {
+	s.HTTP.Freeze()
+
+	return s.Receiver.Start()
 }

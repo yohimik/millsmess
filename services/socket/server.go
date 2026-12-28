@@ -56,7 +56,7 @@ func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 	if err != nil || notary.Host == "" || notary.User != nil || notary.RawQuery != "" || notary.Fragment != "" || notary.Path != "" || (notary.Scheme != "http" && notary.Scheme != "https") {
 		return nil, invalid
 	}
-	client := func(endpoint, audience string) (*http.Client, error) {
+	client := func(ctx context.Context, endpoint, audience string) (*http.Client, error) {
 		if audience == "" {
 			return http.DefaultClient, nil
 		}
@@ -65,19 +65,23 @@ func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 		}
 		return gce.ServiceClient(ctx, audience)
 	}
-	admissionClient, err := client(cfg.NotaryURL, cfg.NotaryAudience)
-	if err != nil {
-		return nil, err
+	p := &proxy{dialer: ws, engine: eng}
+	setup := func(svc *Service) {
+		svc.OnStart(func(ctx context.Context) (context.Context, error) {
+			admission, err := client(ctx, cfg.NotaryURL, cfg.NotaryAudience)
+			if err != nil {
+				return ctx, err
+			}
+			regional, err := client(ctx, ins, cfg.InspectorAudience)
+			if err != nil {
+				return ctx, err
+			}
+			p.inspector = placementhttp.HTTP{Endpoint: ins + "/" + region + "/placement", Client: regional}
+			p.notary = placementhttp.Notary{Base: cfg.NotaryURL, Client: admission}
+			return ctx, nil
+		})
 	}
-	regionalClient, err := client(ins, cfg.InspectorAudience)
-	if err != nil {
-		return nil, err
-	}
-	p := &proxy{
-		inspector: placementhttp.HTTP{Endpoint: ins + "/" + region + "/placement", Client: regionalClient},
-		notary:    placementhttp.Notary{Base: cfg.NotaryURL, Client: admissionClient},
-		dialer:    ws, engine: eng,
-	}
+	cfg.Hooks = append([]RegisterHooks{setup}, cfg.Hooks...)
 	return start(ctx, cfg, ws, p, nil)
 }
 
@@ -99,11 +103,12 @@ func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, session
 		return nil, invalid
 	}
 	s := server.New(ctx)
-	svc, err := New(s.Context, p, append([]RegisterHooks{p.register}, cfg.Hooks...)...)
+	svc, err := NewDefault(s.Context, p, cfg.Hooks...)
 	if err != nil {
 		s.Close()
 		return nil, err
 	}
+	s.HTTPRouter = svc.HTTP
 	s.Manage(svc)
 	g := gateway{service: svc, region: cfg.Region, local: session, onConnect: cfg.OnConnect}
 	upgrade := svc.Gateway(ws, func(ctx context.Context, conn Stream) { g.play(ctx, publicStream{conn}) })
@@ -123,5 +128,5 @@ func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, session
 		}
 		upgrade(w, r)
 	})
-	return s, nil
+	return s.Ready()
 }

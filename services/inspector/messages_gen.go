@@ -9,7 +9,7 @@ import (
 )
 
 // Messages owns the Inspector inbound bindings and a separate outbound Kit pool.
-// Call Stop when the client or its enclosing Service shuts down.
+// Call HardStop when the standalone client shuts down.
 type Messages struct {
 	*bus.Receiver
 	Outbound            Outbound
@@ -36,59 +36,92 @@ type Messages struct {
 	SessionMoved        SessionMovedTopic
 }
 
-// Outbound lets transport adapters subscribe only to events this service emits.
+// Outbound lets transport adapters subscribe to events and queue commands this service emits.
 type Outbound struct{ pool bus.Pool }
 
 // NewMessages builds a standalone client without installing application handlers.
 func NewMessages(ctx context.Context) (*Messages, error) {
+	m, err := newMessages(ctx)
+	if err == nil {
+		m.bindQueues()
+	}
+	return m, err
+}
+
+func newMessages(ctx context.Context) (*Messages, error) {
 	r, err := bus.New(ctx, "Inspector")
 	if err != nil {
 		return nil, err
 	}
 	m := &Messages{Receiver: r, Outbound: Outbound{pool: r.Outgoing()}}
 	m.ReportPresence = ReportPresenceTopic{r}
-	r.Bind(contracts.MessageTypeReportPresence, m.ReportPresence.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.SocketHeartbeat = SocketHeartbeatTopic{r}
-	r.Bind(contracts.MessageTypeSocketHeartbeat, m.SocketHeartbeat.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.GetQuota = GetQuotaTopic{r}
-	r.Bind(contracts.MessageTypeGetQuota, m.GetQuota.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.ListRooms = ListRoomsTopic{r}
-	r.Bind(contracts.MessageTypeListRooms, m.ListRooms.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.GetRoom = GetRoomTopic{r}
-	r.Bind(contracts.MessageTypeGetRoom, m.GetRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.CreateRoom = CreateRoomTopic{r}
-	r.Bind(contracts.MessageTypeCreateRoom, m.CreateRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.UpdateRoom = UpdateRoomTopic{r}
-	r.Bind(contracts.MessageTypeUpdateRoom, m.UpdateRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.CloseRoom = CloseRoomTopic{r}
-	r.Bind(contracts.MessageTypeCloseRoom, m.CloseRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.JoinRoom = JoinRoomTopic{r}
-	r.Bind(contracts.MessageTypeJoinRoom, m.JoinRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.LeaveRoom = LeaveRoomTopic{r}
-	r.Bind(contracts.MessageTypeLeaveRoom, m.LeaveRoom.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.SetRoomRole = SetRoomRoleTopic{r}
-	r.Bind(contracts.MessageTypeSetRoomRole, m.SetRoomRole.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.SetRoomBlock = SetRoomBlockTopic{r}
-	r.Bind(contracts.MessageTypeSetRoomBlock, m.SetRoomBlock.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.StartSession = StartSessionTopic{r}
-	r.Bind(contracts.MessageTypeStartSession, m.StartSession.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.GetSessionTicket = GetSessionTicketTopic{r}
-	r.Bind(contracts.MessageTypeGetSessionTicket, m.GetSessionTicket.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.PlacementReply = PlacementReplyTopic{r}
-	r.Bind(contracts.MessageTypePlacementReply, m.PlacementReply.receive, bus.Route{From: "Engine", Channel: "InspectorWork"})
 	m.DrainEngine = DrainEngineTopic{r}
-	r.Bind(contracts.MessageTypeDrainEngine, m.DrainEngine.receive, bus.Route{From: "operator", Channel: "Placement"})
 	m.MigrateSession = MigrateSessionTopic{r}
-	r.Bind(contracts.MessageTypeMigrateSession, m.MigrateSession.receive, bus.Route{From: "Engine", Channel: "Placement"})
 	m.ReportSessionResult = ReportSessionResultTopic{r}
-	r.Bind(contracts.MessageTypeReportSessionResult, m.ReportSessionResult.receive, bus.Route{From: "Engine", Channel: "Placement"})
 	m.SessionPressure = SessionPressureTopic{r}
-	r.Bind(contracts.MessageTypeSessionPressure, m.SessionPressure.receive, bus.Route{From: "Engine", Channel: "Fleet"})
 	m.CapacityAvailable = CapacityAvailableTopic{r}
-	r.Bind(contracts.MessageTypeCapacityAvailable, m.CapacityAvailable.receive, bus.Route{From: "Inspector", Channel: "Fleet"})
 	m.SessionMoved = SessionMovedTopic{r}
-	r.Bind(contracts.MessageTypeSessionMoved, m.SessionMoved.receive, bus.Route{From: "Engine", Channel: "InspectorWork"})
 	return m, nil
+}
+
+// BindChannel uses a trusted queue name for a catalog channel.
+func (m *Messages) BindChannel(queue, channel string) bool {
+	switch channel {
+
+	case "Placement":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeReportPresence}:      m.ReportPresence.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeSocketHeartbeat}:     m.SocketHeartbeat.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeGetQuota}:            m.GetQuota.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeListRooms}:           m.ListRooms.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeGetRoom}:             m.GetRoom.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeCreateRoom}:          m.CreateRoom.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeUpdateRoom}:          m.UpdateRoom.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeCloseRoom}:           m.CloseRoom.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeJoinRoom}:            m.JoinRoom.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeLeaveRoom}:           m.LeaveRoom.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeSetRoomRole}:         m.SetRoomRole.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeSetRoomBlock}:        m.SetRoomBlock.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeStartSession}:        m.StartSession.receive,
+			{From: "Socket", Channel: channel, Message: contracts.MessageTypeGetSessionTicket}:    m.GetSessionTicket.receive,
+			{From: "operator", Channel: channel, Message: contracts.MessageTypeDrainEngine}:       m.DrainEngine.receive,
+			{From: "Engine", Channel: channel, Message: contracts.MessageTypeMigrateSession}:      m.MigrateSession.receive,
+			{From: "Engine", Channel: channel, Message: contracts.MessageTypeReportSessionResult}: m.ReportSessionResult.receive,
+		})
+
+	case "InspectorWork":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "Engine", Channel: channel, Message: contracts.MessageTypePlacementReply}: m.PlacementReply.receive,
+			{From: "Engine", Channel: channel, Message: contracts.MessageTypeSessionMoved}:   m.SessionMoved.receive,
+		})
+
+	case "Fleet":
+		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "Engine", Channel: channel, Message: contracts.MessageTypeSessionPressure}:      m.SessionPressure.receive,
+			{From: "Inspector", Channel: channel, Message: contracts.MessageTypeCapacityAvailable}: m.CapacityAvailable.receive,
+		})
+	}
+	return false
+}
+
+func (m *Messages) bindQueues() {
+	m.BindChannel("Placement", "Placement")
+	m.BindChannel("InspectorWork", "InspectorWork")
+	m.BindChannel("Fleet", "Fleet")
 }
 
 func (m *Messages) SubscribeReportPresence(handler func(context.Context, *contracts.ReportPresence) error) bool {
@@ -173,6 +206,122 @@ func (m *Messages) SubscribeCapacityAvailable(handler func(context.Context, *con
 
 func (m *Messages) SubscribeSessionMoved(handler func(context.Context, *contracts.SessionMoved) error) bool {
 	return m.SessionMoved.Subscribe(handler)
+}
+
+// SubscribeInspectorWork registers a single handler for every allowed queue member.
+func (m *Messages) SubscribeInspectorWork(handler func(context.Context, contracts.InspectorWorkMessage) error) bool {
+	return handler != nil &&
+		m.SubscribePlacementReply(func(ctx context.Context, v *contracts.PlacementReply) error { return handler(ctx, v) }) &&
+		m.SubscribeSessionMoved(func(ctx context.Context, v *contracts.SessionMoved) error { return handler(ctx, v) })
+}
+
+// SubscribeFleet registers a single handler for every allowed queue member.
+func (m *Messages) SubscribeFleet(handler func(context.Context, contracts.FleetMessage) error) bool {
+	return handler != nil &&
+		m.SubscribeSessionPressure(func(ctx context.Context, v *contracts.SessionPressure) error { return handler(ctx, v) }) &&
+		m.SubscribeCapacityAvailable(func(ctx context.Context, v *contracts.CapacityAvailable) error { return handler(ctx, v) })
+}
+
+// PublishEngineInbox accepts only the Inspector routes for this queue.
+func (m *Messages) PublishEngineInbox(message contracts.EngineInboxMessage, ctx context.Context) error {
+	switch v := message.(type) {
+	case nil:
+		return bus.ErrPayload
+	case *contracts.SyncRoomMember:
+		return m.PublishSyncRoomMember(ctx, v)
+	case *contracts.PlaceSession:
+		return m.PublishPlaceSession(ctx, v)
+	case *contracts.Drain:
+		return m.PublishDrain(ctx, v)
+	case *contracts.ClaimAssigned:
+		return m.PublishClaimAssigned(ctx, v)
+	default:
+		return bus.ErrRoute
+	}
+}
+
+// SubscribeEngineInbox registers a single handler for every allowed queue member.
+func (m Outbound) SubscribeEngineInbox(handler func(context.Context, contracts.EngineInboxMessage) error) bool {
+	return handler != nil &&
+		m.SubscribeSyncRoomMember(func(ctx context.Context, v *contracts.SyncRoomMember) error { return handler(ctx, v) }) &&
+		m.SubscribePlaceSession(func(ctx context.Context, v *contracts.PlaceSession) error { return handler(ctx, v) }) &&
+		m.SubscribeDrain(func(ctx context.Context, v *contracts.Drain) error { return handler(ctx, v) }) &&
+		m.SubscribeClaimAssigned(func(ctx context.Context, v *contracts.ClaimAssigned) error { return handler(ctx, v) })
+}
+
+// PublishFleet accepts only the Inspector routes for this queue.
+func (m *Messages) PublishFleet(message contracts.FleetMessage, ctx context.Context) error {
+	switch v := message.(type) {
+	case nil:
+		return bus.ErrPayload
+	case *contracts.CapacityAvailable:
+		return m.PublishCapacityAvailable(ctx, v)
+	default:
+		return bus.ErrRoute
+	}
+}
+
+// SubscribeFleet registers a single handler for every allowed queue member.
+func (m Outbound) SubscribeFleet(handler func(context.Context, contracts.FleetMessage) error) bool {
+	return handler != nil &&
+		m.SubscribeCapacityAvailable(func(ctx context.Context, v *contracts.CapacityAvailable) error { return handler(ctx, v) })
+}
+
+// PublishSocketTopic accepts only the Inspector routes for this queue.
+func (m *Messages) PublishSocketTopic(message contracts.SocketTopicMessage, ctx context.Context) error {
+	switch v := message.(type) {
+	case nil:
+		return bus.ErrPayload
+	case *contracts.DeliverProjection:
+		return m.PublishDeliverProjection(ctx, v)
+	default:
+		return bus.ErrRoute
+	}
+}
+
+// SubscribeSocketTopic registers a single handler for every allowed queue member.
+func (m Outbound) SubscribeSocketTopic(handler func(context.Context, contracts.SocketTopicMessage) error) bool {
+	return handler != nil &&
+		m.SubscribeDeliverProjection(func(ctx context.Context, v *contracts.DeliverProjection) error { return handler(ctx, v) })
+}
+
+type publishedSyncRoomMember struct{}
+
+// PublishSyncRoomMember dispatches to local adapters for Engine via EngineInbox.
+func (m *Messages) PublishSyncRoomMember(ctx context.Context, event *contracts.SyncRoomMember) error {
+	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedSyncRoomMember{}, event), contracts.MessageTypeSyncRoomMember, event != nil)
+}
+
+func (out Outbound) SubscribeSyncRoomMember(handler func(context.Context, *contracts.SyncRoomMember) error) bool {
+	return out.pool.Listen(contracts.MessageTypeSyncRoomMember, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedSyncRoomMember{}).(*contracts.SyncRoomMember))
+	})
+}
+
+type publishedPlaceSession struct{}
+
+// PublishPlaceSession dispatches to local adapters for Engine via EngineInbox.
+func (m *Messages) PublishPlaceSession(ctx context.Context, event *contracts.PlaceSession) error {
+	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedPlaceSession{}, event), contracts.MessageTypePlaceSession, event != nil)
+}
+
+func (out Outbound) SubscribePlaceSession(handler func(context.Context, *contracts.PlaceSession) error) bool {
+	return out.pool.Listen(contracts.MessageTypePlaceSession, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedPlaceSession{}).(*contracts.PlaceSession))
+	})
+}
+
+type publishedDrain struct{}
+
+// PublishDrain dispatches to local adapters for Engine via EngineInbox.
+func (m *Messages) PublishDrain(ctx context.Context, event *contracts.Drain) error {
+	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedDrain{}, event), contracts.MessageTypeDrain, event != nil)
+}
+
+func (out Outbound) SubscribeDrain(handler func(context.Context, *contracts.Drain) error) bool {
+	return out.pool.Listen(contracts.MessageTypeDrain, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedDrain{}).(*contracts.Drain))
+	})
 }
 
 type publishedClaimAssigned struct{}

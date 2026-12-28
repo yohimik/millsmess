@@ -5,9 +5,22 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/yohimik/millsmess/pkg/bus"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
 )
+
+// queuedCommands directs room operations through the same generated queue
+// publishers as other producers. The broker adapter subscribes before Start.
+type queuedCommands struct{ *Messages }
+
+func (q queuedCommands) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
+	return q.PublishEngineInbox(m, ctx)
+}
+
+func (q queuedCommands) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
+	return q.PublishEngineInbox(m, ctx)
+}
 
 // EngineCommands sends an Engine's work in session order. The transport key
 // remains the session ID even when the catalog's logical key is a player ID.
@@ -18,24 +31,38 @@ type EngineCommands struct {
 }
 
 func (q EngineCommands) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
-	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
-	defer cancel()
-	raw, err := json.Marshal(m)
-	if err != nil {
-		return err
-	}
-	if err = q.Publisher.Publish(ctx, q.Topic, string(m.Data.SessionID), raw); err != nil {
-		return err
-	}
-	return q.Confirmations.WaitPlaced(ctx, string(m.MessageID))
+	return q.send(ctx, m)
 }
 
 func (q EngineCommands) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
+	return q.send(ctx, m)
+}
+
+func (q *EngineCommands) send(ctx context.Context, message c.EngineInboxMessage) error {
+	var key c.ID
+	switch m := message.(type) {
+	case *c.PlaceSession:
+		key = m.Data.SessionID
+	case *c.SyncRoomMember:
+		key = m.Data.SessionID
+	case *c.ClaimAssigned:
+		key = m.Data.SessionID
+	case *c.Drain:
+		key = m.Data.EngineID
+	default:
+		return bus.ErrRoute
+	}
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
-	raw, err := json.Marshal(m)
+	raw, err := json.Marshal(message)
 	if err != nil {
 		return err
 	}
-	return q.Publisher.Publish(ctx, q.Topic, string(m.Data.SessionID), raw)
+	if err = q.Publisher.Publish(ctx, q.Topic, string(key), raw); err != nil {
+		return err
+	}
+	if m, ok := message.(*c.PlaceSession); ok {
+		return q.Confirmations.WaitPlaced(ctx, string(m.MessageID))
+	}
+	return nil
 }

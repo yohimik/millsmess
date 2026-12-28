@@ -49,6 +49,17 @@ func WithHooks(register ...RegisterHooks) Option {
 }
 
 func NewAuthority(ctx context.Context, key [32]byte, options ...Option) (*Authority, error) {
+	a, err := newAuthority(ctx, key, options...)
+	if err != nil {
+		return nil, err
+	}
+	if err = a.service.Start(); err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
+func newAuthority(ctx context.Context, key [32]byte, options ...Option) (*Authority, error) {
 	a := &Authority{Guests: NewGuests(key), maxConnections: 2}
 	if raw, set := os.LookupEnv("MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL"); set {
 		a.maxConnections, _ = strconv.Atoi(raw)
@@ -61,18 +72,20 @@ func NewAuthority(ctx context.Context, key [32]byte, options ...Option) (*Author
 	}
 	a.connections = &connectionLimit{max: a.maxConnections, users: make(map[c.ID][]*connection), forgotten: make(map[c.ID]bool)}
 	a.access = a.connections
-	svc, err := New(ctx, a, a.hooks...)
+	_, err := NewDefault(ctx, a, a.hooks...)
 	if err != nil {
 		return nil, err
 	}
-	a.service = svc
 	return a, nil
 }
 
 func (a *Authority) Service() *Service { return a.service }
-func (a *Authority) GraphQL() http.HandlerFunc {
-	return a.PublicAPI(guestapi.GraphQL{Accounts: a.Guests, Allow: a.allow}, a.service)
+func (a *Authority) register(svc *Service) {
+	a.service = svc
+	graph := a.PublicAPI(guestapi.GraphQL{Router: svc.GraphQL, Accounts: a.Guests, Allow: a.allow}, svc)
+	svc.HTTP.HandleFunc("POST /graphql", graph)
 }
+func (a *Authority) GraphQL() http.HandlerFunc { return a.service.HTTP.ServeHTTP }
 
 // LocalDirectory advertises the single shard in an embedded development game.
 func (a *Authority) LocalDirectory(socketPath string) http.HandlerFunc {
@@ -125,14 +138,14 @@ func NewServer(ctx context.Context, options ...Option) (*server.Server, error) {
 		private = gce.RequireServiceAccount(audience, caller)
 	}
 	s := server.New(ctx)
-	a, err := NewAuthority(s.Context, [32]byte(key), options...)
+	a, err := newAuthority(s.Context, [32]byte(key), options...)
 	if err != nil {
 		s.Close()
 		return nil, err
 	}
+	s.HTTPRouter = a.Service().HTTP
 	s.Manage(a.Service())
 	s.Handle("GET /regions", directory.Public())
-	s.Handle("POST /graphql", a.GraphQL())
 	s.Handle("POST /account", private(http.HandlerFunc(a.account)))
 	s.Handle("POST /verify", private(http.HandlerFunc(a.verify)))
 	s.Handle("POST /connections", private(http.HandlerFunc(a.watch)))
@@ -140,5 +153,5 @@ func NewServer(ctx context.Context, options ...Option) (*server.Server, error) {
 		s.Handle("GET /", site(&url.URL{Scheme: "https", Host: "storage.googleapis.com", Path: "/" + bucket}))
 	}
 	s.Health(func(context.Context) bool { return true })
-	return s, nil
+	return s.Ready()
 }

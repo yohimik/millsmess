@@ -16,7 +16,7 @@ test('Kit subscribers follow inbound routes and preserve handwritten handlers', 
   const runtime = await readFile(bus, 'utf8');
   assert.match(runtime, /pubsub.NewStaticPool/);
   assert.doesNotMatch(runtime, /DynamicPool/);
-  for (const hook of ['OnStart', 'OnSoftShutdown', 'OnHardShutdown', 'OnClient'])
+  for (const hook of ['OnStart', 'BeforeStart', 'AfterStart', 'BeforeSoftStop', 'AfterSoftStop', 'BeforeHardStop', 'AfterHardStop', 'OnClient'])
     assert.ok(runtime.includes(') ' + hook + '('));
   await writeFile(bus, 'stale');
   await assert.rejects(generateServices(dir, true), /bus_gen.go/);
@@ -24,14 +24,26 @@ test('Kit subscribers follow inbound routes and preserve handwritten handlers', 
   for (const service of services) {
     const code = await readFile(join(dir, 'services', service.toLowerCase(), 'service_gen.go'), 'utf8');
     assert.doesNotMatch(code, /\bany\b|\bTopic\[/);
+    assert.match(code, /func New\(ctx context.Context\)/);
+    assert.match(code, /func NewDefault\(/);
+    assert.match(code, /s\.HTTP\.Freeze\(\)/);
+    if (service === 'Notary') assert.match(code, /s\.GraphQL\.Freeze\(\)/);
     assert.match(code, /type repositories struct/);
     assert.doesNotMatch(code, /go-redis|pgx|mongo-driver|clickhouse-go/);
     const inbound = messages.filter(m => m.hops.some(([, to]) => to === service)).map(m => m.id);
     const client = await readFile(join(dir, 'services', service.toLowerCase(), 'messages_gen.go'), 'utf8');
-    const outbound = messages.filter(m => m.kind === 'events' && m.hops.some(([from]) => from === service)).map(m => m.id);
+    const outbound = messages.filter(m => (m.kind === 'events' || m.delivery === 'queue') && m.hops.some(([from]) => from === service)).map(m => m.id);
+    const queues = (side: 0 | 1) => [...new Set(messages.filter(m => m.delivery === 'queue')
+      .flatMap(m => m.hops.filter(hop => hop[side] === service).map(hop => hop[2])))];
+    const sent = queues(0);
+    for (const queue of sent) {
+      assert.ok(client.includes(`Publish${queue}(message contracts.${queue}Message, ctx context.Context)`));
+      assert.ok(client.includes(`func (m Outbound) Subscribe${queue}(`));
+    }
+    assert.match(client, /BindChannel\(/);
     assert.doesNotMatch(client, /\bany\b|\bTopic\[/);
-    assert.deepEqual([...client.matchAll(/func \(m \*Messages\) Subscribe(\w+)\(/g)].map(m => m[1]), inbound);
-    assert.deepEqual([...client.matchAll(/func \(m \*Messages\) Publish(\w+)\(/g)].map(m => m[1]), outbound);
+    assert.deepEqual([...client.matchAll(/func \(m \*Messages\) Subscribe(\w+)\(/g)].map(m => m[1]), [...inbound, ...queues(1)]);
+    assert.deepEqual([...client.matchAll(/func \(m \*Messages\) Publish(\w+)\(/g)].map(m => m[1]), [...sent, ...outbound]);
     assert.deepEqual([...client.matchAll(/func \(out Outbound\) Subscribe(\w+)\(/g)].map(m => m[1]), outbound);
     assert.deepEqual([...code.matchAll(/type (\w+)Topic struct/g)].map(m => m[1]), inbound);
     assert.deepEqual([...code.matchAll(/func \(t (\w+)Topic\) Use\(/g)].map(m => m[1]), inbound);

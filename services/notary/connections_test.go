@@ -116,7 +116,7 @@ func testRuntime(t *testing.T, options ...Option) *Authority {
 	t.Helper()
 	a, err := NewAuthority(t.Context(), [32]byte{}, options...)
 	check(t, err)
-	t.Cleanup(a.Service().Stop)
+	t.Cleanup(func() { a.Service().HardStop() })
 	return a
 }
 func TestGlobalConnectionLimits(t *testing.T) {

@@ -17,14 +17,14 @@ func (l *testListener) Run(ctx context.Context, receive ports.FrameHandler, addr
 }
 
 func TestNativeListenerUsesEngineLifetime(t *testing.T) {
-	s, err := New(t.Context(), nil)
+	s, err := New(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	listener := &testListener{}
 	var got string
 	err = s.ListenNative(listener, func(_ net.Addr, _ byte, frame []byte) []byte { got = string(frame); return nil }, "tcp://localhost:9000")
-	s.Stop()
+	s.HardStop()
 	if err != nil || got != "tcp://localhost:9000" || listener.ctx.Err() != context.Canceled {
 		t.Fatal(got, err)
 	}

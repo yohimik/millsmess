@@ -80,27 +80,26 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 	if err != nil {
 		return nil, err
 	}
-	var media ports.Media
 	s := server.New(ctx)
 	video = video || module.Describe().Encoding() == "binary"
-	if video {
-		if cfg.ICEAddr == "" {
-			cfg.ICEAddr = ":0"
-		}
-		media, err = cfg.openMedia(s)
-		if err != nil {
-			s.Close()
-			return nil, err
-		}
-	}
-	pool := newPool(module, media)
+	pool := newPool(module, nil)
 	var pending sync.Map
 	targets := make([]inspector.Target, 0, n)
 	for i := range n {
 		id := fmt.Sprintf("node-%d", i+1)
 		runner := pool.newWorker(id, limit)
+		if i == 0 && video {
+			runner.open = func(context.Context) error {
+				if cfg.ICEAddr == "" {
+					cfg.ICEAddr = ":0"
+				}
+				media, err := cfg.openMedia(s)
+				pool.media = media
+				return err
+			}
+		}
 		handler := &localNode{worker: runner, pending: &pending}
-		svc, err := New(s.Context, handler, append([]RegisterHooks{runner.register}, cfg.Hooks...)...)
+		svc, err := NewDefault(s.Context, handler, cfg.Hooks...)
 		if err != nil {
 			s.Close()
 			return nil, err
@@ -141,5 +140,5 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 		s.Handle("GET /regions", authority.LocalDirectory("/"))
 		s.Handle("/", edge)
 	}
-	return s, nil
+	return s.Ready()
 }
