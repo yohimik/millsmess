@@ -3,11 +3,9 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,22 +16,25 @@ import (
 	"cloud.google.com/go/pubsub/v2/pstest"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/twmb/franz-go/pkg/kfake"
-	"github.com/yohimik/millsmess/internal/backends"
-	"github.com/yohimik/millsmess/internal/server"
 	"github.com/yohimik/millsmess/pkg/bus"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/queue"
+	"github.com/yohimik/millsmess/pkg/server"
 	"github.com/yohimik/millsmess/services/engine"
 	"github.com/yohimik/millsmess/services/inspector"
 	"github.com/yohimik/millsmess/services/socket"
 )
 
-func testService(t *testing.T, app *server.Server, err error) string {
+func testService(t *testing.T, app *server.Server, err error, websocket ...bool) string {
 	t.Helper()
 	check(t, err)
 	t.Cleanup(app.Close)
 	srv := httptest.NewServer(app)
 	t.Cleanup(srv.Close)
+	if len(websocket) > 0 && websocket[0] {
+		return srv.URL
+	}
 	resp, err := http.Get(srv.URL + "/healthz")
 	check(t, err)
 	resp.Body.Close()
@@ -44,7 +45,7 @@ func testService(t *testing.T, app *server.Server, err error) string {
 }
 
 func TestRegionalStack(t *testing.T) {
-	kafka, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(1, backends.Topic("us"), backends.Topic("eu")))
+	kafka, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(1, queue.Topic("us"), queue.Topic("eu")))
 	check(t, err)
 	t.Cleanup(kafka.Close)
 	t.Setenv("QUEUE_DRIVER", "kafka")
@@ -63,7 +64,7 @@ func TestPubSubRegionalStack(t *testing.T) {
 	check(t, err)
 	defer client.Close()
 	for _, region := range []string{"us", "eu"} {
-		id := backends.Topic(region)
+		id := queue.Topic(region)
 		target, err := client.TopicAdminClient.CreateTopic(ctx, &pb.Topic{Name: "projects/" + project + "/topics/" + id})
 		check(t, err)
 		_, err = client.SubscriptionAdminClient.CreateSubscription(ctx, &pb.Subscription{
@@ -83,12 +84,7 @@ func TestPubSubRegionalStack(t *testing.T) {
 
 func exerciseRegions(t *testing.T) {
 	t.Helper()
-	dir := t.TempDir()
-	for _, file := range []string{"index.html", "demo.html", "counter.wasm"} {
-		check(t, os.WriteFile(filepath.Join(dir, file), []byte(file), 0644))
-	}
-	t.Setenv("WEB_DIR", dir)
-	t.Setenv("DEMO_PAGE", "")
+
 	t.Setenv("MILLSMESS_ENGINE_MAX_SESSIONS", "1")
 	stores := map[string]*miniredis.Miniredis{}
 	var sockets, inspectors, engines atomic.Int32
@@ -121,7 +117,7 @@ func exerciseRegions(t *testing.T) {
 		eng := os.Getenv("ENGINE_HTTP_" + strings.ToUpper(region))
 		t.Setenv("ENGINE_HTTP", eng)
 		t.Setenv("REGION_DIRECTORY", testRegions("http://inspector-us", "http://inspector-eu"))
-		app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv(), inspector.WithHooks(func(s *inspector.Service) { s.OnClient(count(&inspectors)) }))
+		app, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv(), inspector.WithHooks(func(s *inspector.Service) { s.OnClient(count(&inspectors)) }))
 		addr := testService(t, app, err)
 		if region == "us" {
 			ins = addr
@@ -137,25 +133,27 @@ func exerciseRegions(t *testing.T) {
 			}
 		}
 		app, err = socket.NewServer(t.Context(), cfg)
-		urls[region] = testService(t, app, err)
-		for _, path := range []string{"/", "/client.js", "/session.js", "/demo", "/regions", "/region", "/counter.wasm"} {
+		urls[region] = testService(t, app, err, true)
+		for _, path := range []string{"/healthz", "/graphql", "/regions", "/region", "/ws", "/client.js", "/demo", "/other"} {
 			resp, err := http.Get(urls[region] + path)
 			check(t, err)
-			b, err := io.ReadAll(resp.Body)
 			resp.Body.Close()
-			check(t, err)
-			if resp.StatusCode != 200 || len(b) == 0 || path == "/region" && string(b) != region || path == "/demo" && string(b) != "demo.html" {
+			if resp.StatusCode != 404 {
 				t.Fatal(region, path, resp.Status)
 			}
 		}
 	}
 	t.Run("global connection replacement", func(t *testing.T) {
-		token := guestToken(t, urls["us"])
+		token := guestToken(t, ins)
 		open := func(region string) (client, *socket.Socket) {
 			cl := connect(t, urls[region])
 			cl.command(0, c.MessageTypeConnect, object{"token": token})
 			select {
 			case sock := <-admitted:
+				d := cl.connected()
+				if string(d.Region) != region || d.Player.ConnectionID != sock.ID() || d.Player.PlayerID != sock.UserID() {
+					t.Fatal("unexpected admission", d)
+				}
 				return cl, sock
 			case <-cl.ctx.Done():
 				t.Fatal("admission failed", region)
@@ -191,8 +189,11 @@ func exerciseRegions(t *testing.T) {
 			stores["us"].Close()
 		}
 		url := urls[region]
-		host := guest(t, url)
+		host := guest(t, url, ins)
 		code := host.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
+		if len(code.(string)) != 10 || !strings.HasPrefix(code.(string), map[string]string{"us": "00", "eu": "01"}[region]) {
+			t.Fatal("bad room ID", code)
+		}
 		result := host.query(c.MessageTypeStartSession, object{"roomId": code, "idempotencyKey": id()})
 		if result["engineId"] != region+"-1" {
 			t.Fatal(result)
@@ -203,7 +204,7 @@ func exerciseRegions(t *testing.T) {
 			}
 		}
 		host.join(code)
-		waiting := guest(t, url)
+		waiting := guest(t, url, ins)
 		second := waiting.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
 		waiting.command(0, c.MessageTypeStartSession, object{"roomId": second, "idempotencyKey": id()})
 		var refused struct {
@@ -217,7 +218,7 @@ func exerciseRegions(t *testing.T) {
 			t.Fatal(state)
 		}
 		for otherRegion, addr := range urls {
-			visitor := guest(t, addr)
+			visitor := guest(t, addr, ins)
 			if otherRegion != region {
 				visitor.command(0, c.MessageTypeJoinRoom, object{"roomId": code, "role": "player", "simulationEncodings": []string{"json"}, "idempotencyKey": id()})
 				var reply struct {
@@ -238,7 +239,7 @@ func exerciseRegions(t *testing.T) {
 		waiting.startWhenAvailable(second)
 		// Closing before the first JoinRoom must also recover the only slot.
 		waiting.command(0, c.MessageTypeDisconnect, object{})
-		replacement := guest(t, url)
+		replacement := guest(t, url, ins)
 		room := replacement.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
 		replacement.startWhenAvailable(room)
 		replacement.join(room)
@@ -288,7 +289,7 @@ func TestUnavailableStorage(t *testing.T) {
 	db := miniredis.RunT(t)
 	t.Setenv("REDIS_ADDR", db.Addr())
 	t.Setenv("QUEUE_DRIVER", "kafka")
-	kafka, err := kfake.NewCluster(kfake.SeedTopics(1, backends.Topic("us")))
+	kafka, err := kfake.NewCluster(kfake.SeedTopics(1, queue.Topic("us")))
 	check(t, err)
 	defer kafka.Close()
 	t.Setenv("KAFKA_ADDR", kafka.ListenAddrs()[0])
@@ -305,23 +306,44 @@ func TestUnavailableStorage(t *testing.T) {
 	t.Setenv("AUTH_SIGNING_KEY", strings.Repeat("12", 32))
 	t.Setenv("REGION_DIRECTORY", testRegions("http://us", "http://eu"))
 	t.Setenv("ENGINE_HTTP", "")
-	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv()); err == nil {
+	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv()); err == nil {
 		t.Fatal("missing regional endpoint")
 	}
 	t.Setenv("ENGINE_HTTP", "http://engine-us")
 	t.Setenv("ENGINE_ZONE", "us-central1-a")
-	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv()); err == nil {
+	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv()); err == nil {
 		t.Fatal("missing Inspector power credentials")
 	}
 	t.Setenv("ENGINE_ZONE", "")
 	t.Setenv("AUTH_SIGNING_KEY", "")
-	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv()); err == nil {
+	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv()); err == nil {
 		t.Fatal("shared key required")
 	}
 	t.Setenv("AUTH_SIGNING_KEY", strings.Repeat("12", 32))
-	app, err := inspector.NewServer(t.Context(), testGame().Describe(), backends.FromEnv())
+	t.Setenv("SITE_BUCKET", "site")
+	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv()); err == nil {
+		t.Fatal("unprotected public Inspector")
+	}
+	t.Setenv("SOCKET_SERVICE_ACCOUNT", "socket@example.org")
+	t.Setenv("INSPECTOR_AUDIENCE", "http://us")
+	app, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv())
 	check(t, err)
 	defer app.Close()
+	for _, path := range []string{"/connections", "/us/placement"} {
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, httptest.NewRequest("POST", path, nil))
+		if w.Code != 403 {
+			t.Fatal(path, w.Code)
+		}
+	}
+	public := httptest.NewRecorder()
+	app.ServeHTTP(public, httptest.NewRequest("GET", "/regions", nil))
+	if public.Code != 200 || strings.Contains(public.Body.String(), "inspectorAddress") {
+		t.Fatal(public.Body)
+	}
+	guestAPI := httptest.NewServer(app)
+	defer guestAPI.Close()
+	guestToken(t, guestAPI.URL)
 	db.Close()
 	w := httptest.NewRecorder()
 	app.ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
@@ -345,11 +367,11 @@ func TestUnavailableStorage(t *testing.T) {
 	if _, err := engine.NewServer(ctx, testGame(), engine.FromEnv()); err == nil {
 		t.Fatal("cancelled engine")
 	}
-	if _, err := inspector.NewServer(ctx, testGame().Describe(), backends.FromEnv()); err == nil {
+	if _, err := inspector.NewServer(ctx, testGame().Describe(), queue.FromEnv()); err == nil {
 		t.Fatal("cancelled inspector")
 	}
 }
 
 func testRegions(us, eu string) string {
-	return `{"defaultId":"us","directoryRevision":1,"regions":[{"regionId":"us","inspectorAddress":"` + us + `","socketAddresses":["/us/ws"]},{"regionId":"eu","inspectorAddress":"` + eu + `","socketAddresses":["/eu/ws"]}]}`
+	return `{"defaultId":"us","directoryRevision":1,"regions":[{"regionId":"us","inspectorAddress":"` + us + `","socketAddresses":["/us/"]},{"regionId":"eu","inspectorAddress":"` + eu + `","socketAddresses":["/eu/"]}]}`
 }

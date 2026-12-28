@@ -1,0 +1,9 @@
+**
+!go.mod
+!go.sum
+!go.work
+!go.work.sum
+!pkg/**
+!services/inspector/**
+**/*_test.go
+**/node_modules

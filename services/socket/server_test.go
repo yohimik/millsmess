@@ -60,3 +60,34 @@ func TestGatewayFailures(t *testing.T) {
 	defer stop()
 	check(t, run(live, []string{"-listen", "127.0.0.1:0"}))
 }
+
+func TestWebSocketPath(t *testing.T) {
+	cfg := Config{Region: "us", InspectorURL: "http://inspector", EngineURL: "ws://engine"}
+	for _, route := range []string{"bad", "//", "/../x", "/x?query", "/{param}"} {
+		cfg.WSPath = route
+		if _, err := NewServer(t.Context(), cfg); err == nil {
+			t.Fatal(route)
+		}
+	}
+	for _, route := range []string{"", "/game/play"} {
+		cfg.WSPath = route
+		app, err := NewServer(t.Context(), cfg)
+		check(t, err)
+		defer app.Close()
+		srv := httptest.NewServer(app)
+		defer srv.Close()
+		t.Setenv("WS_PATH", route)
+		check(t, run(t.Context(), []string{"-healthcheck", "-listen", srv.Listener.Addr().String()}))
+		for _, p := range []string{route + "/other", "/healthz", "/ws", "/graphql", "/regions", "/"} {
+			if route == "" && p == "/" {
+				continue
+			}
+			r, err := http.Get(srv.URL + p)
+			check(t, err)
+			r.Body.Close()
+			if r.StatusCode != 404 {
+				t.Fatal(route, p, r.Status)
+			}
+		}
+	}
+}

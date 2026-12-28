@@ -66,6 +66,8 @@ export function example(node: Schema, key = ''): Example {
   if ('oneOf' in node) return example(node.oneOf[0], key);
   if ('$ref' in node) {
     const name = node.$ref.split('/').at(-1)!;
+    if (name === 'ID' && key === 'roomId') return '00ABCDEFGH';
+    if (name === 'ID' && (key === 'region' || key === 'regionId')) return 'us';
     if (name === 'ID') return key + '-example';
     if (name === 'Counter') return key === 'tick' ? '42' : '1';
     if (name === 'Digest') return 'a'.repeat(32);

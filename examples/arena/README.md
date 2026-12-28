@@ -15,22 +15,23 @@ This example implements the native JSON session path and browser movement predic
 
 ## Regional Compose game
 
-From the repository root, after installing the workspace dependencies, run
+After [setting up the workspace](../../README.md#setup) and [selecting published or local service images](../../README.md#play-star-skiff), run from the root
 
 ```sh
-dispat run build --package inspector,socket,star-skiff --since all
+dispat run build --package star-skiff --since all
 dispat run start --since all
 dispat run smoke --since all
+dispat run frontend --package star-skiff --since all
 ```
 
-The [shared Dockerfile](../../services/Dockerfile) builds two stock images and one game image. Once the stock images are available, use `dispat run build --package star-skiff --since all` for game changes. The [Compose project](compose.yaml) starts seven containers. Only the two Socket HTTP ports are published, both on loopback. Change them with `MME_US_PORT` and `MME_EU_PORT` before starting Compose and running the smoke test.
+The [game Dockerfile](Dockerfile) builds only Star Skiff with Engine. The [Compose project](compose.yaml) pulls Inspector and Socket independently. Vite serves both pages and proxies the regional WebSockets on loopback ports 8080 and 8081 and Inspector on 8082. Set `MME_US_PORT`, `MME_EU_PORT` and `MME_INSPECTOR_PORT` to change those ports.
 
 | Local shard | Browser | Minimal client | Kafka engine inbox |
 | --- | --- | --- | --- |
-| US | [Play](http://127.0.0.1:8080/) | [Demo](http://127.0.0.1:8080/demo) | `mme.us.engine.node-1` |
-| EU | [Play](http://127.0.0.1:8081/) | [Demo](http://127.0.0.1:8081/demo) | `mme.eu.engine.node-1` |
+| US | [Play](http://127.0.0.1:5173/) | [Demo](http://127.0.0.1:5173/demo.html) | `mme.us.engine.node-1` |
+| EU | [Play](http://127.0.0.1:5173/?region=eu) | [Demo](http://127.0.0.1:5173/demo.html?region=eu) | `mme.eu.engine.node-1` |
 
-The shards simulate two regions on a single Docker host. Each has one Socket, one Inspector, one Engine and one private Redis instance. The two Inspectors share a signing key and a single-node Kafka broker. Inspector issues guest tokens through GraphQL and verifies them on the private placement endpoint. The token can be used in either region. Use the invite URL from the correct Socket to reach the original room.
+The shards simulate two regions on a single Docker host. Each has one Socket, one Inspector, one Engine and one private Redis instance. The two Inspectors share a signing key and a single-node Kafka broker. Inspector issues guest tokens through GraphQL and verifies them on the private placement endpoint. The token can be used in either region. Invites use the complete room ID. The client selects US for `00` and Europe for `01`.
 
 Each Engine reads `MILLSMESS_ENGINE_MAX_SESSIONS` at startup. For example, set it to `2` before starting Compose to allow two concurrent sessions **per region** in this topology. The example uses the small class, with a default and ceiling of 64. Recreate the Engine containers to apply a changed environment value. Inspector reads the declared limit from the regional Engine over private HTTP and skips full targets. Engine also enforces the limit locally. Existing sessions can still accept players within their seat and load budgets.
 
@@ -68,7 +69,7 @@ The [game](index.html) and [guest demo](demo.html) share this [Vite project](vit
 dispat run frontend --package star-skiff --since all
 ```
 
-Open [the game](http://127.0.0.1:5173/) or [the demo](http://127.0.0.1:5173/demo). Edit [game.ts](game.ts), [demo.ts](demo.ts) or [style.css](style.css) for live updates. Vite proxies `/graphql`, `/region` and `/ws` to the US Socket on port 8080 by default. Set `MME_SOCKET_URL=http://127.0.0.1:8081` before starting Vite to use the EU shard, or use port 8090 with the local video game.
+Open [the game](http://127.0.0.1:5173/) or [the demo](http://127.0.0.1:5173/demo.html). Edit [game.ts](game.ts), [demo.ts](demo.ts) or [style.css](style.css) for live updates. Vite sends `/graphql` and `/regions` to Inspector. It strips the `/us` or `/eu` routing prefix when forwarding upgrades to the Socket root `/`.
 
 Run `dispat run generate --package star-skiff --since all` to type-check the frontend, bundle both pages into `dist/` and export the game profile. Compose mounts that directory read-only into both Socket containers. The build copies [the compiled prediction module](public/skiff.wasm) to `/skiff.wasm`.
 

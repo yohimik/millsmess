@@ -18,6 +18,7 @@ type repositories struct {
 // Handlers receives one typed callback per inbound catalog message.
 type Handlers interface {
 	IssueGuestToken(context.Context, *contracts.IssueGuestToken) error
+	ListRegions(context.Context, *contracts.ListRegions) error
 	VerifyToken(context.Context, *contracts.VerifyToken) error
 	AdmitConnection(context.Context, *contracts.AdmitConnection) error
 	ReportPresence(context.Context, *contracts.ReportPresence) error
@@ -48,6 +49,7 @@ type Handlers interface {
 type EmptyHandlers struct{}
 
 func (EmptyHandlers) IssueGuestToken(context.Context, *contracts.IssueGuestToken) error   { return nil }
+func (EmptyHandlers) ListRegions(context.Context, *contracts.ListRegions) error           { return nil }
 func (EmptyHandlers) VerifyToken(context.Context, *contracts.VerifyToken) error           { return nil }
 func (EmptyHandlers) AdmitConnection(context.Context, *contracts.AdmitConnection) error   { return nil }
 func (EmptyHandlers) ReportPresence(context.Context, *contracts.ReportPresence) error     { return nil }
@@ -121,6 +123,26 @@ func ReplyIssueGuestToken(ctx context.Context, value contracts.GuestAccess) erro
 	r.value = value
 	r.set = true
 	return nil
+}
+
+type ListRegionsTopic struct{ receiver *bus.Receiver }
+type keyListRegions struct{}
+
+func (t ListRegionsTopic) Publish(ctx context.Context, m *contracts.ListRegions) error {
+	return t.receiver.Emit(context.WithValue(ctx, keyListRegions{}, m), contracts.MessageTypeListRegions, m != nil)
+}
+func (t ListRegionsTopic) Subscribe(h func(context.Context, *contracts.ListRegions) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.ListRegions) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t ListRegionsTopic) Use(h func(context.Context, *contracts.ListRegions) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypeListRegions, func(ctx context.Context) (context.Context, error) {
+		m, _ := ctx.Value(keyListRegions{}).(*contracts.ListRegions)
+		return h(ctx, m)
+	})
+}
+func (t ListRegionsTopic) receive(ctx context.Context, raw []byte) error {
+	var m contracts.ListRegions
+	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
 }
 
 type VerifyTokenTopic struct{ receiver *bus.Receiver }
@@ -659,6 +681,7 @@ func New(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Serv
 		h = EmptyHandlers{}
 	}
 	m.SubscribeIssueGuestToken(h.IssueGuestToken)
+	m.SubscribeListRegions(h.ListRegions)
 	m.SubscribeVerifyToken(h.VerifyToken)
 	m.SubscribeAdmitConnection(h.AdmitConnection)
 	m.SubscribeReportPresence(h.ReportPresence)

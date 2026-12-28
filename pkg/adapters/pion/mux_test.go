@@ -1,13 +1,14 @@
 package pion
 
 import (
-	"github.com/yohimik/millsmess/pkg/ports"
 	"net"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/pion/webrtc/v4"
+	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 func TestSinglePort(t *testing.T) {
@@ -115,5 +116,24 @@ func TestSinglePort(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("missing state")
+	}
+}
+
+func TestEphemeralPortCollision(t *testing.T) {
+	attempts := 0
+	tcp, udp, err := listenPair("127.0.0.1:0", func(network, addr string) (net.PacketConn, error) {
+		attempts++
+		if attempts == 1 {
+			return nil, syscall.EADDRINUSE
+		}
+		return net.ListenPacket(network, addr)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tcp.Close()
+	defer udp.Close()
+	if attempts < 2 || tcp.Addr().String() != udp.LocalAddr().String() {
+		t.Fatal(attempts, tcp.Addr(), udp.LocalAddr())
 	}
 }

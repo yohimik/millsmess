@@ -14,6 +14,7 @@ get('start').onclick = async () => {
   try {
     const { token } = await issueGuestToken();
     client = await MillsClient.connect(token, {
+      region: new URL(location.href).searchParams.get('region') === 'eu' ? 'eu' : 'us',
       onState({ tick, data }) {
         const { Node, Players } = JSON.parse(atob(data.payload));
         get('status').textContent =
@@ -28,7 +29,7 @@ get('start').onclick = async () => {
     });
     ({ roomId } = await client.createRoom({
       gameId: 'skiff',
-      regionId: await fetch('/region').then((r) => r.text()),
+      regionId: client.region,
       idempotencyKey: key(),
       settings: { visibility: 'unlisted', maxPlayers: 6, maxSpectators: 0 },
     }));

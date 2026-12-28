@@ -14,9 +14,10 @@ The [service diagram](./SPEC.md#23-deployment-profiles) shows which services are
 
 - Three mandatory services, Socket, Inspector and Engine, and seven optional services, Profiles, Statistics, Payment, Inventory, Theater, Social and Feed. The Minimal profile runs guest-only games with audio, video, teams, observers, restart survival and horizontal scaling, and writes nothing to disk in traceless mode.
 - [Profiles](./profiles.graphql) handles all guest and member registration. Inspector alone signs and verifies profile tokens. When Profiles is absent or unreachable, Inspector can issue and verify guest tokens without registering anyone.
-- Socket accepts a token for WebSocket connections and protected REST calls. It asks Inspector to verify the token.
+- Socket has one configurable WebSocket path, default `/`. After Inspector verifies the token and admits a player, Socket sends `v1:player.connected` to that connection only. The default Inspector serves `/regions` and `/graphql`.
 - Users and rooms share one Profile entity. The permission matrix distinguishes read and write access. Durable bans require Profiles. Without it, an operator can enable a temporary Inspector ban list that clears on restart.
 - With Profiles and Statistics configured, Statistics calculates guest and member points and transfers guest points on registration. Otherwise points are unavailable.
+- A room ID starts with two region digits (`00` for US, `01` for Europe) followed immediately by eight uppercase Base32 characters, for example `01ABCDEFGH`.
 - A region selects the Socket and Engine for play. Profiles, quotas, statistics, inventory and other user data span regions. Payment prices and subscriptions use a billing region and currency independent of the connection.
 - Sessions with players, spectators, observers, dynamic groups and a server-enforced mute matrix.
 - [Database ownership and key layout](./SPEC.md#101-store-contract-and-routing-tags) for Socket connections, Inspector guests and rooms, and Engine session recovery. The [EventCatalog storage matrix](../../eventcatalog/domains/MME/index.mdx#data-stores) links to database options, entities, keys and retention rules.

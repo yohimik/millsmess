@@ -32,11 +32,12 @@ test('session mute only controls audio and video', async () => {
   }
 });
 
-test('guest lifecycle uses Connect and Disconnect on Socket only', async () => {
+test('only an admitted guest receives PlayerConnected', async () => {
   const guest = flows.find((f) => f.id === 'GuestConnection');
   assert(guest);
   assert.deepEqual(guest.steps, [
     ['client', 'Socket', 'Connect'],
+    ['Socket', 'client', 'PlayerConnected'],
     ['client', 'Socket', 'Disconnect'],
   ]);
   const connect = await sample('Connect');
@@ -357,6 +358,8 @@ test('versioned wire names and structured media payloads', async () => {
 test('public Socket messages always use a name and a keyed object', () => {
   const candidates = [{candidate:'first',sdpMLineIndex:0},{candidate:'second'}];
   assert(validateSocketPacket(['v1:socket.connect',{token:'guest'}]));
+  assert(validateSocketPacket(['v1:player.connected',{region:'us',player:{playerId:'p',connectionId:'c'}}]));
+  assert(!validateSocketPacket(['v1:region.list',{}]));
   assert(validateSocketPacket(['v1:media.candidates',{stream:2,candidates}]));
   assert(validateSocketPacket(['v1:media.description',{description:{type:'answer',sdp:'answer'}}]));
   assert(validateSocketPacket(['v1:room.create',{requestId:'req',createdRoom:{roomId:'room',revision:'1'}}]));

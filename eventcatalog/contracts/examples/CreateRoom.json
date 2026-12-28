@@ -7,7 +7,7 @@
   "data": {
     "idempotencyKey": "idempotencyKey-example",
     "gameId": "gameId-example",
-    "regionId": "regionId-example",
+    "regionId": "us",
     "settings": {
       "visibility": "public",
       "maxPlayers": 16,

@@ -14,7 +14,7 @@ for await (const file of glob('pkg/**/*.go', { cwd: root })) {
   if (!modules.has(join(root, dir))) throw Error(dir + ' needs its own go.mod and go.work entry');
   libraries.add('./' + dir);
 }
-const packages = [...libraries, './services/...', './internal/...', './examples/...'];
+const packages = [...libraries, './services/...', './examples/...'];
 const dir = await mkdtemp(join(tmpdir(), 'mme-coverage-'));
 const profile = join(dir, 'coverage.out');
 try {

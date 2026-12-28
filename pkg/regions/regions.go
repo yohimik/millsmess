@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 type Entry struct {
@@ -20,7 +21,7 @@ type Directory struct {
 	Regions  []Entry `json:"regions"`
 }
 
-func Parse(raw, local string) (Directory, string, error) {
+func ParseDirectory(raw, local string) (Directory, string, error) {
 	var d Directory
 	invalid := errors.New("invalid REGION_DIRECTORY or REGION")
 	if json.Unmarshal([]byte(raw), &d) != nil || d.Revision < 1 {
@@ -37,7 +38,7 @@ func Parse(raw, local string) (Directory, string, error) {
 		}
 		for _, s := range entry.Sockets {
 			u, err := url.Parse(s)
-			if err != nil || u.User != nil || !(s == "/"+entry.ID+"/ws" || (u.Scheme == "wss" && u.Host != "" && u.Path == "/ws")) {
+			if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || !(strings.HasPrefix(s, "/") && !strings.HasPrefix(s, "//") || u.Scheme == "wss" && u.Hostname() != "") {
 				return Directory{}, "", invalid
 			}
 		}

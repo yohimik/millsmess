@@ -180,6 +180,11 @@ type ConnectData struct {
 	Token string `json:"token"`
 }
 
+type ConnectedPlayer struct {
+	PlayerID     ID `json:"playerId"`
+	ConnectionID ID `json:"connectionId"`
+}
+
 type ConnectionSuperseded struct {
 	MessageID     ID                       `json:"messageId"`
 	Type          string                   `json:"type"`
@@ -787,6 +792,20 @@ type PlaceSessionData struct {
 	Profile   GameProfile `json:"profile"`
 }
 
+type PlayerConnected struct {
+	MessageID     ID                  `json:"messageId"`
+	Type          string              `json:"type"`
+	Version       string              `json:"version"`
+	OccurredAt    Timestamp           `json:"occurredAt"`
+	CorrelationID ID                  `json:"correlationId"`
+	Data          PlayerConnectedData `json:"data"`
+}
+
+type PlayerConnectedData struct {
+	Region ID              `json:"region"`
+	Player ConnectedPlayer `json:"player"`
+}
+
 type PresenceChanged struct {
 	MessageID     ID                  `json:"messageId"`
 	Type          string              `json:"type"`
@@ -1329,6 +1348,7 @@ const ProtocolVersion = "1.0.0"
 const (
 	MessageTypeIssueGuestToken      = "v1:guest.issueToken"
 	MessageTypeConnect              = "v1:socket.connect"
+	MessageTypePlayerConnected      = "v1:player.connected"
 	MessageTypeDisconnect           = "v1:socket.disconnect"
 	MessageTypeListRegions          = "v1:region.list"
 	MessageTypeSocketDraining       = "v1:socket.draining"
@@ -1410,6 +1430,8 @@ func MessageID(name string) string {
 		return "IssueGuestToken"
 	case MessageTypeConnect:
 		return "Connect"
+	case MessageTypePlayerConnected:
+		return "PlayerConnected"
 	case MessageTypeDisconnect:
 		return "Disconnect"
 	case MessageTypeListRegions:
@@ -1561,7 +1583,7 @@ func MessageID(name string) string {
 // SocketKind distinguishes JSON simulation frames from controls on the public socket.
 func SocketKind(name string) string {
 	switch name {
-	case MessageTypeConnect, MessageTypeDisconnect, MessageTypeListRegions, MessageTypeSocketDraining, MessageTypeCredentialExpiring, MessageTypeDeleteAccount, MessageTypeGetQuota, MessageTypeListRooms, MessageTypeGetRoom, MessageTypeCreateRoom, MessageTypeUpdateRoom, MessageTypeCloseRoom, MessageTypeJoinRoom, MessageTypeLeaveRoom, MessageTypeSetRoomRole, MessageTypeSetRoomBlock, MessageTypeStartSession, MessageTypeGetSessionTicket, MessageTypeRoomState, MessageTypeRoomMemberChanged, MessageTypePresenceChanged, MessageTypeAttachRedirect, MessageTypeAttach, MessageTypeAttachAck, MessageTypeDetach, MessageTypeHostEvents, MessageTypeDesync, MessageTypeSessionMoving, MessageTypeSessionRoster, MessageTypeSessionEnded, MessageTypeMediaDescription, MessageTypeMediaCandidates, MessageTypeStopMedia, MessageTypeCreateGroup, MessageTypeMoveToGroup, MessageTypeDissolveGroup, MessageTypeSetMute, MessageTypeSetVisibility, MessageTypeKick, MessageTypeEndSession, MessageTypeTransferHost, MessageTypeSetTrackPublication, MessageTypeSetSubscriptions, MessageTypeTrackChanged, MessageTypeMediaNotice, MessageTypeLayerRequest, MessageTypeKeyframeRequest, MessageTypeMediaCapabilities:
+	case MessageTypeConnect, MessageTypePlayerConnected, MessageTypeDisconnect, MessageTypeSocketDraining, MessageTypeCredentialExpiring, MessageTypeDeleteAccount, MessageTypeGetQuota, MessageTypeListRooms, MessageTypeGetRoom, MessageTypeCreateRoom, MessageTypeUpdateRoom, MessageTypeCloseRoom, MessageTypeJoinRoom, MessageTypeLeaveRoom, MessageTypeSetRoomRole, MessageTypeSetRoomBlock, MessageTypeStartSession, MessageTypeGetSessionTicket, MessageTypeRoomState, MessageTypeRoomMemberChanged, MessageTypePresenceChanged, MessageTypeAttachRedirect, MessageTypeAttach, MessageTypeAttachAck, MessageTypeDetach, MessageTypeHostEvents, MessageTypeDesync, MessageTypeSessionMoving, MessageTypeSessionRoster, MessageTypeSessionEnded, MessageTypeMediaDescription, MessageTypeMediaCandidates, MessageTypeStopMedia, MessageTypeCreateGroup, MessageTypeMoveToGroup, MessageTypeDissolveGroup, MessageTypeSetMute, MessageTypeSetVisibility, MessageTypeKick, MessageTypeEndSession, MessageTypeTransferHost, MessageTypeSetTrackPublication, MessageTypeSetSubscriptions, MessageTypeTrackChanged, MessageTypeMediaNotice, MessageTypeLayerRequest, MessageTypeKeyframeRequest, MessageTypeMediaCapabilities:
 		return "control"
 	case MessageTypeInputFrame, MessageTypeStateUpdate, MessageTypeTickFrame, MessageTypeDigestReport, MessageTypeSessionSnapshot, MessageTypeFragment:
 		return "frame"

@@ -1,4 +1,4 @@
-Socket exposes WebSocket and REST over TLS. A guest presents an existing token. When registration is unavailable, the client can request a temporary token from Inspector before connecting. Socket never registers an identity, signs a token or verifies a signature locally.
+Socket exposes one exact WebSocket upgrade path over TLS. Configure `WS_PATH` to replace the default `/`. Probe that upgrade directly. Socket serves no HTTP API or assets. A guest presents an existing token. When registration is unavailable, the client can request a temporary token from Inspector before connecting. Socket never registers an identity, signs a token or verifies a signature locally.
 
 ## Connection lifecycle
 
@@ -11,6 +11,7 @@ The WebSocket upgrade selects the control protocol. Each text message has two it
 | Operation | Socket behavior |
 | --- | --- |
 | `v1:socket.connect` | Verify the token with the regional Inspector. Wait for regional `ReportPresence` and global `AdmitConnection` before binding the guest and enabling access. |
+| `v1:player.connected` | Send once to the newly admitted connection after local binding, for example `["v1:player.connected",{"region":"us","player":{"playerId":"guest1","connectionId":"c1"}}]`. |
 | `v1:socket.disconnect` | Close gateway streams and report `closed` for this connection ID and generation. A lost transport or idle timeout triggers the same cleanup. |
 
 Reject a missing or blank token and all extra fields, including usernames and caller IDs. Invalid, expired, revoked or unsupported tokens grant no access. If Inspector cannot verify a token, close without creating presence. A reconnect always requires a valid guest token. A delayed close cannot end a newer connection.
@@ -33,11 +34,9 @@ Use the same nonzero stream number for a peer’s offer, answer and ICE batches.
 ["v1:media.candidates",{"stream":2,"candidates":[{"candidate":"candidate:...","sdpMLineIndex":0}]}]
 ```
 
-## REST and gameplay
+## Discovery and gameplay
 
-Public discovery can run over REST before connection. For each protected REST request, forward the bearer token to Inspector. REST creates no connection generation. Never put tokens in URLs or logs.
-
-`GET /quota` reads the caller’s limits through `GetQuota`. `POST /account/delete` sends the caller’s idempotency key to Inspector as `DeleteAccount`. Socket verifies the bearer token first. Neither query accepts a player ID.
+Before connecting, call `GET /regions` and `POST /graphql` directly on the default Inspector. Select the Socket for the two-digit prefix in an invitation. Send `GetQuota` and `DeleteAccount` through the authenticated WebSocket. The latter requires an idempotency key. Neither query accepts a player ID.
 
 The client declares simulation encodings with `JoinRoom` and `GetSessionTicket`. The default is binary only. The Engine negotiates the game protocol separately at `Attach`. An Engine ticket or resume token cannot authenticate a Socket connection.
 

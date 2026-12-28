@@ -12,12 +12,12 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/yohimik/millsmess/internal/backends"
-	"github.com/yohimik/millsmess/internal/server"
-	"github.com/yohimik/millsmess/internal/transport"
+	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	"github.com/yohimik/millsmess/pkg/adapters/pion"
 	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/queue"
+	"github.com/yohimik/millsmess/pkg/server"
 	"github.com/yohimik/millsmess/pkg/session"
 	"github.com/yohimik/millsmess/pkg/sessionengine"
 )
@@ -48,7 +48,6 @@ func run(ctx context.Context, args []string, module sessionengine.Module) error 
 	})
 }
 
-type BackendConfig = backends.Config
 type Config struct {
 	Hooks                           []RegisterHooks
 	Zone                            string
@@ -59,7 +58,7 @@ type Config struct {
 }
 
 func FromEnv() Config {
-	cfg := Config{Zone: os.Getenv("ENGINE_ZONE"), ICEAddr: os.Getenv("MILLSMESS_ICE_ADDR"), ICEIP: os.Getenv("MILLSMESS_ICE_IP"), Region: os.Getenv("REGION"), WSDriver: os.Getenv("WS_DRIVER"), CapacityClass: os.Getenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS"), Backends: backends.FromEnv()}
+	cfg := Config{Zone: os.Getenv("ENGINE_ZONE"), ICEAddr: os.Getenv("MILLSMESS_ICE_ADDR"), ICEIP: os.Getenv("MILLSMESS_ICE_IP"), Region: os.Getenv("REGION"), WSDriver: os.Getenv("WS_DRIVER"), CapacityClass: os.Getenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS"), Backends: backendsFromEnv()}
 	if raw, set := os.LookupEnv("MILLSMESS_ENGINE_MAX_SESSIONS"); set {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n < 1 {
@@ -117,12 +116,12 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 	if err != nil {
 		return nil, err
 	}
-	ws, err := transport.WebSocket(cfg.WSDriver, false)
+	ws, err := dgrrws.New(cfg.WSDriver, false)
 	if err != nil {
 		return nil, err
 	}
 	s := server.New(ctx)
-	b, err := cfg.Backends.Open(s, backends.Topic(region))
+	b, err := cfg.Backends.Open(s, queue.Topic(region))
 	if err != nil {
 		s.Close()
 		return nil, err
@@ -140,7 +139,7 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 	n.region, n.placements, n.admissions = region, b.Repositories, b.Repositories
 	var group power
 	if cfg.Zone != "" {
-		group, err = gce.New(s.Context, cfg.Backends.Project, cfg.Zone, "stare-"+region)
+		group, err = gce.New(s.Context, cfg.Backends.QueueConfig.Project, cfg.Zone, "stare-"+region)
 		if err != nil {
 			s.Close()
 			return nil, err

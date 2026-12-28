@@ -1,7 +1,9 @@
-import type { AttachAck, AttachData, CreateRoomData, GuestAccess, InputFrame, JoinRoomData, StartSessionData, StateUpdate, MediaDescriptionData, MediaCandidatesData, SocketPacket } from '@millsmess/contracts';
+import type { AttachAck, AttachData, ConnectedPlayer, CreateRoomData, GuestAccess, InputFrame, JoinRoomData, StartSessionData, StateUpdate, MediaDescriptionData, MediaCandidatesData, SocketPacket } from '@millsmess/contracts';
 export type { GuestAccess, StateUpdate, InputFrame, MediaDescriptionData, MediaCandidatesData, SocketPacket, AttachAck };
 export interface Options {
     baseURL?: string | URL;
+    /** Exact WebSocket address or path. Defaults to / on the base origin. */
+    socketURL?: string | URL;
     /** Optional same-origin path for a regional Socket behind a reverse proxy. */
     region?: 'us' | 'eu';
     timeoutMs?: number;
@@ -18,6 +20,8 @@ export interface Admission {
     schemaHash: string;
     video: boolean;
 }
+/** Route an invitation by the stable two-digit prefix, independently of directory order. */
+export declare function roomRegion(roomId: string): 'us' | 'eu';
 export declare function issueGuestToken(options?: Options): Promise<GuestAccess>;
 interface OfferPeer {
     localDescription: {
@@ -35,9 +39,11 @@ interface OfferPeer {
 export declare class MillsClient {
     private ws;
     private options;
+    readonly region: string;
+    readonly player: ConnectedPlayer;
     private pending;
     private constructor();
-    /** Resolves after sending Connect. The protocol has no acknowledgement frame. */
+    /** Resolves once Socket has admitted this player and reported its region. */
     static connect(token: string, options?: Options): Promise<MillsClient>;
     get connected(): boolean;
     createRoom(data: CreateRoomData): Promise<{

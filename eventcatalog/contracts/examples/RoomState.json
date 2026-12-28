@@ -6,10 +6,10 @@
   "correlationId": "correlationId-example",
   "data": {
     "room": {
-      "roomId": "roomId-example",
+      "roomId": "00ABCDEFGH",
       "profileId": "profileId-example",
       "ownerProfileId": "ownerProfileId-example",
-      "regionId": "regionId-example",
+      "regionId": "us",
       "gameId": "gameId-example",
       "settings": {
         "visibility": "public",

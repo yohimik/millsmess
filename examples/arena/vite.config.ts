@@ -1,7 +1,10 @@
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
-const target = process.env.MME_SOCKET_URL || 'http://127.0.0.1:' + (process.env.MME_US_PORT || 8080);
+function shard(port: string) {
+  return { target: 'http://127.0.0.1:' + port, ws: true, rewrite: (path: string) => path.slice(3) };
+}
+const inspector = 'http://127.0.0.1:' + (process.env.MME_INSPECTOR_PORT || '8082');
 
 export default defineConfig({
   appType: 'mpa',
@@ -9,9 +12,10 @@ export default defineConfig({
     host: '127.0.0.1',
     strictPort: true,
     proxy: {
-      '/graphql': { target },
-      '/region': { target },
-      '/ws': { target, ws: true },
+      '/graphql': inspector,
+      '/regions': inspector,
+      '/us/': shard(process.env.MME_US_PORT || '8080'),
+      '/eu/': shard(process.env.MME_EU_PORT || '8081'),
     },
   },
   build: {

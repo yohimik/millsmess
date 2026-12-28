@@ -43,7 +43,7 @@ Delivery can repeat or arrive out of order. Check expiry, the authoritative reco
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",
-  "regionId": "regionId-example",
+  "regionId": "us",
   "producerId": "producerId-example",
   "producerIncarnation": "1",
   "key": "playerId-example",
@@ -54,7 +54,7 @@ Delivery can repeat or arrive out of order. Check expiry, the authoritative reco
   "fence": "1",
   "data": {
     "sessionId": "sessionId-example",
-    "roomId": "roomId-example",
+    "roomId": "00ABCDEFGH",
     "playerId": "playerId-example",
     "connectionId": "connectionId-example",
     "controlGeneration": "1",
@@ -72,7 +72,7 @@ Delivery can repeat or arrive out of order. Check expiry, the authoritative reco
 
 ### Guest access
 
-- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.
+- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Inspector removes the connected guest’s data and revokes the token across regions.
 
 ### Rooms and admission
 

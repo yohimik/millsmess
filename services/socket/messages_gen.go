@@ -15,7 +15,6 @@ type Messages struct {
 	Outbound             Outbound
 	Connect              ConnectTopic
 	Disconnect           DisconnectTopic
-	ListRegions          ListRegionsTopic
 	ConnectionSuperseded ConnectionSupersededTopic
 	CloseConnections     CloseConnectionsTopic
 	DeleteAccount        DeleteAccountTopic
@@ -51,8 +50,6 @@ func NewMessages(ctx context.Context) (*Messages, error) {
 	r.Bind(contracts.MessageTypeConnect, m.Connect.receive, bus.Route{From: "client", Channel: "Control"})
 	m.Disconnect = DisconnectTopic{r}
 	r.Bind(contracts.MessageTypeDisconnect, m.Disconnect.receive, bus.Route{From: "client", Channel: "Control"})
-	m.ListRegions = ListRegionsTopic{r}
-	r.Bind(contracts.MessageTypeListRegions, m.ListRegions.receive, bus.Route{From: "client", Channel: "Control"})
 	m.ConnectionSuperseded = ConnectionSupersededTopic{r}
 	r.Bind(contracts.MessageTypeConnectionSuperseded, m.ConnectionSuperseded.receive, bus.Route{From: "Inspector", Channel: "PlayerDisconnects"})
 	m.CloseConnections = CloseConnectionsTopic{r}
@@ -100,10 +97,6 @@ func (m *Messages) SubscribeConnect(handler func(context.Context, *contracts.Con
 
 func (m *Messages) SubscribeDisconnect(handler func(context.Context, *contracts.Disconnect) error) bool {
 	return m.Disconnect.Subscribe(handler)
-}
-
-func (m *Messages) SubscribeListRegions(handler func(context.Context, *contracts.ListRegions) error) bool {
-	return m.ListRegions.Subscribe(handler)
 }
 
 func (m *Messages) SubscribeConnectionSuperseded(handler func(context.Context, *contracts.ConnectionSuperseded) error) bool {
@@ -180,6 +173,19 @@ func (m *Messages) SubscribeMediaCandidates(handler func(context.Context, *contr
 
 func (m *Messages) SubscribeStopMedia(handler func(context.Context, *contracts.StopMedia) error) bool {
 	return m.StopMedia.Subscribe(handler)
+}
+
+type publishedPlayerConnected struct{}
+
+// PublishPlayerConnected dispatches to local adapters for client via Control.
+func (m *Messages) PublishPlayerConnected(ctx context.Context, event *contracts.PlayerConnected) error {
+	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedPlayerConnected{}, event), contracts.MessageTypePlayerConnected, event != nil)
+}
+
+func (out Outbound) SubscribePlayerConnected(handler func(context.Context, *contracts.PlayerConnected) error) bool {
+	return out.pool.Listen(contracts.MessageTypePlayerConnected, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedPlayerConnected{}).(*contracts.PlayerConnected))
+	})
 }
 
 type publishedSocketDraining struct{}

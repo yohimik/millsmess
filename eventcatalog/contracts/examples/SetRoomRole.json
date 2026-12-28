@@ -6,7 +6,7 @@
   "correlationId": "correlationId-example",
   "data": {
     "idempotencyKey": "idempotencyKey-example",
-    "roomId": "roomId-example",
+    "roomId": "00ABCDEFGH",
     "playerId": "playerId-example",
     "role": "player",
     "expectedRevision": "1"

@@ -18,6 +18,7 @@ type header struct {
 type LocalSession func(context.Context, Stream, string, string)
 type gateway struct {
 	service   *Service
+	region    string
 	local     LocalSession
 	onConnect func(*Service, *Socket)
 }
@@ -65,6 +66,12 @@ func (g *gateway) play(parent context.Context, conn publicStream) {
 				cancel()
 			}
 			defer p.leave()
+			if err := socket.TriggerPlayerConnected(ctx, c.PlayerConnectedData{
+				Region: c.ID(g.region),
+				Player: c.ConnectedPlayer{PlayerID: p.Player, ConnectionID: p.connection},
+			}); err != nil {
+				return
+			}
 			go g.watch(ctx, p.revoked, eviction{p.connection, p.generation, func() {
 				leave()
 				cancel()

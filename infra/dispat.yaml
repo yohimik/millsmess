@@ -33,8 +33,9 @@ scripts:
     dispat for socket engine inspector --do '
       set -eu
       image="$REGISTRY/millsmess/stare/$DISPAT_ITEM:$VERSION"
-      docker build --platform linux/amd64 -f ../services/Dockerfile --target "$DISPAT_ITEM" \
-        --build-arg GAME_DIR=examples/staring-contest -t "$image" ..
+      file="../services/$DISPAT_ITEM/Dockerfile"
+      if [ "$DISPAT_ITEM" = engine ]; then file=../examples/staring-contest/Dockerfile; fi
+      docker build --platform linux/amd64 -f "$file" -t "$image" ..
       docker --config "$AUTH_DIR" push "$image"
     '
 

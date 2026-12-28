@@ -82,6 +82,10 @@ func TestAllGeneratedTriggerHandlers(t *testing.T) {
 	sock, _ := subscribe(t, s, "a", "u", &testWriter{})
 	var target Target = sock
 	var names []string
+	target.OnPlayerConnected(func(context.Context, c.PlayerConnectedData) error {
+		names = append(names, c.MessageTypePlayerConnected)
+		return nil
+	})
 	target.OnSocketDraining(func(context.Context, c.SocketDrainingData) error {
 		names = append(names, c.MessageTypeSocketDraining)
 		return nil
@@ -107,6 +111,7 @@ func TestAllGeneratedTriggerHandlers(t *testing.T) {
 		return nil
 	})
 	ctx := t.Context()
+	check(t, target.TriggerPlayerConnected(ctx, c.PlayerConnectedData{}))
 	check(t, target.TriggerSocketDraining(ctx, c.SocketDrainingData{}))
 	check(t, target.TriggerCredentialExpiring(ctx, c.CredentialExpiringData{}))
 	check(t, target.TriggerRoomState(ctx, c.RoomStateData{}))

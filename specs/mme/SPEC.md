@@ -1016,7 +1016,7 @@ Every field of every message, snapshot envelope and sink fact has one of these s
 
 | Scalar | Wire form on JSON | Rule |
 | --- | --- | --- |
-| ID | 1 to 128 characters; first a letter or digit, then letters, digits, underscore or hyphen | opaque; case-sensitive; compared byte for byte |
+| ID | 1 to 128 characters; first a letter or digit, then letters, digits, underscore or hyphen | opaque except for the roomId region prefix, case-sensitive; compared byte for byte |
 | EventId | at most 192 characters, built as "Sink-fact envelope" states | compared whole, never split |
 | Counter | decimal string: 0, or a nonzero digit and at most 18 more digits; at most 9223372036854775807 | 64-bit integer in memory; compared numerically |
 | Timestamp | exactly 24 characters, YYYY-MM-DDTHH:MM:SS.sssZ | UTC, millisecond precision |
@@ -1037,14 +1037,14 @@ schemaHash and snapshotSchemaHash are contract hashes over the subsets "Contract
 
 ### 3.3 Opaque identifiers
 
-An identifier names one entity and carries no topology, owner, time or order. The owning service mints it; every other component stores, compares and forwards it unchanged. Nothing parses an identifier to find a region, cluster, shard, engine or creation time. A new random identifier is 128 bits from a cryptographically secure source, written as 32 lowercase hexadecimal characters. That form is a minting rule, not a validation rule: a consumer accepts every valid ID.
+The owning service mints each identifier. Other components store, compare and forward it unchanged. Except for the two-digit region prefix of roomId defined in section 6.1, identifiers carry no topology, owner, time or order. The default minting rule for other random identifiers is 128 cryptographically secure bits written as 32 lowercase hexadecimal characters. Consumers accept every valid ID unless a field defines a narrower format.
 
 | Identifier | Minted by | Scope and lifetime |
 | --- | --- | --- |
 | playerId of a guest | Profiles at RegisterGuest, or Inspector for an unregistered temporary token | guest credential lifetime |
 | profileId of a member, subscriber, moderator or admin | Profiles at registration | durable; a tombstone id after erasure |
 | profileId of a room profile | Inspector at CreateRoom in every deployment; with Profiles present, Profiles stores the durable aggregate under that profileId | never assumed equal to roomId |
-| roomId | Inspector at CreateRoom | home region; until the room closes or idles out |
+| roomId | Inspector at CreateRoom | two-digit home region prefix followed by an eight-character code; until the room closes or idles out |
 | sessionId | Inspector at StartSession | one session; a room's next session gets a new one |
 | connectionId, socketId | Socket per connection, per process | one connection, one process |
 | engineId | the node's configuration, kept by its successor | the node; incarnation separates processes |
@@ -1441,7 +1441,7 @@ Every history read outside these rows answers forbidden, which is also what a me
 
 Inside a record every tenure other than a hidden observer's, with its seat, role, timestamps and result, reaches every reader of that record. An entry and a record state the caller's playback access class, owner, participant, moderator or none; AuthorizePlayback stays the only grant, and no history read returns a URL or an object key. A moderator's read appends an AuditRecord through the history owner's AuditRepository in the same unit of work and fails with audit-unavailable otherwise. No unaudited view of another principal's history therefore exists.
 
-Enforcement is placed with the owner of each fact. Inspector enforces quotas, ownership, bans at JoinRoom and GetSessionTicket, invite grants of private rooms at JoinRoom, and the moderator grant of IssueControlTicket. Profiles enforces registration, profile reads, roles, bans and audit; Payment enforces purchases. Social enforces friendships, blocks, conversations and invites; Feed enforces that a caller reads only its own feed; the history owner enforces the games history rows. The Engine verifies only tickets and enforces hostControls through the host flag the ticket grants. Before a Socket connection is authenticated the only application request accepted is Connect with a token. Public discovery remains available over REST.
+Enforcement is placed with the owner of each fact. Inspector enforces quotas, ownership, bans at JoinRoom and GetSessionTicket, invite grants of private rooms at JoinRoom, and the moderator grant of IssueControlTicket. Profiles enforces registration, profile reads, roles, bans and audit; Payment enforces purchases. Social enforces friendships, blocks, conversations and invites; Feed enforces that a caller reads only its own feed; the history owner enforces the games history rows. The Engine verifies only tickets and enforces hostControls through the host flag the ticket grants. Before a Socket connection is authenticated the only application request accepted is Connect with a token. Public region discovery remains available from Inspector.
 
 A guest reads its own record through GetQuota(), which returns the effective limits and current counts for the verified caller. No target ID is accepted. A guest or member reads its own points through ReadPoints at Statistics when both services are declared. A member reads its own profile through ReadProfile with itself as target, which appends no audit record because no other principal's data is shown. ReadProfile on another target requires the moderator role, appends an AuditRecord in the same unit of work and fails with audit-unavailable when that append fails. No unaudited view of another principal exists.
 
@@ -1463,7 +1463,7 @@ Lowering a quota never closes a room or removes a membership. Existing rooms and
 
 Inspector alone signs and verifies profile tokens, including guest and member credentials and renewal tokens. A credential carries playerId, username, role, issuer, kid, issuedAt and expiresAt. It carries no email, personal fields, entitlements or points. VerifyToken(token) on Inspector's private call listener returns the principal (playerId, role, username, expiresAt, issuer, kid). Inspector accepts only guest tokens while Profiles is absent or unreachable. Member authentication returns feature-unavailable when Profiles is absent and retryable-unavailable during an outage. Inspector checks the signature, issuer, key purpose, validity interval, role and revocation. An unknown issuer or key, wrong token kind or invalid signature yields issuer-unknown. Expiry, revocation and bans yield expired, revoked and banned respectively.
 
-Clients register at Profiles and use Socket's WebSocket or REST API for play. Public GraphQL operations and private service calls have separate listeners. Socket, Profiles and any other service that receives a profile token for authentication must call Inspector's authenticated endpoint. No caller verifies locally, accepts caller-supplied claims or uses a cached verification in place of that call. Downstream operations on an authenticated connection can use the trusted principal context from Socket. A service receiving only that context checks its caller and permissions without collecting a bearer token. A timeout or missing required dependency returns retryable-unavailable and grants no new access.
+Clients register at Profiles and use Socket's WebSocket for play. Public GraphQL operations and private service calls have separate listeners. Socket, Profiles and any other service that receives a profile token for authentication must call Inspector's authenticated endpoint. No caller verifies locally, accepts caller-supplied claims or uses a cached verification in place of that call. Downstream operations on an authenticated connection can use the trusted principal context from Socket. A service receiving only that context checks its caller and permissions without collecting a bearer token. A timeout or missing required dependency returns retryable-unavailable and grants no new access.
 
 **Registration belongs exclusively to Profiles.** Clients submit RegisterGuest(username) or RegisterMember(registration, guestToken if claiming) to Profiles over HTTPS at POST /graphql. SignIn and RenewCredential use that same endpoint. Profiles validates input, applies the registration limits and allocates identities. Inspector has no registration operation. Socket accepts an existing access token only.
 
@@ -1483,7 +1483,7 @@ Profile tokens and transport tickets use separate keys and purposes. Only Inspec
 
 ```mermaid
 flowchart LR
-  Client[Client] <-->|Connect with token or REST| Socket[Socket]
+  Client[Client] <-->|Connect with token| Socket[Socket]
   Client <-->|GraphQL registration and sign-in| Profiles[Profiles]
   Client <-->|Temporary guest token only when Profiles unavailable| Inspector[Inspector]
   Socket <-->|VerifyToken and admission| Inspector
@@ -1631,7 +1631,7 @@ Audit records survive erasure. AuditRepository is append-only, so its records ke
 
 Chat history survives erasure only as ciphertext. The peer's own entries stay readable to the peer under the peer's keys. The versioned journal store and its mirrors keep ciphertext, random conversationIds, positions, slots, months and commit times only. No erasure rewrites a journal commit, and key backups are kept at most 30 days, so the last copy of a destroyed key disappears 30 days after its destruction. Erasure publishes no FriendshipEnded or BlockAdded, because Social and Feed each act on ProfileErased themselves.
 
-DeleteAccount is an Inspector write query. A guest submits it through Socket with an idempotencyKey. For REST, Socket calls Inspector's VerifyToken on the bearer token first. A connected client uses its verified binding. Neither path accepts a target playerId, role or credential in the request data. Reject a non-guest caller. Member erasure remains EraseProfile at Profiles.
+DeleteAccount is an Inspector write query. A guest submits it through Socket with an idempotencyKey. Socket uses the connection's verified binding. The query accepts no target playerId, role or credential in the request data. Reject a non-guest caller. Member erasure remains EraseProfile at Profiles.
 
 Inspector removes the caller's guest metadata, quota and entitlements, retains any claimedBy and redirectTo, and revokes the credential installation-wide with reason forgotten until expiry. A temporary guest has no registered profile to delete. Inspector commits membership removals, returns success and closes the credential's active connections. The client discards the token. A subsequent verification fails with revoked. DeleteAccount produces no sink fact. Statistics retains pseudonymous history under its retention rules. A deleted guest cannot access a balance.
 
@@ -1681,7 +1681,7 @@ Without Profiles there are no members, personal fields, moderators, admins, audi
 36. In the Minimal profile no operation of this section writes a file, and every key it writes carries a positive expiry.
 37. Profiles refuses RegisterGuest with username-invalid for more than 32 code points after NFC normalization or a control, bidirectional-override or invisible code point. IssueGuestToken accepts no username.
 38. The 61st RegisterGuest or temporary token request within one minute at its public endpoint from one address digest is refused with rate-limited.
-39. An Inspector outage prevents authentication on WebSocket and REST. A caller cannot fall back to local verification or supply its own role.
+39. An Inspector outage prevents authentication on WebSocket. A caller cannot fall back to local verification or supply its own role.
    - When Profiles is absent or unreachable, IssueGuestToken succeeds without a registration write. No member token is issued or accepted. When Profiles recovers, this token remains a guest credential until expiry or revocation and no account appears.
    - With Profiles ready, direct guest issuance is refused. RegisterGuest and RegisterMember never route through Socket. Calling private IssueGuest without the Profiles service credential returns forbidden.
 40. DeleteAccount on a claimed guest record keeps claimedBy and redirectTo, so the member still passes the ownership check on the guest's rooms and receives the delta of a session that ends afterwards.
@@ -1751,7 +1751,7 @@ stateDiagram-v2
   closed --> [*]
 ```
 
-Only Connect is accepted on an open WebSocket. Disconnect or transport loss ends the connection. Public region, room and board discovery can use REST before authentication. Clients obtain access tokens separately. Service-only operations, including VerifyToken, are never dispatched from a public client frame.
+Only Connect is accepted on an open WebSocket. Disconnect or transport loss ends the connection. GET /regions is public on the default Inspector. Room and board queries require an authenticated Socket connection. Clients obtain access tokens separately. Service-only operations, including VerifyToken, are never dispatched from a public client frame.
 
 VerifyToken(token) → principal (playerId, role, username, expiresAt, issuer, kid); errors expired, revoked, banned, issuer-unknown, feature-unavailable and retryable-unavailable. Socket calls Inspector and enters reporting only on success. Socket then sends the connect report, the first ReportPresence call of the connection, which assigns the regional control generation and checks an installation-scope ban. Authentication requires both an accepted report and successful global admission. A ban closes the connection with banned. A signature check is necessary, not sufficient: a valid signature on a banned principal never yields authenticated.
 
@@ -1966,11 +1966,13 @@ A room is the profile of kind room: a lobby with a home region, an owner, member
 
 ### 6.1 Room profile and identity
 
-A room has two identifiers: roomId names the live lobby in its region and profileId names the room profile. Both are opaque bounded identifiers carrying no topology, and neither is parsed to find a region, store shard or engine. Inspector generates both at CreateRoom in every deployment. In the Minimal profile the room profile exists only as the room's keys with their lifetimes. With Profiles present, the room profile is also a durable aggregate in RoomProfileRepository under the profileId Inspector minted, and Inspector caches only what admission needs. The room profile's games history is keyed by that profileId and held by the history owner, never by Inspector (see "Room games history").
+A room has two identifiers: roomId names the live lobby in its region and profileId names the room profile. The profileId remains opaque. The roomId includes its home region. Inspector generates both at CreateRoom in every deployment. In the Minimal profile the room profile exists only as the room's keys with their lifetimes. With Profiles present, the room profile is also a durable aggregate in RoomProfileRepository under the profileId Inspector minted, and Inspector caches only what admission needs. The room profile's games history is keyed by that profileId and held by the history owner, never by Inspector (see "Room games history").
+
+By default Inspector mints roomId as exactly ten ASCII characters. The first two digits are the stable home region code (00 for US, 01 for Europe), immediately followed by eight random uppercase Base32 characters from A–Z and 2–7. There is no dash or other separator. For example, 00ABCDEFGH and 01ABCDEFGH name separate rooms. Retry a collision before exposing the room. Keep the full ID including leading zeros in URLs, events, keys and storage paths. Directory order and the choice of central Inspector never change an assigned code. Local development uses 00. The prefix only helps clients choose a Socket. Inspector always checks membership and access independently.
 
 | Field | Content | Mutable |
 | --- | --- | --- |
-| roomId, profileId | Opaque identifiers of the live room and its profile | No |
+| roomId, profileId | Region-prefixed live room ID and opaque profile identifier | No |
 | ownerProfileId | Required owner principal; a guest playerId or a member profileId | No |
 | gameId, gameBuild | Game and pinned build used by the next session | gameBuild between sessions only |
 | regionId | Home region, fixed at creation | No |
@@ -2031,7 +2033,7 @@ Visibility is public or unlisted. A public room is listed by ListRooms(region, f
 
 With Social declared, visibility gains the value private. A private room is absent from every listing. JoinRoom admits only its owner, a principal already holding a member field or a principal holding a live grant whose inviteId matches the call's inviteId (see "Membership operations"). Private is access control, not obscurity: holding roomId and regionId admits nobody. Grants come only from Social invites, which Social projects through ProjectInvite and removes through RevokeInvite (see "Invites and room grants"). For a private room the setting roomInviters, owner by default or members, decides whether members may invite beside the owner; any member may invite to a public or unlisted room. CreateRoom and UpdateRoom refuse private with feature-unavailable when Social is not declared, so the Minimal profile and traceless mode never hold a private room.
 
-ListRooms answers from the public-room directory, kept as fields of the {region:G} directory hash with per-field expiry and refreshed on every public room write. The directory is an eventually consistent view; room_join remains the authoritative capacity and closed check. Pages hold at most 100 rooms with an opaque cursor, and the filter accepts gameId and free capacity. A public REST request may call ListRooms; GetRoom and every mutation require authenticated. GetRoom returns the member list and presence to members of the room only, and a capacity summary to any other principal.
+ListRooms answers from the public-room directory, kept as fields of the {region:G} directory hash with per-field expiry and refreshed on every public room write. The directory is an eventually consistent view; room_join remains the authoritative capacity and closed check. Pages hold at most 100 rooms with an opaque cursor, and the filter accepts gameId and free capacity. ListRooms, GetRoom and every mutation require an authenticated connection. GetRoom returns the member list and presence to members of the room only, and a capacity summary to any other principal.
 
 ### 6.5 Owner and host controls
 
@@ -3026,7 +3028,7 @@ Socket is the public gateway of one region. It terminates TLS for client control
 
 | Responsibility | Socket does | Socket never does |
 | --- | --- | --- |
-| Transport | Terminates TLS for REST and the WebSocket upgrade; mirrors the chosen protocol in the subprotocol token | Terminates TLS for a direct Engine transport |
+| Transport | Terminates TLS for the WebSocket upgrade and mirrors the chosen protocol in the subprotocol token | Terminates TLS for a direct Engine transport |
 | Connection | Requires a token-only Connect, calls Inspector, reports presence and handles Disconnect | Registers identities or accepts credentials for account creation |
 | Credentials | Calls Inspector for authentication and relays the result | Signs or verifies profile tokens, issues tickets or resume tokens |
 | Budgets | Applies admission budgets, rate limits and parser ceilings | Enforces a room quota, ban or engine capacity |
@@ -3042,7 +3044,7 @@ Socket takes no part in the work topics of the service queue. The mandatory core
 
 ### 9.2 Instance identity and internal operations
 
-A Socket instance serves exactly one region and forwards nothing to another region's Inspector or engines. socketId is opaque and generated at process start, so a restarted process is a new instance with no inherited connections. At start the instance loads the region directory from configuration, fetches ticket verification keys from Inspector, binds its listeners, declares its Socket topic, its queue and their fan-out binding, and registers through SocketHeartbeat. The declaration precedes the first SocketHeartbeat, so no directory entry ever names a socketId whose topic does not exist yet. Readiness is true only after all five steps succeed; liveness comes from the age of the instance's event loop.
+A Socket instance serves exactly one region and routes placement only to its regional Inspector and Engine fleet. Global connection admission goes to the default Inspector. socketId is opaque and generated at process start, so a restarted process is a new instance with no inherited connections. At start the instance loads the region directory from configuration, fetches ticket verification keys from Inspector, binds its listeners, declares its Socket topic, its queue and their fan-out binding, and registers through SocketHeartbeat. The declaration precedes the first SocketHeartbeat, so no directory entry ever names a socketId whose topic does not exist yet. Readiness is true only after all five steps succeed; liveness comes from the age of the instance's event loop.
 
 Inspector reaches an instance in two ways. CloseConnections is a call to the delivery address in its directory entry, which Inspector holds in the region directory with a 60-second expiry (see "Inspector"). DeliverProjection is a message Inspector publishes to the Socket topic of the instance's socketId, never a call (see "Socket topic and queue"). The operations below form Socket's side of the placement channel, of the queue channel and of the service channel, whose calls reach its call listener at the region's internal Socket address. Every call carries a correlationId and a service credential, and every message carries the service envelope of "Integration bus". Socket accepts DeliverProjection and CloseConnections only from Inspector, DefineExperiment, CloseExperiment and ReadExperiments only under the operator credential or Profiles' service credential, and every other caller of those three receives forbidden.
 
@@ -3105,7 +3107,9 @@ Socket receives public ticket verification material only and never holds the tic
 
 Socket sends CredentialExpiring 5 minutes before expiresAt. A member can renew through Profiles and reconnect with the new token. At expiry Socket closes the connection and its gateway streams with expired.
 
-Socket exposes HTTPS REST for discovery and authorized operations that need no live connection. GET /quota dispatches GetQuota for the caller. POST /account/delete dispatches DeleteAccount to Inspector with an idempotencyKey and no target ID. GET /profiles/me dispatches ReadProfile on self. GET /points dispatches ReadPoints on self. POST /auth/sign-out and POST /profiles/claim dispatch SignOut and CompleteClaim. REST uses the same JSON operation data as WebSocket. The route determines the operation and GET takes no body. Protected requests carry a bearer credential in the Authorization header. Socket asks Inspector on each request and discards the token after dispatch. No token goes in a URL or log. Both transports use the same operation schemas, access rules, error codes, idempotency and rate budgets. A REST request creates no connection generation, presence or attachment. Connect, Disconnect, streaming, connection-bound operations and pushes stay on WebSocket. Internal service listeners are private.
+Socket exposes exactly one public WebSocket upgrade route. Configure socket.wsPath (WS_PATH) as a literal absolute path, default /. Match that path exactly. Socket provides no sibling HTTP endpoints, static files or health routes. Probe the configured upgrade directly and close before Connect. The default Inspector serves GET /regions and POST /graphql. Run protected queries such as GetQuota and DeleteAccount on the authenticated WebSocket. Keep tokens out of URLs and logs.
+
+After verification, presence, global admission and local room binding, send PlayerConnected once to that connection before any other application event. The default control frame is ["v1:player.connected",{"region":"us","player":{"playerId":"guest1","connectionId":"connection1"}}]. Use the actual Socket region and server-bound IDs. Never broadcast it, include credentials or send it after failed admission. No client acknowledgement is required.
 
 ### 9.5 Frame routing
 
@@ -3113,7 +3117,7 @@ Socket dispatches on type + version + authorized channel, from the route table g
 
 | Message class | Destination | Socket checks | Answered by Socket |
 | --- | --- | --- | --- |
-| Connect, Disconnect, ListRegions | Socket | Token-only Connect, connection state and size | unauthenticated, expired, revoked, banned, quota-exceeded or retryable-unavailable |
+| Connect, Disconnect | Socket | Token-only Connect, connection state and size | unauthenticated, expired, revoked, banned, quota-exceeded or retryable-unavailable |
 | RecordObservation, ReadVariants | Socket, through the experiments feature of the kernel library | Authenticated state, experiment rates, 2 KiB object cap, size | Every outcome, under "Experiment endpoint route"; never forwarded |
 | ListRooms, ReadBoard, GetRoom, room mutations, StartSession, GetSessionTicket, IssueControlTicket, GetQuota, DeleteAccount; SetPresenceStatus while presence tracking is on | Inspector of the region | State, rates, size | unauthenticated; retryable-unavailable after 2 seconds, after 11 seconds for a saga operation |
 | Attach on a new attachment stream | Engine resolved by "Gateway attachment routing" | Stream budget, ticket signature | ticket-invalid; retryable-unavailable |
@@ -3128,7 +3132,7 @@ Socket dispatches on type + version + authorized channel, from the route table g
 | Other client-facing messages of a declared optional service | That service | State, rates, size | feature-unavailable; retryable-unavailable after 5 seconds |
 | Any other type + version | None | | message-unknown |
 
-ListRegions returns the public view of the central Inspector's configured directory. Each Socket serves the same revision locally. Discovery has no dependency on a running Engine. A call that Inspector does not answer within its route deadline, 2 seconds by default, is answered with retryable-unavailable and the 1-second jittered retry hint. Socket never retries a client-originated message on its own: the client retries a command with the same idempotencyKey, and the destination's idempotency record returns the first result. Socket forwards messages of one connection in arrival order and relays replies in completion order; the client matches each reply by result.requestId, which equals the request's messageId.
+ListRegions returns the public view of the central Inspector's configured directory. Clients call GET /regions on that Inspector directly. Discovery has no dependency on a running Engine. A call that Inspector does not answer within its route deadline, 2 seconds by default, is answered with retryable-unavailable and the 1-second jittered retry hint. Socket never retries a client-originated message on its own: the client retries a command with the same idempotencyKey, and the destination's idempotency record returns the first result. Socket forwards messages of one connection in arrival order and relays replies in completion order; the client matches each reply by result.requestId, which equals the request's messageId.
 
 JoinRoom, LeaveRoom, GetSessionTicket, SetRoomRole and SetRoomBlock(blocked=true) are saga operations. Inspector answers them only after it acquired the player's lock, ran the saga's shared-store steps and released the lock, and a waiter holds for at most the 6-second lock wait before saga-busy. Default saga route deadline: **11 seconds**, the 6-second lock wait plus the 4-second holder bound plus 1 second; every other Inspector route keeps 2 seconds. A shorter deadline would answer retryable-unavailable for a saga that later commits, which the client's retry repairs but the reply misreports. Arrival order on a connection is a forwarding order, not a saga order. Inspector orders the room operations of one player by the fence of the player lock, so two operations sent through two instances need no order between them. Socket relays saga-busy, session-moving and capacity-exhausted unchanged with the retry hint Inspector set and never converts one into another or retries it.
 
@@ -3277,7 +3281,7 @@ Socket fails per dependency and never blocks one path on another. The table list
 | Fault | Socket behavior | What continues |
 | --- | --- | --- |
 | Coordination store unavailable | Registry writes fail and are retried at the next renewal, never awaited; under the coordination-store stream adapter Consume on the Socket queue fails and is retried, so no projection arrives | Established gateway relay, resume at a reachable owner, the experiment endpoint on the last copy of the definitions; Inspector replies retryable-unavailable |
-| Inspector unreachable | Inspector-bound calls answered retryable-unavailable after 2 seconds; the status endpoint reports region-unavailable after 10 seconds | Existing connections until expiry, gateway relay, Attach routing by ticket and cache |
+| Inspector unreachable | Inspector-bound calls answered retryable-unavailable after 2 seconds | Existing connections until expiry, gateway relay, Attach routing by ticket and cache |
 | Profiles unreachable | Registration, sign-in, renewal and member authentication return retryable-unavailable | Inspector can issue and verify guest tokens without registration. No local verification occurs at Socket. |
 | One Engine unreachable | Its link retried for 2 seconds, then its streams closed with link-lost | Streams of every other engine |
 | Declared optional service unreachable | Its routes answer retryable-unavailable after the 5-second route deadline | Everything outside those routes |
@@ -3633,7 +3637,7 @@ The installation key set has one procedure on {auth}. auth_publish(kid, issuer, 
 
 ### 10.4 Operations and sagas
 
-Clients call IssueGuestToken directly on Inspector under the limits in "Credential issuance". Socket routes the remaining operations for authenticated clients, except for public discovery over REST. Every authenticated client mutation first runs rate_take where the room-operation limit applies, then idempotency_claim, and finishes with idempotency_complete, under the rules of "Identifiers, time, counters and envelopes". A replay returns the recorded result and re-runs only the issuance of tickets, credentials and secrets, which are never stored. Every mutation answers retryable-unavailable with a retry hint of 1 second, full jitter, up to 10 seconds, while the store is unreachable.
+Clients call IssueGuestToken directly on Inspector under the limits in "Credential issuance". Socket routes the remaining operations for authenticated clients after the client obtains the directory directly from Inspector. Every authenticated client mutation first runs rate_take where the room-operation limit applies, then idempotency_claim, and finishes with idempotency_complete, under the rules of "Identifiers, time, counters and envelopes". A replay returns the recorded result and re-runs only the issuance of tickets, credentials and secrets, which are never stored. Every mutation answers retryable-unavailable with a retry hint of 1 second, full jitter, up to 10 seconds, while the store is unreachable.
 
 The room operations create and change rooms and their memberships.
 
@@ -6391,7 +6395,7 @@ A board is declared in the Statistics configuration and validated at start. metr
 | resetPolicy | reset or carry | reset |
 | feedBands | strictly ascending positive ranks, or empty to disable StandingChanged for the board | 1, 3, 10, 100 and 1000 |
 
-A game-scoped board ranks every settlement of the game in every region. A public board is readable by an unauthenticated REST request; an authenticated board requires one. feedBands is read only when Feed is declared, under the rule of "Standing changes"; without Feed it is inert.
+A game-scoped board ranks every settlement of the game in every region. Read a public board from an authenticated Socket connection. An access-restricted board also requires a grant. feedBands is read only when Feed is declared, under the rule of "Standing changes"; without Feed it is inert.
 
 ### 16.15 Sort and rank semantics
 
@@ -6429,7 +6433,7 @@ A board key's lifetime is the season end + 7 days. For a season without end, eve
 
 ReadBoard(boardId, seasonId or current, page) is an Inspector operation reached through "Socket". The page is either offset and limit or aroundPlayerId and limit, with limit at most 100. Each row holds rank, playerId, value and achievedAt, the settledAt of the row's achievedSeq. The answer holds the region's watermark and watermarkAt, so a client sees how current the copy is.
 
-Inspector answers from the local region's copy only. An unknown boardId, or a board whose key does not exist in the region, answers feature-unavailable. An authenticated board read on an unauthenticated REST request answers unauthenticated. An offset page is consistent with itself, not with the page before it; aroundPlayerId is the stable way to show a player its position.
+Inspector answers from the local region's copy only. An unknown boardId, or a board whose key does not exist in the region, answers feature-unavailable. An unauthenticated board read answers unauthenticated. An offset page is consistent with itself, not with the page before it; aroundPlayerId is the stable way to show a player its position.
 
 Rows carry playerIds, never usernames, so a board holds no display name and erasure has fewer copies to reach. Clients label rows through Profiles' ResolveNames for members and show guests under the pseudonym the bindings derive from the playerId. Without Profiles, every row is a guest pseudonym.
 
@@ -6523,7 +6527,7 @@ Statistics reads the sink and writes its board keys with its own service credent
 16. A metric value of 2^53 skips that player on that board and is logged at error.
 17. A redelivered settlement passed to board_apply leaves the row unchanged and answers applied.
 18. A game-scoped board settles into every region's copy, and each region's ReadBoard answers its own watermark.
-19. ReadBoard with limit 101 is refused with message-invalid, and a public board is readable by an unauthenticated REST request.
+19. ReadBoard with limit 101 is refused with message-invalid, and a public board is readable on an authenticated WebSocket.
 20. A result settled 1 second after a season's end appears only in the next season.
 21. Final standings of a game-scoped board are identical when computed while one region's projection lags.
 22. Under carry, the next season starts with one carry settlement per final row.
@@ -8344,7 +8348,7 @@ Error mapping: every reply envelope, holding a result or an error object, travel
 
 Transport only: POST is the only method on the call listener. No resource path, query string, cookie, cache, conditional or range request, content negotiation or redirect exists; every response carries no-store, and a redirect status is never followed. Readiness and liveness stay on the local operational listener of "Health, readiness and liveness". Connections are persistent, HTTP/1.1 or HTTP/2 at the adapter's choice, with at most 64 calls in flight per caller process and callee instance. A callee holds at most 256 calls in flight per caller service kind and answers 429 with a Retry-After of 1 second beyond that.
 
-Socket maps public REST requests to the same closed operations as WebSocket. Private calls use command-style RPC with a single generated dispatcher and exact type and version checks. The public route cannot change a caller's permissions, the service deadline or the operation's retry semantics.
+Socket accepts client operations only on its configured WebSocket. Private calls use command-style RPC with a single generated dispatcher and exact type and version checks. The public route cannot change a caller's permissions, the service deadline or the operation's retry semantics.
 
 The fault-injecting call adapter wraps any adapter of the service channel in the testkit. It delays, drops and duplicates requests and kills callees between commit and reply, and its seed comes from the scenario file. Statements 54 to 64 of the Conformance list of this section run against the RPC adapter and the in-memory adapter, each wrapped in the fault-injecting call adapter, with the shuffling adapter on every topic.
 
@@ -8782,7 +8786,7 @@ flowchart LR
   Queue[(Topics and queues of the region)]
   Optional[Optional services]
   Journal[(Versioned journal store of the home region)]
-  Client -->|status endpoint and control connection| LB
+  Client -->|WebSocket upgrade and control connection| LB
   LB -->|control connection| Socket
   Client <-->|direct transports and relay| Engine
   Socket <-->|control operations and presence| Inspector
@@ -8850,13 +8854,13 @@ region:
   directory:
     - regionId: us
       inspectorAddress: https://inspector.us.internal
-      socketAddresses: [wss://us.example.com/ws]
+      socketAddresses: [wss://us.example.com/]
     - regionId: eu
       inspectorAddress: https://inspector.eu.internal
-      socketAddresses: [wss://eu.example.com/ws]
+      socketAddresses: [wss://eu.example.com/]
 ```
 
-The installation bootstrap URL reaches the default region's Socket. Its public ListRegions query serves the central Inspector's configured directory over HTTPS before authentication. Return defaultId, directoryRevision and the public fields of each configured region, including its available Socket addresses. Omit inspectorAddress, internalSocketAddress, database addresses and credentials. Clients choose an entry by ID. An omitted choice uses the configured default. A request for an unknown ID fails with region-unknown. If the chosen region is unavailable, offer another entry and require a new selection. Discovery never starts an idle Engine or reserves a seat. A regional Inspector remains able to serve its own clients if central discovery fails. A client with a cached directory may use a known regional status endpoint to refresh it. Changing the central role requires a configuration rollout.
+The installation bootstrap URL reaches the default regional Inspector. Its public ListRegions query serves the central Inspector's configured directory over HTTPS before authentication. Return defaultId, directoryRevision and the public fields of each configured region, including its available Socket addresses. Omit inspectorAddress, internalSocketAddress, database addresses and credentials. Clients choose an entry by ID. An omitted choice uses the configured default. A request for an unknown ID fails with region-unknown. If the chosen region is unavailable, offer another entry and require a new selection. Discovery never starts an idle Engine or reserves a seat. A regional Inspector remains able to serve its own clients if central discovery fails. Refresh the cached directory from the default Inspector. Changing the central role requires a configuration rollout.
 
 ```mermaid
 sequenceDiagram
@@ -8867,8 +8871,8 @@ sequenceDiagram
   participant EU as EU Inspector
   participant E as EU Engine
   Note over Central,US: Load the same directory revision and defaultId
-  C->>US: ListRegions
-  US-->>C: US default, EU available, directory revision
+  C->>Central: GET /regions (ListRegions)
+  Central-->>C: US default, EU available, directory revision
   C->>C: Select EU from the list
   opt Guest without a token and Profiles unavailable
     C->>Central: IssueGuestToken
@@ -8877,7 +8881,9 @@ sequenceDiagram
   C->>S: Connect with token
   S->>EU: Verify token and bind connection
   EU-->>S: Accepted in EU
-  S-->>C: Connected
+  S->>Central: AdmitConnection
+  Central-->>S: Global admission granted
+  S-->>C: PlayerConnected (eu, player)
   C->>S: Start session in an EU room
   S->>EU: StartSession
   EU->>E: PlaceSession through EU inbox
@@ -8886,15 +8892,15 @@ sequenceDiagram
   S-->>C: Session ID and Engine ID
 ```
 
-Every Socket exposes a public TLS status endpoint for directory discovery before Connect. It returns only the public directory, defaultId, revision and region availability. An idle on-demand region stays selectable while its Engine and Redis are stopped. Mark a region unavailable when Inspector reports a store failure or fails to answer for 10 seconds. ListRegions uses the same configuration. The client refreshes a cached directory when its revision changes. The response carries no caller information.
+The default Inspector returns only the public directory, defaultId, revision and public Socket addresses. An idle on-demand region stays selectable while its Engine and Redis are stopped. The client refreshes a cached directory when its revision changes. The response carries no caller information.
 
 The residency statement is the operator's claim, not a property this specification enforces beyond keyspace locality. The specification guarantees that placement keys of a region stay in that region's keyspace. It guarantees nothing about where an operator places the stores of optional services, backups or logs. A region whose directory entry is absent is unknown to every process: RegisterEngine answers region-unknown, and a command naming it answers region-unknown.
 
 ### 25.3 Client region choice
 
-The client chooses a region before connecting. The generated binding reads the central Inspector's directory through the bootstrap Socket, preselects defaultId and lets the user choose any available entry. It can display round-trip measurements from regional status endpoints. The user's choice is final for the connection: the Socket a client reaches fixes regionId for every message of that connection. A server-side suggestion, where an operator offers one, uses the client address in process memory only and is a hint, not authority.
+The client chooses a region before connecting. The generated binding reads the central Inspector's directory directly, preselects defaultId and lets the user choose any available entry. The user's choice is final for the connection: the Socket a client reaches fixes regionId for every message of that connection. A server-side suggestion, where an operator offers one, uses the client address in process memory only and is a hint, not authority.
 
-To join an existing room the client uses the regionId carried beside the roomId in the invitation or link. A Social invite carries both, and AcceptInvite answers them, so the invitee joins through a Socket of the room's region (see "Invites and room grants"). A client never derives a region from an identifier, because identifiers carry no topology. A roomId presented to another region answers room-closed, never a redirect, so a region never reveals whether a room exists elsewhere. The round-trip probe carries no credential and no identifier, so region discovery leaves no binding anywhere.
+To join an existing room, read the first two digits of the full roomId and select that region from the directory. For example, /01ABCDEFGH opens Europe even when the default is US. Reject malformed IDs, unknown prefixes and conflicting region hints before connecting. Send the entire ID to JoinRoom. A roomId presented to another region answers room-closed without revealing whether the room exists elsewhere.
 
 ### 25.4 Room home and region locality
 
@@ -9203,7 +9209,7 @@ A region cold restart stops every process and the store. It is the only runbook 
 2. Drain every Socket by "Socket maintenance runbook", then stop Inspector processes; proceed when no Socket reports serving.
 3. Stop the coordination store, apply the change and start it; proceed when the store accepts authenticated writes.
 4. Start Inspector, which loads the procedure library and seeds the key set; proceed when one Inspector is ready.
-5. Start engines, then Socket instances; the region is open when the status endpoint reports available.
+5. Start engines, then Socket instances; the region is open when the configured WebSocket upgrade succeeds and Inspector is ready.
 
 A cold restart of Social's home region stops Social and Feed with it. Writer leases, rate counters and the region's presence keys vanish with the store. The journal, its mirrors and the repository stores are untouched, and Social's acquisition after the restart repairs the index as after a crash.
 
@@ -9218,8 +9224,8 @@ No optional service publishes to or consumes the Inspector work, engine inbox, f
 ### 25.20 Conformance
 
 1. No process of one region reads or writes another region's placement keyspace in any test scenario.
-2. The status endpoint answers without authentication with the directory and its revision and contains no identifier or caller-derived value.
-3. The status endpoint reports region-unavailable within 10 seconds of Inspector becoming unreachable from Socket.
+2. GET /regions on the default Inspector answers without authentication with the directory and its revision and contains no identifier or caller-derived value.
+3. The only public Socket path is / by default. Overriding it removes the default route. A successful Connect yields one private PlayerConnected event and a rejected Connect yields none. Room links keep their original 00 or 01 prefix after changing the default region.
 4. The public status response carries the configured directory revision. Bindings refresh a cached directory when the revision changes.
 5. A roomId presented to a Socket of another region is never redirected and yields room-closed.
 6. In two regions the same guest uses one quota and one points balance when enabled. After claiming the guest, the same member reads the combined points, history, inventory and entitlements through either Socket. Concurrent reservations in both regions cannot spend the same last quota unit.
@@ -9316,7 +9322,7 @@ flowchart LR
   Optional[Optional services, service credentials]
   Provider[Payment provider, external]
   Journal[(Versioned journal store, private)]
-  Client -->|WebSocket or REST over TLS| Socket
+  Client -->|WebSocket over TLS| Socket
   Client -->|ticket on direct transports| Engine
   Socket <-->|credential and verified principal| Inspector
   Inspector -->|ResolveIdentity when needed| Optional
@@ -9399,7 +9405,7 @@ The repository host authenticates every caller. It accepts Social's journal cred
 
 ### 26.6 Authorization
 
-Each protected operation declares exactly one required access mode, read or write. The target checks it independently of the WebSocket frame type or REST method. Authorization is enforced by the owner of each fact, as the permission matrix of "Profile, roles, permissions and quotas" lists. Inspector enforces room ownership, quotas, room blocks, installation bans and the moderator grant of IssueControlTicket. The Engine enforces seat rights, hostControls through the host flag the ticket grants and the control grant of a control ticket, and rejects a control from an issuer without the grant with control-forbidden. Profiles enforces roles, audited reads and erasure; Payment enforces purchases. Social enforces friendship, blocks, messagesFrom, invitesFrom, conversation participation and the audited ModerateConversation. Inspector enforces room_grant against the room it owns and room_join against grants; Feed serves only the caller's own feed. The history owner, Statistics or Profiles without Statistics, enforces who lists and reads a games history, and Social decides only who is a friend.
+Each protected operation declares exactly one required access mode, read or write. The target checks it independently of the WebSocket frame type or HTTP method. Authorization is enforced by the owner of each fact, as the permission matrix of "Profile, roles, permissions and quotas" lists. Inspector enforces room ownership, quotas, room blocks, installation bans and the moderator grant of IssueControlTicket. The Engine enforces seat rights, hostControls through the host flag the ticket grants and the control grant of a control ticket, and rejects a control from an issuer without the grant with control-forbidden. Profiles enforces roles, audited reads and erasure; Payment enforces purchases. Social enforces friendship, blocks, messagesFrom, invitesFrom, conversation participation and the audited ModerateConversation. Inspector enforces room_grant against the room it owns and room_join against grants; Feed serves only the caller's own feed. The history owner, Statistics or Profiles without Statistics, enforces who lists and reads a games history, and Social decides only who is a friend.
 
 A destination trusts the principal bound to the connection, not a playerId written into a message: a client-written playerId that differs from the verified principal is refused with forbidden. Every moderator read of another principal's data is a ReadProfile that appends an AuditRecord in the same unit of work, and a read whose audit record cannot be appended fails with audit-unavailable, so no unaudited view exists.
 
@@ -9650,7 +9656,7 @@ Theater accepts origin media and game events only from the current owning Engine
 ### 26.19 Conformance
 
 1. A valid credential signature without an accepted connect report never yields an authenticated connection.
-2. Both a protected REST request and a WebSocket Connect with a token from any signer other than Inspector fail with issuer-unknown.
+2. A WebSocket Connect with a token from any signer other than Inspector fails with issuer-unknown.
 3. A credential whose token names an algorithm other than its key record's algorithm is refused.
 4. A refresh credential carrying another playerId than the connection's principal is refused with forbidden.
 5. An admission ticket is accepted once by the engine it names and refused by every other engine and on its second use.
@@ -10764,6 +10770,8 @@ Reference images are built from the libraries and carry no game module, except t
 | feed | feed library | Feed declared; its home region only |
 | dev | every service library and an embedded coordination store | development and test environments only |
 
+Engine, Inspector and Socket each have an independent Dockerfile in their respective service directories. Each game owns a Dockerfile that links its registered session with Engine, plus a Compose file that builds only that game image. Regional workers reuse the same image. Compose pulls versioned Inspector and Socket images by default and can select local candidates for testing.
+
 Only Engine instantiates a game session. Inspector uses the registered game ID, build, rates and seat limit when requesting placement. Socket relays client traffic. Neither stock image depends on a game source tree or needs rebuilding when the session changes. A deployment may supply the exported profile as read-only configuration. The profile contains data only. It cannot load code or select a runtime plugin.
 
 engine-base with an empty module registry fails Validate with configuration-invalid, because an engine without a game build can accept no placement. A game image declares the gameBuild values it carries at engine registration, and a session never moves to an engine lacking its build (see "Engine node, lease, epoch, placement and capacity"). Every game image contains the Engine WebRTC recording integration; recording.enabled controls whether its workers and storage run.
@@ -10961,7 +10969,8 @@ ExperimentDefinition is a closed definition of at most 16 KiB encoded. It carrie
 
 | Channel | Endpoints | Lane and encoding | Holds |
 | --- | --- | --- | --- |
-| control | client ↔ Socket | JSON text tuples over WebSocket or HTTPS REST for mapped requests | Connect, Disconnect, room commands, SetPresenceStatus, projections fanned out, principal projections, ProjectionsDropped, and RecordObservation and ReadVariants, which Socket answers itself |
+| discovery | client → default Inspector | HTTPS GET /regions | ListRegions |
+| control | client ↔ Socket | JSON text tuples over WebSocket | Connect, PlayerConnected, Disconnect, room commands, SetPresenceStatus, projections fanned out, principal projections, ProjectionsDropped, and RecordObservation and ReadVariants, which Socket answers itself |
 | GraphQL | client ↔ Profiles or Inspector on separate public listeners | HTTPS POST /graphql, named GraphQL document and variables | Profiles owns registration, sign-in and renewal. Inspector offers only unregistered guest access when Profiles is unavailable. |
 | placement | Socket ↔ Inspector, Engine → Inspector, optional services → Inspector | request and reply on the adapter of the service channel; control envelope, JSON | VerifyToken, IssueMember, placement calls, projection operations, ReadPresence, ProjectInvite, RevokeInvite and the Engine's calls to Inspector |
 | queue | Inspector ↔ Engine, Engine ↔ Engine, Inspector → Socket, Social and Feed → Inspector | topic role and queue role: at-least-once, order optional, binding mode fan-out or round-robin; service envelope, JSON | Saga, placement and move messages, capacity notices, DeliverToPrincipals on the delivery topic and DeliverProjection on the Socket topic |
@@ -10975,7 +10984,7 @@ The adapter of the service channel carries every request-and-reply call of the p
 
 The queue and facts channels carry no lane. Both run on the topic role and the queue role of "Integration bus", and their messages travel only on the topics that section names. The facts channel is the event sink as a use of those roles. An optional service publishes its facts through its outbox relay unless its own section names a direct publish. StandingChanged is the one such fact: Statistics' board writer publishes it directly after board_apply, as "Statistics service" states.
 
-In EventCatalog a query describes one HTTP request and its response. This includes public REST calls, GraphQL operations and private placement and service calls. A relay keeps the same name when the public hop uses WebSocket. A write query requires write access and follows the applicable idempotency rules. Use POST for state changes. GraphQL mutations keep their mutation documents. A command instructs an attachment or queue consumer to act. An event reports a change, signal or frame. Replies are part of the requesting operation except where a separate asynchronous message is defined.
+In EventCatalog a query describes one HTTP request and its response. This includes Inspector discovery, GraphQL operations and private placement and service calls. A relay keeps the same name when the public hop uses WebSocket. A write query requires write access and follows the applicable idempotency rules. Use POST for state changes. GraphQL mutations keep their mutation documents. A command instructs an attachment or queue consumer to act. An event reports a change, signal or frame. Replies are part of the requesting operation except where a separate asynchronous message is defined.
 
 Message kinds are command, event, query and reply. Six delivery classes exist: control (reliable-ordered, JSON), tick (unreliable; simulation encoding for contract records, binary frame envelope for AudioFrame under both encodings), bulk (reliable-unordered; simulation encoding for contract records, binary frame envelope for VideoChunk under both encodings), lockstep (reliable-ordered, simulation encoding), queue (topic role and queue role on a service topic, at-least-once with order optional, JSON), and sink (topic role and queue role on the sink topic, at-least-once with order optional, JSON). TheaterEvent uses the control delivery class and control envelope on the reliable-ordered WebRTC data channel; its body carries streamId, ownerEpoch and seq. Media on the theater channel uses WebRTC RTP and has no catalog envelope. The binding mode, fan-out or round-robin, belongs to a queue's binding, never to a message, so no message declares one. Every message declares one kind, one delivery class and one channel, and the validator refuses a delivery class the channel's lanes or roles cannot carry. StateUpdate is the one exception: it declares tick for deltas and bulk for a full-class update, which baselineAge 0 selects on the reliable-unordered lane. The validator accepts exactly this pair for StateUpdate. TickFrame and DigestReport declare the lockstep class, because they carry every lockstep input at the tick rate, up to 128 per second. The tick, bulk and lockstep classes travel in the session's simulation encoding, which GameProfile.simulationEncoding fixes, except frame-envelope audio frames and video chunks, which are binary under both encodings. Every other class is JSON in every deployment, and no control, placement, queue, service, session, theater event or facts message is ever binary. The catalog holds the positional layout of every tick message as data, not as prose.
 
@@ -11879,7 +11888,7 @@ The third table applies only when the named optional service is declared. Withou
 | Event sink unavailable for 90 seconds | Ticks unaffected; Gap event when the sink returns; Statistics marks the trace partial |
 | SessionResult delivered 100 times | One settlement; duplicates acknowledged without effect |
 | Profiles outage beyond the 10-minute sink horizon | Profiles logs its gap. Statistics keeps settling balances. Pending claims resume after recovery. |
-| Inspector unavailable during REST or WebSocket authentication | No new principal or refresh, no local verification and no successful fallback |
+| Inspector unavailable during WebSocket authentication | No new principal or refresh, no local verification and no successful fallback |
 | Statistics absent or Profiles absent | No ReadPoints result, points field, points board or balance update for any caller |
 | Guest claim races a result and duplicate deliveries from two regions | One combined balance at Statistics, identical through either Socket |
 | Item ledger timeout | unavailable delivered at a tick boundary; no tick delayed |
@@ -13739,7 +13748,7 @@ This appendix lists every message the specification defines or implies. It is de
 
 Each row names the message, its kind, its producer, its consumers, its channel, its delivery, its owning service and the section whose text fixes its fields or semantics. The owner follows the domain rule of "Contracts and code generation": the emitter for an event, the executing service for a command, a query or a reply. A message that a client produces, such as InputFrame or DigestReport, belongs to the service that receives it, because a client is not a domain. An owner marked optional belongs to an optional domain; every other owner belongs to the core domain. "client" means the generated client binding, and "through Socket" names a relay hop that Socket performs without interpreting the payload.
 
-Channel names are those of "Contracts and code generation": GraphQL, control, placement, queue, service, session, simulation, theater and facts. GraphQL uses HTTPS POST /graphql at the named public service. Its operations never expose private RPC listeners. placement carries request-and-reply calls between Socket and Inspector, from the Engine to Inspector and from optional services to Inspector. queue carries every service-topic message: between Inspector and the Engine, between engines, from Social and Feed to Inspector on the delivery topic and from Inspector to each Socket instance on its Socket topic. service is the internal service channel for Socket's playback and recording management routes to Statistics, EraseRecordings from Profiles to Engine, the Theater stream control calls and CheckTheaterViewer and Socket's routes to optional services, the Engine context worker's calls to Inventory and to the progression owner and Inventory's InventoryChanged push to an Engine. It also carries ResolveIdentity from Inspector to Profiles, ApplyGuestClaim from Profiles to Statistics, Payment's calls to Inventory and Profiles' calls to Statistics, Payment, Inventory and the progression owner for an audited ReadProfile. Social's and Feed's calls to Profiles, Feed's calls to Social and Statistics, the history owner's ReadAudience calls to Social and an append that one Social instance forwards to its shard's writer travel on it as well. So do the experiment calls to Socket: RecordObservation and ReadVariants from the Engine context worker and from optional services at the region's internal Socket address. DefineExperiment, CloseExperiment and ReadExperiments from the operator's tooling and from Profiles travel on it too, on Socket's call listener at the internal Socket address of every region. Every call of the placement and service channels is one request and one reply on the reference adapter of "Service channel", command-style RPC over HTTP. A call is one POST to /rpc/<type>/<version> carrying the generated request envelope of the row's message and answered by one reply envelope, so a row of either channel names a contract message, never an HTTP resource. A further name, local, marks a process-local socket without a catalog envelope; a row with channel local stays outside the message registry by rule, not by omission. A relayed client request lists both hops, as in "control, then placement".
+Channel names are those of "Contracts and code generation": GraphQL, discovery, control, placement, queue, service, session, simulation, theater and facts. GraphQL uses HTTPS POST /graphql at the named public service. Its operations never expose private RPC listeners. placement carries request-and-reply calls between Socket and Inspector, from the Engine to Inspector and from optional services to Inspector. queue carries every service-topic message: between Inspector and the Engine, between engines, from Social and Feed to Inspector on the delivery topic and from Inspector to each Socket instance on its Socket topic. service is the internal service channel for Socket's playback and recording management routes to Statistics, EraseRecordings from Profiles to Engine, the Theater stream control calls and CheckTheaterViewer and Socket's routes to optional services, the Engine context worker's calls to Inventory and to the progression owner and Inventory's InventoryChanged push to an Engine. It also carries ResolveIdentity from Inspector to Profiles, ApplyGuestClaim from Profiles to Statistics, Payment's calls to Inventory and Profiles' calls to Statistics, Payment, Inventory and the progression owner for an audited ReadProfile. Social's and Feed's calls to Profiles, Feed's calls to Social and Statistics, the history owner's ReadAudience calls to Social and an append that one Social instance forwards to its shard's writer travel on it as well. So do the experiment calls to Socket: RecordObservation and ReadVariants from the Engine context worker and from optional services at the region's internal Socket address. DefineExperiment, CloseExperiment and ReadExperiments from the operator's tooling and from Profiles travel on it too, on Socket's call listener at the internal Socket address of every region. Every call of the placement and service channels is one request and one reply on the reference adapter of "Service channel", command-style RPC over HTTP. A call is one POST to /rpc/<type>/<version> carrying the generated request envelope of the row's message and answered by one reply envelope, so a row of either channel names a contract message, never an HTTP resource. A further name, local, marks a process-local socket without a catalog envelope; a row with channel local stays outside the message registry by rule, not by omission. A relayed client request lists both hops, as in "control, then placement".
 
 Delivery names one of the six delivery contracts that the delivery-classes file declares: control (reliable-ordered, JSON), tick (unreliable; simulation encoding for contract records, binary frame envelope for AudioFrame under both encodings), bulk (reliable-unordered; simulation encoding for contract records, binary frame envelope for VideoChunk under both encodings), lockstep (reliable-ordered, simulation encoding), queue (at-least-once, order optional, on a service topic, JSON) and sink (at-least-once, order optional, on the sink topic of "Integration bus", JSON). The TheaterEvent uses control delivery over a reliable-ordered WebRTC data channel, with streamId, ownerEpoch and seq in its JSON body; WebRTC RTP media stays outside catalog envelopes. local names a process-local exchange with no redelivery and is not a catalog delivery contract.
 
@@ -13747,7 +13756,7 @@ Public GraphQL uses control delivery over HTTPS with a named document, its varia
 
 Every non-GraphQL request-response exchange receives exactly one reply, whose data carries requestId equal to the request's messageId (see "Identifiers, time, counters and envelopes"). A reply has no row of its own, except AttachAck and PlacementReply, which the sections name. Error replies carry a code from "Error codes", never a message type of their own.
 
-The Minimal profile uses the core rows only: Socket, Inspector and Engine messages on the GraphQL, control, placement, queue, session and simulation channels, the queue channel on coordination-store streams, the handoff socket and the operator endpoints. Once an operator enables experiments, the rows of "Experiment messages" join them on the control and service channels, with Socket as their only executor and no process beyond Socket, Inspector, Engine and the coordination store. With recording.enabled=true in standard mode, Engine uploads files without adding a client message or service route. No facts-channel message is built there, because the event sink is the null adapter, and Socket answers requests for optional routes with feature-unavailable without a network call. The Profiles registration endpoint is absent. Declaring an optional service adds the rows of its subsection and gives a caller to the core rows that name it; it changes no core message. In traceless mode a declared optional service and a declared broker fail start, so a traceless installation exchanges core messages only. Both simulation encodings and every tick rate up to 128 Hz run in the Minimal profile and in traceless mode with the core rows alone.
+The Minimal profile uses the core rows only: Socket, Inspector and Engine messages on the GraphQL, discovery, control, placement, queue, session and simulation channels, the queue channel on coordination-store streams, the handoff socket and the operator endpoints. Once an operator enables experiments, the rows of "Experiment messages" join them on the control and service channels, with Socket as their only executor and no process beyond Socket, Inspector, Engine and the coordination store. With recording.enabled=true in standard mode, Engine uploads files without adding a client message or service route. No facts-channel message is built there, because the event sink is the null adapter, and Socket answers requests for optional routes with feature-unavailable without a network call. The Profiles registration endpoint is absent. Declaring an optional service adds the rows of its subsection and gives a caller to the core rows that name it; it changes no core message. In traceless mode a declared optional service and a declared broker fail start, so a traceless installation exchanges core messages only. Both simulation encodings and every tick rate up to 128 Hz run in the Minimal profile and in traceless mode with the core rows alone.
 
 ### C.2 Socket messages
 
@@ -13757,7 +13766,8 @@ Socket accepts Connect(token) and Disconnect on the control channel. Socket asks
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Connect | command | client with an access token | Socket | control | control | Socket | "Client connection and presence" |
 | Disconnect | event | client | Socket | control | control | Socket | "Client connection and presence" |
-| ListRegions | query | public REST or authenticated client | Socket | control | control | Socket | "Clustering, regions and deployment" |
+| PlayerConnected | event | Socket | newly admitted connection only | control | control | Socket | "Client connection and presence" |
+| ListRegions | query | public client | default Inspector | discovery | discovery | Inspector | "Clustering, regions and deployment" |
 | SocketDraining | event | Socket | client | control | control | Socket | "Socket" |
 | CredentialExpiring | event | Socket | client whose credential nears expiresAt | control | control | Socket | "Socket" |
 | ProjectionsDropped | event | Socket, when a 65th principal slot is needed | the connection whose oldest undelivered principal slot was dropped | control | control | Socket | "Delivery to principals" |
@@ -13787,11 +13797,11 @@ The Engine issues RecordObservation and ReadVariants only from its context worke
 
 ### C.4 Inspector client operations
 
-Socket forwards protected queries to Inspector with verified context. Public discovery can use REST without a principal. For a protected REST write such as DeleteAccount, Socket verifies the bearer token through Inspector and relays the authorized request without creating presence. A connected client uses its existing binding. The same query name and one correlated result or error cover both hops. IssueGuestToken goes directly to Inspector over HTTPS.
+Socket forwards protected queries to Inspector with verified connection context. The same query name and one correlated result or error cover both hops. IssueGuestToken and ListRegions go directly to Inspector over HTTPS.
 
 | Message | Kind | Producer | Consumers | Channel | Delivery | Owner | Defined in |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ListRooms | query | public REST or authenticated client | Inspector, through Socket | control, then placement | control | Inspector | "Room" |
+| ListRooms | query | authenticated client | Inspector, through Socket | control, then placement | control | Inspector | "Room" |
 | GetRoom | query | authenticated client | Inspector, through Socket | control, then placement | control | Inspector | "Room" |
 | CreateRoom | query | authenticated client, the owner | Inspector, through Socket | control, then placement | control | Inspector | "Room" |
 | UpdateRoom | query | owner client | Inspector, through Socket | control, then placement | control | Inspector | "Room" |
@@ -13811,7 +13821,7 @@ JoinRoom, LeaveRoom, SetRoomRole, GetSessionTicket and SetRoomBlock(blocked=true
 | GetQuota | query | authenticated client on itself | Inspector, through Socket | control, then placement | control | Inspector | "Profile, roles, permissions and quotas" |
 | DeleteAccount | query | guest client | Inspector, through Socket | control, then placement | control | Inspector | "Profile, roles, permissions and quotas" |
 | IssueControlTicket | query | moderator or admin client | Inspector, through Socket | control, then placement | control | Inspector | "Inspector" |
-| ReadBoard | query | public REST client for a public board; authenticated client | Inspector, through Socket | control, then placement | control | Inspector | "Statistics service" |
+| ReadBoard | query | authenticated client | Inspector, through Socket | control, then placement | control | Inspector | "Statistics service" |
 | SetPresenceStatus | query | authenticated client, for the calling connection only | Inspector of the connection's region, through Socket | control, then placement | control | Inspector | "Presence tracking in Inspector" |
 
 ReadBoard answers feature-unavailable without Statistics, and IssueControlTicket answers forbidden without Profiles, because no moderator exists. SetPresenceStatus answers feature-unavailable while presence tracking is off, which is exactly when Social is not declared. In the Minimal profile every other operation of these two tables behaves exactly as its defining section states.
@@ -14278,7 +14288,7 @@ A group whose subscription excludes a fact's type acknowledges it at once, or it
 
 The sections define further abstract operations that never travel as catalog messages. Store-side procedures of "Inspector", such as lock_acquire, saga_read, room_join, lease_acquire, migration_claim and lease_handover, and the leaderboard procedures board_apply and board_swap run inside the coordination store. So do profile_disconnect and presence_sweep of "Presence tracking in Inspector" and room_grant of "Invites and room grants". The versioned journal store operations Append, Read, StreamHead, ShardHead, Tombstone, History, Verify, Seal and Retire of "Versioned journal store" are adapter calls inside Social. The fetch and push of "Git reference adapter" are adapter transport to the repository host, never catalog messages. RegisterEngine and Heartbeat of "Engine node, lease, epoch, placement and capacity" are Inspector procedures that the Engine runs directly on the coordination store, every 5 seconds for Heartbeat, not placement-channel messages. The Sink operations Emit and Flush, the topic role operations DeclareTopic, BindQueue and Publish and the queue role operations DeclareQueue, Consume, Ack, Nack, DeadLetter and Lag of "Integration bus" are adapter calls that carry messages, not messages themselves. Repository, unit-of-work, outbox, inbox and idempotency operations of "Persistence abstraction" run inside one service and its store, ProgressionRepository and SessionHistoryRepository with its ByUser and ByRoom queries included, and so does Profiles' summary list of "Games history without Statistics". The Call and Serve operations of "Service channel", the POST to /rpc/<type>/<version>, the Call-Signature and Call-Deadline headers and the HTTP statuses of its status table are adapter transport that carries the placement and service rows of this appendix, never messages themselves. The fault-injecting call adapter is a testkit wrapper. The registry procedures experiment_define, experiment_close and experiment_restore of "A/B testing tool" run inside Socket's coordination store, and the definition validator, AssignVariant and the experiments report command are kernel library calls and an operator command.
 
-The host/session boundary, the session context and the runner contract are in-process calls of "Portable session object, client prediction and state synchronization" and "Engine runtime". Progression(player), SaveProgress, UpgradeProgression, End, Variant(player, experimentId) and Observe(player, experimentId, object) among them never become messages: only the context worker's ReadProgression, CommitProgress, ReadVariants and RecordObservation leave the Engine, an Observe only as RecordObservation, and Describe returns GameProfile.theater, the progression schema and saveConflict in process. The client runner operations SubmitInput, Advance, Receive and Counters are binding calls inside the game client. Listener and Transport connection operations, the attach, data and close records of secure UDP and relay Allocate requests of "Transports and wire codec" are transport framing. The object store driver and the playback object endpoint of "Recording" are adapter and HTTP surfaces. Socket's public status endpoint of "Clustering, regions and deployment", which returns the directory, its revision and the serving region's availability before Connect, is an HTTP surface outside the catalog channels. Payment provider adapter operations and webhooks of "Payment service" are adapter input.
+The host/session boundary, the session context and the runner contract are in-process calls of "Portable session object, client prediction and state synchronization" and "Engine runtime". Progression(player), SaveProgress, UpgradeProgression, End, Variant(player, experimentId) and Observe(player, experimentId, object) among them never become messages: only the context worker's ReadProgression, CommitProgress, ReadVariants and RecordObservation leave the Engine, an Observe only as RecordObservation, and Describe returns GameProfile.theater, the progression schema and saveConflict in process. The client runner operations SubmitInput, Advance, Receive and Counters are binding calls inside the game client. Listener and Transport connection operations, the attach, data and close records of secure UDP and relay Allocate requests of "Transports and wire codec" are transport framing. The object store driver and the playback object endpoint of "Recording" are adapter and HTTP surfaces. Inspector exposes the public directory through ListRegions. Payment provider adapter operations and webhooks of "Payment service" are adapter input.
 
 Run, Validate and PrintEffective of "Distribution and developer experience", the validate and migrate commands and the first-admin operator command of the profiles library are library and command-line entries. Reconcile, Adopt and the join, leave, regroup and move sagas of "Inspector" are internal sequences of procedure calls and queue messages already listed. The issuance challenge before RegisterGuest or IssueGuestToken is an extension library call. The generated JSON codecs, the frame inspector, the dump tool, the replay reader, the layout report and the schema diff of "Simulation encoding and binary tools" in "Engine runtime" are binding, testkit and generator tools, never messages. The experiment-observation, experiment-definition and experiment-defined lines of "A/B testing tool" are log lines of "Observability and logging", never messages or facts. HostEvent records, OnPlayerContext, OnProgressionResult and RateChanged among them, ExperimentDefinition, ExperimentObject, AuditRecord, JournalEntry, FeedItem, Progression, PlayerContext, SessionHistory, HistoryEntry and the admission and control tickets are entities carried inside messages.
 
@@ -14380,7 +14390,7 @@ Socket, Inspector and Engine read the common keys and the database settings appl
 | region.clusterId | string, ID | none | required on the Engine; read elsewhere | names a cluster of the region's directory entry |
 | region.defaultId | string, ID | sole region when only one exists | required with multiple regions | selects exactly one regional Inspector as central for discovery and sets the initial client choice |
 | region.directory | structured | none | required | every region of the installation: regionId, displayName, inspectorAddress (private), socketAddresses, internalSocketAddress, protocol range, capacity classes with the maxTickRate each declares, residency statement; a maxTickRate is 1 to 128 Hz, and a class that declares none is listed with 60; internalSocketAddress is the region's internal Socket address, a private address that resolves to the call listener of every ready Socket instance of the region, required in every entry when experiments.enabled=true, and the only target of every experiment call of the Engine's context worker, an optional service, the operator's tooling and Profiles' outbox |
-| region.directoryRevision | integer, counter | none | required | 1 to 2147483647; increased by the operator on every directory change; returned by the public status endpoint and ListRegions |
+| region.directoryRevision | integer, counter | none | required | 1 to 2147483647; increased by the operator on every directory change; returned by the public ListRegions query |
 | store.addresses | list of address | none | required for external databases | discovery addresses for the calling service’s database, including every shard in the configured topology |
 | store.coordinationAddresses | list of address | store.addresses on shared infrastructure | Inspector and Engine only | restricted procedure endpoint for the peer database in this region. Use the peer endpoint when hosted separately |
 | store.streamAddresses | list of address | store.addresses on shared infrastructure | required for separately hosted streams | regional stream cluster discovery addresses. All participants resolve the same replicated streams with their own topic and queue permissions. |
@@ -14479,7 +14489,8 @@ Socket reads the keys below beside the identity, region, store, logging, drain a
 
 | Key | Type | Default | Minimal anonymous deployment | Rule |
 | --- | --- | --- | --- | --- |
-| socket.listenAddress | address | none | required | public TLS listener for control connections, WebSocket game traffic and the status endpoint |
+| socket.listenAddress | address | none | required | public TLS listener for the single WebSocket route |
+| socket.wsPath | string | / | optional | Exact public WebSocket upgrade path (WS_PATH). Use a clean absolute path with no wildcard, query or fragment. |
 | socket.deliveryAddress | address | none | required | the instance's private call listener: the address it registers through SocketHeartbeat, where CloseConnections from Inspector arrives, and with experiments.enabled=true one of the listeners that the internalSocketAddress of its region.directory entry resolves to, serving the service channel for RecordObservation and ReadVariants from the Engine and optional services and for DefineExperiment, CloseExperiment and ReadExperiments from the operator credential and Profiles; no caller sends an experiment call to this per-instance address; DeliverProjection arrives on the instance's Socket topic, never at this listener |
 | socket.tlsCertificate | file | none | required | certificate of the public listener |
 | socket.tlsKey | file, secret | none | required | private key of the public listener |
@@ -14851,7 +14862,7 @@ Some values look tunable and are fixed on purpose. A fixed value appears under t
 | Saga and lock timers | player lock lease 5 seconds, never renewed; holder self-fence 4 seconds; lock wait 6 seconds with waiter backoff 25 to 200 ms; saga entry deadline 10 seconds; saga fields and fence counter 10 minutes after the last write; 64 saga fields per player; verification wait 6 seconds with re-read backoff 50 to 400 ms | the verification wait must exceed the lock lease and the lock wait is the lease + 1 second, so a live saga always commits, aborts or self-fences inside the wait |
 | Topic and queue constants | horizon 10 minutes on the inbox, Inspector work and sink topics and 60 seconds on the fleet, delivery and Socket topics; visibility timeout 60 seconds on sink queues; delivery limit 10, then the dead-letter queue; dead-letter retention 24 hours, 1 hour in traceless mode; queue idle expiry 60 seconds after the consumer's last Consume; a round-robin group lives while a member lives, then for its topic's horizon; Nack delay 0 to 60 seconds; publish batch 256 messages; at most 3 redirect hops; Nack delay 1 second for an orphaned placement and 100 ms in a handoff window; applied-id lifetime 10 minutes | the horizon of the inbox and work topics equals the saga record lifetime, so no work message outlives the record that decides it; an adapter that cannot realize a value refuses the declaration with unsupported instead of approximating it |
 | Move arbitration timers | pressure sample every 1 second; growth window 30 seconds; growing threshold max(2 units, 10% of weight); projection horizon 60 seconds; offer lifetime 10 seconds; reconciler assignment after 3 seconds unclaimed; claim delay 1000 ms × post-reservation usage + 0 to 50 ms jitter; claim ready deadline 5 seconds; handover deadline 2 seconds from the freeze; handover-to-active bound 5 seconds; source index read every 250 ms; failed-claimant exclusion 120 seconds; creation cooldown 30 seconds; move tombstone 60 seconds; source copy retention 30 seconds; fallback GetSessionTicket 5 seconds after SessionMoving; ping-pong window 10 minutes; reconciler period 5 seconds | at least one reconciler pass falls between the third and the eighth second of every offer only while the offer lifetime, the assignment delay and the reconciler period keep these values |
-| Coupled timers | heartbeat 5 seconds with registry lifetime 15 seconds; region set 60 seconds; Socket heartbeat 20 seconds with directory entry 60 seconds; presence and connection registry 60 seconds renewed every 20 seconds; WebSocket ping 20 seconds; handoff window 30 seconds; reservations, lock lapse and report deadline 30 seconds; ticket lifetime 60 seconds; final-state retention, the end progression write retry and session keys 10 minutes after the last owner write; retry hint 1 second with full jitter up to 10 seconds; persistence check every 60 seconds; status endpoint region-unavailable after 10 seconds; liveness threshold 45 seconds for Socket and 30 seconds for every other service | a configurable value would let one timer pass another that it must exceed |
+| Coupled timers | heartbeat 5 seconds with registry lifetime 15 seconds; region set 60 seconds; Socket heartbeat 20 seconds with directory entry 60 seconds; presence and connection registry 60 seconds renewed every 20 seconds; WebSocket ping 20 seconds; handoff window 30 seconds; reservations, lock lapse and report deadline 30 seconds; ticket lifetime 60 seconds; final-state retention, the end progression write retry and session keys 10 minutes after the last owner write; retry hint 1 second with full jitter up to 10 seconds; persistence check every 60 seconds; liveness threshold 45 seconds for Socket and 30 seconds for every other service | a configurable value would let one timer pass another that it must exceed |
 | Service channel constants | one HTTP POST to /rpc/<type>/<version> per call; content type application/json only, another answered 400 with message-invalid; request body 64 KiB and reply body 1 MiB; signature freshness 60 seconds; call idempotency record 10 minutes; default call timeout 5 seconds; at most 3 attempts with backoff from 100 ms doubling to 1 second with full jitter; 64 calls in flight per caller process and callee instance; 256 calls in flight per callee instance and caller service kind, then 429 with Retry-After 1 second | both peers of a call rely on the same values: a retry stays inside the idempotency record and the signature freshness, and a relayed reply inside the client control cap; another adapter of "Service channel" in "Integration bus" conforms only by realizing them |
 | Progression constants | 32 stat keys, 128 unlock keys, a 2 KiB save and 8 achievement claims per write; context host event 4 KiB; 1024 end updates per result; one write in flight per tenure; 3 attempts per checkpoint; end write backoff from 1 second doubling to 30 seconds within the final-state retention; tenure table of 64 entries per Progression, a final entry kept 10 minutes and any other 26 hours after its last write | the schema bounds keep the maximal context host event under the host event payload cap, and the tenure lifetimes exceed the final-state retention and the longest session, so no live tenure loses the entry that makes its writes exact |
 | Social constants | terminal friend requests deleted 30 days after the transition; 100 outgoing and 500 incoming pending requests per member; 1000 blocks per blocker; 50 pending invites per invitee; 256 live grants per room; message body 4 KiB of UTF-8; journal entry 8 KiB and batch 1 MiB; batch window 100 ms or 256 entries; append queue 4096 entries per shard; entryId window 10 minutes and 65,536 entries per shard; lease keys re-read every 5 seconds; 2 append redirects; generation sealed above 2 GiB packed or at a new UTC year; mirror lag alert 60 seconds; key-encryption key rotation 90 days; key backups at most 30 days; erasure within 24 hours; member check cached 60 seconds; presence fan-out coalesced to 10 seconds per subject; ReadPresence budget 1 second per region and 500 ids per call; delivery batch 256 deliveries or 50 ms per region; 64 principal slots per connection; unread recount over the newest 1000 entries | each bounds a cost, a privacy horizon or a fence that a conformance test of "Social service" measures at this value |
@@ -14928,7 +14939,7 @@ Every code below is produced by at least one named test, as "Testing strategy an
 
 ### E.1 Surfaces and mapping
 
-For Socket REST routes a success returns HTTP 200. Failure returns the same code and retry hint as WebSocket, with HTTP 401 for missing or invalid credentials, 403 for forbidden or banned, 409 for conflicting state, 429 for rate limits, 503 for retryable-unavailable and 400 for other request errors. REST authentication never closes a separate WebSocket connection.
+After the Socket upgrade, control operations report failures on the authenticated WebSocket using the operation’s error code and retry hint.
 
 A code reaches its receiver on one of six surfaces. The Mapping column of every table names the surface, and for a close or an HTTP answer the numeric status.
 
@@ -14936,7 +14947,7 @@ A code reaches its receiver on one of six surfaces. The Mapping column of every 
 | --- | --- | --- |
 | reply | the error object of a reply on the control channel, on the session channel over the reliable-ordered lane of an attachment, or in the reply envelope of a call on the placement channel or the service channel | one code per reply; the request's correlationId and requestId; a call's reply travels with status 200 |
 | close | a Socket or Engine close of a connection or stream | WebSocket reason text equals the code exactly; on other adapters Detach carries it |
-| HTTP | Socket REST replies, the pre-upgrade refusal of Socket, the status endpoint, the Payment webhook listener, the playback object endpoint and a call listener's refusal before dispatch | the REST mapping above or the status from the HTTP table; a JSON body holds code and retryAfterMs where one applies; a call's caller turns the status into the outcome the table names |
+| HTTP | the pre-upgrade refusal of Socket, Inspector discovery, the Payment webhook listener, the playback object endpoint and a call listener's refusal before dispatch | the status from the HTTP table; a JSON body holds code and retryAfterMs where one applies; a call's caller turns the status into the outcome the table names |
 | notice | MediaNotice | informs a participant and refuses nothing |
 | outcome | a result inside a role or a session object: OnInventoryResult, OnProgressionResult, a part state of OnPlayerContext, runner Call, adapter Send, ApplyDelta, an operation of the topic role or the queue role, Call of the service channel | the caller acts on it under its own section |
 | internal | store procedures, messages on the service topics, repositories and adapters between services | never sent on a client connection; the owning section names the code a client sees instead |
@@ -14957,7 +14968,7 @@ HTTP answers occur on five surfaces only; every other code travels over WSS, an 
 
 | HTTP status | Codes | Surface |
 | --- | --- | --- |
-| 200 | none; every code of an operation's closed error set on a call listener | webhook listener after the inbox insert committed; status endpoint, whose body carries available or region-unavailable; call listener for every reply envelope |
+| 200 | none; every code of an operation's closed error set on a call listener | webhook listener after the inbox insert committed; Inspector discovery; call listener for every reply envelope |
 | 400 | payload-invalid; message-invalid | webhook listener; call listener, a content type other than application/json, a body that is not one closed envelope or a path that disagrees with it |
 | 401 | signature-invalid; forbidden | webhook listener, where nothing is written; call listener, a request signature that fails, is stale or names another audience, or a failed mutual TLS identity |
 | 403 | forbidden, expired; forbidden | playback object endpoint; call listener, a caller service kind outside the operation's caller list or a principal context from a kind other than Socket |
@@ -15004,7 +15015,7 @@ retryable-unavailable is the caller's view of a service operation; unavailable i
 | socket-unknown | an internal call named a socketId the process does not hold | internal | no |
 | stale-generation | a rebind or renewal carried a generation not above the stored one, or a frame belongs to an older attachment generation | internal reply carrying the stored value; frame discarded and counted | after change |
 | region-unknown | a regionId absent from the installation directory, or a command naming another region than the connection's | reply; RegisterEngine refusal | no |
-| region-unavailable | the region's store or Inspector is unreachable | status endpoint body; reply | backoff |
+| region-unavailable | the region's store or Inspector is unreachable | reply | backoff |
 
 ### E.4 Credential and quota codes
 

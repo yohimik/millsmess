@@ -1,4 +1,4 @@
-import { MillsClient, issueGuestToken } from '@millsmess/client/browser';
+import { MillsClient, roomRegion, issueGuestToken } from '@millsmess/client/browser';
 import { measure, packet, Prediction } from './vision.ts';
 import profile from './profile.json' with { type: 'json' };
 import { ContestState } from './state.ts';
@@ -11,7 +11,7 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const id = () => crypto.randomUUID();
 const local = video('self'),
   remote = video('remote');
-const route = /^\/(us|eu)-([A-Z2-7]{8})$/.exec(location.pathname);
+const route = /^\/((?:00|01)[A-Z2-7]{8})$/.exec(location.pathname);
 const labels = ['Eyes open', 'Blink', 'Face missing', 'Move closer', 'One face only', 'Right blink', 'Left blink'];
 const reasons: Record<string, string> = {
   left: 'Opponent left',
@@ -56,7 +56,7 @@ document.querySelector('form')!.onsubmit = (event) => {
   void join(region === 'eu' ? 'eu' : 'us');
 };
 window.onpopstate = () => location.reload();
-if (route) void join(route[1] === 'eu' ? 'eu' : 'us', route[2]);
+if (route) void join(roomRegion(route[1]), route[1]);
 
 async function join(region: 'us' | 'eu', roomId?: string) {
   const peers = new Map<number, RTCPeerConnection>();
@@ -244,13 +244,10 @@ async function join(region: 'us' | 'eu', roomId?: string) {
     const config = await directory;
     const address = config?.regions.find((r) => r.regionId === region)?.socketAddresses[0];
     if (!address) throw Error('Region unavailable. Reload to refresh the list.');
-    const remoteSocket = address.startsWith('wss://');
-    const options = remoteSocket
-      ? { baseURL: address.replace('wss:', 'https:'), timeoutMs: 45000 }
-      : { region, timeoutMs: 45000 };
-    const guest = await issueGuestToken(remoteSocket ? {} : options);
+    const guest = await issueGuestToken();
     ws = await MillsClient.connect(guest.token, {
-      ...options,
+      socketURL: address,
+      timeoutMs: 45000,
       onClose: () => fail(Error('Connection closed')),
       onError: fail,
       onDescription(description, stream) {
@@ -302,7 +299,7 @@ async function join(region: 'us' | 'eu', roomId?: string) {
       }
     }
     if (stopped) return;
-    history.replaceState(null, '', '/' + region + '-' + roomId);
+    history.replaceState(null, '', '/' + roomId);
     el('home').hidden = true;
     el('room').hidden = false;
     el('region').textContent = (region === 'us' ? 'US' : 'Europe') + ' / ' + roomId;

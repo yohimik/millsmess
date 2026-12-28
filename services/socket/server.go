@@ -4,45 +4,50 @@ import (
 	"context"
 	"flag"
 	"net/http"
-	"net/http/httputil"
 	"net/url"
 	"os"
-	"path/filepath"
+	"path"
 	"strings"
 
-	browser "github.com/yohimik/millsmess/clients/typescript"
-	"github.com/yohimik/millsmess/engine/wasm"
-	"github.com/yohimik/millsmess/internal/regions"
-	"github.com/yohimik/millsmess/internal/server"
-	"github.com/yohimik/millsmess/internal/transport"
+	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
+	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	placementhttp "github.com/yohimik/millsmess/pkg/adapters/placement"
 	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/regions"
+	"github.com/yohimik/millsmess/pkg/server"
 )
 
 type Config struct {
 	Hooks []RegisterHooks
-	// OnConnect runs after both local subscriptions are ready, before the next read.
-	OnConnect                                                   func(*Service, *Socket)
-	Directory, AllowedOrigin, SiteBucket                        string
-	directory                                                   regions.Directory
-	Region, InspectorURL, EngineURL, WSDriver, WebDir, DemoPage string
+	// OnConnect runs after PlayerConnected has been sent to this socket.
+	OnConnect                                         func(*Service, *Socket)
+	Directory, AllowedOrigin, InspectorAudience       string
+	Region, InspectorURL, EngineURL, WSDriver, WSPath string
 }
 
 func FromEnv() Config {
-	return Config{Directory: os.Getenv("REGION_DIRECTORY"), AllowedOrigin: os.Getenv("GAME_ORIGIN"), SiteBucket: os.Getenv("SITE_BUCKET"), Region: os.Getenv("REGION"), InspectorURL: os.Getenv("INSPECTOR_URL"), EngineURL: os.Getenv("ENGINE_URL"), WSDriver: os.Getenv("WS_DRIVER"), WebDir: os.Getenv("WEB_DIR"), DemoPage: os.Getenv("DEMO_PAGE")}
+	return Config{
+		InspectorAudience: os.Getenv("INSPECTOR_AUDIENCE"), Directory: os.Getenv("REGION_DIRECTORY"), AllowedOrigin: os.Getenv("GAME_ORIGIN"),
+		Region: os.Getenv("REGION"), InspectorURL: os.Getenv("INSPECTOR_URL"), EngineURL: os.Getenv("ENGINE_URL"),
+		WSDriver: os.Getenv("WS_DRIVER"), WSPath: os.Getenv("WS_PATH"),
+	}
 }
 
 func Main() { server.Main(run) }
 
 func run(ctx context.Context, args []string) error {
-	return server.Run(ctx, args, flag.NewFlagSet("socket", flag.ContinueOnError), func() (*server.Server, error) { return NewServer(context.WithoutCancel(ctx), FromEnv()) })
+	cfg := FromEnv()
+	return server.Run(ctx, args, flag.NewFlagSet("socket", flag.ContinueOnError), func() (*server.Server, error) {
+		return NewServer(context.WithoutCancel(ctx), cfg)
+	}, socketProbe(cfg.WSPath))
 }
 
 func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 	region, ins, eng := cfg.Region, cfg.InspectorURL, cfg.EngineURL
+	var directory regions.Directory
 	if cfg.Directory != "" {
 		var err error
-		cfg.directory, ins, err = regions.Parse(cfg.Directory, region)
+		directory, ins, err = regions.ParseDirectory(cfg.Directory, region)
 		if err != nil {
 			return nil, err
 		}
@@ -51,25 +56,35 @@ func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 	if err != nil || base.Host == "" || eng == "" || (region != "us" && region != "eu") {
 		return nil, invalid
 	}
-	ws, err := transport.WebSocket(cfg.WSDriver, true)
+	ws, err := dgrrws.New(cfg.WSDriver, true)
 	if err != nil {
 		return nil, err
 	}
 	central := ins
-	for _, entry := range cfg.directory.Regions {
-		if entry.ID == cfg.directory.Default {
+	for _, entry := range directory.Regions {
+		if entry.ID == directory.Default {
 			central = entry.Inspector
 		}
 	}
+	admissionClient, regionalClient := http.DefaultClient, http.DefaultClient
+	if cfg.InspectorAudience != "" {
+		if central != cfg.InspectorAudience || !strings.HasPrefix(central, "https://") {
+			return nil, invalid
+		}
+		admissionClient, err = gce.ServiceClient(ctx, central)
+		if err != nil {
+			return nil, err
+		}
+		if ins == central {
+			regionalClient = admissionClient
+		}
+	}
 	p := &proxy{
-		inspector: placementhttp.HTTP{Endpoint: ins + "/" + region + "/placement", Client: http.DefaultClient},
-		admission: placementhttp.HTTP{Endpoint: central + "/connections", Client: http.DefaultClient},
+		inspector: placementhttp.HTTP{Endpoint: ins + "/" + region + "/placement", Client: regionalClient},
+		admission: placementhttp.HTTP{Endpoint: central + "/connections", Client: admissionClient},
 		dialer:    ws, engine: eng,
 	}
-	api := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
-		r.SetURL(base)
-	}}
-	return start(ctx, cfg, ws, p, api, nil)
+	return start(ctx, cfg, ws, p, nil)
 }
 
 type LocalInspector interface {
@@ -77,16 +92,23 @@ type LocalInspector interface {
 	ports.Admission
 }
 
-func Local(ctx context.Context, cfg Config, placement LocalInspector, api http.Handler, session LocalSession) (*server.Server, error) {
-	ws, err := transport.WebSocket(cfg.WSDriver, true)
+func Local(ctx context.Context, cfg Config, placement LocalInspector, session LocalSession) (*server.Server, error) {
+	ws, err := dgrrws.New(cfg.WSDriver, true)
 	if err != nil {
 		return nil, err
 	}
 	cfg.Region = "local"
-	return start(ctx, cfg, ws, &proxy{inspector: placement, admission: placement}, api, session)
+	return start(ctx, cfg, ws, &proxy{inspector: placement, admission: placement}, session)
 }
 
-func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, api http.Handler, session LocalSession) (*server.Server, error) {
+func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, session LocalSession) (*server.Server, error) {
+	route := cfg.WSPath
+	if route == "" {
+		route = "/"
+	}
+	if !strings.HasPrefix(route, "/") || path.Clean(route) != route || (&url.URL{Path: route}).EscapedPath() != route {
+		return nil, invalid
+	}
 	s := server.New(ctx)
 	svc, err := New(s.Context, p, append([]RegisterHooks{p.register}, cfg.Hooks...)...)
 	if err != nil {
@@ -94,62 +116,23 @@ func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, api htt
 		return nil, err
 	}
 	s.Manage(svc)
-	g := gateway{service: svc, local: session, onConnect: cfg.OnConnect}
-	gatewayHandler := svc.Gateway(ws, func(ctx context.Context, conn Stream) { g.play(ctx, publicStream{conn}) })
-	s.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
+	g := gateway{service: svc, region: cfg.Region, local: session, onConnect: cfg.OnConnect}
+	upgrade := svc.Gateway(ws, func(ctx context.Context, conn Stream) { g.play(ctx, publicStream{conn}) })
+	// A bare "/" pattern is a subtree in net/http. Match only the configured path.
+	pattern := route
+	if route == "/" {
+		pattern = "/{$}"
+	}
+	s.HandleFunc("GET "+pattern, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.EscapedPath() != route {
+			http.NotFound(w, r)
+			return
+		}
 		if cfg.AllowedOrigin != "" && len(r.Header.Values("Origin")) == 1 && r.Header.Get("Origin") == cfg.AllowedOrigin {
-			// The game and this regional Socket have different public hostnames.
 			r = r.Clone(r.Context())
 			r.Header.Del("Origin")
 		}
-		gatewayHandler(w, r)
+		upgrade(w, r)
 	})
-	if cfg.Directory != "" {
-		s.Handle("GET /regions", cfg.directory.Public())
-	}
-	s.Handle("POST /graphql", api)
-	mountWeb(s.ServeMux, cfg)
-	s.Health(nil)
 	return s, nil
-}
-
-func mountWeb(mux *http.ServeMux, cfg Config) {
-	region := cfg.Region
-	mux.HandleFunc("GET /region", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(region)) })
-	mux.HandleFunc("GET /session.js", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/javascript")
-		w.Write(wasm.Module)
-	})
-	mux.HandleFunc("GET /client.js", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/javascript")
-		w.Write(browser.Module)
-	})
-	if cfg.SiteBucket != "" {
-		mux.Handle("GET /", site(&url.URL{Scheme: "https", Host: "storage.googleapis.com", Path: "/" + cfg.SiteBucket}))
-		return
-	}
-	dir := cfg.WebDir
-	if dir == "" {
-		dir = "web"
-	}
-	demo := cfg.DemoPage
-	if demo == "" {
-		demo = filepath.Join(dir, "demo.html")
-	}
-	mux.HandleFunc("GET /demo", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, demo) })
-	mux.Handle("/", http.FileServer(http.Dir(dir)))
-}
-
-// Serve only anonymous object requests. Room links boot the same game page.
-func site(bucket *url.URL) http.Handler {
-	return &httputil.ReverseProxy{Rewrite: func(p *httputil.ProxyRequest) {
-		r := p.Out
-		r.Header = make(http.Header)
-		r.URL.RawQuery = ""
-		if r.URL.Path == "/" || strings.HasPrefix(r.URL.Path, "/us-") || strings.HasPrefix(r.URL.Path, "/eu-") {
-			r.URL.Path = "/index.html"
-			r.URL.RawPath = ""
-		}
-		p.SetURL(bucket)
-	}}
 }

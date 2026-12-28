@@ -48,6 +48,27 @@ export const routes = Object.freeze([
     ]
   },
   {
+    "id": "PlayerConnected",
+    "name": "v1:player.connected",
+    "version": "1.0.0",
+    "kind": "events",
+    "producers": [
+      "Socket"
+    ],
+    "consumers": [
+      "client"
+    ],
+    "channel": "Control",
+    "delivery": "control",
+    "hops": [
+      [
+        "Socket",
+        "client",
+        "Control"
+      ]
+    ]
+  },
+  {
     "id": "Disconnect",
     "name": "v1:socket.disconnect",
     "version": "1.0.0",
@@ -77,15 +98,15 @@ export const routes = Object.freeze([
       "client"
     ],
     "consumers": [
-      "Socket"
+      "Inspector"
     ],
-    "channel": "Control",
+    "channel": "Discovery",
     "delivery": "control",
     "hops": [
       [
         "client",
-        "Socket",
-        "Control"
+        "Inspector",
+        "Discovery"
       ]
     ],
     "response": "Default region ID, directory revision and public regional endpoints"

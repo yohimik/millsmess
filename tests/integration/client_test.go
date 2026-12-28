@@ -37,7 +37,7 @@ func connect(t *testing.T, url string) client {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	t.Cleanup(cancel)
-	conn, reader, handshake, err := (ws.Dialer{Protocols: []string{"mme.v1"}}).Dial(ctx, "ws"+url[4:]+"/ws")
+	conn, reader, handshake, err := (ws.Dialer{Protocols: []string{"mme.v1"}}).Dial(ctx, "ws"+url[4:])
 	check(t, err)
 	t.Cleanup(func() { conn.Close() })
 	if handshake.Protocol != "mme.v1" {
@@ -165,11 +165,26 @@ func guestToken(t *testing.T, url string) string {
 	return token
 }
 
-func guest(t *testing.T, url string) client {
+func (p client) connected() c.PlayerConnectedData {
+	p.t.Helper()
+	var event c.PlayerConnected
+	p.read(0, &event)
+	if event.Type != c.MessageTypePlayerConnected || event.Data.Region == "" || event.Data.Player.PlayerID == "" || event.Data.Player.ConnectionID == "" {
+		p.t.Fatal("bad admission", event)
+	}
+	return event.Data
+}
+
+func guest(t *testing.T, url string, inspector ...string) client {
 	t.Helper()
-	token := guestToken(t, url)
+	authority := url
+	if len(inspector) > 0 {
+		authority = inspector[0]
+	}
+	token := guestToken(t, authority)
 	p := connect(t, url)
 	p.command(0, c.MessageTypeConnect, object{"token": token})
+	p.connected()
 	return p
 }
 

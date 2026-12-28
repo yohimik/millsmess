@@ -5,7 +5,9 @@ This deployment supports temporary guests without registration. Request a guest 
 ```mermaid
 flowchart TB
     C[Client] -->|Temporary guest token| I[Inspector]
+    C -->|GET /regions| I
     C -->|Connect with token| S[Socket]
+    S -->|PlayerConnected to this socket| C
     S -->|Verify tokens and request room changes| I
     S -->|PlayerConnects to default Inspector| I
     I -->|PlayerDisconnects to displaced socket| S
@@ -56,6 +58,7 @@ The global name is `vN:entity.actionName`. Catalog IDs and generated type names 
 
 ```json
 ["v1:socket.connect",{"token":"synthetic"}]
+["v1:player.connected",{"region":"us","player":{"playerId":"guest1","connectionId":"c1"}}]
 ["v1:media.description",{"stream":2,"description":{"type":"answer","sdp":"v=0..."}}]
 ["v1:media.candidates",{"stream":2,"candidates":[{"candidate":"candidate:...","sdpMLineIndex":0}]}]
 ```
@@ -74,6 +77,8 @@ sequenceDiagram
     participant S as Socket
     participant I as Inspector
     participant E as Engine
+    C->>I: ListRegions on the default Inspector
+    I-->>C: Public Socket addresses
     C->>I: IssueGuestToken over GraphQL
     I-->>C: Guest token and expiry
     C->>S: Connect (token only)
@@ -88,9 +93,10 @@ sequenceDiagram
         Note over S: Close only that connection and generation
     end
     Note over S: Join connection and user delivery rooms
+    S-->>C: PlayerConnected with region and player
     C->>S: CreateRoom
     S->>I: CreateRoom
-    I-->>S: Room ID and revision
+    I-->>S: Region-prefixed room ID and revision
     S-->>C: Room created
     C->>S: StartSession
     S->>I: StartSession

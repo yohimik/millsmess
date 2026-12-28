@@ -6,7 +6,7 @@ import (
 	"context"
 	"flag"
 
-	"github.com/yohimik/millsmess/internal/server"
+	"github.com/yohimik/millsmess/pkg/server"
 	"github.com/yohimik/millsmess/pkg/sessionengine"
 )
 

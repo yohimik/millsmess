@@ -67,6 +67,10 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 - [Refuse an invalid token](/docs/flows/ConnectionRefused/1.0.0) — Socket closes the connection before creating presence.
 - [Expire a connection](/docs/flows/TokenExpiry/1.0.0) — Socket warns the client, then closes the connection at expiry.
 
+### Rooms and admission
+
+- [Find a region and inspect a room](/docs/flows/RoomDiscovery/1.0.0) — The client selects a regional Socket and checks the current room before joining.
+
 ### Capacity and recovery
 
 - [Resume an existing seat](/docs/flows/ResumeSeat/1.0.0) — A new control connection can recover a suspended attachment.

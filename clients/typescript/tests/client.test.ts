@@ -1,6 +1,6 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { type InputFrame, MillsClient, issueGuestToken } from '../dist/index.js';
+import { type InputFrame, MillsClient, roomRegion, issueGuestToken } from '../dist/index.js';
 
 const baseURL = 'https://skiff.example';
 const options = { baseURL, timeoutMs: 200 };
@@ -42,12 +42,13 @@ class Socket {
   onmessage!: (event: { data: unknown }) => void;
   constructor(url: URL, protocol: string) {
     Socket.current = this;
-    assert.equal(url.href, 'wss://skiff.example' + Socket.region + '/ws');
+    assert.equal(url.href, 'wss://skiff.example' + Socket.region + '/');
     assert.equal(protocol, 'mme.v1');
     if (Socket.auto)
       queueMicrotask(() => {
         this.readyState = 1;
         this.onopen();
+        this.receive('v1:player.connected', {region: Socket.region === '/eu' ? 'eu' : 'us', player: {playerId: 'user', connectionId: 'c'}});
       });
   }
   send(text: string) {
@@ -78,12 +79,17 @@ test('regional API paths', async t => {
   sockets(t);
   Socket.region = '/eu';
   t.mock.method(globalThis, 'fetch', async (url: URL) => {
-    assert.equal(url.pathname, '/eu/graphql');
+    assert.equal(url.pathname, '/graphql');
     return json({data:{issueGuestToken:{token:'token',playerId:'id',expiresAt:'2030'}}});
   });
   const regional = {...options, region: 'eu' as const};
   const {token} = await issueGuestToken(regional);
-  (await MillsClient.connect(token, regional)).disconnect();
+  const client = await MillsClient.connect(token, regional);
+  assert.equal(client.region, 'eu');
+  assert.equal(client.player.connectionId, 'c');
+  client.disconnect();
+  Socket.region = '/custom';
+  (await MillsClient.connect(token, {socketURL: 'wss://skiff.example/custom/'})).disconnect();
 });
 
 test('Inspector guest mutation and errors', async (t) => {
@@ -211,4 +217,21 @@ test('reject malformed socket tuples and media fields', async t=>{
   ws.onmessage({data:' '.repeat(65537)});
   assert.deepEqual(errors,Array(bad.length+2).fill('Invalid frame'));
   client.disconnect();
+});
+
+test('wait for a private admission event and reject malformed identities', async t => {
+  sockets(t);
+  Socket.auto = false;
+  const waiting = MillsClient.connect('guest', options);
+  Socket.current.onopen();
+  Socket.current.receive('v1:player.connected', {region:'eu',player:{playerId:'user'}});
+  await assert.rejects(waiting, /Invalid player connection/);
+});
+
+test('read stable regional room IDs', () => {
+  assert.equal(roomRegion('00ABCD2345'), 'us');
+  assert.equal(roomRegion('01ABCDEFGH'), 'eu');
+  for (const id of ['02ABCDEFGH','00-ABCDEFGH','01ABCDEFG','us-ABCDEFGH','0012345678']) {
+    assert.throws(() => roomRegion(id), /Invalid room ID/);
+  }
 });

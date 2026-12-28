@@ -1,3 +1,9 @@
+/** Route an invitation by the stable two-digit prefix, independently of directory order. */
+export function roomRegion(roomId) {
+    if (!/^(00|01)[A-Z2-7]{8}$/.test(roomId))
+        throw Error('Invalid room ID');
+    return roomId.startsWith('00') ? 'us' : 'eu';
+}
 const encode = new TextEncoder();
 function endpoint(path, base = globalThis.location?.href) {
     if (!base)
@@ -5,7 +11,7 @@ function endpoint(path, base = globalThis.location?.href) {
     return new URL(path, base);
 }
 export async function issueGuestToken(options = {}) {
-    const response = await fetch(endpoint(options.region ? '/' + options.region + '/graphql' : '/graphql', options.baseURL), {
+    const response = await fetch(endpoint('/graphql', options.baseURL), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(options.timeoutMs ?? 8000),
         body: JSON.stringify({
@@ -24,33 +30,58 @@ export async function issueGuestToken(options = {}) {
 export class MillsClient {
     ws;
     options;
+    region;
+    player;
     pending = new Map();
-    constructor(ws, options) {
+    constructor(ws, options, region, player) {
         this.ws = ws;
         this.options = options;
+        this.region = region;
+        this.player = player;
     }
-    /** Resolves after sending Connect. The protocol has no acknowledgement frame. */
+    /** Resolves once Socket has admitted this player and reported its region. */
     static async connect(token, options = {}) {
         if (!token)
             throw Error('Missing token');
-        const url = endpoint(options.region ? '/' + options.region + '/ws' : '/ws', options.baseURL);
-        url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+        const address = options.socketURL ?? (options.region ? '/' + options.region + '/' : '/');
+        const url = new URL(address, options.baseURL ?? globalThis.location?.href);
+        if (url.protocol === 'https:')
+            url.protocol = 'wss:';
+        if (url.protocol === 'http:')
+            url.protocol = 'ws:';
         const ws = new WebSocket(url, 'mme.v1');
-        const client = new MillsClient(ws, options);
-        ws.onmessage = event => client.receive(event.data);
         return new Promise((resolve, reject) => {
+            let client;
             const timeout = setTimeout(() => { reject(Error('Connection timed out')); ws.close(); }, options.timeoutMs ?? 8000);
             ws.onopen = () => {
+                ws.send(JSON.stringify(['v1:socket.connect', { token }]));
+            };
+            ws.onmessage = event => {
+                if (client)
+                    return client.receive(event.data);
                 clearTimeout(timeout);
-                client.send(['v1:socket.connect', { token }]);
-                resolve(client);
+                try {
+                    const pair = JSON.parse(event.data);
+                    const data = pair?.[1];
+                    if (!Array.isArray(pair) || pair.length !== 2 || pair[0] !== 'v1:player.connected' ||
+                        (data?.stream ?? 0) !== 0 || ![data?.region, data?.player?.playerId, data?.player?.connectionId]
+                        .every(value => typeof value === 'string' && value.length > 0))
+                        throw Error();
+                    client = new MillsClient(ws, options, data.region, data.player);
+                    resolve(client);
+                }
+                catch {
+                    reject(Error('Invalid player connection'));
+                    ws.close();
+                }
             };
             ws.onclose = event => {
                 clearTimeout(timeout);
                 const err = Error('Connection closed');
                 reject(err);
-                for (const p of client.pending.values())
-                    p.finish(err);
+                if (client)
+                    for (const p of client.pending.values())
+                        p.finish(err);
                 options.onClose?.(event);
             };
         });

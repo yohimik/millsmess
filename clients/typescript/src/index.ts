@@ -1,11 +1,13 @@
 import type {
-  AttachAck, AttachData, ConnectData, CreateRoomData, GuestAccess, InputFrame,
+  AttachAck, AttachData, ConnectData, ConnectedPlayer, CreateRoomData, GuestAccess, InputFrame,
   JoinRoomData, StartSessionData, StateUpdate, MediaDescriptionData, MediaCandidatesData, SocketPacket,
 } from '@millsmess/contracts';
 
 export type { GuestAccess, StateUpdate, InputFrame, MediaDescriptionData, MediaCandidatesData, SocketPacket, AttachAck };
 export interface Options {
   baseURL?: string | URL;
+  /** Exact WebSocket address or path. Defaults to / on the base origin. */
+  socketURL?: string | URL;
   /** Optional same-origin path for a regional Socket behind a reverse proxy. */
   region?: 'us' | 'eu';
   timeoutMs?: number;
@@ -23,6 +25,12 @@ export interface Admission {
   video: boolean;
 }
 
+/** Route an invitation by the stable two-digit prefix, independently of directory order. */
+export function roomRegion(roomId: string): 'us' | 'eu' {
+  if (!/^(00|01)[A-Z2-7]{8}$/.test(roomId)) throw Error('Invalid room ID');
+  return roomId.startsWith('00') ? 'us' : 'eu';
+}
+
 const encode = new TextEncoder();
 function endpoint(path: string, base: string | URL | undefined = globalThis.location?.href) {
   if (!base) throw Error('Missing baseURL outside the browser');
@@ -30,7 +38,7 @@ function endpoint(path: string, base: string | URL | undefined = globalThis.loca
 }
 
 export async function issueGuestToken(options: Options = {}): Promise<GuestAccess> {
-  const response = await fetch(endpoint(options.region ? '/' + options.region + '/graphql' : '/graphql', options.baseURL), {
+  const response = await fetch(endpoint('/graphql', options.baseURL), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(options.timeoutMs ?? 8000),
     body: JSON.stringify({
@@ -65,28 +73,43 @@ interface Pending {
 
 export class MillsClient {
   private pending = new Map<string, Pending>();
-  private constructor(private ws: WebSocket, private options: Options) {}
+  private constructor(private ws: WebSocket, private options: Options, readonly region: string, readonly player: ConnectedPlayer) {}
 
-  /** Resolves after sending Connect. The protocol has no acknowledgement frame. */
+  /** Resolves once Socket has admitted this player and reported its region. */
   static async connect(token: string, options: Options = {}): Promise<MillsClient> {
     if (!token) throw Error('Missing token');
-    const url = endpoint(options.region ? '/' + options.region + '/ws' : '/ws', options.baseURL);
-    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const address = options.socketURL ?? (options.region ? '/' + options.region + '/' : '/');
+    const url = new URL(address, options.baseURL ?? globalThis.location?.href);
+    if (url.protocol === 'https:') url.protocol = 'wss:';
+    if (url.protocol === 'http:') url.protocol = 'ws:';
     const ws = new WebSocket(url, 'mme.v1');
-    const client = new MillsClient(ws, options);
-    ws.onmessage = event => client.receive(event.data);
     return new Promise((resolve, reject) => {
+      let client: MillsClient | undefined;
       const timeout = setTimeout(() => { reject(Error('Connection timed out')); ws.close(); }, options.timeoutMs ?? 8000);
       ws.onopen = () => {
+        ws.send(JSON.stringify(['v1:socket.connect', { token } satisfies ConnectData] satisfies SocketPacket));
+      };
+      ws.onmessage = event => {
+        if (client) return client.receive(event.data);
         clearTimeout(timeout);
-        client.send(['v1:socket.connect', { token } satisfies ConnectData]);
-        resolve(client);
+        try {
+          const pair = JSON.parse(event.data);
+          const data = pair?.[1];
+          if (!Array.isArray(pair) || pair.length !== 2 || pair[0] !== 'v1:player.connected' ||
+              (data?.stream ?? 0) !== 0 || ![data?.region, data?.player?.playerId, data?.player?.connectionId]
+                .every(value => typeof value === 'string' && value.length > 0)) throw Error();
+          client = new MillsClient(ws, options, data.region, data.player);
+          resolve(client);
+        } catch {
+          reject(Error('Invalid player connection'));
+          ws.close();
+        }
       };
       ws.onclose = event => {
         clearTimeout(timeout);
         const err = Error('Connection closed');
         reject(err);
-        for (const p of client.pending.values()) p.finish(err);
+        if (client) for (const p of client.pending.values()) p.finish(err);
         options.onClose?.(event);
       };
     });

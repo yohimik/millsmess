@@ -7,12 +7,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net/http"
+	"os"
 	"sync"
 	"time"
 
-	"github.com/yohimik/millsmess/internal/server"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/server"
 	"github.com/yohimik/millsmess/pkg/sessionengine"
 	"github.com/yohimik/millsmess/services/inspector"
 	"github.com/yohimik/millsmess/services/socket"
@@ -112,7 +114,7 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 		return nil, err
 	}
 	s.Manage(lobby.Service())
-	edge, err := socket.Local(s.Context, web, lobby, api, func(ctx context.Context, conn ports.Stream, key, ticket string) {
+	edge, err := socket.Local(s.Context, web, lobby, func(ctx context.Context, conn ports.Stream, key, ticket string) {
 		if v, ok := pending.LoadAndDelete(key); ok {
 			record := v.(*admission)
 			pool.Serve(ctx, record.receiver, conn, ticket, record.message)
@@ -123,6 +125,12 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 		return nil, err
 	}
 	s.Manage(edge)
-	s.Handle("/", edge)
+	s.Handle("POST /graphql", api)
+	if dir := os.Getenv("WEB_DIR"); dir != "" {
+		s.Handle("GET /us/", http.StripPrefix("/us", edge))
+		s.Handle("GET /", http.FileServer(http.Dir(dir)))
+	} else {
+		s.Handle("/", edge)
+	}
 	return s, nil
 }

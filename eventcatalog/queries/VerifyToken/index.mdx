@@ -3,7 +3,7 @@
   "id": "VerifyToken",
   "name": "v1:token.verify",
   "version": "1.0.0",
-  "summary": "Ask Inspector to verify a guest token for WebSocket or REST.",
+  "summary": "Ask Inspector to verify a guest token for WebSocket.",
   "schemaPath": "schema.json",
   "owners": [
     "platform"
@@ -11,7 +11,7 @@
 }
 ---
 
-Ask Inspector to verify a guest token for WebSocket or REST.
+Ask Inspector to verify a guest token for WebSocket.
 
 Wire name `v1:token.verify`
 
@@ -27,7 +27,7 @@ Verified principal and expiry. Return a result or error in the same exchange. Ec
 
 ## Handling
 
-Socket uses the private endpoint for every Connect, reconnect and protected REST request. Inspector accepts only guest access tokens. It checks signature, purpose, expiry, revocation and any temporary ban. Failed verification grants no access.
+Socket uses the private endpoint for every Connect and reconnect. Inspector accepts only guest access tokens. It checks signature, purpose, expiry, revocation and any temporary ban. Failed verification grants no access.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
@@ -58,11 +58,6 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 - [Replace the oldest connection across regions](/docs/flows/GlobalConnectionLimit/1.0.0) — A new verified connection displaces only the oldest when the global user limit is full.
 - [Refuse an invalid token](/docs/flows/ConnectionRefused/1.0.0) — Socket closes the connection before creating presence.
 - [Expire a connection](/docs/flows/TokenExpiry/1.0.0) — Socket warns the client, then closes the connection at expiry.
-- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.
-
-### Rooms and admission
-
-- [Find a region and inspect a room](/docs/flows/RoomDiscovery/1.0.0) — The client selects a regional Socket and checks the current room before joining.
 
 ### Capacity and recovery
 

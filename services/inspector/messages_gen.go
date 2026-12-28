@@ -14,6 +14,7 @@ type Messages struct {
 	*bus.Receiver
 	Outbound            Outbound
 	IssueGuestToken     IssueGuestTokenTopic
+	ListRegions         ListRegionsTopic
 	VerifyToken         VerifyTokenTopic
 	AdmitConnection     AdmitConnectionTopic
 	ReportPresence      ReportPresenceTopic
@@ -52,6 +53,8 @@ func NewMessages(ctx context.Context) (*Messages, error) {
 	m := &Messages{Receiver: r, Outbound: Outbound{pool: r.Outgoing()}}
 	m.IssueGuestToken = IssueGuestTokenTopic{r}
 	r.Bind(contracts.MessageTypeIssueGuestToken, m.IssueGuestToken.receive, bus.Route{From: "client", Channel: "GraphQL"})
+	m.ListRegions = ListRegionsTopic{r}
+	r.Bind(contracts.MessageTypeListRegions, m.ListRegions.receive, bus.Route{From: "client", Channel: "Discovery"})
 	m.VerifyToken = VerifyTokenTopic{r}
 	r.Bind(contracts.MessageTypeVerifyToken, m.VerifyToken.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.AdmitConnection = AdmitConnectionTopic{r}
@@ -105,6 +108,10 @@ func NewMessages(ctx context.Context) (*Messages, error) {
 
 func (m *Messages) SubscribeIssueGuestToken(handler func(context.Context, *contracts.IssueGuestToken) error) bool {
 	return m.IssueGuestToken.Subscribe(handler)
+}
+
+func (m *Messages) SubscribeListRegions(handler func(context.Context, *contracts.ListRegions) error) bool {
+	return m.ListRegions.Subscribe(handler)
 }
 
 func (m *Messages) SubscribeVerifyToken(handler func(context.Context, *contracts.VerifyToken) error) bool {

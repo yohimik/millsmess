@@ -40,7 +40,11 @@ func TestStaringContest(t *testing.T) {
 				}
 			}
 			for i := range 2 {
-				p := guest(t, server)
+				ins := os.Getenv("STARE_INSPECTOR_PORT")
+				if ins == "" {
+					ins = "8182"
+				}
+				p := guest(t, server, "http://127.0.0.1:"+ins)
 				created := p.query(c.MessageTypeCreateRoom, object{"gameId": "stare", "regionId": region.name, "idempotencyKey": id(), "settings": object{"maxPlayers": 2, "maxSpectators": 0, "visibility": "public"}})
 				if i == 0 {
 					first = p

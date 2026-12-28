@@ -28,7 +28,7 @@ Room ID and revision. Return a result or error in the same exchange. Echo the me
 
 ## Handling
 
-Inspector derives the owner from the caller. Reserve quota before creation and release it on failure.
+Inspector derives the owner from the caller. Reserve quota before creation and release it on failure. Default roomId is 00 (US) or 01 (Europe) followed immediately by eight uppercase Base32 characters. Preserve leading zeros.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
@@ -40,7 +40,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
   {
     "idempotencyKey": "idempotencyKey-example",
     "gameId": "gameId-example",
-    "regionId": "regionId-example",
+    "regionId": "us",
     "settings": {
       "visibility": "public",
       "maxPlayers": 16,
@@ -63,7 +63,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
   "data": {
     "idempotencyKey": "idempotencyKey-example",
     "gameId": "gameId-example",
-    "regionId": "regionId-example",
+    "regionId": "us",
     "settings": {
       "visibility": "public",
       "maxPlayers": 16,

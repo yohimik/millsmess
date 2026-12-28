@@ -8,10 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yohimik/millsmess/internal/server"
 	"github.com/yohimik/millsmess/pkg/bus"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/queue"
+	"github.com/yohimik/millsmess/pkg/server"
 	"github.com/yohimik/millsmess/services/engine"
 	"github.com/yohimik/millsmess/services/inspector"
 	"github.com/yohimik/millsmess/services/socket"
@@ -102,7 +103,7 @@ func (u unavailableRepositories) Ping(context.Context) error { return context.De
 func TestRepositoryStartupFailure(t *testing.T) {
 	var ready, closed bool
 	cfg := engine.Config{Region: "us", Backends: engine.BackendConfig{
-		Kafka: "localhost:9092", Repositories: unavailableRepositories{},
+		QueueConfig: queue.Config{Kafka: "localhost:9092"}, Repositories: unavailableRepositories{},
 	}, Hooks: []engine.RegisterHooks{func(s *engine.Service) {
 		s.OnStart(func(ctx context.Context) (context.Context, error) { ready = true; return ctx, nil })
 		s.OnClose(func() { closed = true })

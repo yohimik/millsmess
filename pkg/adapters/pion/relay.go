@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/pion/rtcp"
@@ -30,13 +31,8 @@ func Listen(addr, advertised string) (Relay, io.Closer, error) {
 		}
 		se.SetNAT1To1IPs([]string{advertised}, webrtc.ICECandidateTypeHost)
 	}
-	l, err := net.Listen("tcp4", addr)
+	l, u, err := listenPair(addr, net.ListenPacket)
 	if err != nil {
-		return Relay{}, nil, err
-	}
-	u, err := net.ListenPacket("udp4", l.Addr().String())
-	if err != nil {
-		l.Close()
 		return Relay{}, nil, err
 	}
 	tcp := webrtc.NewICETCPMux(nil, l, 8192)
@@ -45,6 +41,26 @@ func Listen(addr, advertised string) (Relay, io.Closer, error) {
 	se.SetICETCPMux(tcp)
 	se.SetICEUDPMux(udp)
 	return Relay{api: webrtc.NewAPI(webrtc.WithSettingEngine(se))}, multiplexers{udp, tcp}, nil
+}
+
+// The OS picks ephemeral TCP and UDP ports independently. When requesting
+// port zero, retry a TCP allocation if the same UDP port is already in use.
+func listenPair(addr string, packet func(string, string) (net.PacketConn, error)) (net.Listener, net.PacketConn, error) {
+	_, port, _ := net.SplitHostPort(addr)
+	for attempt := 1; ; attempt++ {
+		l, err := net.Listen("tcp4", addr)
+		if err != nil {
+			return nil, nil, err
+		}
+		u, err := packet("udp4", l.Addr().String())
+		if err == nil {
+			return l, u, nil
+		}
+		l.Close()
+		if port != "0" || !errors.Is(err, syscall.EADDRINUSE) || attempt >= 8 {
+			return nil, nil, err
+		}
+	}
 }
 
 type multiplexers struct{ udp, tcp io.Closer }

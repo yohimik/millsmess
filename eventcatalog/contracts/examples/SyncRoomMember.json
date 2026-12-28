@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",
-  "regionId": "regionId-example",
+  "regionId": "us",
   "producerId": "producerId-example",
   "producerIncarnation": "1",
   "key": "playerId-example",
@@ -15,7 +15,7 @@
   "fence": "1",
   "data": {
     "sessionId": "sessionId-example",
-    "roomId": "roomId-example",
+    "roomId": "00ABCDEFGH",
     "playerId": "playerId-example",
     "connectionId": "connectionId-example",
     "controlGeneration": "1",

@@ -1,5 +1,6 @@
 [
   "channels/Control/index.mdx",
+  "channels/Discovery/index.mdx",
   "channels/EngineInbox/index.mdx",
   "channels/Fleet/index.mdx",
   "channels/GraphQL/index.mdx",
@@ -94,6 +95,7 @@
   "contracts/examples/MoveToGroup.json",
   "contracts/examples/PlaceSession.json",
   "contracts/examples/PlacementReply.json",
+  "contracts/examples/PlayerConnected.json",
   "contracts/examples/PresenceChanged.json",
   "contracts/examples/ReportPresence.json",
   "contracts/examples/ReportSessionResult.json",
@@ -178,6 +180,8 @@
   "events/MigrationClaimed/schema.json",
   "events/PlacementReply/index.mdx",
   "events/PlacementReply/schema.json",
+  "events/PlayerConnected/index.mdx",
+  "events/PlayerConnected/schema.json",
   "events/PresenceChanged/index.mdx",
   "events/PresenceChanged/schema.json",
   "events/RoomMemberChanged/index.mdx",

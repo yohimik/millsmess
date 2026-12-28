@@ -1,6 +1,6 @@
 // Node has no document origin. Make the destination explicit at the API boundary.
 import { MillsClient, issueGuestToken as issue } from './index.js';
-export { WasmSessionRunner } from './index.js';
+export { WasmSessionRunner, roomRegion } from './index.js';
 export function issueGuestToken(options) {
     return issue(options);
 }

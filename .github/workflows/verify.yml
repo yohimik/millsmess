@@ -32,8 +32,15 @@ jobs:
       - uses: ./.github/actions/setup
       - if: matrix.task == 'check'
         run: dispat compute --check --log-format json
+      - name: Build unpublished service candidates for integration
+        if: matrix.task == 'test:integration'
+        env:
+          GOFLAGS: -overlay=${{ github.workspace }}/.dispat/workspace/overlay.json
+        run: dispat run build --since all --package inspector,socket --log-format json
       - name: Run selected packages and their consumers
         env:
+          MME_SOCKET_IMAGE: millsmess/socket:local
+          MME_INSPECTOR_IMAGE: millsmess/inspector:local
           SINCE: ${{ inputs.since }}
           TASK: ${{ matrix.task }}
           PACKAGE: ${{ matrix.package || '*' }}

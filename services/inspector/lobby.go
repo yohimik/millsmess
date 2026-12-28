@@ -203,7 +203,11 @@ func (a *runtime) CreateRoom(ctx context.Context, q *c.CreateRoom) error {
 			}
 		}
 	}
-	r := &room{code: rand.Text()[:8], owner: p.Player, limit: int(d.Settings.MaxPlayers), paired: pair}
+	code := a.roomID()
+	for a.rooms[code] != nil {
+		code = a.roomID()
+	}
+	r := &room{code: code, owner: p.Player, limit: int(d.Settings.MaxPlayers), paired: pair}
 	if pair {
 		if err := a.start(ctx, p, r, q.CorrelationID); err != nil {
 			return err
@@ -357,4 +361,14 @@ func (g *runtime) presence(ctx context.Context, state string) error {
 		data.Generation = &p.generation
 	}
 	return g.ins.ReportPresence.Publish(ctx, &c.ReportPresence{MessageID: id(), Type: c.MessageTypeReportPresence, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: data})
+}
+
+// Codes stay stable across directory reordering and default changes.
+// The single-process developer build simulates the first shard.
+func (a *runtime) roomID() string {
+	prefix := "00"
+	if a.region == "eu" {
+		prefix = "01"
+	}
+	return prefix + rand.Text()[:8]
 }

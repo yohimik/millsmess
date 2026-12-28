@@ -1,0 +1,78 @@
+---
+{
+  "id": "PlayerConnected",
+  "name": "v1:player.connected",
+  "version": "1.0.0",
+  "summary": "Report the selected region and authenticated player to the newly admitted socket.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Report the selected region and authenticated player to the newly admitted socket.
+
+Wire name `v1:player.connected`
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Socket | client | Control |
+
+## Handling
+
+Send once after global admission and both local room joins, before handling other commands. Only this socket receives the event. Never include a token or send it to other tabs. A refused connection receives no event.
+
+Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
+
+## WebSocket example
+
+```json
+[
+  "v1:player.connected",
+  {
+    "region": "us",
+    "player": {
+      "playerId": "playerId-example",
+      "connectionId": "connectionId-example"
+    }
+  }
+]
+```
+
+## Service envelope
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "v1:player.connected",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "data": {
+    "region": "us",
+    "player": {
+      "playerId": "playerId-example",
+      "connectionId": "connectionId-example"
+    }
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Guest access
+
+- [Connect and disconnect](/docs/flows/GuestConnection/1.0.0) — The client supplies a guest token to Connect and ends the connection with Disconnect.
+- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
+- [Replace the oldest connection across regions](/docs/flows/GlobalConnectionLimit/1.0.0) — A new verified connection displaces only the oldest when the global user limit is full.
+
+### Rooms and admission
+
+- [Find a region and inspect a room](/docs/flows/RoomDiscovery/1.0.0) — The client selects a regional Socket and checks the current room before joining.

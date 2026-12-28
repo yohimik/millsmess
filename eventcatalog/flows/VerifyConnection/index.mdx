@@ -160,9 +160,9 @@
     },
     {
       "id": "15",
-      "title": "v1:presence.report — Renew current generation",
+      "title": "v1:player.connected — Only the newly admitted socket",
       "message": {
-        "id": "ReportPresence",
+        "id": "PlayerConnected",
         "version": "1.0.0"
       },
       "next_step": {
@@ -171,9 +171,9 @@
     },
     {
       "id": "16",
-      "title": "Generation renewed",
-      "service": {
-        "id": "Socket",
+      "title": "v1:presence.report — Renew current generation",
+      "message": {
+        "id": "ReportPresence",
         "version": "1.0.0"
       },
       "next_step": {
@@ -182,9 +182,9 @@
     },
     {
       "id": "17",
-      "title": "Refresh connection expiry",
-      "container": {
-        "id": "SocketDatabase",
+      "title": "Generation renewed",
+      "service": {
+        "id": "Socket",
         "version": "1.0.0"
       },
       "next_step": {
@@ -193,9 +193,9 @@
     },
     {
       "id": "18",
-      "title": "v1:socket.disconnect",
-      "message": {
-        "id": "Disconnect",
+      "title": "Refresh connection expiry",
+      "container": {
+        "id": "SocketDatabase",
         "version": "1.0.0"
       },
       "next_step": {
@@ -204,9 +204,9 @@
     },
     {
       "id": "19",
-      "title": "Mark connection closed",
-      "container": {
-        "id": "SocketDatabase",
+      "title": "v1:socket.disconnect",
+      "message": {
+        "id": "Disconnect",
         "version": "1.0.0"
       },
       "next_step": {
@@ -215,9 +215,9 @@
     },
     {
       "id": "20",
-      "title": "v1:presence.report — Closed",
-      "message": {
-        "id": "ReportPresence",
+      "title": "Mark connection closed",
+      "container": {
+        "id": "SocketDatabase",
         "version": "1.0.0"
       },
       "next_step": {
@@ -226,6 +226,17 @@
     },
     {
       "id": "21",
+      "title": "v1:presence.report — Closed",
+      "message": {
+        "id": "ReportPresence",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "22"
+      }
+    },
+    {
+      "id": "22",
       "title": "Closure recorded",
       "service": {
         "id": "Socket",
@@ -264,6 +275,7 @@ sequenceDiagram
     Inspector-->>Socket: Global admission accepted
     Socket-->>SocketDatabase: Write expiring connection
     Socket-->>Socket: Join connection and user delivery rooms
+    Socket->>client: v1:player.connected — Only the newly admitted socket
     Socket->>Inspector: v1:presence.report — Renew current generation
     Inspector-->>Socket: Generation renewed
     Socket-->>SocketDatabase: Refresh connection expiry

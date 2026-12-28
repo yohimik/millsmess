@@ -5,6 +5,9 @@ Every Go package under `pkg/` has its own `go.mod` and Dispat package. The [work
 - [`contracts-go`](contracts/go.mod) contains generated wire structs, constants, an embedded JSON Schema and round-trip tests. Refresh it with `dispat run generate --package generator-go --since all`.
 - [`go-bus`](bus/go.mod) contains the Kit dispatcher generated from the [service generator template](../eventcatalog/generators/services/bus.go.tmpl). Refresh it and all three services with `dispat run generate --package generator-services --since all`. The bus runs inside each service process.
 - [`go-ports`](ports/go.mod) defines the interfaces used by the services and the game. It depends only on the Go contracts and the standard library.
+- [`go-server`](server) owns the HTTP lifecycle, probes and graceful shutdown.
+- [`go-regions`](regions) validates the directory and produces its public projection.
+- [`go-queue`](queue) selects a Kafka or Pub/Sub adapter and builds regional inbox names.
 - [`go-session`](session/session.go) defines the game session callbacks and profile. It uses only the standard library. The [Star Skiff backend](../examples/arena/main.go) shows how to implement it.
 - [`go-sessionengine`](sessionengine/runner.go) drives a single `session.Session` from initialization through shutdown. The caller supplies the roster and advances one tick with `Step`. Its only module dependency is `go-session`.
 

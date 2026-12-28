@@ -32,7 +32,7 @@ const identity: Flow[] = [
     id:'GuestConnection', name:'Connect and disconnect',
     summary:'The client supplies a guest token to Connect and ends the connection with Disconnect.',
     description:'Connect accepts only the guest token returned by Inspector. A transport loss triggers the same cleanup as Disconnect. Closing a connection preserves a resumable seat.',
-    steps:[['client','Socket','Connect'],['client','Socket','Disconnect']]
+    steps:[['client','Socket','Connect'],['Socket','client','PlayerConnected'],['client','Socket','Disconnect']]
   },
   {
     id:'VerifyConnection', name:'Verify a guest and maintain presence',
@@ -49,6 +49,7 @@ const identity: Flow[] = [
       ['Inspector','Socket',null,'Global admission accepted'],
       ['Socket','SocketDatabase',null,'Write expiring connection'],
       ['Socket','Socket',null,'Join connection and user delivery rooms'],
+      ['Socket','client','PlayerConnected','Only the newly admitted socket'],
       ['Socket','Inspector','ReportPresence','Renew current generation'], ['Inspector','Socket',null,'Generation renewed'],
       ['Socket','SocketDatabase',null,'Refresh connection expiry'],
       ['client','Socket','Disconnect'], ['Socket','SocketDatabase',null,'Mark connection closed'],
@@ -66,6 +67,7 @@ const identity: Flow[] = [
       ['Socket','Inspector','AdmitConnection','Europe to default Inspector'],
       ['Inspector','Inspector',null,'Verify identity and replace oldest connection atomically'],
       ['Inspector','Socket',null,'Open the new European stream'],
+      ['Socket','client','PlayerConnected','Only the new European connection'],
       ['Inspector','Socket','ConnectionSuperseded','Target old US connection and generation'],
       ['Socket','client',null,'Close old US transport'],
       ['Socket','Inspector','ReportPresence','Close old generation only'],
@@ -90,12 +92,10 @@ const identity: Flow[] = [
   },
   {
     id:'AccountDeletion', name:'Delete a guest account',
-    summary:'Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.',
+    summary:'Inspector removes the connected guest’s data and revokes the token across regions.',
     description:'The request carries an idempotency key and no target ID. Inspector removes the guest’s expiring data, including quota, and preserves existing claim redirects. The client discards the token on success. A stale token fails verification before any deletion. Member profiles are outside this operation.',
     steps:[
-      ['client','Socket','DeleteAccount','POST /account/delete'],
-      ['Socket','Inspector','VerifyToken','Bearer token'],
-      ['Inspector','Socket',null,'Verified guest'],
+      ['client','Socket','DeleteAccount','Authenticated control connection'],
       ['Socket','Inspector','DeleteAccount','Verified caller only'],
       ['Inspector','InspectorDatabase',null,'Revoke until expiry and remove guest data'],
       ['Inspector','Engine','SyncRoomMember','leave if playing'],
@@ -146,15 +146,15 @@ const rooms: Flow[] = [
   {
     id:'RoomDiscovery', name:'Find a region and inspect a room',
     summary:'The client selects a regional Socket and checks the current room before joining.',
-    description:'The default regional Inspector also serves as central. The bootstrap Socket presents the public entries from its configuration. Choose a different listed region to reach its Socket and regional Inspector directly. ListRegions and public listings are available over REST. A protected REST request presents a bearer token. Socket verifies it through Inspector on every request without creating presence. A list entry is a hint. Inspector checks the current room on access.',
+    description:'The default Inspector serves the public directory. Use the room ID prefix for an invitation or select a listed region. Connect to the exact advertised WebSocket URL. Inspector checks the current room on access.',
     steps:[
-      ['client','Socket','ListRegions','Bootstrap in default region'],
-      ['Socket','client',null,'Configured default, revision and public Socket addresses'],
+      ['client','Inspector','ListRegions','GET /regions'],
+      ['Inspector','client',null,'Configured default, revision and public Socket addresses'],
       ['client','client',null,'Select another listed region'],
+      ['client','Socket','Connect'],['Socket','client','PlayerConnected'],
       ...request('ListRooms','Selected regional Socket and Inspector'),
       ['Inspector','Socket',null,'Room directory'], ['Socket','client',null,'Room choices'],
-      ['client','Socket','GetRoom','Protected REST request'],['Socket','Inspector','VerifyToken','Bearer token'],
-      ['Inspector','Socket',null,'Verified caller'], ['Socket','Inspector','GetRoom'],
+      ...request('GetRoom'),
       ['Inspector','Socket',null,'Authorized room view'],['Socket','client',null,'Current revision']
     ]
   },

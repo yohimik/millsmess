@@ -6,7 +6,7 @@ This repository contains the [draft specification](specs/mme/README.md), [EventC
 
 | Service | Responsibility |
 | --- | --- |
-| [Socket](eventcatalog/content/Socket.md) | Accept token-only WebSocket connections and REST calls, relay room updates and carry gateway traffic. |
+| [Socket](eventcatalog/content/Socket.md) | Accept token-only WebSocket connections, relay room updates and carry gateway traffic. |
 | [Inspector](eventcatalog/content/Inspector.md) | Sign and verify guest tokens, check access and place sessions. |
 | [Engine](eventcatalog/content/Engine.md) | Run the simulation, attach players, route media, record when enabled and move growing sessions. |
 
@@ -24,19 +24,30 @@ Run `dispat run deps --since all` from the repository root. [Dispat](dispat.yaml
 
 ## Build a game
 
-Implement [session.Session](pkg/session/session.go) and register a profile and factory with [Engine](services/engine/server.go). The [Star Skiff backend](examples/arena/main.go) does both in one file. Inspector manages guest access and room placement. Socket handles the public connection. Engine runs each game through [the session runner](pkg/sessionengine). Only the Engine image links game code. Inspector reads the exported profile and Socket serves the mounted browser files.
+Implement [session.Session](pkg/session/session.go) and register a profile and factory with [Engine](services/engine/server.go). The [Star Skiff backend](examples/arena/main.go) does both in one file. Inspector manages guest access and room placement. Socket handles the public connection. Engine runs each game through [the session runner](pkg/sessionengine). Only the Engine image links game code. Inspector reads the exported profile and Vite serves the browser files.
 
 ## Play Star Skiff
 
-Each game owns its Compose project. To launch the [Star Skiff stack](examples/arena/compose.yaml) with a Socket, Inspector, Engine and Redis in each region and one shared Kafka broker, run
+Each game has an independent Dockerfile and Compose project. Compose builds just the game and pulls the stock Inspector and Socket images from Artifact Registry. Authenticate Docker for `us-central1-docker.pkg.dev` with access to the millsmess project.
+
+For **unpublished candidates**, including the upcoming `v1.0.0-rc.1` images, run the following first in the same terminal. This uses local images for either game.
 
 ```sh
-dispat run build --package inspector,socket,star-skiff --since all
-dispat run start --since all
-dispat run smoke --since all
+dispat run build --package inspector,socket --since all
+export MME_INSPECTOR_IMAGE=millsmess/inspector:local
+export MME_SOCKET_IMAGE=millsmess/socket:local
 ```
 
-Open [US](http://127.0.0.1:8080/) or [EU](http://127.0.0.1:8081/). Both shards run locally. [The small web demo](http://127.0.0.1:8080/demo) uses the same [TypeScript client](clients/typescript/README.md) as the game. Stop this stack with `dispat run stop --since all` from the same directory.
+To launch the [Star Skiff stack](examples/arena/compose.yaml) with a Socket, Inspector, Engine and Redis in each region and one shared Kafka broker, run
+
+```sh
+dispat run build --package star-skiff --since all
+dispat run start --since all
+dispat run smoke --since all
+dispat run frontend --package star-skiff --since all
+```
+
+Open [US](http://127.0.0.1:5173/) or [EU](http://127.0.0.1:5173/?region=eu). Both shards run locally. [The small web demo](http://127.0.0.1:5173/demo.html) uses the same [TypeScript client](clients/typescript/README.md) as the game. Stop this stack with `dispat run stop --since all` from the same directory.
 
 The [queue setup](examples/arena/README.md#google-cloud-pubsub) also supports Google Cloud Pub/Sub. See the [Go adapters](pkg/README.md) for the service interfaces.
 

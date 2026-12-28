@@ -56,7 +56,8 @@ func TestRejectedSocketSkipsRoomMembership(t *testing.T) {
 	defer app.Close()
 	srv := httptest.NewServer(app)
 	defer srv.Close()
-	p := guest(t, srv.URL)
+	p := connect(t, srv.URL)
+	p.command(0, c.MessageTypeConnect, object{"token": guestToken(t, srv.URL)})
 	if _, _, err := p.Read(p.ctx); err == nil || p.ctx.Err() != nil {
 		t.Fatal("expected disconnect", err)
 	}
@@ -65,7 +66,7 @@ func TestRejectedSocketSkipsRoomMembership(t *testing.T) {
 func TestRefuseInvalidClients(t *testing.T) {
 	s := httptest.NewServer(local(t))
 	defer s.Close()
-	response, err := http.Get(s.URL + "/ws")
+	response, err := http.Get(s.URL + "/")
 	check(t, err)
 	response.Body.Close()
 	if response.StatusCode < 400 {
@@ -86,7 +87,7 @@ func TestRefuseInvalidClients(t *testing.T) {
 		}
 	}
 	for _, protocol := range []string{"unsupported", "mme.v1"} {
-		req, err := http.NewRequest("GET", s.URL+"/ws", nil)
+		req, err := http.NewRequest("GET", s.URL+"/", nil)
 		check(t, err)
 		req.Header.Set("Sec-WebSocket-Protocol", protocol)
 		response, err := http.DefaultClient.Do(req)
@@ -96,7 +97,7 @@ func TestRefuseInvalidClients(t *testing.T) {
 			t.Fatal("accepted invalid upgrade")
 		}
 	}
-	_, _, _, err = (ws.Dialer{Protocols: []string{"unsupported"}}).Dial(t.Context(), "ws"+s.URL[4:]+"/ws")
+	_, _, _, err = (ws.Dialer{Protocols: []string{"unsupported"}}).Dial(t.Context(), "ws"+s.URL[4:]+"/")
 	if err != ws.StatusError(http.StatusBadRequest) {
 		t.Fatal("expected version rejection", err)
 	}
@@ -159,6 +160,9 @@ func TestSocketRooms(t *testing.T) {
 	open := func(token string) client {
 		p := connect(t, server.URL)
 		p.command(0, c.MessageTypeConnect, object{"token": token})
+		if token != "invalid" && p.connected().Region != "local" {
+			t.Fatal("wrong region")
+		}
 		return p
 	}
 	ready := func(p client) admission {

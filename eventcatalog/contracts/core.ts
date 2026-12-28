@@ -2,7 +2,7 @@ import type { Fields, Hop, Message, ObjectSchema, Schema } from './types.ts';
 
 // The three-service profile. All wire objects are closed. A trailing ? denotes an optional field.
 export const services: Record<string, string> = {
-  Socket: 'Terminates the public WebSocket and REST API, routes calls and relays projections and game traffic.',
+  Socket: 'Accepts connections on one configurable WebSocket path, routes calls and relays projections and game traffic.',
   Inspector: 'Issues temporary guest tokens, verifies access, controls room access and coordinates placement.',
   Engine: 'Runs the authoritative simulation, manages attachments and media, and moves whole sessions under pressure.'
 };
@@ -53,6 +53,7 @@ const capacity = { capacityUnits: int(1,10000000), egressMbps: int(1,1000000), m
 const move = { ...session, claimId: id, sourceEngineId: id, targetEngineId: id };
 const track = { trackId: id, kind: choice('audio','video'), codec: id };
 const definitions: Fields = {
+  ConnectedPlayer: closed({ ...player, connectionId:id }),
   MediaSDP: closed({type:choice('offer','answer'), sdp:str(49152), 'source?':id}),
   ICECandidate: closed({candidate:str(2048), 'sdpMid?':str(256), 'sdpMLineIndex?':int(0,65535), 'usernameFragment?':str(256)}),
   ID: str(128, '^[a-zA-Z0-9][a-zA-Z0-9_-]*$'),
@@ -83,6 +84,7 @@ export const schema = {
 export const names = {
   IssueGuestToken: 'v1:guest.issueToken',
   Connect: 'v1:socket.connect',
+  PlayerConnected: 'v1:player.connected',
   Disconnect: 'v1:socket.disconnect',
   ListRegions: 'v1:region.list',
   SocketDraining: 'v1:socket.draining',
@@ -215,13 +217,16 @@ messages.push({
 command('Connect','public',{ token:accessToken },
   'Open a Socket connection with a guest token issued by Inspector.',
   'Forward the token to Inspector through VerifyToken. Require accepted regional presence and global admission after successful verification. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity.');
+event('PlayerConnected',push,{region:id,player:ref('ConnectedPlayer')},
+  'Report the selected region and authenticated player to the newly admitted socket.',
+  'Send once after global admission and both local room joins, before handling other commands. Only this socket receives the event. Never include a token or send it to other tabs. A refused connection receives no event.');
 event('Disconnect','public',{},
   'Close the current connection.', 'Socket closes the local streams and reports the current connection ID and generation as closed to Inspector. Use the same cleanup on transport loss or timeout. Repeated closes have no effect on a newer connection. Keep the identity and any resumable seat.');
-query('ListRegions','public',{},'List configured regions and the default region.', 'One configured regional Inspector also serves as central. Socket serves its public directory before Connect. Choose another listed Socket to use that region’s Inspector and Engine. Never expose private service addresses. An invitation selects the room’s home region. Identity stays installation-wide.');
+query('ListRegions',[['client','Inspector','Discovery']],{},'List configured regions and the default region.', 'GET /regions on the default Inspector returns public Socket URLs before Connect. The first two digits of a room ID select its region, 00 for US and 01 for Europe. Never expose private service addresses.');
 event('SocketDraining',push,{ deadline:time },'Warn clients before Socket maintenance.', 'Reconnect through another Socket in the same region and rebind memberships before expiry.');
 event('CredentialExpiring',push,{ expiresAt:time },'Warn that the credential will expire soon.', 'Socket sends this notice five minutes before expiry. Expiry closes the connection and its gateway streams.');
-query('VerifyToken','placement',{ token:accessToken },'Ask Inspector to verify a guest token for WebSocket or REST.',
-  'Socket uses the private endpoint for every Connect, reconnect and protected REST request. Inspector accepts only guest access tokens. It checks signature, purpose, expiry, revocation and any temporary ban. Failed verification grants no access.');
+query('VerifyToken','placement',{ token:accessToken },'Ask Inspector to verify a guest token for WebSocket.',
+  'Socket uses the private endpoint for every Connect and reconnect. Inspector accepts only guest access tokens. It checks signature, purpose, expiry, revocation and any temporary ban. Failed verification grants no access.');
 query('AdmitConnection',[['Socket','Inspector','PlayerConnects']],{connectionId:id,generation:counter,token:accessToken},
   'Admit one verified connection across all regions.', 'The default Inspector verifies the token and orders active connections per principal. Accept the new connection and evict the oldest if the global limit is exceeded. Keep the private response open until disconnect, expiry or eviction. Never log the token.');
 event('ConnectionSuperseded',[['Inspector','Socket','PlayerDisconnects']],{connectionId:id,generation:counter},
@@ -233,14 +238,14 @@ query('SocketHeartbeat','placement',{ socketId:id, deliveryAddress:str(256), mod
 query('CloseConnections',[['Inspector','Socket','Placement']],{ socketId:id, ...player, reason:choice('revoked','banned') },
   'Disconnect a revoked or temporarily banned principal.', 'Only Inspector may request a close. Socket closes matching local connections and leaves direct attachments to the membership removal path.');
 query('DeleteAccount','inspector',write,'Delete the authenticated guest’s account data and revoke access.',
-  'Send POST /account/delete through Socket or use the verified connection. Inspector uses the verified caller only. Remove expiring guest data and quota, preserve existing claim redirects and revoke the token across regions until expiry. Return the deletion result before closing bound connections. A temporary guest has no registered profile. This operation never deletes a member profile.');
+  'Send on the verified control connection. Inspector uses the verified caller only. Remove expiring guest data and quota, preserve existing claim redirects and revoke the token across regions until expiry. Return the deletion result before closing bound connections. A temporary guest has no registered profile. This operation never deletes a member profile.');
 query('GetQuota','inspector',{},'Get the caller’s current room limits and usage.',
-  'Use GET /quota or the verified connection. Count reservations across connections and regions.');
+  'Use the verified connection. Count reservations across connections and regions.');
 
 // Rooms
 query('ListRooms','inspector',{ 'gameId?':id, 'cursor?':id, limit:int(1,100) },'Browse public rooms in the connected region.', 'The directory may lag. Only the authoritative join checks capacity and room state.');
 query('GetRoom','inspector',room,'Read the current authorized room view.', 'Refresh a stale projection before editing settings. Hidden observers are excluded from ordinary views.');
-query('CreateRoom','inspector',{ ...write, gameId:id, regionId:id, settings:ref('RoomSettings') },'Reserve ownership and create a room.', 'Inspector derives the owner from the caller. Reserve quota before creation and release it on failure.');
+query('CreateRoom','inspector',{ ...write, gameId:id, regionId:id, settings:ref('RoomSettings') },'Reserve ownership and create a room.', 'Inspector derives the owner from the caller. Reserve quota before creation and release it on failure. Default roomId is 00 (US) or 01 (Europe) followed immediately by eight uppercase Base32 characters. Preserve leading zeros.');
 query('UpdateRoom','inspector',{ ...change, settings:ref('RoomSettings'), expectedRevision:counter },'Change room settings at the expected revision.', 'Only the owner may edit. A stale revision must be refreshed before a different update is submitted.');
 query('CloseRoom','inspector',change,'Close a room after the active session finishes.', 'Release reservations and room quotas. Never reassign the same room ID to a later room.');
 query('JoinRoom','inspector',{ ...change, role, 'simulationEncodings?':encodings },'Bind the caller to a room and reserve a seat if active.', 'Check encoding (binary by default), capacity and blocks before committing. A running session requires the fenced SyncRoomMember join. Issue a ticket only after commit.');
@@ -398,7 +403,7 @@ for (const m of messages) {
 // The public tuple and the private envelope share the exact same named payload
 // definitions. Keep the stream and frame headers out of the application's data.
 export const socketMessages = messages.filter(m =>
-  m.delivery !== 'graphql' && m.hops.some(([from,to]) => from === 'client' || to === 'client'));
+  m.hops.some(([from,to,channel]) => channel !== 'GraphQL' && channel !== 'Discovery' && (from === 'client' || to === 'client')));
 const socketResults: Record<string,Fields> = {
   CreateRoom: { createdRoom: closed({ ...room, ...revision }) },
   JoinRoom: { joinedRoom: closed({ ...room, ...session, ticket:token, schemaHash:digest, video:flag }) },

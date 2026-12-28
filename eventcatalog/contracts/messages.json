@@ -33,6 +33,22 @@
     "semantics": "Forward the token to Inspector through VerifyToken. Require accepted regional presence and global admission after successful verification. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity."
   },
   {
+    "id": "PlayerConnected",
+    "name": "v1:player.connected",
+    "kind": "events",
+    "version": "1.0.0",
+    "hops": [
+      [
+        "Socket",
+        "client",
+        "Control"
+      ]
+    ],
+    "delivery": "control",
+    "summary": "Report the selected region and authenticated player to the newly admitted socket.",
+    "semantics": "Send once after global admission and both local room joins, before handling other commands. Only this socket receives the event. Never include a token or send it to other tabs. A refused connection receives no event."
+  },
+  {
     "id": "Disconnect",
     "name": "v1:socket.disconnect",
     "kind": "events",
@@ -56,13 +72,13 @@
     "hops": [
       [
         "client",
-        "Socket",
-        "Control"
+        "Inspector",
+        "Discovery"
       ]
     ],
     "delivery": "control",
     "summary": "List configured regions and the default region.",
-    "semantics": "One configured regional Inspector also serves as central. Socket serves its public directory before Connect. Choose another listed Socket to use that region’s Inspector and Engine. Never expose private service addresses. An invitation selects the room’s home region. Identity stays installation-wide.",
+    "semantics": "GET /regions on the default Inspector returns public Socket URLs before Connect. The first two digits of a room ID select its region, 00 for US and 01 for Europe. Never expose private service addresses.",
     "response": "Default region ID, directory revision and public regional endpoints"
   },
   {
@@ -110,8 +126,8 @@
       ]
     ],
     "delivery": "control",
-    "summary": "Ask Inspector to verify a guest token for WebSocket or REST.",
-    "semantics": "Socket uses the private endpoint for every Connect, reconnect and protected REST request. Inspector accepts only guest access tokens. It checks signature, purpose, expiry, revocation and any temporary ban. Failed verification grants no access.",
+    "summary": "Ask Inspector to verify a guest token for WebSocket.",
+    "semantics": "Socket uses the private endpoint for every Connect and reconnect. Inspector accepts only guest access tokens. It checks signature, purpose, expiry, revocation and any temporary ban. Failed verification grants no access.",
     "response": "Verified principal and expiry"
   },
   {
@@ -217,7 +233,7 @@
     ],
     "delivery": "control",
     "summary": "Delete the authenticated guest’s account data and revoke access.",
-    "semantics": "Send POST /account/delete through Socket or use the verified connection. Inspector uses the verified caller only. Remove expiring guest data and quota, preserve existing claim redirects and revoke the token across regions until expiry. Return the deletion result before closing bound connections. A temporary guest has no registered profile. This operation never deletes a member profile.",
+    "semantics": "Send on the verified control connection. Inspector uses the verified caller only. Remove expiring guest data and quota, preserve existing claim redirects and revoke the token across regions until expiry. Return the deletion result before closing bound connections. A temporary guest has no registered profile. This operation never deletes a member profile.",
     "response": "Deletion confirmed and token revoked"
   },
   {
@@ -239,7 +255,7 @@
     ],
     "delivery": "control",
     "summary": "Get the caller’s current room limits and usage.",
-    "semantics": "Use GET /quota or the verified connection. Count reservations across connections and regions.",
+    "semantics": "Use the verified connection. Count reservations across connections and regions.",
     "response": "Effective limits and current usage"
   },
   {
@@ -305,7 +321,7 @@
     ],
     "delivery": "control",
     "summary": "Reserve ownership and create a room.",
-    "semantics": "Inspector derives the owner from the caller. Reserve quota before creation and release it on failure.",
+    "semantics": "Inspector derives the owner from the caller. Reserve quota before creation and release it on failure. Default roomId is 00 (US) or 01 (Europe) followed immediately by eight uppercase Base32 characters. Preserve leading zeros.",
     "response": "Room ID and revision"
   },
   {

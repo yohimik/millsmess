@@ -8,6 +8,12 @@ Read environment variables and command flags at the application boundary. Librar
 
 When adding state, test two instances with different settings, including concurrent use and shutdown. Tests should use fresh fixtures and avoid mutating shared state.
 
+## Package and container layout
+
+Keep `services/` limited to `engine/`, `inspector/`, `socket/`, the shared README and optional Dispat configuration. Put reusable logic under `pkg/` in the relevant Go module. Register new libraries in the Go workspace and Dispat.
+
+Each service maintains its own Dockerfile. Each game owns its Dockerfile and Compose project. Build only the game image in Compose and reference published Inspector and Socket images. For unreleased changes, select local candidates with `MME_INSPECTOR_IMAGE` and `MME_SOCKET_IMAGE`.
+
 ## Service events and middleware
 
 Build each service instance around [Kit pubsub](https://github.com/yohimik/kit/tree/main/pkg/pubsub). Use `pubsub.Static` for one event or `pubsub.StaticPool` for a keyed set. Register every handler before the first trigger, including shutdown handlers. The first trigger freezes the whole static pool.

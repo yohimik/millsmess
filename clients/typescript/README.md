@@ -8,6 +8,7 @@ Each WebSocket text message is a two-item JSON array. The first item is a versio
 
 ```json
 ["v1:socket.connect",{"token":"synthetic"}]
+["v1:player.connected",{"region":"us","player":{"playerId":"guest1","connectionId":"c1"}}]
 ["v1:media.description",{"stream":2,"ticket":"synthetic","description":{"type":"offer","sdp":"v=0..."}}]
 ["v1:media.description",{"stream":2,"description":{"type":"answer","sdp":"v=0..."}}]
 ["v1:media.candidates",{"stream":2,"candidates":[{"candidate":"candidate:...","sdpMLineIndex":0}]}]
@@ -23,7 +24,7 @@ Node has no page origin. Pass an absolute HTTP or HTTPS URL for guest issuance a
 import { connect, issueGuestToken } from '@millsmess/client/node';
 
 const baseURL = 'http://127.0.0.1:8080';
-const { token } = await issueGuestToken({ baseURL });
+const { token } = await issueGuestToken({ baseURL: 'http://127.0.0.1:8082' });
 const client = await connect(token, { baseURL });
 client.disconnect();
 ```
@@ -46,7 +47,7 @@ const client = await MillsClient.connect(guest.token, {
 });
 const key = () => crypto.randomUUID();
 const { roomId } = await client.createRoom({
-  gameId: 'skiff', regionId: await fetch('/region').then(r => r.text()),
+  gameId: 'skiff', regionId: client.region,
   settings: { visibility: 'unlisted', maxPlayers: 6, maxSpectators: 0 },
   idempotencyKey: key()
 });
@@ -60,7 +61,7 @@ await client.attach({
 });
 ```
 
-For an existing room, skip creation and session start. Use the invite's original browser origin. Both guest issuance and connection take an optional `baseURL` and `timeoutMs`. The default origin is the current page. Connection sends only the token on the control stream and resolves after sending it. A rejected token closes the connection. Requests correlate by message ID and stream. Call `client.disconnect()` when leaving.
+For an existing room, skip creation and session start. Use the invite's original browser origin. Both guest issuance and connection take an optional `baseURL` and `timeoutMs`. The default origin is the current page. Set `socketURL` to the exact WebSocket URL or path if it differs from `/`. Connection sends only the token and resolves on the private `v1:player.connected` event. Read `client.region` and `client.player` after connecting. Use `roomRegion(roomId)` to select a shard from an invitation before connecting. A rejected token closes the connection. Requests correlate by message ID and stream. Call `client.disconnect()` when leaving.
 
 Use `client.input(frame)` and `runner.predict(sequence, [x, y])` on a new local target. Call `runner.predict(sequence)` on ticks with no new input. The movement ABI exports `step(x, y, targetX, targetY)` with a 32-bit result containing X in the high 16 bits and Y in the low 16 bits. The runner initializes the module, advances movement, discards old snapshots and replays pending inputs. The server remains authoritative.
 

@@ -1,36 +1,36 @@
 // Run against a running Star Skiff Compose project.
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {
   type StateUpdate,
   type MillsClient,
   connect,
   issueGuestToken,
+  roomRegion,
   WasmSessionRunner,
 } from '../../clients/typescript/dist/node.js';
 
 const us = 'http://127.0.0.1:' + (process.env.MME_US_PORT || 8080);
 const eu = 'http://127.0.0.1:' + (process.env.MME_EU_PORT || 8081);
-async function checkPages(baseURL: string) {
+async function checkPages() {
   const assets = new Set<string>();
-  for (const page of ['/', '/demo']) {
-    const response = await fetch(baseURL + page);
-    assert.equal(response.status, 200, page);
-    const html = await response.text();
-    assert.match(html, page === '/' ? /<canvas/ : /id="start"/);
+  for (const page of ['/index.html', '/demo.html']) {
+    const html = await readFile('dist' + page, 'utf8');
+    assert.match(html, page === '/index.html' ? /<canvas/ : /id="start"/);
     const files = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g), (match) => match[1]);
     assert.ok(files.some((file) => file.endsWith('.js')), 'Missing Vite entry for ' + page);
     for (const file of files) assets.add(file);
   }
   for (const path of assets) {
-    const asset = await fetch(baseURL + path);
-    assert.equal(asset.status, 200, path);
-    assert.match(asset.headers.get('content-type') ?? '', path.endsWith('.css') ? /css/ : /javascript/);
-    assert.ok((await asset.arrayBuffer()).byteLength > 0, path);
+    assert.ok((await readFile('dist' + path)).byteLength > 0, path);
   }
 }
 
 const key = () => crypto.randomUUID();
-const { token } = await issueGuestToken({ baseURL: us });
+await checkPages();
+const binary = await readFile('dist/skiff.wasm');
+const inspector = 'http://127.0.0.1:' + (process.env.MME_INSPECTOR_PORT || 8082);
+const { token } = await issueGuestToken({ baseURL: inspector });
 const join = (roomId: string): Parameters<MillsClient['joinRoom']>[0] => ({
   roomId,
   role: 'player',
@@ -41,8 +41,7 @@ for (const [region, baseURL, other] of [
   ['us', us, eu],
   ['eu', eu, us],
 ]) {
-  await checkPages(baseURL);
-  const wasm = await WasmSessionRunner.load(baseURL + '/skiff.wasm');
+  const wasm = await WasmSessionRunner.load('data:application/wasm;base64,' + binary.toString('base64'));
   const state = Promise.withResolvers<StateUpdate>();
   const client = await connect(token, { baseURL, onState: (frame) => state.resolve(frame) });
   const foreign = await connect(token, { baseURL: other });
@@ -53,6 +52,8 @@ for (const [region, baseURL, other] of [
       idempotencyKey: key(),
       settings: { visibility: 'unlisted', maxPlayers: 6, maxSpectators: 0 },
     });
+    assert.equal(client.region, region);
+    assert.equal(roomRegion(roomId), region);
     const { engineId } = await client.startSession({ roomId, idempotencyKey: key() });
     assert.equal(engineId, region + '-1');
     await assert.rejects(foreign.joinRoom(join(roomId)), /room-closed/);

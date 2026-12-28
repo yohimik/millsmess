@@ -1,4 +1,4 @@
-package socket
+package inspector
 
 import (
 	"net/http"
@@ -16,7 +16,7 @@ func TestSite(t *testing.T) {
 	}))
 	defer b.Close()
 	u, _ := url.Parse(b.URL + "/bucket")
-	for path, want := range map[string]string{"/": "index.html", "/us-X": "index.html", "/eu-X": "index.html", "/assets/app.js": "assets/app.js"} {
+	for path, want := range map[string]string{"/": "index.html", "/00ABCDEFGH": "index.html", "/01ABCDEFGH": "index.html", "/assets/app.js": "assets/app.js"} {
 		r := httptest.NewRequest("GET", path+"?ignored=1", nil)
 		r.Header.Set("Authorization", "Bearer private")
 		r.Header.Set("Cookie", "private")

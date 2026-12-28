@@ -94,9 +94,9 @@
     },
     {
       "id": "9",
-      "title": "v1:connection.superseded — Target old US connection and generation",
+      "title": "v1:player.connected — Only the new European connection",
       "message": {
-        "id": "ConnectionSuperseded",
+        "id": "PlayerConnected",
         "version": "1.0.0"
       },
       "next_step": {
@@ -105,9 +105,10 @@
     },
     {
       "id": "10",
-      "title": "Close old US transport",
-      "actor": {
-        "name": "Client"
+      "title": "v1:connection.superseded — Target old US connection and generation",
+      "message": {
+        "id": "ConnectionSuperseded",
+        "version": "1.0.0"
       },
       "next_step": {
         "id": "11"
@@ -115,10 +116,9 @@
     },
     {
       "id": "11",
-      "title": "v1:presence.report — Close old generation only",
-      "message": {
-        "id": "ReportPresence",
-        "version": "1.0.0"
+      "title": "Close old US transport",
+      "actor": {
+        "name": "Client"
       },
       "next_step": {
         "id": "12"
@@ -126,6 +126,17 @@
     },
     {
       "id": "12",
+      "title": "v1:presence.report — Close old generation only",
+      "message": {
+        "id": "ReportPresence",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "13"
+      }
+    },
+    {
+      "id": "13",
       "title": "Old generation closed",
       "service": {
         "id": "Socket",
@@ -156,6 +167,7 @@ sequenceDiagram
     Socket->>Inspector: v1:connection.admit — Europe to default Inspector
     Inspector-->>Inspector: Verify identity and replace oldest connection atomically
     Inspector-->>Socket: Open the new European stream
+    Socket->>client: v1:player.connected — Only the new European connection
     Inspector->>Socket: v1:connection.superseded — Target old US connection and generation
     Socket-->>client: Close old US transport
     Socket->>Inspector: v1:presence.report — Close old generation only

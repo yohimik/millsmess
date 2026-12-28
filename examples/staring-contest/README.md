@@ -11,22 +11,22 @@ The microphone can be muted. Leaving stops capture. No TURN server, recording, h
 
 ## Run locally
 
-After the [repository setup](../../README.md#setup), run these from the root with Docker available.
+Complete the [repository setup](../../README.md#setup) and [select stock or local service images](../../README.md#play-star-skiff). The [Compose project](compose.yaml) builds only the [game image](Dockerfile). Run from the repository root.
 
 ```sh
-dispat run build --package inspector,socket,staring-contest --since all
+dispat run build --package staring-contest --since all
 dispat run stare-up --package staring-contest --since all
 dispat run stare-smoke --package staring-contest --since all
 dispat run play --package staring-contest --since all
 ```
 
-Open [the Vite app](http://127.0.0.1:5174/) in two windows. Vite proxies the two regions to ports 8180 and 8181. The local Engines each need one distinct port on the same machine, 42000 and 42001, over TCP and UDP. Each Engine has its own private Redis container. Each region runs its own Inspector. The two regions share a signing key and Kafka. In Google Cloud, Redis starts and stops with its regional Engine VM. Stop Vite and run `dispat run stare-down --package staring-contest --since all` when done.
+Open [the Vite app](http://127.0.0.1:5174/) in two windows. Vite proxies regional WebSockets to ports 8180 and 8181 and Inspector to port 8182. The local Engines each need one distinct port on the same machine, 42000 and 42001, over TCP and UDP. Each Engine has its own private Redis container. Each region runs its own Inspector. The two regions share a signing key and Kafka. In Google Cloud, Redis starts and stops with its regional Engine VM. Stop Vite and run `dispat run stare-down --package staring-contest --since all` when done.
 
 The first build downloads a checksum-pinned MediaPipe Face Landmarker model. [assets.ts](assets.ts) copies it and the packaged vision runtime to the game's origin. Rebuild the checked-in prediction module after changing [vision.go](vision.go) with `dispat run blink --package staring-contest --since all`.
 
 ## Protocol
 
-The page at `/` sends a guest token to the selected Socket. The room URL uses a single region-qualified identifier such as `/eu-ABCDEFGH`. Inspector's opt-in `matchPairs` profile pairs public two-player CreateRoom calls under the lobby lock. It starts the session for the first caller and reserves the second seat for the next. Both use JoinRoom and Attach. A completed pair stays closed to replacements.
+The page at `/` sends a guest token to the selected Socket. The room URL uses a single region-qualified identifier such as `/01ABCDEFGH` (`00` for US, `01` for Europe). Inspector's opt-in `matchPairs` profile pairs public two-player CreateRoom calls under the lobby lock. It starts the session for the first caller and reserves the second seat for the next. Both use JoinRoom and Attach. A completed pair stays closed to replacements.
 
 Socket carries admission, attachment and WebRTC signaling as JSON text tuples. `v1:media.description` carries an SDP object and `v1:media.candidates` carries a named list of ICE candidates. All gameplay travels directly between the browser and Engine over WebRTC. Engine relays VP8 and Opus through Pion. The publisher opens an unordered `input` channel with zero retransmissions. Each binary sample has eight bytes in network order.
 

@@ -7,18 +7,19 @@ import (
 	"errors"
 	"flag"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"time"
 
-	"github.com/yohimik/millsmess/internal/backends"
-	"github.com/yohimik/millsmess/internal/regions"
-	"github.com/yohimik/millsmess/internal/server"
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	"github.com/yohimik/millsmess/pkg/adapters/guestapi"
 	placementclient "github.com/yohimik/millsmess/pkg/adapters/placement"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/queue"
+	"github.com/yohimik/millsmess/pkg/regions"
+	"github.com/yohimik/millsmess/pkg/server"
 	"github.com/yohimik/millsmess/pkg/session"
 )
 
@@ -40,24 +41,25 @@ func run(ctx context.Context, args []string) error {
 		if err = json.Unmarshal(data, &profile); err != nil {
 			return nil, err
 		}
-		return NewServer(context.WithoutCancel(ctx), profile, backends.FromEnv())
+		return NewServer(context.WithoutCancel(ctx), profile, queue.FromEnv())
 	})
 }
 
-type Config = backends.Config
+type Config = queue.Config
 
 func NewServer(ctx context.Context, profile session.Profile, cfg Config, options ...Option) (*server.Server, error) {
 	if err := profile.Validate(); err != nil {
 		return nil, err
 	}
 	s := server.New(ctx)
-	queue, err := cfg.OpenQueue(s, "")
+	broker, err := cfg.Open(s.Context, "")
 	if err != nil {
 		s.Close()
 		return nil, err
 	}
+	s.OnClose(broker.Close)
 	region := os.Getenv("REGION")
-	directory, _, err := regions.Parse(os.Getenv("REGION_DIRECTORY"), region)
+	directory, local, err := regions.ParseDirectory(os.Getenv("REGION_DIRECTORY"), region)
 	if err != nil {
 		s.Close()
 		return nil, err
@@ -75,7 +77,7 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config, options
 		s.Close()
 		return nil, err
 	}
-	worker := Target{ID: id, Commands: EngineCommands{Topic: backends.Topic(region), Publisher: queue, Confirmations: client}, Limit: client.Limit}
+	worker := Target{ID: id, Commands: EngineCommands{Topic: queue.Topic(region), Publisher: broker, Confirmations: client}, Limit: client.Limit}
 	if zone := os.Getenv("ENGINE_ZONE"); zone != "" {
 		vm, err := gce.New(s.Context, cfg.Project, zone, "stare-"+region)
 		if err != nil {
@@ -90,13 +92,25 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config, options
 		return nil, err
 	}
 	s.Manage(lobby.Service())
+	private := func(h http.Handler) http.Handler { return h }
+	bucket, caller, audience := os.Getenv("SITE_BUCKET"), os.Getenv("SOCKET_SERVICE_ACCOUNT"), os.Getenv("INSPECTOR_AUDIENCE")
+	if bucket != "" || caller != "" || audience != "" {
+		if caller == "" || audience != local || directory.Default != region {
+			s.Close()
+			return nil, errors.New("public Inspector requires the default region, its own audience and a Socket service account")
+		}
+		private = gce.RequireServiceAccount(audience, caller)
+		if bucket != "" {
+			s.Handle("GET /", site(&url.URL{Scheme: "https", Host: "storage.googleapis.com", Path: "/" + bucket}))
+		}
+	}
 	if directory.Default == region {
 		s.Handle("GET /regions", directory.Public())
-		s.HandleFunc("POST /connections", lobby.(*placement).watch)
+		s.Handle("POST /connections", private(http.HandlerFunc(lobby.(*placement).watch)))
 	}
 	s.Handle("POST /graphql", api)
-	s.Handle("POST /"+region+"/placement", lobby)
-	s.Health(func(ctx context.Context) bool { return queue.Ping(ctx) == nil })
+	s.Handle("POST /"+region+"/placement", private(lobby))
+	s.Health(func(ctx context.Context) bool { return broker.Ping(ctx) == nil })
 	return s, nil
 }
 

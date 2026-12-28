@@ -24,11 +24,15 @@ The mutation takes no arguments. Copy `data.issueGuestToken.token` into `Connect
 
 ## Verify a guest
 
-Socket calls Inspector’s private `VerifyToken` endpoint for every connection, reconnect and protected REST request. Inspector checks the guest token’s signature, purpose, expiry, revocation and applicable bans. A rejected token grants no access. Socket binds a verified guest after regional presence and global admission succeed. Connection and quota state expires with the guest token. This state supports play and does not register a user.
+Socket calls Inspector’s private `VerifyToken` endpoint for each connection and reconnect. Inspector checks the guest token’s signature, purpose, expiry, revocation and applicable bans. A rejected token grants no access. Socket binds a verified guest after regional presence and global admission succeed. Connection and quota state expires with the guest token. This state supports play and does not register a user.
 
 ## Delete a guest account
 
 `DeleteAccount` is a protected write query. Socket passes verified caller context and an idempotency key. Inspector deletes the caller’s guest data, preserves any claim redirect, revokes the token until expiry and returns confirmation. It closes the guest’s connections across regions. The request accepts no target ID. For an unregistered guest, only temporary state and access can be removed.
+
+## Room identifiers
+
+Inspector mints a ten-character room ID by default. Use two stable region digits (`00` US, `01` Europe) followed immediately by eight uppercase Base32 characters. Retry collisions. Keep the full ID in messages, storage and links such as `/01ABCDEFGH`. A changed default region never changes an invitation. Always verify admission separately.
 
 ## Admission
 

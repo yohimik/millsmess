@@ -147,13 +147,16 @@ func Main(run func(context.Context, []string) error) {
 	}
 }
 
-func Run(ctx context.Context, args []string, flags *flag.FlagSet, start func() (*Server, error)) error {
+func Run(ctx context.Context, args []string, flags *flag.FlagSet, start func() (*Server, error), probe ...func(string) error) error {
 	check := flags.Bool("healthcheck", false, "check server readiness")
 	addr := flags.String("listen", "127.0.0.1:8080", "HTTP address")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if *check {
+		if len(probe) > 0 {
+			return probe[0](*addr)
+		}
 		return healthcheck(*addr)
 	}
 	s, err := start()

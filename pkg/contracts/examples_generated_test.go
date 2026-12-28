@@ -4,6 +4,7 @@ package contracts
 var exampleTypes = map[string]any{
 	"IssueGuestToken":      new(IssueGuestToken),
 	"Connect":              new(Connect),
+	"PlayerConnected":      new(PlayerConnected),
 	"Disconnect":           new(Disconnect),
 	"ListRegions":          new(ListRegions),
 	"SocketDraining":       new(SocketDraining),

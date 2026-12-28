@@ -14,7 +14,10 @@ use (
 	./pkg/adapters/tcpserver
 	./pkg/bus
 	./pkg/contracts
-	./pkg/sessionengine
 	./pkg/ports
+	./pkg/queue
+	./pkg/regions
+	./pkg/server
 	./pkg/session
+	./pkg/sessionengine
 )

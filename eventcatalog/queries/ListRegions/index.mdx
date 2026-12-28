@@ -19,7 +19,7 @@ Wire name `v1:region.list`
 
 | Sender | Receiver | Channel |
 | --- | --- | --- |
-| client | Socket | Control |
+| client | Inspector | Discovery |
 
 ## Query result
 
@@ -27,22 +27,11 @@ Default region ID, directory revision and public regional endpoints. Return a re
 
 ## Handling
 
-One configured regional Inspector also serves as central. Socket serves its public directory before Connect. Choose another listed Socket to use that region’s Inspector and Engine. Never expose private service addresses. An invitation selects the room’s home region. Identity stays installation-wide.
+GET /regions on the default Inspector returns public Socket URLs before Connect. The first two digits of a room ID select its region, 00 for US and 01 for Europe. Never expose private service addresses.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
-## WebSocket example
-
-```json
-[
-  "v1:region.list",
-  {
-    "messageId": "request-example"
-  }
-]
-```
-
-## Service envelope
+## Example
 
 ```json
 {

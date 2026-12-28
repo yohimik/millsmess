@@ -17,6 +17,17 @@
     },
     {
       "id": "2",
+      "title": "v1:player.connected",
+      "message": {
+        "id": "PlayerConnected",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "3"
+      }
+    },
+    {
+      "id": "3",
       "title": "v1:socket.disconnect",
       "message": {
         "id": "Disconnect",
@@ -39,6 +50,7 @@ sequenceDiagram
     participant client as Client
     participant Socket as Socket
     client->>Socket: v1:socket.connect
+    Socket->>client: v1:player.connected
     client->>Socket: v1:socket.disconnect
 ```
 

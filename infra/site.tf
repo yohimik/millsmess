@@ -17,7 +17,7 @@ resource "google_cloud_run_domain_mapping" "site" {
   name     = local.domain
   lifecycle { ignore_changes = [spec[0].certificate_mode] }
   metadata { namespace = var.project_id }
-  spec { route_name = google_cloud_run_v2_service.socket[var.default_region].name }
+  spec { route_name = google_cloud_run_v2_service.inspector[var.default_region].name }
 }
 resource "google_dns_record_set" "site" {
   name         = "${local.domain}."

@@ -37,6 +37,9 @@ initials:
   contracts-go: 0.0.0
   go-bus: 0.0.0
   go-ports: 0.0.0
+  go-queue: 0.0.0
+  go-regions: 0.0.0
+  go-server: 0.0.0
   go-session: 0.0.0
   go-sessionengine: 0.0.0
   adapter-dgrrws: 0.0.0
@@ -87,11 +90,6 @@ scripts:
         {key: ($root + .), value: ($dir + .)}] | from_entries}
     ' > "$OVERLAY/overlay.json"
 
-  # Both examples use the stock images and one game-specific Engine.
-  game-images: >-
-    dispat for inspector socket --do
-    'dispat exec build --for "pkg:$DISPAT_ITEM" --in "pkg:$DISPAT_ITEM"'
-
   release-pins:
     - |
       dispat for -p 'go-*,adapter-*,contracts-go' --do '
@@ -118,13 +116,14 @@ dependencies:
   go-bus: [contracts-go, {provider: generator-services, keep: true}]
   go-ports: [contracts-go]
   go-sessionengine: [go-session]
+  go-queue: [adapter-kafka, adapter-gcpubsub, go-ports]
   engine:
+    - {provider: go-server, keep: true}
     - {provider: adapter-gce, keep: true}
     - {provider: contracts-go, keep: true}
     - {provider: go-bus, keep: true}
     - {provider: go-ports, keep: true}
-    - {provider: adapter-kafka, keep: true}
-    - {provider: adapter-gcpubsub, keep: true}
+    - {provider: go-queue, keep: true}
     - {provider: adapter-redisstore, keep: true}
     - {provider: adapter-dgrrws, keep: true}
     - {provider: go-session, keep: true}
@@ -133,23 +132,25 @@ dependencies:
     - {provider: adapter-native, keep: true}
     - {provider: adapter-tcpserver, keep: true}
   inspector:
+    - {provider: go-server, keep: true}
+    - {provider: go-regions, keep: true}
     - {provider: adapter-gce, keep: true}
     - {provider: contracts-go, keep: true}
     - {provider: go-bus, keep: true}
     - {provider: go-ports, keep: true}
-    - {provider: adapter-kafka, keep: true}
-    - {provider: adapter-gcpubsub, keep: true}
+    - {provider: go-queue, keep: true}
     - {provider: adapter-placement, keep: true}
     - {provider: go-session, keep: true}
     - {provider: adapter-guestapi, keep: true}
   socket:
+    - {provider: adapter-gce, keep: true}
+    - {provider: go-server, keep: true}
+    - {provider: go-regions, keep: true}
     - {provider: contracts-go, keep: true}
     - {provider: go-bus, keep: true}
     - {provider: go-ports, keep: true}
     - {provider: adapter-dgrrws, keep: true}
     - {provider: adapter-placement, keep: true}
-    - {provider: typescript-client, keep: true}
-    - {provider: wasm-engine, keep: true}
   adapter-dgrrws: [go-bus, go-ports]
   adapter-guestapi: [contracts-go, go-ports]
   adapter-native: [go-ports]
@@ -198,13 +199,12 @@ packages:
       tests: &stare-unit [go test -race ., node --test vision.test.ts]
       test:unit: *stare-unit
       test:integration:
-        - dispat exec game-images --in root
         - dispat for config build stare-up stare-smoke --do 'dispat exec "$DISPAT_ITEM" --for cwd'
       test:cleanup: docker compose down
       generate: [go run . -export-profile profile.json, pnpm build]
-      build: [node ../../engine/wasm/build.ts --stare, go run . -export-profile profile.json, pnpm build, docker compose build]
+      build: [node ../../engine/wasm/build.ts --stare, go run . -export-profile profile.json, pnpm build, docker compose build engine-us]
       config: docker compose config --quiet
-      stare-up: docker compose up -d --wait --wait-timeout 180
+      stare-up: docker compose up --no-build -d --wait --wait-timeout 180
       stare-down: docker compose down
       stare-smoke: go test -tags mme_dev,stare -count=1 -run ^TestStaringContest$ ../../tests/integration
     flow: {build: build, test: tests, publish: release-game}
@@ -324,6 +324,27 @@ packages:
     scripts: *module
     flow: *verify
 
+  go-queue:
+    path: pkg/queue
+    tagFormat: "pkg/queue/v{version}"
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+
+  go-regions:
+    path: pkg/regions
+    tagFormat: "pkg/regions/v{version}"
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+
+  go-server:
+    path: pkg/server
+    tagFormat: "pkg/server/v{version}"
+    versionGroup: millsmess
+    scripts: *module
+    flow: *verify
+
   go-session:
     path: pkg/session
     tagFormat: "pkg/session/v{version}"
@@ -414,7 +435,7 @@ packages:
     scripts:
       build:
         - go build ./...
-        - docker build --file ../Dockerfile --target inspector --tag millsmess/inspector:1.0.0-rc.0 ../..
+        - docker build --file Dockerfile --tag millsmess/inspector:local ../..
       tests: &inspector-unit go test -race ./...
       test:unit: *inspector-unit
     flow: *verify
@@ -424,7 +445,7 @@ packages:
     scripts:
       build:
         - go build ./...
-        - docker build --file ../Dockerfile --target socket --tag millsmess/socket:1.0.0-rc.0 ../..
+        - docker build --file Dockerfile --tag millsmess/socket:local ../..
       tests: &socket-unit go test -race ./...
       test:unit: *socket-unit
     flow: *verify
@@ -438,7 +459,7 @@ packages:
       typecheck: [pnpm --dir ../.. typecheck, pnpm typecheck]
       check: [go vet ./..., go test -run ^TestProfile$ ., pnpm --dir ../.. typecheck, pnpm typecheck]
       generate: [pnpm build, go run . -export-profile profile.json]
-      build: [pnpm build, go run . -export-profile profile.json, docker compose build]
+      build: [pnpm build, go run . -export-profile profile.json, docker compose build engine-us]
       tests: [pnpm --dir ../.. typecheck, pnpm build, node ../../scripts/test-services.ts]
       test:unit: go test -race ./...
       config: docker compose config --quiet
@@ -447,7 +468,6 @@ packages:
       video: [pnpm build, env WEB_DIR=dist go run -tags mme_dev . -listen 127.0.0.1:8090 -engines 2 -video]
       integration: go test -race -count=1 -tags mme_dev ../../tests/integration/...
       test:integration:
-        - dispat exec game-images --in root
         - dispat for config build start smoke --do 'dispat exec "$DISPAT_ITEM" --for cwd'
       test:cleanup: docker compose down
       test:coverage: node ../../scripts/test-services.ts

@@ -4,17 +4,17 @@
   "version": "1.0.0",
   "occurredAt": "2026-09-08T12:00:00.000Z",
   "correlationId": "correlationId-example",
-  "regionId": "regionId-example",
+  "regionId": "us",
   "producerId": "producerId-example",
   "producerIncarnation": "1",
-  "key": "roomId-example",
+  "key": "00ABCDEFGH",
   "hop": 0,
   "expiresAt": "2026-09-08T12:00:10.000Z",
   "data": {
     "socketId": "socketId-example",
-    "roomId": "roomId-example",
+    "roomId": "00ABCDEFGH",
     "projectionType": "v1:room.state",
     "revision": "1",
-    "body": "eyJtZXNzYWdlSWQiOiJtZXNzYWdlSWQtZXhhbXBsZSIsInR5cGUiOiJ2MTpyb29tLnN0YXRlIiwidmVyc2lvbiI6IjEuMC4wIiwib2NjdXJyZWRBdCI6IjIwMjYtMDktMDhUMTI6MDA6MDAuMDAwWiIsImNvcnJlbGF0aW9uSWQiOiJjb3JyZWxhdGlvbklkLWV4YW1wbGUiLCJkYXRhIjp7InJvb20iOnsicm9vbUlkIjoicm9vbUlkLWV4YW1wbGUiLCJwcm9maWxlSWQiOiJwcm9maWxlSWQtZXhhbXBsZSIsIm93bmVyUHJvZmlsZUlkIjoib3duZXJQcm9maWxlSWQtZXhhbXBsZSIsInJlZ2lvbklkIjoicmVnaW9uSWQtZXhhbXBsZSIsImdhbWVJZCI6ImdhbWVJZC1leGFtcGxlIiwic2V0dGluZ3MiOnsidmlzaWJpbGl0eSI6InB1YmxpYyIsIm1heFBsYXllcnMiOjE2LCJtYXhTcGVjdGF0b3JzIjowfSwic3RhdGUiOiJvcGVuIiwicmV2aXNpb24iOiIxIn19fQ=="
+    "body": "eyJtZXNzYWdlSWQiOiJtZXNzYWdlSWQtZXhhbXBsZSIsInR5cGUiOiJ2MTpyb29tLnN0YXRlIiwidmVyc2lvbiI6IjEuMC4wIiwib2NjdXJyZWRBdCI6IjIwMjYtMDktMDhUMTI6MDA6MDAuMDAwWiIsImNvcnJlbGF0aW9uSWQiOiJjb3JyZWxhdGlvbklkLWV4YW1wbGUiLCJkYXRhIjp7InJvb20iOnsicm9vbUlkIjoiMDBBQkNERUZHSCIsInByb2ZpbGVJZCI6InByb2ZpbGVJZC1leGFtcGxlIiwib3duZXJQcm9maWxlSWQiOiJvd25lclByb2ZpbGVJZC1leGFtcGxlIiwicmVnaW9uSWQiOiJ1cyIsImdhbWVJZCI6ImdhbWVJZC1leGFtcGxlIiwic2V0dGluZ3MiOnsidmlzaWJpbGl0eSI6InB1YmxpYyIsIm1heFBsYXllcnMiOjE2LCJtYXhTcGVjdGF0b3JzIjowfSwic3RhdGUiOiJvcGVuIiwicmV2aXNpb24iOiIxIn19fQ=="
   }
 }

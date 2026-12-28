@@ -135,13 +135,14 @@ variable "directory_revision" {
 }
 data "google_project" "game" {}
 locals {
+  inspector_urls = { for id, r in local.regions : id => "https://stare-inspector${id == "us" ? "" : "-${id}"}-${data.google_project.game.number}.${r.region}.run.app" }
   directory = jsonencode({
     defaultId         = var.default_region
     directoryRevision = var.directory_revision
     regions = [for id, r in local.regions : {
       regionId         = id
-      inspectorAddress = "https://stare-inspector${id == "us" ? "" : "-${id}"}-${data.google_project.game.number}.${r.region}.run.app"
-      socketAddresses  = ["wss://stare-socket-${id}-${data.google_project.game.number}.${r.region}.run.app/ws"]
+      inspectorAddress = local.inspector_urls[id]
+      socketAddresses  = ["wss://stare-socket-${id}-${data.google_project.game.number}.${r.region}.run.app/"]
     }]
   })
 }
@@ -154,7 +155,7 @@ resource "google_cloud_run_v2_service" "inspector" {
   name     = each.key == "us" ? "stare-inspector" : "stare-inspector-${each.key}"
   scaling { min_instance_count = 0 }
   location = each.value.region
-  ingress  = "INGRESS_TRAFFIC_INTERNAL_ONLY"
+  ingress  = each.key == var.default_region ? "INGRESS_TRAFFIC_ALL" : "INGRESS_TRAFFIC_INTERNAL_ONLY"
   template {
     service_account = google_service_account.runtime["inspector"].email
     # One private admission stream per active socket on the default Inspector.
@@ -187,7 +188,11 @@ resource "google_cloud_run_v2_service" "inspector" {
         }
       }
       dynamic "env" {
-        for_each = merge(local.shared, {
+        for_each = merge(local.shared, each.key == var.default_region ? {
+          SITE_BUCKET            = google_storage_bucket.site.name
+          SOCKET_SERVICE_ACCOUNT = google_service_account.runtime["socket"].email
+          INSPECTOR_AUDIENCE     = local.inspector_urls[var.default_region]
+          } : {}, {
           MILLSMESS_PROFILE                             = file("${path.module}/../examples/staring-contest/profile.json")
           MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL = tostring(var.inspector_connections_per_principal)
           REGION                                        = each.key
@@ -225,11 +230,11 @@ resource "google_cloud_run_v2_service" "socket" {
       image = "${local.registry}/socket:${var.image_version}"
       dynamic "env" {
         for_each = {
-          REGION           = each.key
-          REGION_DIRECTORY = local.directory
-          GAME_ORIGIN      = "https://${local.domain}"
-          SITE_BUCKET      = google_storage_bucket.site.name
-          ENGINE_URL       = "ws://${each.value.ip}:8080"
+          REGION             = each.key
+          REGION_DIRECTORY   = local.directory
+          GAME_ORIGIN        = "https://${local.domain}"
+          INSPECTOR_AUDIENCE = local.inspector_urls[var.default_region]
+          ENGINE_URL         = "ws://${each.value.ip}:8080"
         }
         content {
           name  = env.key

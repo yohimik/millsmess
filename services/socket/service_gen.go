@@ -19,7 +19,6 @@ type repositories struct {
 type Handlers interface {
 	Connect(context.Context, *contracts.Connect) error
 	Disconnect(context.Context, *contracts.Disconnect) error
-	ListRegions(context.Context, *contracts.ListRegions) error
 	ConnectionSuperseded(context.Context, *contracts.ConnectionSuperseded) error
 	CloseConnections(context.Context, *contracts.CloseConnections) error
 	DeleteAccount(context.Context, *contracts.DeleteAccount) error
@@ -44,9 +43,8 @@ type Handlers interface {
 // EmptyHandlers can be embedded to override individual handlers in application code.
 type EmptyHandlers struct{}
 
-func (EmptyHandlers) Connect(context.Context, *contracts.Connect) error         { return nil }
-func (EmptyHandlers) Disconnect(context.Context, *contracts.Disconnect) error   { return nil }
-func (EmptyHandlers) ListRegions(context.Context, *contracts.ListRegions) error { return nil }
+func (EmptyHandlers) Connect(context.Context, *contracts.Connect) error       { return nil }
+func (EmptyHandlers) Disconnect(context.Context, *contracts.Disconnect) error { return nil }
 func (EmptyHandlers) ConnectionSuperseded(context.Context, *contracts.ConnectionSuperseded) error {
 	return nil
 }
@@ -74,6 +72,8 @@ func (EmptyHandlers) StopMedia(context.Context, *contracts.StopMedia) error     
 // Target is the complete public control API for one Socket or a Room.
 type Target interface {
 	Trigger(context.Context, Event) error
+	TriggerPlayerConnected(context.Context, contracts.PlayerConnectedData) error
+	OnPlayerConnected(func(context.Context, contracts.PlayerConnectedData) error) func()
 	TriggerSocketDraining(context.Context, contracts.SocketDrainingData) error
 	OnSocketDraining(func(context.Context, contracts.SocketDrainingData) error) func()
 	TriggerCredentialExpiring(context.Context, contracts.CredentialExpiringData) error
@@ -89,7 +89,25 @@ type Target interface {
 }
 
 func TriggerEvents() []string {
-	return []string{contracts.MessageTypeSocketDraining, contracts.MessageTypeCredentialExpiring, contracts.MessageTypeRoomState, contracts.MessageTypeRoomMemberChanged, contracts.MessageTypePresenceChanged, contracts.MessageTypeAttachRedirect}
+	return []string{contracts.MessageTypePlayerConnected, contracts.MessageTypeSocketDraining, contracts.MessageTypeCredentialExpiring, contracts.MessageTypeRoomState, contracts.MessageTypeRoomMemberChanged, contracts.MessageTypePresenceChanged, contracts.MessageTypeAttachRedirect}
+}
+
+func PlayerConnected(data contracts.PlayerConnectedData) Event {
+	return newEvent(contracts.MessageTypePlayerConnected, data)
+}
+
+func (t *triggers) TriggerPlayerConnected(ctx context.Context, data contracts.PlayerConnectedData) error {
+	return t.Trigger(ctx, PlayerConnected(data))
+}
+
+func (t *triggers) OnPlayerConnected(handler func(context.Context, contracts.PlayerConnectedData) error) func() {
+	return t.listen(contracts.MessageTypePlayerConnected, func(ctx context.Context, e Event) error {
+		var data contracts.PlayerConnectedData
+		if err := json.Unmarshal(e.fields, &data); err != nil {
+			return err
+		}
+		return handler(ctx, data)
+	})
 }
 
 func SocketDraining(data contracts.SocketDrainingData) Event {
@@ -237,26 +255,6 @@ func (t DisconnectTopic) Use(h func(context.Context, *contracts.Disconnect) (con
 }
 func (t DisconnectTopic) receive(ctx context.Context, raw []byte) error {
 	var m contracts.Disconnect
-	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
-}
-
-type ListRegionsTopic struct{ receiver *bus.Receiver }
-type keyListRegions struct{}
-
-func (t ListRegionsTopic) Publish(ctx context.Context, m *contracts.ListRegions) error {
-	return t.receiver.Emit(context.WithValue(ctx, keyListRegions{}, m), contracts.MessageTypeListRegions, m != nil)
-}
-func (t ListRegionsTopic) Subscribe(h func(context.Context, *contracts.ListRegions) error) bool {
-	return t.Use(func(ctx context.Context, m *contracts.ListRegions) (context.Context, error) { return ctx, h(ctx, m) })
-}
-func (t ListRegionsTopic) Use(h func(context.Context, *contracts.ListRegions) (context.Context, error)) bool {
-	return t.receiver.Listen(contracts.MessageTypeListRegions, func(ctx context.Context) (context.Context, error) {
-		m, _ := ctx.Value(keyListRegions{}).(*contracts.ListRegions)
-		return h(ctx, m)
-	})
-}
-func (t ListRegionsTopic) receive(ctx context.Context, raw []byte) error {
-	var m contracts.ListRegions
 	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
 }
 
@@ -674,7 +672,6 @@ func New(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Serv
 	}
 	m.SubscribeConnect(h.Connect)
 	m.SubscribeDisconnect(h.Disconnect)
-	m.SubscribeListRegions(h.ListRegions)
 	m.SubscribeConnectionSuperseded(h.ConnectionSuperseded)
 	m.SubscribeCloseConnections(h.CloseConnections)
 	m.SubscribeDeleteAccount(h.DeleteAccount)

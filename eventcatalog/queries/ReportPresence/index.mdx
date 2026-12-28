@@ -60,7 +60,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 - [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
 - [Replace the oldest connection across regions](/docs/flows/GlobalConnectionLimit/1.0.0) — A new verified connection displaces only the oldest when the global user limit is full.
 - [Expire a connection](/docs/flows/TokenExpiry/1.0.0) — Socket warns the client, then closes the connection at expiry.
-- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Socket verifies a protected REST request. Inspector removes the caller’s guest data and revokes the token across regions.
+- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Inspector removes the connected guest’s data and revokes the token across regions.
 
 ### Capacity and recovery
 

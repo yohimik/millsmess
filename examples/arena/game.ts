@@ -1,4 +1,4 @@
-import { MillsClient, issueGuestToken, WasmSessionRunner } from '@millsmess/client/browser';
+import { MillsClient, roomRegion, issueGuestToken, WasmSessionRunner } from '@millsmess/client/browser';
 interface Pilot {
   ID: string;
   Seat: number;
@@ -33,15 +33,16 @@ const keys = new Set<string>();
 const positions = new Map<string, { x: number; y: number; a: number }>();
 const answers = new Map<number, RTCPeerConnection>();
 async function start() {
-  const [guest, region, session] = await Promise.all([
+  const [guest, session] = await Promise.all([
     issueGuestToken(),
-    fetch('/region').then((r) => r.text()),
     WasmSessionRunner.load('/skiff.wasm'),
   ]);
   runner = session;
-  $('region').textContent = region.toUpperCase() + ' / WASM';
+  const params = new URL(location.href).searchParams;
+  room = params.get('room') ?? '';
   me = guest.playerId;
   ws = await MillsClient.connect(guest.token, {
+    region: room ? roomRegion(room) : params.get('region') === 'eu' ? 'eu' : 'us',
     onClose() {
       stopVideo();
       if (attached || $('status').textContent === 'Connecting') failed('Connection closed');
@@ -62,7 +63,8 @@ async function start() {
       updateBoard();
     },
   });
-  room = new URL(location.href).searchParams.get('room') ?? '';
+  const region = ws.region;
+  $('region').textContent = region.toUpperCase() + ' / WASM';
   if (!room) {
     const created = await ws.createRoom({
       gameId: 'skiff',

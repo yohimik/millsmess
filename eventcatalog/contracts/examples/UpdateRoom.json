@@ -6,7 +6,7 @@
   "correlationId": "correlationId-example",
   "data": {
     "idempotencyKey": "idempotencyKey-example",
-    "roomId": "roomId-example",
+    "roomId": "00ABCDEFGH",
     "settings": {
       "visibility": "public",
       "maxPlayers": 16,
