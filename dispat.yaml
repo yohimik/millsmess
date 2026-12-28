@@ -194,7 +194,8 @@ packages:
         - TF_VAR_image_version="v$DISPAT_NEW_VERSION" dispat exec release-deploy --for pkg:infra --in pkg:infra
       sync-deps: pnpm --dir ../.. install --no-frozen-lockfile
       play: [node assets.ts, pnpm dev]
-      blink: node ../../engine/wasm/build.ts --stare
+      blink: &blink-wasm node ../../clients/wasm/build.ts . public/blink.wasm classify predict
+      wasm: *blink-wasm
       check: [go test ., pnpm typecheck]
       tests: &stare-unit [go test -race ., node --test vision.test.ts]
       test:unit: *stare-unit
@@ -202,7 +203,7 @@ packages:
         - dispat for config build stare-up stare-smoke --do 'dispat exec "$DISPAT_ITEM" --for cwd'
       test:cleanup: docker compose down
       generate: [go run . -export-profile profile.json, pnpm build]
-      build: [node ../../engine/wasm/build.ts --stare, go run . -export-profile profile.json, pnpm build, docker compose build engine-us]
+      build: [*blink-wasm, go run . -export-profile profile.json, pnpm build, docker compose build engine-us]
       config: docker compose config --quiet
       stare-up: docker compose up --no-build -d --wait --wait-timeout 180
       stare-down: docker compose down
@@ -290,13 +291,13 @@ packages:
     flow: *js-release
 
   wasm-engine:
-    path: engine/wasm
+    path: clients/wasm
     versionGroup: millsmess
     scripts:
       generate: pnpm build
       check: pnpm check
-      build: [pnpm build, pnpm build:game]
-      tests: &wasm-unit [pnpm check, pnpm test, go test -count=1 ../../examples/arena/game]
+      build: pnpm build
+      tests: &wasm-unit [pnpm check, pnpm test]
       test:unit: *wasm-unit
       archive: *js-archive
     flow: *js-release
@@ -459,7 +460,8 @@ packages:
       typecheck: [pnpm --dir ../.. typecheck, pnpm typecheck]
       check: [go vet ./..., go test -run ^TestProfile$ ., pnpm --dir ../.. typecheck, pnpm typecheck]
       generate: [pnpm build, go run . -export-profile profile.json]
-      build: [pnpm build, go run . -export-profile profile.json, docker compose build engine-us]
+      wasm: &skiff-wasm node ../../clients/wasm/build.ts ./game/wasm public/skiff.wasm step hit star
+      build: [*skiff-wasm, pnpm build, go run . -export-profile profile.json, docker compose build engine-us]
       tests: [pnpm --dir ../.. typecheck, pnpm build, node ../../scripts/test-services.ts]
       test:unit: go test -race ./...
       config: docker compose config --quiet

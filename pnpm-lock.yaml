@@ -22,13 +22,13 @@ importers:
         version: link:../../eventcatalog/generated/js
       '@millsmess/wasm-engine':
         specifier: 1.0.0-rc.0
-        version: link:../../engine/wasm
+        version: link:../wasm
     devDependencies:
       typescript:
         specifier: 7.1.2
         version: 7.1.2
 
-  engine/wasm:
+  clients/wasm:
     devDependencies:
       typescript:
         specifier: 7.1.2

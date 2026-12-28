@@ -48,6 +48,8 @@ The publisher also opens a reliable ordered `state` channel. On open, after reco
 
 For example, seat 0 gaining a camera changes its byte from `0x10` to `0x30`. The entire application payload is `00 30`. No tick, timestamp, player ID or JSON wrapper travels with it.
 
+Run `dispat run wasm --package staring-contest --since all` to rebuild [blink.wasm](public/blink.wasm) with [TinyGo](../../clients/wasm/README.md). The TypeScript client loads `classify` and `predict` through `loadGameWasm`.
+
 The same Go rules run in a standalone WebAssembly module and the 60 Hz session. The browser predicts each frame and matches confirmed blink transitions against recent local predictions, preserving newer observations. Engine uses the newest sequenced sample per tick. Verification allows 45 ticks per closure and between blinks. More than 15 ticks without fresh input counts as tracking loss. This sample trusts browser measurements. It cannot detect a client that fabricates eye data.
 
 See [the regional deployment](../../infra/README.md) for startup, costs and release commands.

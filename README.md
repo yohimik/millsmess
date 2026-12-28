@@ -57,6 +57,10 @@ For opt-in video chat, run `dispat run video --since all` from the repository ro
 
 [Join the live game](https://staring-contest.millsmess.dev/) or [run it locally](examples/staring-contest/README.md). Select the same region on two devices. The game uses local MediaPipe detection, a shared Go and WebAssembly predictor and a Pion relay for video, audio and eye measurements. Recording is disabled.
 
+## Build client prediction modules
+
+Run `dispat run wasm --since all` to compile both game modules with TinyGo and its bundled optimizer. Each game owns its exported functions and ships one portable binary. The [TypeScript client](clients/typescript/README.md#client-prediction) loads the module in browsers and Node. See the [wrapper contract](clients/wasm/README.md) for additional client platforms.
+
 ## Run EventCatalog
 
 Start EventCatalog 5.25.0 from the repository root.
@@ -99,7 +103,7 @@ The Dispat workspace preparation uses jq. Before the first tags exist, run `disp
 | `eventcatalog` | Validate the model and build the documentation site |
 | `generator-go`, `generator-js`, `generator-services` | Generate [Go contracts](pkg/contracts), [JS contracts](eventcatalog/generated/js) and [concrete service bindings](eventcatalog/generators/services) |
 | `contracts-js`, `typescript-client` | Validate the JS wire package and build the [Node and browser SDK](clients/typescript) |
-| `wasm-engine` | Compile the [session runner](engine/wasm) and game module and compare 600 ticks with the native game |
+| `wasm-engine` | Build the [client WebAssembly wrapper](clients/wasm) for browser and Node prediction |
 | `contracts-go` | Build and test the [Go wire types and schema](pkg/contracts) |
 | `go-bus` | Build and test the generated [in-process Kit dispatcher](pkg/bus) |
 | `go-ports` | Compile the [service and adapter interfaces](pkg/ports) |

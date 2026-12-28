@@ -1,3 +1,32 @@
+/** Load one independent instance for a client session. Bind only the requested functions. */
+export async function loadGameWasm(source, signatures) {
+    let bytes;
+    if (source instanceof ArrayBuffer) {
+        bytes = source;
+    }
+    else {
+        const response = await fetch(source);
+        if (!response.ok)
+            throw Error('Game module unavailable');
+        bytes = await response.arrayBuffer();
+    }
+    const module = await WebAssembly.compile(bytes);
+    if (WebAssembly.Module.imports(module).length)
+        throw Error('Game module must be standalone');
+    const instance = await WebAssembly.instantiate(module);
+    const functions = Object.create(null);
+    for (const [name, arity] of Object.entries(signatures)) {
+        const fn = instance.exports[name];
+        if (name === '_initialize' || typeof fn !== 'function' || fn.length !== arity) {
+            throw Error('Invalid game export ' + name);
+        }
+        functions[name] = fn;
+    }
+    const initialize = instance.exports._initialize;
+    if (typeof initialize === 'function')
+        initialize();
+    return functions;
+}
 /** Fixed-step client prediction for modules with the packed XY step ABI.
  * The server owns the tick, roster and score. Only local movement is replayed.
  */
@@ -12,15 +41,7 @@ export class WasmSessionRunner {
         this.step = step;
     }
     static async load(url) {
-        const response = await fetch(url);
-        if (!response.ok)
-            throw Error('Game module unavailable');
-        const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {});
-        const { _initialize, step } = instance.exports;
-        if (typeof step !== 'function')
-            throw Error('Invalid game module');
-        if (typeof _initialize === 'function')
-            _initialize();
+        const { step } = await loadGameWasm(url, { step: 4 });
         return new WasmSessionRunner(step);
     }
     get position() { return this.current; }

@@ -1,3 +1,36 @@
+/** A game's prediction entry points use numeric WebAssembly arguments and results. */
+type Rules = Record<string, (...args: number[]) => number>;
+
+/** Load one independent instance for a client session. Bind only the requested functions. */
+export async function loadGameWasm<T extends Rules>(
+  source: string | URL | ArrayBuffer,
+  signatures: { [K in keyof T]: Parameters<T[K]>['length'] },
+): Promise<T> {
+  let bytes: ArrayBuffer;
+  if (source instanceof ArrayBuffer) {
+    bytes = source;
+  } else {
+    const response = await fetch(source);
+    if (!response.ok) throw Error('Game module unavailable');
+    bytes = await response.arrayBuffer();
+  }
+
+  const module = await WebAssembly.compile(bytes);
+  if (WebAssembly.Module.imports(module).length) throw Error('Game module must be standalone');
+  const instance = await WebAssembly.instantiate(module);
+  const functions = Object.create(null);
+  for (const [name, arity] of Object.entries(signatures)) {
+    const fn = instance.exports[name];
+    if (name === '_initialize' || typeof fn !== 'function' || fn.length !== arity) {
+      throw Error('Invalid game export ' + name);
+    }
+    functions[name] = fn;
+  }
+  const initialize = instance.exports._initialize;
+  if (typeof initialize === 'function') initialize();
+  return functions as T;
+}
+
 export type Position = readonly [number, number];
 type Step = (x: number, y: number, tx: number, ty: number) => number;
 
@@ -14,13 +47,8 @@ export class WasmSessionRunner {
   constructor(private readonly step: Step) {}
 
   static async load(url: string | URL): Promise<WasmSessionRunner> {
-    const response = await fetch(url);
-    if (!response.ok) throw Error('Game module unavailable');
-    const { instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {});
-    const { _initialize, step } = instance.exports;
-    if (typeof step !== 'function') throw Error('Invalid game module');
-    if (typeof _initialize === 'function') _initialize();
-    return new WasmSessionRunner(step as Step);
+    const { step } = await loadGameWasm<{ step: Step }>(url, { step: 4 });
+    return new WasmSessionRunner(step);
   }
 
   get position() { return this.current; }

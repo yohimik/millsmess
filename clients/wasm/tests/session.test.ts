@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { WasmSessionRunner } from '../dist/index.js';
+import { loadGameWasm, WasmSessionRunner } from '../dist/index.js';
 
 test('Wasm runner replays pending movement and snaps to confirmed state', async (t) => {
   const bytes = await readFile(new URL('../../../examples/arena/public/skiff.wasm', import.meta.url));
@@ -32,4 +32,23 @@ test('prediction waits for local input', () => {
   runner.reconcile(0, 0, [100, 100]);
   runner.predict(0);
   assert.deepEqual(runner.position, [100, 100]);
+});
+
+test('bind only the game functions requested by a client and check arity', async () => {
+  const bytes = await readFile(new URL('../../../examples/staring-contest/public/blink.wasm', import.meta.url));
+  const source = Uint8Array.from(bytes).buffer;
+  type Blink = { classify(eyes: number): number };
+  const rules = await loadGameWasm<Blink>(source, { classify: 1 });
+  assert.deepEqual(Object.keys(rules), ['classify']);
+  assert.equal(rules.classify(0x50035003), 1);
+  await assert.rejects(loadGameWasm<{ classify(): number }>(source, { classify: 0 }), /Invalid game export/);
+  await assert.rejects(loadGameWasm<{ _initialize(): number }>(source, { _initialize: 0 }), /Invalid game export/);
+});
+
+test('reject a module requiring a host import before instantiation', async () => {
+  // A minimal module importing a single function named host.f.
+  const source = new Uint8Array([
+    0,97,115,109,1,0,0,0, 1,4,1,96,0,0, 2,10,1,4,104,111,115,116,1,102,0,0,
+  ]).buffer;
+  await assert.rejects(loadGameWasm(source, {}), /standalone/);
 });

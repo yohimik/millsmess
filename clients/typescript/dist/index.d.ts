@@ -67,4 +67,4 @@ export declare class MillsClient {
     private request;
     private receive;
 }
-export { WasmSessionRunner, type Position } from '@millsmess/wasm-engine';
+export { loadGameWasm, WasmSessionRunner, type Position } from '@millsmess/wasm-engine';

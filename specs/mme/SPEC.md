@@ -5439,6 +5439,10 @@ The Engine writes a simulation replay file only under the explicit per-session d
 
 ### 13.7 Runners
 
+Each client SDK owns the wrapper that loads and calls a game’s portable prediction module. A compatible build uses the same module across supported targets. Browser and Node clients share a TypeScript wrapper. A C or Godot binding provides its own runtime integration and maps the same exported functions to native calls. Keep the module independent of rendering, transport and server scheduling. Each session has a separate instance. The authoritative Go session runner remains in pkg/sessionengine.
+
+The reference games use TinyGo to compile standalone WebAssembly prediction functions with size optimization, followed by wasm-opt. Reject unexpected imports and missing or incompatible entry points before prediction. Initialize once per instance. On a trap, discard the instance and reconcile with authoritative state. Game builds own their function signatures, packed data formats and test vectors.
+
 A runner hosts exactly one session object and is the only code that calls the boundary. Every runner kind implements one contract, so the Engine and the bindings drive native, sandboxed and custom sessions identically.
 
 | Operation | Inputs and outputs | Errors |

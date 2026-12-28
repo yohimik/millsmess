@@ -75,9 +75,9 @@ Run `dispat run generate --package star-skiff --since all` to type-check the fro
 
 ## Client prediction
 
-The compiled [game module](public/skiff.wasm), [Wasm session runner](../../engine/wasm/README.md) and [TypeScript client](../../clients/typescript/README.md) ship with the example. The native server and TinyGo module compile the same [movement, bounds, star and pickup rules](game/game.go). The client runs movement locally at 30 Hz. Each snapshot replaces the predicted position and the runner replays up to 32 unacknowledged movement steps. The server owns pickups and scores.
+The compiled [game module](public/skiff.wasm), [Wasm session runner](../../clients/wasm/README.md) and [TypeScript client](../../clients/typescript/README.md) ship with the example. The native server and TinyGo module compile the same [movement, bounds, star and pickup rules](game/game.go). The client runs movement locally at 30 Hz. Each snapshot replaces the predicted position and the runner replays up to 32 unacknowledged movement steps. The server owns pickups and scores.
 
-From the repository root, `dispat run generate --package typescript-client --since all` rebuilds the browser client. `dispat run build --package wasm-engine --since all` compiles the game with a pinned TinyGo Docker image on linux/amd64. Override `TINYGO_IMAGE` to choose another compatible image. Run `dispat run tests --package wasm-engine --since all` with Node installed to compare 600 native and Wasm ticks. Regenerate Star Skiff after changing either dependency to refresh the Vite bundle.
+From the repository root, `dispat run generate --package typescript-client --since all` rebuilds the browser client. `dispat run wasm --package star-skiff --since all` compiles the game with a pinned TinyGo Docker image on linux/amd64. Override `TINYGO_IMAGE` to choose another compatible image. Run `dispat run test:unit --package star-skiff --since all` with Node installed to compare 600 native and Wasm ticks. Regenerate Star Skiff after changing either dependency to refresh the Vite bundle.
 
 ## Local game with optional video
 

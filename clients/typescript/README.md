@@ -31,7 +31,7 @@ client.disconnect();
 
 ## Browser
 
-This workspace package uses the generated [wire contracts](../../eventcatalog/generated/js/index.d.ts) for TypeScript checking. Its browser module uses native fetch, WebSocket and WebAssembly. It re-exports `WasmSessionRunner` from the separate [Wasm engine](../../engine/wasm/README.md). Star Skiff imports `@millsmess/client/browser` directly. Vite bundles the SDK and prediction runner for both pages. See [the guest example](../../examples/arena/demo.ts) for the full lifecycle and [the game](../../examples/arena/game.ts) for input and media.
+This workspace package uses the generated [wire contracts](../../eventcatalog/generated/js/index.d.ts) for TypeScript checking. Its browser module uses native fetch, WebSocket and WebAssembly. The browser and Node entries expose `loadGameWasm` and `WasmSessionRunner` from [client WebAssembly support](../wasm/README.md). Star Skiff imports `@millsmess/client/browser` directly. Vite bundles the SDK and prediction runner for both pages. See [the guest example](../../examples/arena/demo.ts) for the full lifecycle and [the game](../../examples/arena/game.ts) for input and media.
 
 ```ts
 import { issueGuestToken, MillsClient, WasmSessionRunner } from '@millsmess/client/browser';
@@ -63,6 +63,22 @@ await client.attach({
 
 For an existing room, skip creation and session start. Use the invite's original browser origin. Both guest issuance and connection take an optional `baseURL` and `timeoutMs`. The default origin is the current page. Set `socketURL` to the exact WebSocket URL or path if it differs from `/`. Connection sends only the token and resolves on the private `v1:player.connected` event. Read `client.region` and `client.player` after connecting. Use `roomRegion(roomId)` to select a shard from an invitation before connecting. A rejected token closes the connection. Requests correlate by message ID and stream. Call `client.disconnect()` when leaving.
 
-Use `client.input(frame)` and `runner.predict(sequence, [x, y])` on a new local target. Call `runner.predict(sequence)` on ticks with no new input. The movement ABI exports `step(x, y, targetX, targetY)` with a 32-bit result containing X in the high 16 bits and Y in the low 16 bits. The runner initializes the module, advances movement, discards old snapshots and replays pending inputs. The server remains authoritative.
+## Client prediction
+
+Use `loadGameWasm` with a URL or an `ArrayBuffer` and the required function arities. For example, [Staring Contest](../../examples/staring-contest/vision.ts) loads a module with two functions.
+
+```ts
+import { loadGameWasm } from '@millsmess/client/browser';
+
+type Rules = {
+  classify(eyes: number): number;
+  predict(state: number, tick: number, observation: number): number;
+};
+const rules = await loadGameWasm<Rules>('/blink.wasm', { classify: 1, predict: 3 });
+const observation = rules.classify(0x50145014);
+const progress = rules.predict(0, 1, observation);
+```
+
+For games with packed XY movement, `WasmSessionRunner` handles local replay. Use `client.input(frame)` and `runner.predict(sequence, [x, y])` on a new local target. Call `runner.predict(sequence)` on ticks with no new input. The movement ABI exports `step(x, y, targetX, targetY)` with a 32-bit result containing X in the high 16 bits and Y in the low 16 bits. The runner initializes the module, advances movement, discards old snapshots and replays pending inputs. The server remains authoritative.
 
 Run `dispat run generate --package typescript-client --since all` from the repository root to regenerate the checked-in ESM and declarations. Run `dispat run tests --package typescript-client --since all` to check for stale artifacts and test both entry points. Run `dispat run tests --package wasm-engine --since all` for the Wasm runner.

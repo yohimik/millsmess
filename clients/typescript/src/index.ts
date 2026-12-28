@@ -215,4 +215,4 @@ export class MillsClient {
   }
 }
 
-export { WasmSessionRunner, type Position } from '@millsmess/wasm-engine';
+export { loadGameWasm, WasmSessionRunner, type Position } from '@millsmess/wasm-engine';

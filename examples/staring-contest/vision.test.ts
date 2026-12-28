@@ -1,14 +1,12 @@
 import { ContestState } from './state.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { measure, packet, Prediction } from './vision.ts';
 
-test('binary landmarks, single face, aspect compensation and prediction replay', () => {
-  const rules = new WebAssembly.Instance(
-    new WebAssembly.Module(readFileSync(new URL('./public/blink.wasm', import.meta.url))),
-  ).exports;
-  const predict = new Prediction(rules as ConstructorParameters<typeof Prediction>[0]);
+test('binary landmarks, single face, aspect compensation and prediction replay', async () => {
+  const bytes = await readFile(new URL('./public/blink.wasm', import.meta.url));
+  const predict = await Prediction.load(Uint8Array.from(bytes).buffer);
   const face = Array.from({ length: 478 }, () => ({ x: 0, y: 0 }));
   face[33].x = face[263].x = 80 / 1024;
   face[159].y = face[386].y = 40 / 1024;

@@ -208,4 +208,4 @@ export class MillsClient {
         }
     }
 }
-export { WasmSessionRunner } from '@millsmess/wasm-engine';
+export { loadGameWasm, WasmSessionRunner } from '@millsmess/wasm-engine';

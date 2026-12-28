@@ -1,3 +1,5 @@
+import { loadGameWasm } from '@millsmess/client/browser';
+
 type Point = { x: number; y: number };
 export function measure(faces: Point[][], aspect: number) {
   if (!faces.length) return 0;
@@ -27,7 +29,6 @@ export function packet(sequence: number, eyes: number) {
 type Rules = {
   classify: (eyes: number) => number;
   predict: (state: number, tick: number, status: number) => number;
-  _initialize: () => void;
 };
 export class Prediction {
   rules: Rules;
@@ -36,11 +37,10 @@ export class Prediction {
   tick = 1;
   constructor(rules: Rules) {
     this.rules = rules;
-    rules._initialize();
   }
-  static async load() {
-    const { instance } = await WebAssembly.instantiate(await (await fetch('/blink.wasm')).arrayBuffer());
-    return new Prediction(instance.exports as Rules);
+  static async load(source: string | URL | ArrayBuffer = '/blink.wasm') {
+    const rules = await loadGameWasm<Rules>(source, { classify: 1, predict: 3 });
+    return new Prediction(rules);
   }
   sample(time: number, eyes: number) {
     const status = this.rules.classify(eyes);

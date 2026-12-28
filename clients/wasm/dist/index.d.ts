@@ -1,3 +1,9 @@
+/** A game's prediction entry points use numeric WebAssembly arguments and results. */
+type Rules = Record<string, (...args: number[]) => number>;
+/** Load one independent instance for a client session. Bind only the requested functions. */
+export declare function loadGameWasm<T extends Rules>(source: string | URL | ArrayBuffer, signatures: {
+    [K in keyof T]: Parameters<T[K]>['length'];
+}): Promise<T>;
 export type Position = readonly [number, number];
 type Step = (x: number, y: number, tx: number, ty: number) => number;
 /** Fixed-step client prediction for modules with the packed XY step ABI.
