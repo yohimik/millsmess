@@ -2,6 +2,8 @@
 
 # Mills Mess Engine
 
+[![Combined coverage](https://img.shields.io/badge/coverage-97.35%25-brightgreen)](services/README.md#test-and-measure-coverage)
+
 This repository contains the [draft specification](specs/mme/README.md), [EventCatalog documentation](eventcatalog/domains/MME/index.mdx) and generated wire types. The catalog covers guest play with Socket, Inspector and Engine. The [Go service packages](services/README.md) use Kit and generated subscribers. [Star Skiff](examples/arena/README.md) runs all three in Docker or in one local process.
 
 | Service | Responsibility |
@@ -91,6 +93,8 @@ dispat status --strict
 dispat run tests --since all
 dispat run build --since all
 ```
+
+Run `dispat run test:coverage --since all` to refresh the [combined coverage badge](services/README.md#test-and-measure-coverage). It counts covered Go statements and TypeScript lines across the measured packages.
 
 Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml) runs [parallel checks](.github/workflows/verify.yml) for packages selected by `HEAD~1` and their consumers with JSON logs. Unit, integration, coverage, both games, build and Terraform checks run on separate workers. Docker builds the game images and TinyGo modules.
 

@@ -10,7 +10,7 @@ commit:
   enabled: true
   push: true
   force: false
-  include: [go.mod, package.json, pnpm-lock.yaml]
+  include: [go.mod, package.json, pnpm-lock.yaml, README.md]
   name: "github-actions[bot]"
   email: "41898282+github-actions[bot]@users.noreply.github.com"
 github: {enabled: true, allPackages: true}
@@ -90,7 +90,66 @@ scripts:
         {key: ($root + .), value: ($dir + .)}] | from_entries}
     ' > "$OVERLAY/overlay.json"
 
+  coverage: |
+    set -eu
+    mkdir -p .dispat/coverage
+    : > .dispat/coverage/percent
+
+    # Go wildcards stop at nested modules. Check all library directories first.
+    libraries=$(find ./pkg -name '*.go' | sed 's|/[^/]*$||' | sort -u)
+    go list -m -f '{{.Dir}}' > .dispat/coverage/modules
+    dispat for $libraries --require-items --do '
+      grep -Fxq "$PWD/${DISPAT_ITEM#./}" .dispat/coverage/modules ||
+        { echo "$DISPAT_ITEM needs a go.mod and go.work entry" >&2; exit 1; }
+    '
+    go test -tags mme_dev -race -count=1 -covermode=atomic \
+      -coverpkg=github.com/yohimik/millsmess/pkg/...,./services/...,./examples/... \
+      -coverprofile=.dispat/coverage/go.out \
+      $libraries ./services/... ./examples/... ./tests/integration/...
+
+    node --test --experimental-test-coverage --test-reporter=lcov \
+      --test-coverage-include='clients/*/dist/*.js' \
+      --test-coverage-include='eventcatalog/generators/services/index.ts' \
+      clients/*/tests/*.test.ts eventcatalog/tests/services.test.ts > .dispat/coverage/typescript.lcov
+    dispat exec coverage-report
+
+  # Count each Go block once, even when several test binaries exercise it.
+  coverage-report: |
+    awk '
+      /^LH:/ { tsHits += substr($0, 4) }
+      /^LF:/ { tsLines += substr($0, 4) }
+      /\.go:/ && $2 > 0 {
+        pkg = $1
+        sub("/[^/]+$", "", pkg)
+        if (!seen[$1]++) total[pkg] += $2
+        if ($3 && !covered[$1]++) hits[pkg] += $2
+      }
+      END {
+        for (pkg in total) {
+          goHits += hits[pkg]
+          goStatements += total[pkg]
+          printf "%s  %.2f%%\n", pkg, 100 * hits[pkg] / total[pkg]
+          if (100 * hits[pkg] < 95 * total[pkg]) failed = 1
+        }
+        if (!goStatements || !tsLines || failed) {
+          print "Both reports and 95% coverage per Go package are required"
+          exit 1
+        }
+        percent = 100 * (goHits + tsHits) / (goStatements + tsLines)
+        printf "Go %d/%d statements, TypeScript %d/%d lines, combined %.2f%%\n", goHits, goStatements, tsHits, tsLines, percent
+        printf "%.2f\n", percent > ".dispat/coverage/percent"
+      }
+    ' .dispat/coverage/go.out .dispat/coverage/typescript.lcov
+
+  coverage-badge: |
+    set -eu
+    test -s .dispat/coverage/percent
+    percent=$(cat .dispat/coverage/percent)
+    sed -E "s|/badge/coverage-[0-9.]+%25-|/badge/coverage-$percent%25-|" README.md > .dispat/coverage/README.md
+    cp .dispat/coverage/README.md README.md
+
   release-pins:
+    - if [ -s .dispat/coverage/percent ]; then dispat exec coverage-badge; fi
     - |
       dispat for -p 'go-*,adapter-*,contracts-go' --do '
         set -eu
@@ -284,8 +343,13 @@ packages:
     scripts:
       generate: pnpm build
       build: pnpm build
-      check: pnpm check
-      tests: &client-unit [pnpm check, pnpm test:node-types, pnpm test]
+      check: &check-client |
+        set -eu
+        output=$(mktemp -d)
+        trap 'rm -rf "$output"' EXIT
+        pnpm build --outDir "$output"
+        diff -ru dist "$output"
+      tests: &client-unit [*check-client, pnpm test:node-types, pnpm test]
       test:unit: *client-unit
       archive: *js-archive
     flow: *js-release
@@ -295,9 +359,9 @@ packages:
     versionGroup: millsmess
     scripts:
       generate: pnpm build
-      check: pnpm check
+      check: *check-client
       build: pnpm build
-      tests: &wasm-unit [pnpm check, pnpm test]
+      tests: &wasm-unit [*check-client, pnpm test]
       test:unit: *wasm-unit
       archive: *js-archive
     flow: *js-release
@@ -462,7 +526,7 @@ packages:
       generate: [pnpm build, go run . -export-profile profile.json]
       wasm: &skiff-wasm node ../../clients/wasm/build.ts ./game/wasm public/skiff.wasm step hit star
       build: [*skiff-wasm, pnpm build, go run . -export-profile profile.json, docker compose build engine-us]
-      tests: [pnpm --dir ../.. typecheck, pnpm build, node ../../scripts/test-services.ts]
+      tests: [pnpm --dir ../.. typecheck, pnpm build, dispat exec coverage --in root]
       test:unit: go test -race ./...
       config: docker compose config --quiet
       start: docker compose up --no-build -d --wait --wait-timeout 180
@@ -472,7 +536,9 @@ packages:
       test:integration:
         - dispat for config build start smoke --do 'dispat exec "$DISPAT_ITEM" --for cwd'
       test:cleanup: docker compose down
-      test:coverage: node ../../scripts/test-services.ts
+      test:coverage:
+        - dispat exec coverage --in root
+        - dispat exec coverage-badge --in root
       smoke: node ../../tests/integration/smoke.ts
       archive: echo "DISPAT_EXPORT_GITHUB=$PWD/public/skiff.wasm" >> "$DISPAT_OUTPUT"
     flow: {build: build, test: tests, publish: archive}

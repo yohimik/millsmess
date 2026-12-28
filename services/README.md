@@ -137,4 +137,8 @@ The [integration suite](../tests/integration) checks each adapter against the sh
 
 Run `dispat run tests --since all` from the root with local networking available. It checks generated files, tests the generator against a temporary directory, and runs the Go tests under the race detector. Integration tests use ephemeral ports for GraphQL, WebSocket, TCP, UDP and WebRTC. The media test sends synthetic packets and checks delivery and keyframe feedback without hardware.
 
-CI requires at least 95% lines, branches and functions in the service generator, plus 95% Go statement coverage **in each package** under `pkg/`, `services/` and `examples/`. The final table merges hits from every test binary by source block. Go's earlier per-binary percentages use the combined package set as their denominator. Browser assets and JS wire declarations are outside the Go metric. The same suite verifies the client, contract types and Wasm runner. The client also has 95% thresholds on lines, functions and branches.
+Run `dispat run test:coverage --since all` from the repository root to regenerate the README badge. The [Dispat tasks](../dispat.yaml) write the Go profile and Node LCOV report to `.dispat/coverage/`. Run `dispat exec coverage-report` to print the totals again without running the tests.
+
+The badge combines Go statements under `pkg/`, `services/` and `examples/` with executable lines in the TypeScript client, WASM wrapper and service generator. It divides the total covered count by the total measured count. A Go statement counts once even when both unit and integration tests reach it. Browser game scripts, generated wire declarations and Docker smoke tests are outside the badge.
+
+CI still requires 95% statement coverage in each Go package and 95% line, branch and function coverage in each measured TypeScript package. The combined percentage cannot override a failing package.

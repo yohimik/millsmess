@@ -22,7 +22,6 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "check": "node ../../scripts/check-typescript.ts --client",
     "test": "node --test --experimental-test-coverage --test-coverage-include=dist/*.js --test-coverage-lines=95 --test-coverage-branches=95 --test-coverage-functions=95 tests/*.test.ts",
     "test:node-types": "tsc -p tests/tsconfig.json"
   },
