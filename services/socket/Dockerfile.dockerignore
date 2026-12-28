@@ -4,6 +4,8 @@
 !go.work
 !go.work.sum
 !pkg/**
+!services/*/go.mod
+!services/*/go.sum
 !services/socket/**
 **/*_test.go
 **/node_modules

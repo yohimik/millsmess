@@ -4,6 +4,8 @@
 !go.work
 !go.work.sum
 !pkg/**
+!services/*/go.mod
+!services/*/go.sum
 !services/engine/**
 !examples/staring-contest/**/*.go
 **/*_test.go

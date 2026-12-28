@@ -23,6 +23,7 @@ try {
   ]);
   for (const name of [
     '.gitignore',
+    'README.md',
     'dispat.yaml',
     'package.json',
     'pnpm-workspace.yaml',
@@ -34,15 +35,12 @@ try {
     'go.work',
     'go.work.sum',
     'clients',
-    'engine',
     'eventcatalog',
     'examples',
     'infra',
     'pkg',
-    'scripts',
     'services',
     'tests',
-    'internal',
   ]) {
     await cp(join(workspace, name), join(fixture, name), {
       recursive: true,

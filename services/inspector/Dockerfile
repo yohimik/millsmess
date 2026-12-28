@@ -4,9 +4,10 @@ ENV GOARCH=$TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum go.work go.work.sum ./
 COPY pkg/ pkg/
-# Internal dependencies are already supplied by go.work in this build context.
-RUN sed -i -E '/^([[:space:]]*|require )github[.]com\/yohimik\/millsmess\/pkg\//d' go.mod pkg/*/go.mod pkg/adapters/*/go.mod
-COPY services/inspector/ services/inspector/
+# The build context includes all workspace manifests and just this service's source.
+COPY services/ services/
+RUN sed -i -E '/^([[:space:]]*|require )github[.]com\/yohimik\/millsmess\/(pkg|services)\//d' \
+    go.mod pkg/*/go.mod pkg/adapters/*/go.mod services/*/go.mod
 
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /mme ./services/inspector/cmd/inspector

@@ -83,7 +83,7 @@ scripts:
     mkdir -p "$OVERLAY"
     dispat for $(go work edit -json | jq -r '.Use[].DiskPath') --do '
       mkdir -p "$OVERLAY/$DISPAT_ITEM"
-      sed -E "/^([[:space:]]*|require )github.com\\/yohimik\\/millsmess\\/pkg\\//d" "$DISPAT_ITEM/go.mod" > "$OVERLAY/$DISPAT_ITEM/go.mod"
+      sed -E "/^([[:space:]]*|require )github[.]com\\/yohimik\\/millsmess\\/(pkg|services)\\//d" "$DISPAT_ITEM/go.mod" > "$OVERLAY/$DISPAT_ITEM/go.mod"
     '
     go work edit -json | jq --arg root "$PWD" --arg dir "$OVERLAY" '
       {Replace: [.Use[].DiskPath | ltrimstr(".") | . + "/go.mod" |
@@ -98,14 +98,14 @@ scripts:
     # Go wildcards stop at nested modules. Check all library directories first.
     libraries=$(find ./pkg -name '*.go' | sed 's|/[^/]*$||' | sort -u)
     go list -m -f '{{.Dir}}' > .dispat/coverage/modules
-    dispat for $libraries --require-items --do '
+    dispat for $libraries ./services/engine ./services/inspector ./services/socket --require-items --do '
       grep -Fxq "$PWD/${DISPAT_ITEM#./}" .dispat/coverage/modules ||
         { echo "$DISPAT_ITEM needs a go.mod and go.work entry" >&2; exit 1; }
     '
     go test -tags mme_dev -race -count=1 -covermode=atomic \
-      -coverpkg=github.com/yohimik/millsmess/pkg/...,./services/...,./examples/... \
+      -coverpkg=github.com/yohimik/millsmess/pkg/...,github.com/yohimik/millsmess/services/...,./examples/... \
       -coverprofile=.dispat/coverage/go.out \
-      $libraries ./services/... ./examples/... ./tests/integration/...
+      $libraries github.com/yohimik/millsmess/services/... ./examples/... ./tests/integration/...
 
     node --test --experimental-test-coverage --test-reporter=lcov \
       --test-coverage-include='clients/*/dist/*.js' \
@@ -151,11 +151,11 @@ scripts:
   release-pins:
     - if [ -s .dispat/coverage/percent ]; then dispat exec coverage-badge; fi
     - |
-      dispat for -p 'go-*,adapter-*,contracts-go' --do '
+      dispat for -p 'go-*,adapter-*,contracts-go,engine,inspector,socket' --do '
         set -eu
         key=$(echo "$DISPAT_ITEM" | tr "a-z-" "A-Z_")
         version=$(printenv "DISPAT_WORKSPACE_${key}_VERSION")
-        go mod edit -require="github.com/yohimik/millsmess/${DISPAT_DIR#"$PWD/"}@v$version"
+        GOFLAGS="" go mod edit -require="github.com/yohimik/millsmess/${DISPAT_DIR#"$PWD/"}@v$version"
       '
     - pnpm pkg set version="$DISPAT_WORKSPACE_STARING_CONTEST_VERSION"
     - pnpm install --lockfile-only --no-frozen-lockfile
@@ -177,39 +177,23 @@ dependencies:
   go-sessionengine: [go-session]
   go-queue: [adapter-kafka, adapter-gcpubsub, go-ports]
   engine:
-    - {provider: go-server, keep: true}
-    - {provider: adapter-gce, keep: true}
-    - {provider: contracts-go, keep: true}
-    - {provider: go-bus, keep: true}
-    - {provider: go-ports, keep: true}
-    - {provider: go-queue, keep: true}
-    - {provider: adapter-redisstore, keep: true}
-    - {provider: adapter-dgrrws, keep: true}
-    - {provider: go-session, keep: true}
-    - {provider: go-sessionengine, keep: true}
-    - {provider: adapter-pion, keep: true}
+    - inspector
+    - socket
+    - go-server
+    - adapter-gce
+    - contracts-go
+    - go-bus
+    - go-ports
+    - go-queue
+    - adapter-redisstore
+    - adapter-dgrrws
+    - go-session
+    - go-sessionengine
+    - adapter-pion
     - {provider: adapter-native, keep: true}
     - {provider: adapter-tcpserver, keep: true}
-  inspector:
-    - {provider: go-server, keep: true}
-    - {provider: go-regions, keep: true}
-    - {provider: adapter-gce, keep: true}
-    - {provider: contracts-go, keep: true}
-    - {provider: go-bus, keep: true}
-    - {provider: go-ports, keep: true}
-    - {provider: go-queue, keep: true}
-    - {provider: adapter-placement, keep: true}
-    - {provider: go-session, keep: true}
-    - {provider: adapter-guestapi, keep: true}
-  socket:
-    - {provider: adapter-gce, keep: true}
-    - {provider: go-server, keep: true}
-    - {provider: go-regions, keep: true}
-    - {provider: contracts-go, keep: true}
-    - {provider: go-bus, keep: true}
-    - {provider: go-ports, keep: true}
-    - {provider: adapter-dgrrws, keep: true}
-    - {provider: adapter-placement, keep: true}
+  inspector: [go-server, go-regions, adapter-gce, contracts-go, go-bus, go-ports, go-queue, adapter-placement, go-session, adapter-guestapi]
+  socket: [adapter-gce, go-server, go-regions, contracts-go, go-bus, go-ports, adapter-dgrrws, adapter-placement]
   adapter-dgrrws: [go-bus, go-ports]
   adapter-guestapi: [contracts-go, go-ports]
   adapter-native: [go-ports]
@@ -487,29 +471,35 @@ packages:
 
   engine:
     path: services/engine
+    tagFormat: "services/engine/v{version}"
     versionGroup: millsmess
     scripts:
+      check: go vet -mod=readonly ./...
       build:
-        - go build ./...
+        - go build -mod=readonly ./...
       tests: &engine-unit go test -race ./...
       test:unit: *engine-unit
     flow: *verify
   inspector:
     path: services/inspector
+    tagFormat: "services/inspector/v{version}"
     versionGroup: millsmess
     scripts:
+      check: go vet -mod=readonly ./...
       build:
-        - go build ./...
+        - go build -mod=readonly ./...
         - docker build --file Dockerfile --tag millsmess/inspector:local ../..
       tests: &inspector-unit go test -race ./...
       test:unit: *inspector-unit
     flow: *verify
   socket:
     path: services/socket
+    tagFormat: "services/socket/v{version}"
     versionGroup: millsmess
     scripts:
+      check: go vet -mod=readonly ./...
       build:
-        - go build ./...
+        - go build -mod=readonly ./...
         - docker build --file Dockerfile --tag millsmess/socket:local ../..
       tests: &socket-unit go test -race ./...
       test:unit: *socket-unit

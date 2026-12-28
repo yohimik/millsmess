@@ -2,6 +2,8 @@
 
 The packages use [Kit](https://github.com/yohimik/kit) service lifecycles and private pub/sub pools. Each instance has its own subscriptions and cancellation context. The `bus` package is a library linked into Socket, Inspector and Engine. It dispatches callbacks inside one process. It has no listener, image or database. Each production image links one service. The [development build](engine/local.go) links all three for in-process play.
 
+Engine, Inspector and Socket each have their own `go.mod` and `go.sum`. Release tags follow the module directory, for example `services/engine/v1.0.0-rc.0`. After [preparing the workspace](../README.md#build-and-test-with-dispat), run `go test github.com/yohimik/millsmess/services/...` from the repository root to test all three modules. The relative pattern `./services/...` stops at their module boundaries.
+
 All public message methods use concrete Go types. For example, `ConnectTopic.Publish` takes a `*contracts.Connect`. The generator emits the decoder, topic, subscription callback and route registration for each inbound message. No type parameters are needed.
 
 ## Send a Socket notice

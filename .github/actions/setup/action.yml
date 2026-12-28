@@ -14,6 +14,7 @@ runs:
           go.sum
           go.work.sum
           pkg/**/go.sum
+          services/**/go.sum
     - name: Install Dispat
       shell: bash
       run: go install github.com/yohimik/dispat/services/dispat@v1.11.0-rc.19

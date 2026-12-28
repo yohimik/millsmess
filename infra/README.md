@@ -22,7 +22,7 @@ The game depends on the infra package. Infra validates both Terraform configurat
 
 ## Manual deployment
 
-Use Terraform 1.12.2, an authenticated gcloud account and a local Docker daemon. Validation needs provider downloads and no cloud credentials.
+Use Terraform 1.12.2, an authenticated gcloud account and a local Docker daemon. Run the following from the repository root. Validation needs provider downloads and no cloud credentials.
 
 ```sh
 dispat run tf-check --package infra --since all
@@ -33,10 +33,14 @@ dispat status --strict --require-release
 For the existing deployment, build the release, save and review the plan, then publish. Use a fresh RC image version for changes to a deployed container. The release build and publish stages read `DISPAT_NEW_VERSION`. Manual commands use the same release tag by default. To override it, export `TF_VAR_image_version` before planning and keep it through deployment.
 
 ```sh
+dispat run deps --since all
+export GOFLAGS="-overlay=$PWD/.dispat/workspace/overlay.json"
 dispat run build --package inspector,socket,staring-contest --since all
 dispat run tf-plan --package infra --since all
 MILLSMESS_DEPLOY=millsmess dispat run deploy --package infra --since all
 ```
+
+When moving the hostname from Socket to Inspector, Terraform replaces `google_cloud_run_domain_mapping.site`. Schedule this change between matches. HTTPS may be unavailable until Cloud Run restores the mapping and certificate. Afterward, check `/`, `/regions` and a room link for each region.
 
 The deploy stage builds linux/amd64 images, pushes the three images to the private Artifact Registry repository, applies the saved plan and uploads the HTML after its assets. New instances use the latest template. Deploy between matches because the lobby lives in memory. To publish only a rebuilt static client use `MILLSMESS_DEPLOY=millsmess dispat run site --package infra --since all`.
 

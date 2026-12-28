@@ -83,11 +83,13 @@ Edit the TypeScript sources for scripts and the [EventCatalog configuration](eve
 
 See [Contributing](CONTRIBUTING.md) for module isolation and test conventions. Run `dispat run integration --since all` for the [cross-service suite](tests/integration).
 
-[dispat.yaml](dispat.yaml) puts all 30 packages, including the specification and infrastructure, in one `fixedMajorMinor` group. Major and minor releases move the group together. Packages have independent RC counters and can ship independent patches and each gets a GitHub release under its own tag. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
+[dispat.yaml](dispat.yaml) puts all packages, including the specification and infrastructure, in one `fixedMajorMinor` group. Major and minor releases move the group together. Packages have independent RC counters and can ship independent patches and each gets a GitHub release under its own tag. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
 
-From the repository root run
+Run these commands from the repository root. The preparation step uses jq to create a local Go overlay so the workspace can build against modules whose release tags do not exist yet. Regenerate it after changing module dependencies.
 
 ```sh
+dispat run deps --since all
+export GOFLAGS="-overlay=$PWD/.dispat/workspace/overlay.json"
 dispat compute --check
 dispat status --strict
 dispat run tests --since all
@@ -99,8 +101,6 @@ Run `dispat run test:coverage --since all` to refresh the [combined coverage bad
 Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml) runs [parallel checks](.github/workflows/verify.yml) for packages selected by `HEAD~1` and their consumers with JSON logs. Unit, integration, coverage, both games, build and Terraform checks run on separate workers. Docker builds the game images and TinyGo modules.
 
 The manual [Release workflow](.github/workflows/release.yml) checks the Dispat plan on main. An empty plan skips every later job. Otherwise the same checks run with `--since all`. One job releases the tested revision with `dispat release`, tags the Go modules under their import paths, publishes separate GitHub prereleases and deploys the [cloud game](infra/README.md). The job runs `dispat exec verify-releases` and fails if any package tag on the release commit lacks a published GitHub release. The JavaScript packages use exact versions and ship as release archives. They remain private on npm.
-
-The Dispat workspace preparation uses jq. Before the first tags exist, run `dispat run deps --since all` then set `export GOFLAGS="-overlay=$PWD/.dispat/workspace/overlay.json"` in the repository root for local tests. The generated overlay lets Go use the local modules in go.work. Consumers use the published versions directly.
 
 | Dispat packages | Responsibility |
 | --- | --- |
