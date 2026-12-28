@@ -18,11 +18,11 @@ jobs:
         include:
           - { name: Checks, task: check }
           - { name: Unit, task: 'test:unit' }
-          - { name: Service integration, task: integration }
-          - { name: Coverage, task: 'test:coverage' }
+          - { name: Service integration, task: integration, package: 'star-skiff,staring-contest' }
+          - { name: Coverage, task: 'test:coverage', package: 'star-skiff,staring-contest' }
           - { name: Star Skiff integration, task: 'test:integration', package: star-skiff }
           - { name: Staring contest integration, task: 'test:integration', package: staring-contest }
-          - { name: Terraform, task: tf-check }
+          - { name: Terraform, task: tf-check, package: infra }
           - { name: Build, task: build }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -32,24 +32,32 @@ jobs:
       - uses: ./.github/actions/setup
       - if: matrix.task == 'check'
         run: dispat compute --check --log-format json
+      # Expand consumers before narrowing to the package that owns a specialist task.
+      - name: Select affected packages
+        id: select
+        if: matrix.package
+        run: |
+          dispat if --changed --since "${{ inputs.since }}" --consumers --package "${{ matrix.package }}" --log-format json \
+            --then 'echo selected=true >> "$GITHUB_OUTPUT"'
       - name: Build unpublished service candidates for integration
-        if: matrix.task == 'test:integration'
+        if: matrix.task == 'test:integration' && steps.select.outputs.selected == 'true'
         env:
           GOFLAGS: -overlay=${{ github.workspace }}/.dispat/workspace/overlay.json
         run: dispat run build --since all --package notary,inspector,socket --log-format json
       - name: Run selected packages and their consumers
+        if: ${{ !matrix.package || steps.select.outputs.selected == 'true' }}
         env:
           MME_SOCKET_IMAGE: millsmess/socket:local
           MME_NOTARY_IMAGE: millsmess/notary:local
           MME_INSPECTOR_IMAGE: millsmess/inspector:local
-          SINCE: ${{ inputs.since }}
+          SINCE: ${{ matrix.package && 'all' || inputs.since }}
           TASK: ${{ matrix.task }}
           PACKAGE: ${{ matrix.package || '*' }}
           GOFLAGS: -overlay=${{ github.workspace }}/.dispat/workspace/overlay.json
         run: dispat run "$TASK" --since "$SINCE" --consumers --package "$PACKAGE" --log-format json
       - name: Stop the game
-        if: always() && matrix.task == 'test:integration'
-        run: dispat run test:cleanup --since "${{ inputs.since }}" --consumers --package "${{ matrix.package }}" --log-format json
+        if: always() && matrix.task == 'test:integration' && steps.select.outputs.selected == 'true'
+        run: dispat run test:cleanup --since all --package "${{ matrix.package }}" --log-format json
       - name: Check generated files
         if: matrix.task == 'build' || matrix.task == 'check'
         run: git diff --exit-code
