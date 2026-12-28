@@ -155,6 +155,11 @@ func (b *Authority) watch(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	w.Header().Set("Cache-Control", "no-store")
+	// Cloud Run can buffer a headers-only flush until the first body byte.
+	// Socket skips blank lines, so start the stream without sending an event.
+	if _, err := w.Write([]byte{'\n'}); err != nil {
+		return
+	}
 	if http.NewResponseController(w).Flush() != nil {
 		return
 	}

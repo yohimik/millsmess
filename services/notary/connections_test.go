@@ -3,6 +3,8 @@ package notary
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
@@ -65,6 +67,29 @@ func TestConcurrentGlobalAdmission(t *testing.T) {
 	cancel()
 	if _, err := a.connections.admit(aborted, newRequest(), player); err != context.Canceled {
 		t.Fatal(err)
+	}
+}
+
+func TestAdmissionStartsStreamBeforeRevocation(t *testing.T) {
+	a := testRuntime(t)
+	server := httptest.NewServer(http.HandlerFunc(a.watch))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	m := c.AdmitConnection{MessageID: id(), Type: c.MessageTypeAdmitConnection, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(),
+		Data: c.AdmitConnectionData{ConnectionID: id(), Generation: "1", Token: a.guest(id()).Token}}
+	raw, err := json.Marshal(m)
+	check(t, err)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/connections", strings.NewReader(string(raw)))
+	check(t, err)
+	res, err := server.Client().Do(req)
+	check(t, err)
+	defer res.Body.Close()
+	var start [1]byte
+	_, err = io.ReadFull(res.Body, start[:])
+	check(t, err)
+	if res.StatusCode != http.StatusOK || start[0] != '\n' {
+		t.Fatal("expected a blank line before the first revocation")
 	}
 }
 
