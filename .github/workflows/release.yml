@@ -60,6 +60,9 @@ jobs:
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db
       - name: Publish all packages and roll out the cloud deployment
         env:
+          # Setup already installed the frozen workspace. Dispat updates providers
+          # before consumers and refreshes the lockfile once in release-pins.
+          pnpm_config_verify_deps_before_run: 'false'
           GOFLAGS: -overlay=${{ github.workspace }}/.dispat/workspace/overlay.json
           MILLSMESS_DEPLOY: millsmess
           GITHUB_TOKEN: ${{ github.token }}
