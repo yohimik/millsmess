@@ -9,7 +9,7 @@ Collect stars in a six-player room. Steer with the arrow keys, WASD, or by dragg
 1. Set the ID, build, schema hash, player limit and tick rate in the registration. The build exports [profile.json](profile.json) from that registration for Inspector. Regenerate it with `dispat run generate --package star-skiff --since all` after changing those values.
 2. Initialize the session in `Init`, create a ship on `OnJoin` and release its seat on `OnLeave`. Engine calls `End` when the room closes.
 3. Decode the latest input for each seat in `OnInput`. Advance the game in `Tick`. Return a snapshot in `Commit`. Engine supplies the roster, camera IDs, worker ID and owner epoch to the [session runner](../../pkg/sessionengine/runner.go). The runner calls the game callbacks in order.
-4. Build the game image. Reuse the stock Inspector and Socket images across games. The [Compose file](compose.yaml) selects the game package through `GAME_DIR` and mounts the exported profile and browser files read-only.
+4. Build the game image. Reuse the stock Notary, Inspector and Socket images across games. The [Compose file](compose.yaml) selects the game package through `GAME_DIR` and mounts the exported profile and browser files read-only.
 
 This example implements the native JSON session path and browser movement prediction. The full [game module contract](../../specs/mme/SPEC.md#1114-game-module-interface) also describes snapshot restore, upgrades and portable server runners.
 
@@ -24,20 +24,20 @@ dispat run smoke --since all
 dispat run frontend --package star-skiff --since all
 ```
 
-The [game Dockerfile](Dockerfile) builds only Star Skiff with Engine. The [Compose project](compose.yaml) pulls Inspector and Socket independently. Vite serves both pages and proxies the regional WebSockets on loopback ports 8080 and 8081 and Inspector on 8082. Set `MME_US_PORT`, `MME_EU_PORT` and `MME_INSPECTOR_PORT` to change those ports.
+The [game Dockerfile](Dockerfile) builds only Star Skiff with Engine. The [Compose project](compose.yaml) pulls Notary, Inspector and Socket independently. Vite serves both pages and proxies the regional WebSockets on loopback ports 8080 and 8081 and Notary on 8082. Set `MME_US_PORT`, `MME_EU_PORT` and `MME_NOTARY_PORT` to change those ports.
 
 | Local shard | Browser | Minimal client | Kafka engine inbox |
 | --- | --- | --- | --- |
 | US | [Play](http://127.0.0.1:5173/) | [Demo](http://127.0.0.1:5173/demo.html) | `mme.us.engine.node-1` |
 | EU | [Play](http://127.0.0.1:5173/?region=eu) | [Demo](http://127.0.0.1:5173/demo.html?region=eu) | `mme.eu.engine.node-1` |
 
-The shards simulate two regions on a single Docker host. Each has one Socket, one Inspector, one Engine and one private Redis instance. The two Inspectors share a signing key and a single-node Kafka broker. Inspector issues guest tokens through GraphQL and verifies them on the private placement endpoint. The token can be used in either region. Invites use the complete room ID. The client selects US for `00` and Europe for `01`.
+The shards simulate two regions on a single Docker host. Each has one Socket, one Inspector, one Engine and one private Redis instance. Both regions share one Notary and one Kafka broker. Notary publishes the default region, issues guest tokens through GraphQL and verifies them privately for Socket. The token can be used in either region. Invites use the complete room ID. The client selects US for `00` and Europe for `01`.
 
 Each Engine reads `MILLSMESS_ENGINE_MAX_SESSIONS` at startup. For example, set it to `2` before starting Compose to allow two concurrent sessions **per region** in this topology. The example uses the small class, with a default and ceiling of 64. Recreate the Engine containers to apply a changed environment value. Inspector reads the declared limit from the regional Engine over private HTTP and skips full targets. Engine also enforces the limit locally. Existing sessions can still accept players within their seat and load budgets.
 
 Inspector publishes `PlaceSession` and `SyncRoomMember` to the regional Kafka topic in session order. Engine validates those messages and writes the placement index and temporary admission to Redis. The index expires ten minutes after placement or the last admission. The gateway opens a private Engine stream for that connection. Live inputs and snapshots use WebSocket. The smoke test uses Node 26 and checks both regional routes, cross-region guest verification, room isolation, attachment and prediction.
 
-This development topology uses plaintext internal transports and ephemeral state. It has no multi-host failover or durable recovery. Restarting Inspector invalidates outstanding guest tokens. Use `dispat run stop --since all` to stop the game. Other games can define their own images, services and private networks beside their own source.
+This development topology uses plaintext internal transports and ephemeral state. It has no multi-host failover or durable recovery. Restarting Notary closes active admission streams. Use `dispat run stop --since all` to stop the game. Other games can define their own images, services and private networks beside their own source.
 
 ## WebSocket driver
 
@@ -69,9 +69,9 @@ The [game](index.html) and [guest demo](demo.html) share this [Vite project](vit
 dispat run frontend --package star-skiff --since all
 ```
 
-Open [the game](http://127.0.0.1:5173/) or [the demo](http://127.0.0.1:5173/demo.html). Edit [game.ts](game.ts), [demo.ts](demo.ts) or [style.css](style.css) for live updates. Vite sends `/graphql` and `/regions` to Inspector. It strips the `/us` or `/eu` routing prefix when forwarding upgrades to the Socket root `/`.
+Open [the game](http://127.0.0.1:5173/) or [the demo](http://127.0.0.1:5173/demo.html). Edit [game.ts](game.ts), [demo.ts](demo.ts) or [style.css](style.css) for live updates. Vite sends `/graphql` and `/regions` to Notary. It strips the `/us` or `/eu` routing prefix when forwarding upgrades to the Socket root `/`.
 
-Run `dispat run generate --package star-skiff --since all` to type-check the frontend, bundle both pages into `dist/` and export the game profile. Compose mounts that directory read-only into both Socket containers. The build copies [the compiled prediction module](public/skiff.wasm) to `/skiff.wasm`.
+Run `dispat run generate --package star-skiff --since all` to type-check the frontend, bundle both pages into `dist/` and export the game profile. Vite serves both pages. The build copies [the compiled prediction module](public/skiff.wasm) to `/skiff.wasm`.
 
 ## Client prediction
 
@@ -87,7 +87,7 @@ The Compose game runs without video. To try the WebRTC relay and local multi-wor
 dispat run video --since all
 ```
 
-1. Open [Star Skiff](http://127.0.0.1:8090). Inspector issues a temporary guest token. The browser connects to Socket with that token, creates an unlisted room, starts a session and attaches to Engine.
+1. Open [Star Skiff](http://127.0.0.1:8090). Notary issues a temporary guest token. The browser connects to Socket with that token, creates an unlisted room, starts a session and attaches to Engine.
 2. Select **Copy invite** and open the link in another browser tab. Each tab gets its own guest token.
 3. Select **Start video chat** in both tabs and grant camera and microphone access. **Leave video chat** keeps the game running. Omit `-video` at startup to disable signaling and hide the control.
 
@@ -95,6 +95,6 @@ Media uses Pion WebRTC. Each participating player sends one VP8/Opus stream to E
 
 ## How rooms scale
 
-The `mme_dev` build links all three services in one process. `MILLSMESS_ENGINE_MAX_SESSIONS` applies separately to each worker. `-engines` starts 1–64 independent Kit Engine workers inside one process. Each worker has a 30 Hz loop and a budget of 12 units. A room costs one unit plus one per joined pilot. Inspector places new sessions on the least loaded eligible worker. A growing room that reaches its worker's limit moves as a unit under the room lock, retaining its session, pilots, game state and streams. A stale worker skips the room. When no worker fits, the join fails. Each player has one pending snapshot slot so a slow connection cannot block simulation.
+The `mme_dev` build links all four services in one process. `MILLSMESS_ENGINE_MAX_SESSIONS` applies separately to each worker. `-engines` starts 1–64 independent Kit Engine workers inside one process. Each worker has a 30 Hz loop and a budget of 12 units. A room costs one unit plus one per joined pilot. Inspector places new sessions on the least loaded eligible worker. A growing room that reaches its worker's limit moves as a unit under the room lock, retaining its session, pilots, game state and streams. A stale worker skips the room. When no worker fits, the join fails. Each player has one pending snapshot slot so a slow connection cannot block simulation.
 
 The [Inspector lobby](../../services/inspector/lobby.go), [Socket gateway](../../services/socket/control.go), [simulation loop](../../services/engine/simulation.go) and [media relay](../../services/engine/media.go) implement the playable subset of the [service contracts](../../services/README.md). Workers share memory. This example demonstrates local placement and migration only. Restarting clears all rooms and invalidates the ephemeral signing key.

@@ -51,9 +51,9 @@ func NewMessages(ctx context.Context) (*Messages, error) {
 	m.Disconnect = DisconnectTopic{r}
 	r.Bind(contracts.MessageTypeDisconnect, m.Disconnect.receive, bus.Route{From: "client", Channel: "Control"})
 	m.ConnectionSuperseded = ConnectionSupersededTopic{r}
-	r.Bind(contracts.MessageTypeConnectionSuperseded, m.ConnectionSuperseded.receive, bus.Route{From: "Inspector", Channel: "PlayerDisconnects"})
+	r.Bind(contracts.MessageTypeConnectionSuperseded, m.ConnectionSuperseded.receive, bus.Route{From: "Notary", Channel: "PlayerDisconnects"})
 	m.CloseConnections = CloseConnectionsTopic{r}
-	r.Bind(contracts.MessageTypeCloseConnections, m.CloseConnections.receive, bus.Route{From: "Inspector", Channel: "Placement"})
+	r.Bind(contracts.MessageTypeCloseConnections, m.CloseConnections.receive, bus.Route{From: "Notary", Channel: "AccountAccess"})
 	m.DeleteAccount = DeleteAccountTopic{r}
 	r.Bind(contracts.MessageTypeDeleteAccount, m.DeleteAccount.receive, bus.Route{From: "client", Channel: "Control"})
 	m.GetQuota = GetQuotaTopic{r}

@@ -832,11 +832,13 @@ type ReportPresence struct {
 }
 
 type ReportPresenceData struct {
-	ConnectionID ID       `json:"connectionId"`
-	SocketID     ID       `json:"socketId"`
-	Generation   *Counter `json:"generation,omitempty"`
-	RoomIds      []ID     `json:"roomIds"`
-	State        string   `json:"state"`
+	ConnectionID ID         `json:"connectionId"`
+	SocketID     ID         `json:"socketId"`
+	PlayerID     *ID        `json:"playerId,omitempty"`
+	ExpiresAt    *Timestamp `json:"expiresAt,omitempty"`
+	Generation   *Counter   `json:"generation,omitempty"`
+	RoomIds      []ID       `json:"roomIds"`
+	State        string     `json:"state"`
 }
 
 type ReportSessionResult struct {

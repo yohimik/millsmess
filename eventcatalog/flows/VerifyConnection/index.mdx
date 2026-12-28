@@ -2,7 +2,7 @@
 {
   "id": "VerifyConnection",
   "name": "Verify a guest and maintain presence",
-  "summary": "Socket checks the token with Inspector before binding any principal.",
+  "summary": "Socket checks the token with Notary before binding any principal.",
   "steps": [
     {
       "id": "1",
@@ -52,7 +52,7 @@
       "id": "5",
       "title": "Verify signature, purpose and expiry",
       "service": {
-        "id": "Inspector",
+        "id": "Notary",
         "version": "1.0.0"
       },
       "next_step": {
@@ -63,7 +63,7 @@
       "id": "6",
       "title": "Check revocation",
       "container": {
-        "id": "InspectorDatabase",
+        "id": "NotaryDatabase",
         "version": "1.0.0"
       },
       "next_step": {
@@ -83,7 +83,7 @@
     },
     {
       "id": "8",
-      "title": "v1:presence.report — Connected",
+      "title": "v1:presence.report — Connected with verified player ID and expiry",
       "message": {
         "id": "ReportPresence",
         "version": "1.0.0"
@@ -116,7 +116,7 @@
     },
     {
       "id": "11",
-      "title": "v1:connection.admit — Open stream to default Inspector",
+      "title": "v1:connection.admit — Open stream to Notary",
       "message": {
         "id": "AdmitConnection",
         "version": "1.0.0"
@@ -251,7 +251,7 @@
 }
 ---
 
-Socket checks the token with Inspector before binding any principal.
+Socket checks the token with Notary before binding any principal.
 
 ```mermaid
 sequenceDiagram
@@ -259,20 +259,22 @@ sequenceDiagram
     participant Socket as Socket
     participant Inspector as Inspector
     participant client as Client
-    participant InspectorDatabase as Inspector guests and rooms
+    participant Notary as Notary
+    participant NotaryDatabase as Notary access and credentials
+    participant InspectorDatabase as Inspector rooms and membership
     participant SocketDatabase as Socket connections
     Socket->>Inspector: v1:socket.heartbeat — Announce private address
     Inspector-->>Socket: Registration renewed
     client->>Socket: v1:socket.connect — Token only
-    Socket->>Inspector: v1:token.verify
-    Inspector-->>Inspector: Verify signature, purpose and expiry
-    Inspector-->>InspectorDatabase: Check revocation
-    Inspector-->>Socket: Verified guest identity
-    Socket->>Inspector: v1:presence.report — Connected
+    Socket->>Notary: v1:token.verify
+    Notary-->>Notary: Verify signature, purpose and expiry
+    Notary-->>NotaryDatabase: Check revocation
+    Notary-->>Socket: Verified guest identity
+    Socket->>Inspector: v1:presence.report — Connected with verified player ID and expiry
     Inspector-->>InspectorDatabase: Bind guest and advance generation
     Inspector-->>Socket: Accept connection generation
-    Socket->>Inspector: v1:connection.admit — Open stream to default Inspector
-    Inspector-->>Socket: Global admission accepted
+    Socket->>Notary: v1:connection.admit — Open stream to Notary
+    Notary-->>Socket: Global admission accepted
     Socket-->>SocketDatabase: Write expiring connection
     Socket-->>Socket: Join connection and user delivery rooms
     Socket->>client: v1:player.connected — Only the newly admitted socket

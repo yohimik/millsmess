@@ -1,4 +1,4 @@
-import { MillsClient, roomRegion, issueGuestToken } from '@millsmess/client/browser';
+import { MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken } from '@millsmess/client/browser';
 import { measure, packet, Prediction } from './vision.ts';
 import profile from './profile.json' with { type: 'json' };
 import { ContestState } from './state.ts';
@@ -38,18 +38,21 @@ button('invite').onclick = async () => {
 };
 remote.onclick = () => void remote.play().then(() => (el('audio').hidden = true));
 button('audio').onclick = () => remote.click();
-type Directory = { defaultId: 'us' | 'eu'; regions: { regionId: string; socketAddresses: string[] }[] };
+button('join').disabled = true;
 let selected = false;
 document.querySelector('fieldset')!.onchange = () => { selected = true; };
-const directory = fetch('/regions')
-  .then(async (response): Promise<Directory> => response.json())
+const directory = listRegions()
   .then((data) => {
     if (!selected && !route && !document.querySelector('fieldset')!.disabled) {
       document.querySelector<HTMLInputElement>('input[value="' + data.defaultId + '"]')!.checked = true;
     }
+    button('join').disabled = false;
     return data;
   })
-  .catch(() => undefined);
+  .catch(() => {
+    el('notice').textContent = 'Region directory unavailable. Reload to try again.';
+    return undefined;
+  });
 document.querySelector('form')!.onsubmit = (event) => {
   event.preventDefault();
   const region = document.querySelector<HTMLInputElement>('input:checked')!.value;
@@ -242,8 +245,8 @@ async function join(region: 'us' | 'eu', roomId?: string) {
     document.querySelector<HTMLInputElement>('input[value="' + region + '"]')!.checked = true;
     el('notice').textContent = 'Connecting to ' + (region === 'eu' ? 'Europe' : 'the United States') + '…';
     const config = await directory;
-    const address = config?.regions.find((r) => r.regionId === region)?.socketAddresses[0];
-    if (!address) throw Error('Region unavailable. Reload to refresh the list.');
+    if (!config) throw Error('Region directory unavailable. Reload to try again.');
+    const address = regionSocket(config, region);
     const guest = await issueGuestToken();
     ws = await MillsClient.connect(guest.token, {
       socketURL: address,

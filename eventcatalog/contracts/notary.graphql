@@ -1,9 +1,10 @@
-"""Public registration endpoint on Profiles. Private signing calls are excluded."""
+"""Public Notary API. Registration and member operations require Profiles."""
 type Query {
   guestTokenLifetimeSeconds: Int!
 }
 
 type Mutation {
+  issueGuestToken: GuestAccess!
   registerGuest(username: String!): GuestAccess!
   registerMember(registration: MemberRegistrationInput!, guestToken: String): MemberAccess!
   signIn(method: SignInMethod!, proof: SignInProof!): MemberAccess!

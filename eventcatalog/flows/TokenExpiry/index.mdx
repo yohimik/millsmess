@@ -103,13 +103,14 @@ sequenceDiagram
     participant Socket as Socket
     participant client as Client
     participant Inspector as Inspector
+    participant Notary as Notary
     Socket->>client: v1:credential.expiring
     Socket-->>client: Close at expiry
     Socket->>Inspector: v1:presence.report — Closed
     Inspector-->>Socket: Closure recorded
     client->>Socket: v1:socket.connect — Token only
-    Socket->>Inspector: v1:token.verify
-    Inspector-->>Socket: Token expired
+    Socket->>Notary: v1:token.verify
+    Notary-->>Socket: Token expired
     Socket-->>client: Reject reconnect
 ```
 

@@ -13,11 +13,11 @@ resource "google_storage_bucket_iam_member" "public" {
   member = "allUsers"
 }
 resource "google_cloud_run_domain_mapping" "site" {
-  location = local.regions[var.default_region].region
+  location = google_cloud_run_v2_service.notary.location
   name     = local.domain
   lifecycle { ignore_changes = [spec[0].certificate_mode] }
   metadata { namespace = var.project_id }
-  spec { route_name = google_cloud_run_v2_service.inspector[var.default_region].name }
+  spec { route_name = google_cloud_run_v2_service.notary.name }
 }
 resource "google_dns_record_set" "site" {
   name         = "${local.domain}."

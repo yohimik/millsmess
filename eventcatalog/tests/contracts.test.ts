@@ -76,14 +76,14 @@ test('global player channels isolate admissions from targeted disconnects', asyn
   }
 });
 
-test('temporary token issuance goes directly to Inspector and verification stays private', async () => {
+test('temporary token issuance goes directly to Notary and verification stays private', async () => {
   assert.deepEqual(actors, ['client', 'operator']);
   const operations = routes.filter((r) => r.channel === 'GraphQL');
   assert.deepEqual(
     operations.map((r) => r.id),
     ['IssueGuestToken'],
   );
-  assert.deepEqual(operations[0].hops, [['client', 'Inspector', 'GraphQL']]);
+  assert.deepEqual(operations[0].hops, [['client', 'Notary', 'GraphQL']]);
   const operation = await sample('IssueGuestToken');
   assert.equal(validateMessage(operation, 'Control'), false);
   assert.equal(validateMessage(operation, 'Placement'), false);
@@ -97,19 +97,23 @@ test('temporary token issuance goes directly to Inspector and verification stays
   }
   assert(!validateMessage({ ...operation, operationName: 'VerifyToken' }));
   const auth = await sample('VerifyToken');
-  assert.deepEqual(routes.find((r) => r.id === 'VerifyToken')!.hops, [['Socket', 'Inspector', 'Placement']]);
-  assert(validateMessage(auth, 'Placement'));
+  assert.deepEqual(routes.find((r) => r.id === 'VerifyToken')!.hops, [['Socket', 'Notary', 'TokenVerification']]);
+  assert(validateMessage(auth, 'TokenVerification'));
   assert(!validateMessage(auth, 'Control'));
   assert(!validateMessage(auth, 'GraphQL'));
 });
 
 test('the temporary token mutation takes no registration data', async () => {
   const schema = buildSchema(
-    await readFile(new URL('../contracts/inspector.graphql', import.meta.url), 'utf8'),
+    await readFile(new URL('../contracts/notary.graphql', import.meta.url), 'utf8'),
   );
   const mutations = schema.getMutationType()!.getFields();
-  assert.deepEqual(Object.keys(mutations), ['issueGuestToken']);
+  assert.deepEqual(Object.keys(mutations), ['issueGuestToken', 'registerGuest', 'registerMember', 'signIn', 'renewCredential']);
   assert.deepEqual(mutations.issueGuestToken.args, []);
+  assert.deepEqual(mutations.registerMember.args.map((arg) => arg.name), ['registration', 'guestToken']);
+  assert.deepEqual(mutations.registerGuest.args.map((arg) => arg.name), ['username']);
+  assert.equal(await readFile(new URL('../../specs/mme/notary.graphql', import.meta.url), 'utf8'),
+    await readFile(new URL('../contracts/notary.graphql', import.meta.url), 'utf8'));
   const connect = await sample('Connect');
   const { query, operationName } = await sample('IssueGuestToken');
   const access = {
@@ -136,7 +140,7 @@ test('issuance and refusal create no presence or account', () => {
     const { steps } = flows.find((f) => f.id === id)!;
     assert(!steps.some(([, , type]) => type === 'ReportPresence'), id);
     if (id !== 'ConnectionRefused') {
-      assert(steps.every(([a, b]) => [a, b].every((p) => ['client', 'Inspector'].includes(p))));
+      assert(steps.every(([a, b]) => [a, b].every((p) => ['client', 'Notary'].includes(p))));
     }
   }
   const rejected = flows.find((f) => f.id === 'ConnectionRefused');
@@ -290,14 +294,14 @@ test('recording is local to Engine startup and leaves the session protocol uncha
   assert(!finish.steps.some(([, , type]) => /recording|playback/i.test(type ?? '')));
 });
 
-test('Inspector account queries use authenticated context and separate read from write', async () => {
+test('Notary account queries use authenticated context and separate read from write', async () => {
   const request = await sample('DeleteAccount');
   const route = routes.find((r) => r.name === request.type);
   assert(route);
   assert.equal(route.kind, 'queries');
   assert.deepEqual(route.hops, [
     ['client', 'Socket', 'Control'],
-    ['Socket', 'Inspector', 'Placement'],
+    ['Socket', 'Notary', 'AccountAccess'],
   ]);
   assert.deepEqual(Object.keys(request.data), ['idempotencyKey']);
   for (const data of [{}, { ...request.data, playerId: 'other' }, { ...request.data, token: 'other' }]) {

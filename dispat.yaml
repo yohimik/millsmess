@@ -53,6 +53,7 @@ initials:
   adapter-redisstore: 0.0.0
   adapter-tcpserver: 0.0.0
   engine: 0.0.0
+  notary: 0.0.0
   inspector: 0.0.0
   socket: 0.0.0
   star-skiff: 0.0.0
@@ -98,7 +99,7 @@ scripts:
     # Go wildcards stop at nested modules. Check all library directories first.
     libraries=$(find ./pkg -name '*.go' | sed 's|/[^/]*$||' | sort -u)
     go list -m -f '{{.Dir}}' > .dispat/coverage/modules
-    dispat for $libraries ./services/engine ./services/inspector ./services/socket --require-items --do '
+    dispat for $libraries ./services/engine ./services/notary ./services/inspector ./services/socket --require-items --do '
       grep -Fxq "$PWD/${DISPAT_ITEM#./}" .dispat/coverage/modules ||
         { echo "$DISPAT_ITEM needs a go.mod and go.work entry" >&2; exit 1; }
     '
@@ -151,7 +152,7 @@ scripts:
   release-pins:
     - if [ -s .dispat/coverage/percent ]; then dispat exec coverage-badge; fi
     - |
-      dispat for -p 'go-*,adapter-*,contracts-go,engine,inspector,socket' --do '
+      dispat for -p 'go-*,adapter-*,contracts-go,engine,inspector,notary,socket' --do '
         set -eu
         key=$(echo "$DISPAT_ITEM" | tr "a-z-" "A-Z_")
         version=$(printenv "DISPAT_WORKSPACE_${key}_VERSION")
@@ -177,6 +178,7 @@ dependencies:
   go-sessionengine: [go-session]
   go-queue: [adapter-kafka, adapter-gcpubsub, go-ports]
   engine:
+    - notary
     - inspector
     - socket
     - go-server
@@ -192,8 +194,10 @@ dependencies:
     - adapter-pion
     - {provider: adapter-native, keep: true}
     - {provider: adapter-tcpserver, keep: true}
-  inspector: [go-server, go-regions, adapter-gce, contracts-go, go-bus, go-ports, go-queue, adapter-placement, go-session, adapter-guestapi]
-  socket: [adapter-gce, go-server, go-regions, contracts-go, go-bus, go-ports, adapter-dgrrws, adapter-placement]
+  inspector: [go-server, adapter-gce, contracts-go, go-bus, go-ports, go-queue, adapter-placement, go-session]
+  notary: [go-server, go-regions, adapter-gce, contracts-go, go-bus, go-ports, adapter-guestapi]
+  adapter-placement: [contracts-go, go-ports]
+  socket: [adapter-gce, go-server, contracts-go, go-bus, go-ports, adapter-dgrrws, adapter-placement]
   adapter-dgrrws: [go-bus, go-ports]
   adapter-guestapi: [contracts-go, go-ports]
   adapter-native: [go-ports]
@@ -202,6 +206,7 @@ dependencies:
   adapter-tcpserver: [go-ports]
   star-skiff:
     - {provider: engine, keep: true}
+    - {provider: notary, keep: true}
     - {provider: inspector, keep: true}
     - {provider: socket, keep: true}
     - {provider: go-session, keep: true}
@@ -212,6 +217,7 @@ dependencies:
   staring-contest:
     - {provider: infra, keep: true}
     - {provider: engine, keep: true}
+    - {provider: notary, keep: true}
     - {provider: inspector, keep: true}
     - {provider: socket, keep: true}
     - {provider: go-session, keep: true}
@@ -479,6 +485,18 @@ packages:
         - go build -mod=readonly ./...
       tests: &engine-unit go test -race ./...
       test:unit: *engine-unit
+    flow: *verify
+  notary:
+    path: services/notary
+    tagFormat: "services/notary/v{version}"
+    versionGroup: millsmess
+    scripts:
+      check: go vet -mod=readonly ./...
+      build:
+        - go build -mod=readonly ./...
+        - docker build --file Dockerfile --tag millsmess/notary:local ../..
+      tests: &notary-unit go test -race ./...
+      test:unit: *notary-unit
     flow: *verify
   inspector:
     path: services/inspector

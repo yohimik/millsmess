@@ -10,7 +10,7 @@ import { verify } from './verify.ts';
 function fixture(t: TestContext, version: string) {
   const dir = mkdtempSync(join(tmpdir(), 'mme-spec-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  for (const name of ['LICENSE', 'README.md', 'profiles.graphql', 'dispat.yaml', 'test.ts', 'verify.ts']) {
+  for (const name of ['LICENSE', 'README.md', 'notary.graphql', 'dispat.yaml', 'test.ts', 'verify.ts']) {
     copyFileSync(join(import.meta.dirname, name), join(dir, name));
   }
   writeFileSync(join(dir, 'VERSION'), version + '\n');

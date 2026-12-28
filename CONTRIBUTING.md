@@ -10,9 +10,11 @@ When adding state, test two instances with different settings, including concurr
 
 ## Package and container layout
 
-Keep `services/` limited to `engine/`, `inspector/`, `socket/`, the shared README and optional Dispat configuration. Put reusable logic under `pkg/` in the relevant Go module. Register new libraries in the Go workspace and Dispat.
+Keep `services/` limited to `engine/`, `notary/`, `inspector/`, `socket/`, the shared README and optional Dispat configuration. Put reusable logic under `pkg/` in the relevant Go module. Register new libraries in the Go workspace and Dispat.
 
-Each service maintains its own Dockerfile. Each game owns its Dockerfile and Compose project. Build only the game image in Compose and reference published Inspector and Socket images. For unreleased changes, select local candidates with `MME_INSPECTOR_IMAGE` and `MME_SOCKET_IMAGE`.
+Notary owns registration, credential verification, global admission and the region directory with exactly one default. Socket is the token-required WebSocket gateway. Protected routes use its verified connection context. Inspector receives room and placement requests without bearer tokens. Keep profile signing keys in Notary alone.
+
+Each service maintains its own Dockerfile. Each game owns its Dockerfile and Compose project. Build only the game image in Compose and reference published Notary, Inspector and Socket images. For unreleased changes, select local candidates with `MME_NOTARY_IMAGE`, `MME_INSPECTOR_IMAGE` and `MME_SOCKET_IMAGE`.
 
 ## Service events and middleware
 

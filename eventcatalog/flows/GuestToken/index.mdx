@@ -2,7 +2,7 @@
 {
   "id": "GuestToken",
   "name": "Get a temporary guest token",
-  "summary": "When registration is unavailable, Inspector signs a guest token without creating an account.",
+  "summary": "When registration is unavailable, Notary signs a guest token without creating an account.",
   "steps": [
     {
       "id": "1",
@@ -19,7 +19,7 @@
       "id": "2",
       "title": "Check availability and rate limit",
       "service": {
-        "id": "Inspector",
+        "id": "Notary",
         "version": "1.0.0"
       },
       "next_step": {
@@ -30,7 +30,7 @@
       "id": "3",
       "title": "Choose temporary player ID and sign guest token",
       "service": {
-        "id": "Inspector",
+        "id": "Notary",
         "version": "1.0.0"
       },
       "next_step": {
@@ -52,19 +52,19 @@
 }
 ---
 
-When registration is unavailable, Inspector signs a guest token without creating an account.
+When registration is unavailable, Notary signs a guest token without creating an account.
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant client as Client
-    participant Inspector as Inspector
-    client->>Inspector: v1:guest.issueToken
-    Inspector-->>Inspector: Check availability and rate limit
-    Inspector-->>Inspector: Choose temporary player ID and sign guest token
-    Inspector-->>client: Return token, player ID and expiry
+    participant Notary as Notary
+    client->>Notary: v1:guest.issueToken
+    Notary-->>Notary: Check availability and rate limit
+    Notary-->>Notary: Choose temporary player ID and sign guest token
+    Notary-->>client: Return token, player ID and expiry
 ```
 
-The client explicitly requests temporary access. No username, proof or player ID is accepted. Inspector assigns a fresh pseudonymous player ID. Only a later successful connection creates expiring presence and gameplay state.
+The client explicitly requests temporary access. No username, proof or player ID is accepted. Notary assigns a fresh pseudonymous player ID. Only a later successful connection creates expiring presence and gameplay state.
 
 <NodeGraph />

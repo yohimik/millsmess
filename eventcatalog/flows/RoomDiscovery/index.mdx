@@ -154,10 +154,11 @@ The client selects a regional Socket and checks the current room before joining.
 sequenceDiagram
     autonumber
     participant client as Client
-    participant Inspector as Inspector
+    participant Notary as Notary
     participant Socket as Socket
-    client->>Inspector: v1:region.list — GET /regions
-    Inspector-->>client: Configured default, revision and public Socket addresses
+    participant Inspector as Inspector
+    client->>Notary: v1:region.list — GET /regions
+    Notary-->>client: Configured default, revision and public Socket addresses
     client-->>client: Select another listed region
     client->>Socket: v1:socket.connect
     Socket->>client: v1:player.connected
@@ -171,6 +172,6 @@ sequenceDiagram
     Socket-->>client: Current revision
 ```
 
-The default Inspector serves the public directory. Use the room ID prefix for an invitation or select a listed region. Connect to the exact advertised WebSocket URL. Inspector checks the current room on access.
+Notary serves the public directory. Use the room ID prefix for an invitation or select a listed region. Connect to the exact advertised WebSocket URL. Notary checks the current room on access.
 
 <NodeGraph />

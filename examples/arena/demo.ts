@@ -1,4 +1,4 @@
-import { MillsClient, issueGuestToken } from '@millsmess/client/browser';
+import { MillsClient, listRegions, regionSocket, issueGuestToken } from '@millsmess/client/browser';
 function get(id: 'start' | 'leave'): HTMLButtonElement;
 function get(id: 'open'): HTMLAnchorElement;
 function get(id: 'status'): HTMLOutputElement;
@@ -14,7 +14,7 @@ get('start').onclick = async () => {
   try {
     const { token } = await issueGuestToken();
     client = await MillsClient.connect(token, {
-      region: new URL(location.href).searchParams.get('region') === 'eu' ? 'eu' : 'us',
+      socketURL: regionSocket(await listRegions(), new URL(location.href).searchParams.get('region') ?? undefined),
       onState({ tick, data }) {
         const { Node, Players } = JSON.parse(atob(data.payload));
         get('status').textContent =

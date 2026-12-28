@@ -1,0 +1,44 @@
+"""Public Notary API. Registration and member operations require Profiles."""
+type Query {
+  guestTokenLifetimeSeconds: Int!
+}
+
+type Mutation {
+  issueGuestToken: GuestAccess!
+  registerGuest(username: String!): GuestAccess!
+  registerMember(registration: MemberRegistrationInput!, guestToken: String): MemberAccess!
+  signIn(method: SignInMethod!, proof: SignInProof!): MemberAccess!
+  renewCredential(renewalToken: String!): MemberAccess!
+}
+
+type GuestAccess {
+  playerId: ID!
+  token: String!
+  expiresAt: String!
+}
+
+input MemberRegistrationInput {
+  username: String!
+  email: String!
+  password: String!
+}
+
+enum SignInMethod {
+  PASSWORD
+  EXTERNAL
+}
+
+"""Use email and password for PASSWORD or an assertion for EXTERNAL."""
+input SignInProof {
+  email: String
+  password: String
+  assertion: String
+}
+
+type MemberAccess {
+  playerId: ID!
+  token: String!
+  expiresAt: String!
+  renewalToken: String!
+  claimState: String
+}

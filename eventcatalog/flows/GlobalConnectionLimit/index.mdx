@@ -61,7 +61,7 @@
     },
     {
       "id": "6",
-      "title": "v1:connection.admit — Europe to default Inspector",
+      "title": "v1:connection.admit — Europe to Notary",
       "message": {
         "id": "AdmitConnection",
         "version": "1.0.0"
@@ -74,7 +74,7 @@
       "id": "7",
       "title": "Verify identity and replace oldest connection atomically",
       "service": {
-        "id": "Inspector",
+        "id": "Notary",
         "version": "1.0.0"
       },
       "next_step": {
@@ -158,22 +158,23 @@ sequenceDiagram
     autonumber
     participant client as Client
     participant Socket as Socket
+    participant Notary as Notary
     participant Inspector as Inspector
     client->>Socket: v1:socket.connect — Token only
-    Socket->>Inspector: v1:token.verify
-    Inspector-->>Socket: Verified guest identity
+    Socket->>Notary: v1:token.verify
+    Notary-->>Socket: Verified guest identity
     Socket->>Inspector: v1:presence.report — New connection in Europe
     Inspector-->>Socket: Regional generation accepted
-    Socket->>Inspector: v1:connection.admit — Europe to default Inspector
-    Inspector-->>Inspector: Verify identity and replace oldest connection atomically
-    Inspector-->>Socket: Open the new European stream
+    Socket->>Notary: v1:connection.admit — Europe to Notary
+    Notary-->>Notary: Verify identity and replace oldest connection atomically
+    Notary-->>Socket: Open the new European stream
     Socket->>client: v1:player.connected — Only the new European connection
-    Inspector->>Socket: v1:connection.superseded — Target old US connection and generation
+    Notary->>Socket: v1:connection.superseded — Target old US connection and generation
     Socket-->>client: Close old US transport
     Socket->>Inspector: v1:presence.report — Close old generation only
     Inspector-->>Socket: Old generation closed
 ```
 
-Each regional Socket holds a private stream to the default Inspector. Admission is serialized for each verified player ID across all regions. The newest connection stays active. The old Socket removes both local subscriptions and reports only the displaced generation closed.
+Each regional Socket holds a private stream to Notary. Admission is serialized for each verified player ID across all regions. The newest connection stays active. The old Socket removes both local subscriptions and reports only the displaced generation closed.
 
 <NodeGraph />

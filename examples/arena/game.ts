@@ -1,4 +1,4 @@
-import { MillsClient, roomRegion, issueGuestToken, WasmSessionRunner } from '@millsmess/client/browser';
+import { MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken, WasmSessionRunner } from '@millsmess/client/browser';
 interface Pilot {
   ID: string;
   Seat: number;
@@ -33,16 +33,17 @@ const keys = new Set<string>();
 const positions = new Map<string, { x: number; y: number; a: number }>();
 const answers = new Map<number, RTCPeerConnection>();
 async function start() {
-  const [guest, session] = await Promise.all([
+  const [guest, session, directory] = await Promise.all([
     issueGuestToken(),
     WasmSessionRunner.load('/skiff.wasm'),
+    listRegions(),
   ]);
   runner = session;
   const params = new URL(location.href).searchParams;
   room = params.get('room') ?? '';
   me = guest.playerId;
   ws = await MillsClient.connect(guest.token, {
-    region: room ? roomRegion(room) : params.get('region') === 'eu' ? 'eu' : 'us',
+    socketURL: regionSocket(directory, room ? roomRegion(room) : params.get('region') ?? undefined),
     onClose() {
       stopVideo();
       if (attached || $('status').textContent === 'Connecting') failed('Connection closed');

@@ -5,48 +5,48 @@ import type { Flow, Step } from './types.ts';
 const request = (type: string, note?: string, actor = 'client'): Step[] => [[actor,'Socket',type,note],['Socket','Inspector',type]];
 const reply = (result: string, actor = 'client'): Step[] => [['Inspector','Socket',null,result],['Socket',actor,null,result]];
 const projection = (type: string, recipient = 'client'): Step[] => [['Inspector','Socket','DeliverProjection'],['Socket',recipient,type]];
-const checkToken: Step[] = [['client','Socket','Connect','Token only'],['Socket','Inspector','VerifyToken']];
+const checkToken: Step[] = [['client','Socket','Connect','Token only'],['Socket','Notary','VerifyToken']];
 const identity: Flow[] = [
   {
     id:'GuestToken', name:'Get a temporary guest token',
-    summary:'When registration is unavailable, Inspector signs a guest token without creating an account.',
-    description:'The client explicitly requests temporary access. No username, proof or player ID is accepted. Inspector assigns a fresh pseudonymous player ID. Only a later successful connection creates expiring presence and gameplay state.',
+    summary:'When registration is unavailable, Notary signs a guest token without creating an account.',
+    description:'The client explicitly requests temporary access. No username, proof or player ID is accepted. Notary assigns a fresh pseudonymous player ID. Only a later successful connection creates expiring presence and gameplay state.',
     steps:[
-      ['client','Inspector','IssueGuestToken'],
-      ['Inspector','Inspector',null,'Check availability and rate limit'],
-      ['Inspector','Inspector',null,'Choose temporary player ID and sign guest token'],
-      ['Inspector','client',null,'Return token, player ID and expiry']
+      ['client','Notary','IssueGuestToken'],
+      ['Notary','Notary',null,'Check availability and rate limit'],
+      ['Notary','Notary',null,'Choose temporary player ID and sign guest token'],
+      ['Notary','client',null,'Return token, player ID and expiry']
     ]
   },
   {
     id:'GuestTokenRefused', name:'Refuse temporary access',
-    summary:'Inspector checks the issuance limit before signing a guest token.',
+    summary:'Notary checks the issuance limit before signing a guest token.',
     description:'Wait before retrying after rate-limited. No token, account, connection or seat exists as a result of a refused request. A failed Connect never requests a replacement token automatically.',
     steps:[
-      ['client','Inspector','IssueGuestToken'],
-      ['Inspector','Inspector',null,'Issuance limit reached'],
-      ['Inspector','client',null,'rate-limited, no token']
+      ['client','Notary','IssueGuestToken'],
+      ['Notary','Notary',null,'Issuance limit reached'],
+      ['Notary','client',null,'rate-limited, no token']
     ]
   },
   {
     id:'GuestConnection', name:'Connect and disconnect',
     summary:'The client supplies a guest token to Connect and ends the connection with Disconnect.',
-    description:'Connect accepts only the guest token returned by Inspector. A transport loss triggers the same cleanup as Disconnect. Closing a connection preserves a resumable seat.',
+    description:'Connect accepts only the guest token returned by Notary. A transport loss triggers the same cleanup as Disconnect. Closing a connection preserves a resumable seat.',
     steps:[['client','Socket','Connect'],['Socket','client','PlayerConnected'],['client','Socket','Disconnect']]
   },
   {
     id:'VerifyConnection', name:'Verify a guest and maintain presence',
-    summary:'Socket checks the token with Inspector before binding any principal.',
+    summary:'Socket checks the token with Notary before binding any principal.',
     description:'A valid token alone cannot bypass connection limits or a ban. Inspector must accept the connected report before Socket dispatches protected calls. Renewal keeps the binding alive. A delayed close cannot remove a newer generation.',
     steps:[
       ['Socket','Inspector','SocketHeartbeat','Announce private address'], ['Inspector','Socket',null,'Registration renewed'],
-      ...checkToken, ['Inspector','Inspector',null,'Verify signature, purpose and expiry'], ['Inspector','InspectorDatabase',null,'Check revocation'],
-      ['Inspector','Socket',null,'Verified guest identity'],
-      ['Socket','Inspector','ReportPresence','Connected'],
+      ...checkToken, ['Notary','Notary',null,'Verify signature, purpose and expiry'], ['Notary','NotaryDatabase',null,'Check revocation'],
+      ['Notary','Socket',null,'Verified guest identity'],
+      ['Socket','Inspector','ReportPresence','Connected with verified player ID and expiry'],
       ['Inspector','InspectorDatabase',null,'Bind guest and advance generation'],
       ['Inspector','Socket',null,'Accept connection generation'],
-      ['Socket','Inspector','AdmitConnection','Open stream to default Inspector'],
-      ['Inspector','Socket',null,'Global admission accepted'],
+      ['Socket','Notary','AdmitConnection','Open stream to Notary'],
+      ['Notary','Socket',null,'Global admission accepted'],
       ['Socket','SocketDatabase',null,'Write expiring connection'],
       ['Socket','Socket',null,'Join connection and user delivery rooms'],
       ['Socket','client','PlayerConnected','Only the newly admitted socket'],
@@ -59,16 +59,16 @@ const identity: Flow[] = [
   {
     id:'GlobalConnectionLimit', name:'Replace the oldest connection across regions',
     summary:'A new verified connection displaces only the oldest when the global user limit is full.',
-    description:'Each regional Socket holds a private stream to the default Inspector. Admission is serialized for each verified player ID across all regions. The newest connection stays active. The old Socket removes both local subscriptions and reports only the displaced generation closed.',
+    description:'Each regional Socket holds a private stream to Notary. Admission is serialized for each verified player ID across all regions. The newest connection stays active. The old Socket removes both local subscriptions and reports only the displaced generation closed.',
     steps:[
-      ...checkToken, ['Inspector','Socket',null,'Verified guest identity'],
+      ...checkToken, ['Notary','Socket',null,'Verified guest identity'],
       ['Socket','Inspector','ReportPresence','New connection in Europe'],
       ['Inspector','Socket',null,'Regional generation accepted'],
-      ['Socket','Inspector','AdmitConnection','Europe to default Inspector'],
-      ['Inspector','Inspector',null,'Verify identity and replace oldest connection atomically'],
-      ['Inspector','Socket',null,'Open the new European stream'],
+      ['Socket','Notary','AdmitConnection','Europe to Notary'],
+      ['Notary','Notary',null,'Verify identity and replace oldest connection atomically'],
+      ['Notary','Socket',null,'Open the new European stream'],
       ['Socket','client','PlayerConnected','Only the new European connection'],
-      ['Inspector','Socket','ConnectionSuperseded','Target old US connection and generation'],
+      ['Notary','Socket','ConnectionSuperseded','Target old US connection and generation'],
       ['Socket','client',null,'Close old US transport'],
       ['Socket','Inspector','ReportPresence','Close old generation only'],
       ['Inspector','Socket',null,'Old generation closed']
@@ -77,8 +77,8 @@ const identity: Flow[] = [
   {
     id:'ConnectionRefused', name:'Refuse an invalid token',
     summary:'Socket closes the connection before creating presence.',
-    description:'Socket rejects an absent token or unexpected data fields locally. Inspector rejects an invalid signature, wrong purpose, expired token, revocation or ban. If Inspector times out, Socket refuses access. None of these failures create a guest.',
-    steps:[...checkToken,['Inspector','Socket',null,'Reject token'],['Socket','client',null,'Close without a principal']]
+    description:'Socket rejects an absent token or unexpected data fields locally. Notary rejects an invalid signature, wrong purpose, expired token, revocation or ban. If Notary times out, Socket refuses access. None of these failures create a guest.',
+    steps:[...checkToken,['Notary','Socket',null,'Reject token'],['Socket','client',null,'Close without a principal']]
   },
   {
     id:'TokenExpiry', name:'Expire a connection',
@@ -87,25 +87,24 @@ const identity: Flow[] = [
     steps:[
       ['Socket','client','CredentialExpiring'],['Socket','client',null,'Close at expiry'],
       ['Socket','Inspector','ReportPresence','Closed'], ['Inspector','Socket',null,'Closure recorded'], ...checkToken,
-      ['Inspector','Socket',null,'Token expired'],['Socket','client',null,'Reject reconnect']
+      ['Notary','Socket',null,'Token expired'],['Socket','client',null,'Reject reconnect']
     ]
   },
   {
     id:'AccountDeletion', name:'Delete a guest account',
-    summary:'Inspector removes the connected guest’s data and revokes the token across regions.',
-    description:'The request carries an idempotency key and no target ID. Inspector removes the guest’s expiring data, including quota, and preserves existing claim redirects. The client discards the token on success. A stale token fails verification before any deletion. Member profiles are outside this operation.',
+    summary:'Notary removes the connected guest’s data and revokes the token across regions.',
+    description:'The request carries an idempotency key and no target ID. Notary removes the guest’s expiring data, and preserves existing claim redirects. The client discards the token on success. A stale token fails verification before any deletion. Member profiles are outside this operation.',
     steps:[
       ['client','Socket','DeleteAccount','Authenticated control connection'],
-      ['Socket','Inspector','DeleteAccount','Verified caller only'],
-      ['Inspector','InspectorDatabase',null,'Revoke until expiry and remove guest data'],
-      ['Inspector','Engine','SyncRoomMember','leave if playing'],
-      ['Inspector','CoordinationStore',null,'Commit removal at the current fence'],
-      ...reply('Deletion confirmed'),
-      ['Inspector','Socket','CloseConnections','Revoke active bindings'],
-      ['Socket','Inspector',null,'Close accepted'],
+      ['Socket','Notary','DeleteAccount','Verified caller only'],
+      ['Notary','NotaryDatabase',null,'Revoke until expiry and remove guest data'],
+      ['Notary','Socket',null,'Deletion confirmed'], ['Socket','client',null,'Deletion confirmed'],
+      ['Notary','Socket','CloseConnections','Revoke active bindings'],
+      ['Socket','Notary',null,'Close accepted'],
       ['Socket','client',null,'Close matching streams'],
       ['Socket','Inspector','ReportPresence','Closed'],
-      ['Inspector','Socket',null,'Closure recorded']
+      ['Inspector','Socket',null,'Closure recorded'],
+      ['Inspector','Engine','SyncRoomMember','leave if playing']
     ]
   }
 ];
@@ -146,10 +145,10 @@ const rooms: Flow[] = [
   {
     id:'RoomDiscovery', name:'Find a region and inspect a room',
     summary:'The client selects a regional Socket and checks the current room before joining.',
-    description:'The default Inspector serves the public directory. Use the room ID prefix for an invitation or select a listed region. Connect to the exact advertised WebSocket URL. Inspector checks the current room on access.',
+    description:'Notary serves the public directory. Use the room ID prefix for an invitation or select a listed region. Connect to the exact advertised WebSocket URL. Notary checks the current room on access.',
     steps:[
-      ['client','Inspector','ListRegions','GET /regions'],
-      ['Inspector','client',null,'Configured default, revision and public Socket addresses'],
+      ['client','Notary','ListRegions','GET /regions'],
+      ['Notary','client',null,'Configured default, revision and public Socket addresses'],
       ['client','client',null,'Select another listed region'],
       ['client','Socket','Connect'],['Socket','client','PlayerConnected'],
       ...request('ListRooms','Selected regional Socket and Inspector'),
@@ -271,8 +270,9 @@ const recovery: Flow[] = [
     steps:[
       ['Socket','client','SocketDraining'], ['client','Socket','Disconnect'],
       ['Socket','Inspector','ReportPresence','Close the old generation'], ['Inspector','Socket',null,'Closure recorded'],
-      ...checkToken, ['Inspector','Socket',null,'Verified identity'],
+      ...checkToken, ['Notary','Socket',null,'Verified identity'],
       ['Socket','Inspector','ReportPresence','Register the new connection'], ['Inspector','Socket',null,'New generation accepted'],
+      ['Socket','Notary','AdmitConnection'], ['Notary','Socket',null,'Admission accepted'],
       ['Inspector','Socket','DeliverProjection'], ['Socket','client','RoomState'],
       ['client','Engine','Attach','Present resume token'], ['Engine','client','AttachAck','Rotate generation and token']
     ]

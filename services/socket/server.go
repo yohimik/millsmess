@@ -13,7 +13,6 @@ import (
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	placementhttp "github.com/yohimik/millsmess/pkg/adapters/placement"
 	"github.com/yohimik/millsmess/pkg/ports"
-	"github.com/yohimik/millsmess/pkg/regions"
 	"github.com/yohimik/millsmess/pkg/server"
 )
 
@@ -21,13 +20,14 @@ type Config struct {
 	Hooks []RegisterHooks
 	// OnConnect runs after PlayerConnected has been sent to this socket.
 	OnConnect                                         func(*Service, *Socket)
-	Directory, AllowedOrigin, InspectorAudience       string
+	NotaryURL, NotaryAudience, AllowedOrigin          string
+	InspectorAudience                                 string
 	Region, InspectorURL, EngineURL, WSDriver, WSPath string
 }
 
 func FromEnv() Config {
 	return Config{
-		InspectorAudience: os.Getenv("INSPECTOR_AUDIENCE"), Directory: os.Getenv("REGION_DIRECTORY"), AllowedOrigin: os.Getenv("GAME_ORIGIN"),
+		NotaryURL: os.Getenv("NOTARY_URL"), NotaryAudience: os.Getenv("NOTARY_AUDIENCE"), InspectorAudience: os.Getenv("INSPECTOR_AUDIENCE"), AllowedOrigin: os.Getenv("GAME_ORIGIN"),
 		Region: os.Getenv("REGION"), InspectorURL: os.Getenv("INSPECTOR_URL"), EngineURL: os.Getenv("ENGINE_URL"),
 		WSDriver: os.Getenv("WS_DRIVER"), WSPath: os.Getenv("WS_PATH"),
 	}
@@ -44,14 +44,6 @@ func run(ctx context.Context, args []string) error {
 
 func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 	region, ins, eng := cfg.Region, cfg.InspectorURL, cfg.EngineURL
-	var directory regions.Directory
-	if cfg.Directory != "" {
-		var err error
-		directory, ins, err = regions.ParseDirectory(cfg.Directory, region)
-		if err != nil {
-			return nil, err
-		}
-	}
 	base, err := url.Parse(ins)
 	if err != nil || base.Host == "" || eng == "" || (region != "us" && region != "eu") {
 		return nil, invalid
@@ -60,45 +52,42 @@ func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	central := ins
-	for _, entry := range directory.Regions {
-		if entry.ID == directory.Default {
-			central = entry.Inspector
-		}
+	notary, err := url.Parse(cfg.NotaryURL)
+	if err != nil || notary.Host == "" || notary.User != nil || notary.RawQuery != "" || notary.Fragment != "" || notary.Path != "" || (notary.Scheme != "http" && notary.Scheme != "https") {
+		return nil, invalid
 	}
-	admissionClient, regionalClient := http.DefaultClient, http.DefaultClient
-	if cfg.InspectorAudience != "" {
-		if central != cfg.InspectorAudience || !strings.HasPrefix(central, "https://") {
+	client := func(endpoint, audience string) (*http.Client, error) {
+		if audience == "" {
+			return http.DefaultClient, nil
+		}
+		if endpoint != audience || !strings.HasPrefix(endpoint, "https://") {
 			return nil, invalid
 		}
-		admissionClient, err = gce.ServiceClient(ctx, central)
-		if err != nil {
-			return nil, err
-		}
-		if ins == central {
-			regionalClient = admissionClient
-		}
+		return gce.ServiceClient(ctx, audience)
+	}
+	admissionClient, err := client(cfg.NotaryURL, cfg.NotaryAudience)
+	if err != nil {
+		return nil, err
+	}
+	regionalClient, err := client(ins, cfg.InspectorAudience)
+	if err != nil {
+		return nil, err
 	}
 	p := &proxy{
 		inspector: placementhttp.HTTP{Endpoint: ins + "/" + region + "/placement", Client: regionalClient},
-		admission: placementhttp.HTTP{Endpoint: central + "/connections", Client: admissionClient},
+		notary:    placementhttp.Notary{Base: cfg.NotaryURL, Client: admissionClient},
 		dialer:    ws, engine: eng,
 	}
 	return start(ctx, cfg, ws, p, nil)
 }
 
-type LocalInspector interface {
-	ports.Placement
-	ports.Admission
-}
-
-func Local(ctx context.Context, cfg Config, placement LocalInspector, session LocalSession) (*server.Server, error) {
+func Local(ctx context.Context, cfg Config, placement ports.Placement, authority ports.Notary, session LocalSession) (*server.Server, error) {
 	ws, err := dgrrws.New(cfg.WSDriver, true)
 	if err != nil {
 		return nil, err
 	}
 	cfg.Region = "local"
-	return start(ctx, cfg, ws, &proxy{inspector: placement, admission: placement}, session)
+	return start(ctx, cfg, ws, &proxy{inspector: placement, notary: authority}, session)
 }
 
 func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, session LocalSession) (*server.Server, error) {

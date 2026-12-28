@@ -1,6 +1,6 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { type InputFrame, MillsClient, roomRegion, issueGuestToken } from '../dist/index.js';
+import { type InputFrame, MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken } from '../dist/index.js';
 
 const baseURL = 'https://skiff.example';
 const options = { baseURL, timeoutMs: 200 };
@@ -92,7 +92,29 @@ test('regional API paths', async t => {
   (await MillsClient.connect(token, {socketURL: 'wss://skiff.example/custom/'})).disconnect();
 });
 
-test('Inspector guest mutation and errors', async (t) => {
+test('Notary selects a single default, while an invitation selects its home region', async t => {
+  const regions = [
+    { regionId: 'us', socketAddresses: ['/us/'] },
+    { regionId: 'eu', socketAddresses: ['wss://eu.example/'] },
+  ];
+  const valid = { directoryRevision: 2, defaultId: 'eu', regions };
+  const fetch = t.mock.method(globalThis, 'fetch', async (url: URL) => {
+    assert.equal(url.pathname, '/regions');
+    return json(valid);
+  });
+  const dir = await listRegions(options);
+  assert.equal(regionSocket(dir), 'wss://eu.example/');
+  assert.equal(regionSocket(dir, roomRegion('00ABCDEFGH')), '/us/');
+  assert.throws(() => regionSocket(dir, 'missing'), /unavailable/);
+  for (const bad of [{directoryRevision: 0}, {defaultId: 'missing'}, {regions: [regions[1], regions[1]]}]) {
+    fetch.mock.mockImplementation(async () => json({...valid, ...bad}));
+    await assert.rejects(listRegions(options), /Invalid/);
+  }
+  fetch.mock.mockImplementation(async () => new Response(null, {status: 503}));
+  await assert.rejects(listRegions(options), /unavailable/);
+});
+
+test('Notary guest mutation and errors', async (t) => {
   const guest = { playerId: 'user', token: 'guest', expiresAt: '2030-01-01' };
   const fetch = t.mock.method(globalThis, 'fetch', async (url: URL, req: { body: string }) => {
     assert.equal(url.pathname, '/graphql');

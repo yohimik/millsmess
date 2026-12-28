@@ -89,26 +89,30 @@ services:
       REDIS_ADDR: redis-eu:6379
       REGION: eu
 
+  notary:
+    <<: *service
+    image: ${MME_NOTARY_IMAGE:-us-central1-docker.pkg.dev/millsmess/stare/notary:v1.0.0-rc.1}
+    ports: ["127.0.0.1:${MME_NOTARY_PORT:-8082}:8080"]
+    environment:
+      REGION_DIRECTORY: '{"defaultId":"us","directoryRevision":1,"regions":[{"regionId":"us","socketAddresses":["/us/"]},{"regionId":"eu","socketAddresses":["/eu/"]}]}'
+      # Development only. Cloud Run injects a random key from Secret Manager.
+      AUTH_SIGNING_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL: "${MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL:-2}"
+
   inspector-us: &inspector
-    ports: ["127.0.0.1:${MME_INSPECTOR_PORT:-8082}:8080"]
     <<: *service
     image: ${MME_INSPECTOR_IMAGE:-us-central1-docker.pkg.dev/millsmess/stare/inspector:v1.0.0-rc.1}
     volumes: ["./profile.json:/profile.json:ro"]
-    environment: &identity
+    environment: &placement
       <<: *backends
       REGION: us
-      REGION_DIRECTORY: &directory '{"defaultId":"us","directoryRevision":1,"regions":[{"regionId":"us","inspectorAddress":"http://inspector-us:8080","socketAddresses":["/us/"]},{"regionId":"eu","inspectorAddress":"http://inspector-eu:8080","socketAddresses":["/eu/"]}]}'
-      # Development only. Cloud Run injects a random key from Secret Manager.
-      AUTH_SIGNING_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-      MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL: "${MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL:-2}"
       ENGINE_HTTP: http://engine-us:8080
     depends_on: *storage
 
   inspector-eu:
     <<: *inspector
-    ports: []
     environment:
-      <<: *identity
+      <<: *placement
       REGION: eu
       ENGINE_HTTP: http://engine-eu:8080
 
@@ -118,9 +122,11 @@ services:
     environment:
       WS_DRIVER: ${WS_DRIVER:-dgrr}
       REGION: us
-      REGION_DIRECTORY: *directory
+      INSPECTOR_URL: http://inspector-us:8080
+      NOTARY_URL: http://notary:8080
       ENGINE_URL: ws://engine-us:8080
     depends_on:
+      notary: { condition: service_healthy }
       inspector-us: { condition: service_healthy }
       engine-us: { condition: service_healthy }
     ports: ["127.0.0.1:${MME_US_PORT:-8080}:8080"]
@@ -131,9 +137,11 @@ services:
     environment:
       WS_DRIVER: ${WS_DRIVER:-dgrr}
       REGION: eu
-      REGION_DIRECTORY: *directory
+      INSPECTOR_URL: http://inspector-eu:8080
+      NOTARY_URL: http://notary:8080
       ENGINE_URL: ws://engine-eu:8080
     depends_on:
+      notary: { condition: service_healthy }
       inspector-eu: { condition: service_healthy }
       engine-eu: { condition: service_healthy }
     ports: ["127.0.0.1:${MME_EU_PORT:-8081}:8080"]

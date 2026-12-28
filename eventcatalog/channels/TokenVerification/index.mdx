@@ -1,0 +1,17 @@
+---
+{
+  "id": "TokenVerification",
+  "name": "Token verification",
+  "protocols": [
+    "https"
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Only Socket calls Notary at POST /verify over an authenticated private channel. Return a verified player ID and expiry or refuse the request before creating presence.
+
+<NodeGraph />

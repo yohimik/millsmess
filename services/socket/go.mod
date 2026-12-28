@@ -10,7 +10,6 @@ require (
 	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.0
-	github.com/yohimik/millsmess/pkg/regions v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0
 	golang.org/x/time v0.16.0
 )

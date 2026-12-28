@@ -23,6 +23,7 @@ import (
 	"github.com/yohimik/millsmess/pkg/server"
 	"github.com/yohimik/millsmess/services/engine"
 	"github.com/yohimik/millsmess/services/inspector"
+	"github.com/yohimik/millsmess/services/notary"
 	"github.com/yohimik/millsmess/services/socket"
 )
 
@@ -111,18 +112,23 @@ func exerciseRegions(t *testing.T) {
 	var ins string
 	urls := map[string]string{}
 	admitted := make(chan *socket.Socket, 8)
-	t.Setenv("MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL", "2")
+	t.Setenv("MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL", "2")
+	t.Setenv("REGION", "us")
+	t.Setenv("REGION_DIRECTORY", testRegions("http://inspector-us", "http://inspector-eu"))
+	auth, err := notary.NewServer(t.Context())
+	authority := testService(t, auth, err)
+	t.Setenv("NOTARY_URL", authority)
+	t.Setenv("AUTH_SIGNING_KEY", "")
 	for _, region := range []string{"us", "eu"} {
 		t.Setenv("REGION", region)
 		eng := os.Getenv("ENGINE_HTTP_" + strings.ToUpper(region))
 		t.Setenv("ENGINE_HTTP", eng)
-		t.Setenv("REGION_DIRECTORY", testRegions("http://inspector-us", "http://inspector-eu"))
 		app, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv(), inspector.WithHooks(func(s *inspector.Service) { s.OnClient(count(&inspectors)) }))
 		addr := testService(t, app, err)
 		if region == "us" {
 			ins = addr
 		}
-		t.Setenv("REGION_DIRECTORY", testRegions(ins, addr))
+		t.Setenv("INSPECTOR_URL", addr)
 		t.Setenv("ENGINE_URL", "ws"+eng[4:])
 		cfg := socket.FromEnv()
 		cfg.Hooks = []socket.RegisterHooks{func(s *socket.Service) { s.OnClient(count(&sockets)) }}
@@ -144,7 +150,7 @@ func exerciseRegions(t *testing.T) {
 		}
 	}
 	t.Run("global connection replacement", func(t *testing.T) {
-		token := guestToken(t, ins)
+		token := guestToken(t, authority)
 		open := func(region string) (client, *socket.Socket) {
 			cl := connect(t, urls[region])
 			cl.command(0, c.MessageTypeConnect, object{"token": token})
@@ -162,7 +168,7 @@ func exerciseRegions(t *testing.T) {
 		}
 		first, us := open("us")
 		second, eu := open("eu")
-		_, next := open("eu")
+		europe, next := open("eu")
 		if _, _, err := first.Read(first.ctx); err == nil || first.ctx.Err() != nil {
 			t.Fatal("oldest socket was not disconnected", err)
 		}
@@ -171,7 +177,7 @@ func exerciseRegions(t *testing.T) {
 		case <-first.ctx.Done():
 			t.Fatal("oldest socket retained subscriptions")
 		}
-		_, last := open("us")
+		america, last := open("us")
 		if _, _, err := second.Read(second.ctx); err == nil || second.ctx.Err() != nil {
 			t.Fatal("oldest EU socket did not disconnect", err)
 		}
@@ -181,6 +187,21 @@ func exerciseRegions(t *testing.T) {
 			}
 			check(t, sock.Trigger(t.Context(), socket.SocketDraining(c.SocketDrainingData{Deadline: "2027-01-01T00:00:00.000Z"})))
 		}
+
+		america.packet()
+		europe.packet()
+		america.command(0, c.MessageTypeDeleteAccount, object{"idempotencyKey": id()})
+		_, name, result := america.packet()
+		if name != c.MessageTypeDeleteAccount || result["deletedAccount"] == nil {
+			t.Fatal("missing account confirmation", result)
+		}
+		retry := connect(t, urls["eu"])
+		retry.command(0, c.MessageTypeConnect, object{"token": token})
+		for _, cl := range []client{america, europe, retry} {
+			if _, _, err := cl.Read(cl.ctx); err == nil || cl.ctx.Err() != nil {
+				t.Fatal("guest retained access", err)
+			}
+		}
 	})
 	// Exercise the second region with the first region's store offline. Even
 	// the US Socket must still be able to authenticate and reject an EU room.
@@ -189,7 +210,7 @@ func exerciseRegions(t *testing.T) {
 			stores["us"].Close()
 		}
 		url := urls[region]
-		host := guest(t, url, ins)
+		host := guest(t, url, authority)
 		code := host.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
 		if len(code.(string)) != 10 || !strings.HasPrefix(code.(string), map[string]string{"us": "00", "eu": "01"}[region]) {
 			t.Fatal("bad room ID", code)
@@ -204,7 +225,7 @@ func exerciseRegions(t *testing.T) {
 			}
 		}
 		host.join(code)
-		waiting := guest(t, url, ins)
+		waiting := guest(t, url, authority)
 		second := waiting.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
 		waiting.command(0, c.MessageTypeStartSession, object{"roomId": second, "idempotencyKey": id()})
 		var refused struct {
@@ -218,7 +239,7 @@ func exerciseRegions(t *testing.T) {
 			t.Fatal(state)
 		}
 		for otherRegion, addr := range urls {
-			visitor := guest(t, addr, ins)
+			visitor := guest(t, addr, authority)
 			if otherRegion != region {
 				visitor.command(0, c.MessageTypeJoinRoom, object{"roomId": code, "role": "player", "simulationEncodings": []string{"json"}, "idempotencyKey": id()})
 				var reply struct {
@@ -239,7 +260,7 @@ func exerciseRegions(t *testing.T) {
 		waiting.startWhenAvailable(second)
 		// Closing before the first JoinRoom must also recover the only slot.
 		waiting.command(0, c.MessageTypeDisconnect, object{})
-		replacement := guest(t, url, ins)
+		replacement := guest(t, url, authority)
 		room := replacement.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": region, "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
 		replacement.startWhenAvailable(room)
 		replacement.join(room)
@@ -316,24 +337,35 @@ func TestUnavailableStorage(t *testing.T) {
 	}
 	t.Setenv("ENGINE_ZONE", "")
 	t.Setenv("AUTH_SIGNING_KEY", "")
-	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv()); err == nil {
+	if _, err := notary.NewServer(t.Context()); err == nil {
 		t.Fatal("shared key required")
 	}
 	t.Setenv("AUTH_SIGNING_KEY", strings.Repeat("12", 32))
 	t.Setenv("SITE_BUCKET", "site")
-	if _, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv()); err == nil {
-		t.Fatal("unprotected public Inspector")
+	if _, err := notary.NewServer(t.Context()); err == nil {
+		t.Fatal("unprotected Notary")
 	}
 	t.Setenv("SOCKET_SERVICE_ACCOUNT", "socket@example.org")
-	t.Setenv("INSPECTOR_AUDIENCE", "http://us")
-	app, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv())
+	t.Setenv("NOTARY_AUDIENCE", "https://notary")
+	app, err := notary.NewServer(t.Context())
 	check(t, err)
 	defer app.Close()
-	for _, path := range []string{"/connections", "/us/placement"} {
+
+	regional, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv())
+	check(t, err)
+	defer regional.Close()
+	for _, tc := range []struct {
+		app  *server.Server
+		path string
+		want int
+	}{
+		{app, "/connections", 403}, {app, "/verify", 403}, {app, "/us/placement", 405},
+		{regional, "/us/placement", 200}, {regional, "/graphql", 404}, {regional, "/verify", 404}, {regional, "/connections", 404},
+	} {
 		w := httptest.NewRecorder()
-		app.ServeHTTP(w, httptest.NewRequest("POST", path, nil))
-		if w.Code != 403 {
-			t.Fatal(path, w.Code)
+		tc.app.ServeHTTP(w, httptest.NewRequest("POST", tc.path, nil))
+		if w.Code != tc.want {
+			t.Fatal(tc.path, w.Code)
 		}
 	}
 	public := httptest.NewRecorder()
@@ -346,7 +378,7 @@ func TestUnavailableStorage(t *testing.T) {
 	guestToken(t, guestAPI.URL)
 	db.Close()
 	w := httptest.NewRecorder()
-	app.ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
+	regional.ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
 	if w.Code != 200 {
 		t.Fatal("inspector unavailable", w.Code)
 	}

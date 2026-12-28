@@ -19,7 +19,7 @@ Wire name `v1:connection.admit`
 
 | Sender | Receiver | Channel |
 | --- | --- | --- |
-| Socket | Inspector | PlayerConnects |
+| Socket | Notary | PlayerConnects |
 
 ## Query result
 
@@ -27,7 +27,7 @@ HTTP 200 opens the private stream for this connection. A refusal closes it witho
 
 ## Handling
 
-The default Inspector verifies the token and orders active connections per principal. Accept the new connection and evict the oldest if the global limit is exceeded. Keep the private response open until disconnect, expiry or eviction. Never log the token.
+Notary verifies the token and orders active connections per principal. Accept the new connection and evict the oldest if the global limit is exceeded. Keep the private response open until disconnect, expiry or eviction. Never log the token.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
@@ -56,5 +56,9 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 
 ### Guest access
 
-- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
+- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Notary before binding any principal.
 - [Replace the oldest connection across regions](/docs/flows/GlobalConnectionLimit/1.0.0) — A new verified connection displaces only the oldest when the global user limit is full.
+
+### Capacity and recovery
+
+- [Resume an existing seat](/docs/flows/ResumeSeat/1.0.0) — A new control connection can recover a suspended attachment.

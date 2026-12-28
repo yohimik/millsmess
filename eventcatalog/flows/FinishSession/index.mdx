@@ -128,7 +128,7 @@ sequenceDiagram
     participant Engine as Engine
     participant Inspector as Inspector
     participant CoordinationStore as Placement and fencing
-    participant InspectorDatabase as Inspector guests and rooms
+    participant InspectorDatabase as Inspector rooms and membership
     participant EngineDatabase as Engine recovery
     participant Socket as Socket
     client->>Engine: v1:session.end

@@ -1,10 +1,10 @@
 # Staring contest deployment
 
-Set `TF_VAR_inspector_connections_per_principal` to an integer from 1 to 16 (default 2). The default Inspector counts each user’s active connections across all regions together. A newer connection replaces the oldest at the limit. Each live socket holds one private HTTP stream to that Inspector. A restart, stream interruption or timeout requires reconnection. Keep one active admission authority and drain the old revision before switching defaults.
+Set `TF_VAR_notary_connections_per_principal` to an integer from 1 to 16 (default 2). Notary counts each user’s active connections across all regions together. A newer connection replaces the oldest at the limit. Each live socket holds one private HTTP stream to Notary. A restart, stream interruption or timeout requires reconnection. Keep one active admission authority and drain the old revision on rollout.
 
-The [infra Dispat package](dispat.yaml) shares the millsmess major and minor release group. Cloud DNS maps the game hostname to the default regional Inspector on Cloud Run. Inspector serves the public Cloud Storage objects and routes room links to the app shell. The public directory at `/regions` selects the initial region and lists regional WebSocket endpoints. Change `default_region` and increment `directory_revision` to move central discovery between the US and Europe.
+The [infra Dispat package](dispat.yaml) shares the millsmess major and minor release group. Cloud DNS maps the game hostname to Notary on Cloud Run. Notary serves the public Cloud Storage objects and routes room links to the app shell. The public directory at `/regions` selects the initial region and lists regional WebSocket endpoints. Change `default_region` and increment `directory_revision` to change which region is preselected without relocating Notary.
 
-Socket accepts WebSocket upgrades at `/`. The default Inspector serves `/graphql` and `/regions` publicly. Its placement and admission endpoints require a Google identity token for the Inspector audience and the configured Socket service account. Other Inspectors use internal ingress. Inspectors share a signing key through Secret Manager. Guest access works across both regions. Each Inspector manages its own in-memory lobby and runs with a single active instance limit. Both Cloud Run services use request billing and a minimum of zero per region. A process restart can lose pending lobby reservations.
+Socket is the token-required WebSocket gateway at `/`. Notary serves `/graphql` and `/regions` publicly. Its verification, account and admission endpoints require a Google identity token for the Notary audience and configured Socket service account. Only Notary reads the signing secret. Each regional Inspector accepts private placement calls through internal ingress and a Socket-only Cloud Run invoker grant. All Cloud Run services scale to zero. A restart can lose pending lobby reservations or disconnect active grants.
 
 The first authenticated placement wakes the regional managed instance group. Overlapping requests share a readiness probe, and every wake uses an absolute target of one VM. Each Container-Optimized OS VM accepts up to 32 sessions. It discovers its ephemeral address from metadata and advertises one Pion ICE port, 42000 over TCP and UDP. The VPC and host firewalls restrict port 8080 to the game subnets. No TURN or recording is configured.
 
@@ -19,6 +19,8 @@ The site bucket contains public assets only. Terraform state lives separately in
 The [bootstrap configuration](bootstrap/main.tf) is an administrator operation with isolated Terraform state. It creates a deployment identity for manual runs of the release workflow on main in this repository. Store its provider name and service account email as GitHub Actions secrets `GCP_WIF_PROVIDER` and `GCP_RELEASER_SA`. Authentication uses GitHub OIDC. No private key is exported.
 
 The game depends on the infra package. Infra validates both Terraform configurations. The game's publish stage plans the rollout, pushes images tagged with the release tag (for example `v1.0.0-rc.0`), applies the saved plan and publishes the static files. The release account can update the existing game services and regional instance templates and groups. An administrator provisions new cloud resources and manages deployment permissions separately.
+
+The first four-service rollout needs an administrator to provision the Notary service account and Cloud Run service, move secret access and the domain mapping, and restrict Inspector invocation. Publish the compatible images first. Apply the runtime configuration before refreshing the bootstrap grants for `stare-notary`. The existing release identity has update-only access to the previously provisioned services.
 
 ## Manual deployment
 
@@ -35,13 +37,13 @@ For the existing deployment, build the release, save and review the plan, then p
 ```sh
 dispat run deps --since all
 export GOFLAGS="-overlay=$PWD/.dispat/workspace/overlay.json"
-dispat run build --package inspector,socket,staring-contest --since all
+dispat run build --package notary,inspector,socket,staring-contest --since all
 dispat run tf-plan --package infra --since all
 MILLSMESS_DEPLOY=millsmess dispat run deploy --package infra --since all
 ```
 
-When moving the hostname from Socket to Inspector, Terraform replaces `google_cloud_run_domain_mapping.site`. Schedule this change between matches. HTTPS may be unavailable until Cloud Run restores the mapping and certificate. Afterward, check `/`, `/regions` and a room link for each region.
+When moving the hostname from Socket to Notary, Terraform replaces `google_cloud_run_domain_mapping.site`. Schedule this change between matches. HTTPS may be unavailable until Cloud Run restores the mapping and certificate. Afterward, check `/`, `/regions` and a room link for each region.
 
-The deploy stage builds linux/amd64 images, pushes the three images to the private Artifact Registry repository, applies the saved plan and uploads the HTML after its assets. New instances use the latest template. Deploy between matches because the lobby lives in memory. To publish only a rebuilt static client use `MILLSMESS_DEPLOY=millsmess dispat run site --package infra --since all`.
+The deploy stage builds linux/amd64 images, pushes the four images to the private Artifact Registry repository, applies the saved plan and uploads the HTML after its assets. New instances use the latest template. Deploy between matches because the lobby lives in memory. To publish only a rebuilt static client use `MILLSMESS_DEPLOY=millsmess dispat run site --package infra --since all`.
 
 Project bootstrap requires Compute Engine, Cloud Run, Artifact Registry, Pub/Sub, IAM, Cloud DNS, Secret Manager and Cloud Storage APIs, the delegated DNS zone and the private state bucket. Provision the registry before the first image push and store a random 32-byte hex key without a trailing newline in the configured version of `stare-guest` (currently version 2). The service accounts and VM power permissions are managed in Terraform. Ordinary checks and builds do not publish or start cloud resources.

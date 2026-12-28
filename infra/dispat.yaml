@@ -30,7 +30,7 @@ scripts:
       --else 'echo "Use a local Docker socket" >&2; exit 1'
     gcloud auth print-access-token --project=millsmess |
       docker --config "$AUTH_DIR" login -u oauth2accesstoken --password-stdin "$REGISTRY"
-    dispat for socket engine inspector --do '
+    dispat for socket engine inspector notary --do '
       set -eu
       image="$REGISTRY/millsmess/stare/$DISPAT_ITEM:$VERSION"
       file="../services/$DISPAT_ITEM/Dockerfile"

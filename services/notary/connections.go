@@ -1,29 +1,35 @@
-package inspector
+package notary
 
 import (
 	"context"
 	"encoding/json"
+	"github.com/yohimik/millsmess/pkg/ports"
 	"io"
 	"net/http"
 	"slices"
 	"sync"
+	"time"
 
 	c "github.com/yohimik/millsmess/pkg/contracts"
 )
 
 type connectionRepository interface {
+	forget(ports.Binding) error
+	revoked(c.ID) bool
 	admit(context.Context, *c.AdmitConnection, Principal) (<-chan []byte, error)
 }
 
-// Only the default Inspector serves this installation-wide admission order.
+// Notary serves this installation-wide admission order.
 // A response stream is the revocation path back to the exact Socket replica.
 type connectionLimit struct {
-	mu    sync.Mutex
-	max   int
-	users map[c.ID][]*connection
+	mu        sync.Mutex
+	max       int
+	users     map[c.ID][]*connection
+	forgotten map[c.ID]bool
 }
 
 type connection struct {
+	member bool
 	target c.ConnectionSupersededData
 	live   context.Context
 	close  context.CancelFunc
@@ -33,6 +39,9 @@ type connection struct {
 func (l *connectionLimit) admit(ctx context.Context, m *c.AdmitConnection, p Principal) (<-chan []byte, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.forgotten[p.Player] {
+		return nil, denied
+	}
 	live, cancel := context.WithDeadline(ctx, p.Expiry)
 	if err := live.Err(); err != nil {
 		cancel()
@@ -46,7 +55,7 @@ func (l *connectionLimit) admit(ctx context.Context, m *c.AdmitConnection, p Pri
 			return nil, denied
 		}
 	}
-	next := &connection{
+	next := &connection{member: p.Member,
 		target: c.ConnectionSupersededData{ConnectionID: m.Data.ConnectionID, Generation: m.Data.Generation},
 		live:   live, close: cancel, events: make(chan []byte, 1),
 	}
@@ -73,6 +82,36 @@ func (l *connectionLimit) admit(ctx context.Context, m *c.AdmitConnection, p Pri
 	return next.events, nil
 }
 
+func (l *connectionLimit) revoked(id c.ID) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.forgotten[id]
+}
+
+func (l *connectionLimit) forget(b ports.Binding) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	sessions := l.users[b.Player]
+	for _, entry := range sessions {
+		if entry.target.ConnectionID != b.Connection || entry.target.Generation != b.Generation || entry.member || entry.live.Err() != nil {
+			continue
+		}
+		if l.forgotten[b.Player] {
+			return nil
+		}
+		l.forgotten[b.Player] = true
+		// Keep the initiating stream alive until Socket sends the correlated reply.
+		for _, other := range sessions {
+			if other != entry {
+				other.close()
+			}
+		}
+		time.AfterFunc(lifetime, func() { l.mu.Lock(); delete(l.forgotten, b.Player); l.mu.Unlock() })
+		return nil
+	}
+	return denied
+}
+
 type admissionKey struct{}
 type admission struct {
 	live   context.Context
@@ -81,12 +120,12 @@ type admission struct {
 
 // AdmitConnection verifies the token independently. No caller-supplied player
 // ID can choose the account whose oldest connection is evicted.
-func (a *runtime) AdmitConnection(ctx context.Context, m *c.AdmitConnection) error {
+func (a *Authority) AdmitConnection(ctx context.Context, m *c.AdmitConnection) error {
 	out, ok := ctx.Value(admissionKey{}).(*admission)
 	if !ok {
 		return denied
 	}
-	p, err := a.ins.VerifyToken.Call(ctx, &c.VerifyToken{Data: c.VerifyTokenData{Token: m.Data.Token}})
+	p, err := a.service.VerifyToken.Call(ctx, &c.VerifyToken{Data: c.VerifyTokenData{Token: m.Data.Token}})
 	if err != nil {
 		return denied
 	}
@@ -97,13 +136,13 @@ func (a *runtime) AdmitConnection(ctx context.Context, m *c.AdmitConnection) err
 	return err
 }
 
-func (b *placement) Watch(ctx context.Context, raw []byte) (<-chan []byte, error) {
+func (b *Authority) Watch(ctx context.Context, raw []byte) (<-chan []byte, error) {
 	out := &admission{live: ctx}
-	err := b.ins.Receive(context.WithValue(ctx, admissionKey{}, out), "Socket", "PlayerConnects", raw)
+	err := b.service.Receive(context.WithValue(ctx, admissionKey{}, out), "Socket", "PlayerConnects", raw)
 	return out.events, err
 }
 
-func (b *placement) watch(w http.ResponseWriter, r *http.Request) {
+func (b *Authority) watch(w http.ResponseWriter, r *http.Request) {
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 65536))
 	if err != nil {
 		http.Error(w, "invalid request", 400)
@@ -124,6 +163,6 @@ func (b *placement) watch(w http.ResponseWriter, r *http.Request) {
 		if event != nil {
 			w.Write(append(event, '\n'))
 		}
-	case <-b.ins.Context().Done():
+	case <-b.service.Context().Done():
 	}
 }

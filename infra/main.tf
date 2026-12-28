@@ -23,7 +23,7 @@ resource "google_artifact_registry_repository" "game" {
   format        = "DOCKER"
 }
 resource "google_service_account" "runtime" {
-  for_each   = toset(["inspector", "engine", "socket"])
+  for_each   = toset(["inspector", "engine", "socket", "notary"])
   account_id = "stare-${each.key}"
 }
 resource "google_pubsub_topic" "engine" {

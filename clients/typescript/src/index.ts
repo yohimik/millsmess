@@ -37,6 +37,33 @@ function endpoint(path: string, base: string | URL | undefined = globalThis.loca
   return new URL(path, base);
 }
 
+export interface RegionDirectory {
+  defaultId: 'us' | 'eu';
+  directoryRevision: number;
+  regions: { regionId: string; socketAddresses: string[] }[];
+}
+
+/** Fetch Notary's public directory before opening a regional gateway. */
+export async function listRegions(options: Options = {}): Promise<RegionDirectory> {
+  const response = await fetch(endpoint('/regions', options.baseURL), {
+    signal: AbortSignal.timeout(options.timeoutMs ?? 8000),
+  });
+  if (!response.ok) throw Error('Region directory unavailable');
+  const data: RegionDirectory = await response.json();
+  if (!Number.isSafeInteger(data.directoryRevision) || data.directoryRevision < 1 ||
+      !Array.isArray(data.regions) || !data.regions.some(r => r.regionId === data.defaultId) ||
+      new Set(data.regions.map(r => r.regionId)).size !== data.regions.length) {
+    throw Error('Invalid region directory');
+  }
+  return data;
+}
+
+export function regionSocket(directory: RegionDirectory, region: string = directory.defaultId): string {
+  const address = directory.regions.find(r => r.regionId === region)?.socketAddresses[0];
+  if (!address) throw Error('Region unavailable');
+  return address;
+}
+
 export async function issueGuestToken(options: Options = {}): Promise<GuestAccess> {
   const response = await fetch(endpoint('/graphql', options.baseURL), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },

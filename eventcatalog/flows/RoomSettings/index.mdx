@@ -179,7 +179,7 @@ sequenceDiagram
     participant client as Client
     participant Socket as Socket
     participant Inspector as Inspector
-    participant InspectorDatabase as Inspector guests and rooms
+    participant InspectorDatabase as Inspector rooms and membership
     client->>Socket: v1:room.update — Old revision
     Socket->>Inspector: v1:room.update
     Inspector-->>Socket: Revision conflict

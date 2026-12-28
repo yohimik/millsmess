@@ -31,49 +31,10 @@ func testRuntime(t *testing.T, options ...Option) *runtime {
 	for _, id := range []string{"a", "b"} {
 		workers = append(workers, Target{ID: id, Commands: fakeCommands{}, Limit: func(context.Context) (int, error) { return 1, nil }})
 	}
-	b, _, stop, err := NewLobby(t.Context(), NewGuests([32]byte{}), session.Profile{SimulationEncoding: "json", GameID: "counter", MaxPlayers: 6}, "local", false, budget, workers, options...)
+	b, err := NewLobby(t.Context(), session.Profile{SimulationEncoding: "json", GameID: "counter", MaxPlayers: 6}, "local", false, budget, workers, options...)
 	check(t, err)
-	t.Cleanup(stop)
+	t.Cleanup(b.Service().Stop)
 	return b.(*placement).runtime
-}
-
-func TestGlobalConnectionLimits(t *testing.T) {
-	const key = "MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL"
-	for _, raw := range []string{"", "1.5", "-1", "0", "17"} {
-		t.Setenv(key, raw)
-		if _, _, _, err := NewLobby(t.Context(), nil, session.Profile{}, "us", false, budget, nil); err == nil {
-			t.Fatalf("accepted %q", raw)
-		}
-	}
-	t.Setenv(key, "1")
-	one := testRuntime(t)
-	many := testRuntime(t, WithConnectionsPerPrincipal(16))
-	player := Principal{Player: id(), Expiry: time.Now().Add(time.Hour)}
-	for lobby, limit := range map[*runtime]int{one: 1, many: 16} {
-		var active []<-chan []byte
-		for i := 0; i <= limit; i++ {
-			m := &c.AdmitConnection{Data: c.AdmitConnectionData{ConnectionID: id(), Generation: count(int64(i + 1))}}
-			done, err := lobby.connections.admit(t.Context(), m, player)
-			check(t, err)
-			if _, err := lobby.connections.admit(t.Context(), m, player); err != denied {
-				t.Fatal("duplicate", err)
-			}
-			active = append(active, done)
-		}
-		for i, done := range active {
-			select {
-			case raw := <-done:
-				var event c.ConnectionSuperseded
-				if i != 0 || json.Unmarshal(raw, &event) != nil || event.Data.Generation != "1" {
-					t.Fatal("wrong connection evicted", i)
-				}
-			default:
-				if i == 0 {
-					t.Fatal("oldest still active", limit)
-				}
-			}
-		}
-	}
 }
 
 func newParticipant(t *testing.T, a *runtime) (*peer, context.Context) {
@@ -204,16 +165,20 @@ func TestPrivatePlacementBoundary(t *testing.T) {
 	a := testRuntime(t)
 	b := &placement{runtime: a}
 	ctx := t.Context()
-	grant, err := a.ins.IssueGuestToken.Call(ctx, &c.IssueGuestToken{})
-	check(t, err)
+
 	call := func(m any) ports.PlacementResponse {
 		body, _ := json.Marshal(m)
 		return b.place(ctx, "connection", body)
 	}
-	verify := &c.VerifyToken{Type: c.MessageTypeVerifyToken, Data: c.VerifyTokenData{Token: grant.Token}}
-	reply := call(verify)
-	if reply.Error != "" || call(verify).Error == "" {
-		t.Fatal("duplicate verification", reply)
+	player := id()
+	expires := stamp(time.Now().Add(time.Hour))
+	presence := &c.ReportPresence{Type: c.MessageTypeReportPresence, Data: c.ReportPresenceData{State: "connected", ConnectionID: "connection", PlayerID: &player, ExpiresAt: &expires}}
+	if call(&c.VerifyToken{Type: c.MessageTypeVerifyToken}).Error == "" {
+		t.Fatal("Inspector accepted a token")
+	}
+	reply := call(presence)
+	if reply.Error != "" || reply.Generation == "" || call(presence).Error == "" {
+		t.Fatal("binding", reply)
 	}
 	for _, msg := range []any{&c.ReportPresence{Type: c.MessageTypeReportPresence}, &c.Connect{Type: c.MessageTypeConnect}} {
 		if call(msg).Error == "" {

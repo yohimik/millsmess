@@ -12,18 +12,12 @@ import (
 // repositories contains only interfaces declared by this service's catalog stores.
 // Implementations and connection lifetimes belong to the service constructor.
 type repositories struct {
-	connections connectionRepository
 }
 
 // Handlers receives one typed callback per inbound catalog message.
 type Handlers interface {
-	IssueGuestToken(context.Context, *contracts.IssueGuestToken) error
-	ListRegions(context.Context, *contracts.ListRegions) error
-	VerifyToken(context.Context, *contracts.VerifyToken) error
-	AdmitConnection(context.Context, *contracts.AdmitConnection) error
 	ReportPresence(context.Context, *contracts.ReportPresence) error
 	SocketHeartbeat(context.Context, *contracts.SocketHeartbeat) error
-	DeleteAccount(context.Context, *contracts.DeleteAccount) error
 	GetQuota(context.Context, *contracts.GetQuota) error
 	ListRooms(context.Context, *contracts.ListRooms) error
 	GetRoom(context.Context, *contracts.GetRoom) error
@@ -48,13 +42,8 @@ type Handlers interface {
 // EmptyHandlers can be embedded to override individual handlers in application code.
 type EmptyHandlers struct{}
 
-func (EmptyHandlers) IssueGuestToken(context.Context, *contracts.IssueGuestToken) error   { return nil }
-func (EmptyHandlers) ListRegions(context.Context, *contracts.ListRegions) error           { return nil }
-func (EmptyHandlers) VerifyToken(context.Context, *contracts.VerifyToken) error           { return nil }
-func (EmptyHandlers) AdmitConnection(context.Context, *contracts.AdmitConnection) error   { return nil }
 func (EmptyHandlers) ReportPresence(context.Context, *contracts.ReportPresence) error     { return nil }
 func (EmptyHandlers) SocketHeartbeat(context.Context, *contracts.SocketHeartbeat) error   { return nil }
-func (EmptyHandlers) DeleteAccount(context.Context, *contracts.DeleteAccount) error       { return nil }
 func (EmptyHandlers) GetQuota(context.Context, *contracts.GetQuota) error                 { return nil }
 func (EmptyHandlers) ListRooms(context.Context, *contracts.ListRooms) error               { return nil }
 func (EmptyHandlers) GetRoom(context.Context, *contracts.GetRoom) error                   { return nil }
@@ -78,138 +67,6 @@ func (EmptyHandlers) CapacityAvailable(context.Context, *contracts.CapacityAvail
 	return nil
 }
 func (EmptyHandlers) SessionMoved(context.Context, *contracts.SessionMoved) error { return nil }
-
-type IssueGuestTokenTopic struct{ receiver *bus.Receiver }
-type keyIssueGuestToken struct{}
-
-func (t IssueGuestTokenTopic) Publish(ctx context.Context, m *contracts.IssueGuestToken) error {
-	return t.receiver.Emit(context.WithValue(ctx, keyIssueGuestToken{}, m), contracts.MessageTypeIssueGuestToken, m != nil)
-}
-func (t IssueGuestTokenTopic) Subscribe(h func(context.Context, *contracts.IssueGuestToken) error) bool {
-	return t.Use(func(ctx context.Context, m *contracts.IssueGuestToken) (context.Context, error) {
-		return ctx, h(ctx, m)
-	})
-}
-func (t IssueGuestTokenTopic) Use(h func(context.Context, *contracts.IssueGuestToken) (context.Context, error)) bool {
-	return t.receiver.Listen(contracts.MessageTypeIssueGuestToken, func(ctx context.Context) (context.Context, error) {
-		m, _ := ctx.Value(keyIssueGuestToken{}).(*contracts.IssueGuestToken)
-		return h(ctx, m)
-	})
-}
-func (t IssueGuestTokenTopic) receive(ctx context.Context, raw []byte) error {
-	var m contracts.IssueGuestToken
-	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
-}
-
-type IssueGuestTokenReply struct {
-	value contracts.GuestAccess
-	set   bool
-}
-
-func (t IssueGuestTokenTopic) Call(ctx context.Context, m *contracts.IssueGuestToken) (contracts.GuestAccess, error) {
-	var r IssueGuestTokenReply
-	err := t.Publish(context.WithValue(ctx, IssueGuestTokenReply{}, &r), m)
-	if err == nil && !r.set {
-		err = bus.ErrReply
-	}
-	return r.value, err
-}
-
-func ReplyIssueGuestToken(ctx context.Context, value contracts.GuestAccess) error {
-	r, ok := ctx.Value(IssueGuestTokenReply{}).(*IssueGuestTokenReply)
-	if !ok || r.set {
-		return bus.ErrReply
-	}
-	r.value = value
-	r.set = true
-	return nil
-}
-
-type ListRegionsTopic struct{ receiver *bus.Receiver }
-type keyListRegions struct{}
-
-func (t ListRegionsTopic) Publish(ctx context.Context, m *contracts.ListRegions) error {
-	return t.receiver.Emit(context.WithValue(ctx, keyListRegions{}, m), contracts.MessageTypeListRegions, m != nil)
-}
-func (t ListRegionsTopic) Subscribe(h func(context.Context, *contracts.ListRegions) error) bool {
-	return t.Use(func(ctx context.Context, m *contracts.ListRegions) (context.Context, error) { return ctx, h(ctx, m) })
-}
-func (t ListRegionsTopic) Use(h func(context.Context, *contracts.ListRegions) (context.Context, error)) bool {
-	return t.receiver.Listen(contracts.MessageTypeListRegions, func(ctx context.Context) (context.Context, error) {
-		m, _ := ctx.Value(keyListRegions{}).(*contracts.ListRegions)
-		return h(ctx, m)
-	})
-}
-func (t ListRegionsTopic) receive(ctx context.Context, raw []byte) error {
-	var m contracts.ListRegions
-	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
-}
-
-type VerifyTokenTopic struct{ receiver *bus.Receiver }
-type keyVerifyToken struct{}
-
-func (t VerifyTokenTopic) Publish(ctx context.Context, m *contracts.VerifyToken) error {
-	return t.receiver.Emit(context.WithValue(ctx, keyVerifyToken{}, m), contracts.MessageTypeVerifyToken, m != nil)
-}
-func (t VerifyTokenTopic) Subscribe(h func(context.Context, *contracts.VerifyToken) error) bool {
-	return t.Use(func(ctx context.Context, m *contracts.VerifyToken) (context.Context, error) { return ctx, h(ctx, m) })
-}
-func (t VerifyTokenTopic) Use(h func(context.Context, *contracts.VerifyToken) (context.Context, error)) bool {
-	return t.receiver.Listen(contracts.MessageTypeVerifyToken, func(ctx context.Context) (context.Context, error) {
-		m, _ := ctx.Value(keyVerifyToken{}).(*contracts.VerifyToken)
-		return h(ctx, m)
-	})
-}
-func (t VerifyTokenTopic) receive(ctx context.Context, raw []byte) error {
-	var m contracts.VerifyToken
-	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
-}
-
-type VerifyTokenReply struct {
-	value Principal
-	set   bool
-}
-
-func (t VerifyTokenTopic) Call(ctx context.Context, m *contracts.VerifyToken) (Principal, error) {
-	var r VerifyTokenReply
-	err := t.Publish(context.WithValue(ctx, VerifyTokenReply{}, &r), m)
-	if err == nil && !r.set {
-		err = bus.ErrReply
-	}
-	return r.value, err
-}
-
-func ReplyVerifyToken(ctx context.Context, value Principal) error {
-	r, ok := ctx.Value(VerifyTokenReply{}).(*VerifyTokenReply)
-	if !ok || r.set {
-		return bus.ErrReply
-	}
-	r.value = value
-	r.set = true
-	return nil
-}
-
-type AdmitConnectionTopic struct{ receiver *bus.Receiver }
-type keyAdmitConnection struct{}
-
-func (t AdmitConnectionTopic) Publish(ctx context.Context, m *contracts.AdmitConnection) error {
-	return t.receiver.Emit(context.WithValue(ctx, keyAdmitConnection{}, m), contracts.MessageTypeAdmitConnection, m != nil)
-}
-func (t AdmitConnectionTopic) Subscribe(h func(context.Context, *contracts.AdmitConnection) error) bool {
-	return t.Use(func(ctx context.Context, m *contracts.AdmitConnection) (context.Context, error) {
-		return ctx, h(ctx, m)
-	})
-}
-func (t AdmitConnectionTopic) Use(h func(context.Context, *contracts.AdmitConnection) (context.Context, error)) bool {
-	return t.receiver.Listen(contracts.MessageTypeAdmitConnection, func(ctx context.Context) (context.Context, error) {
-		m, _ := ctx.Value(keyAdmitConnection{}).(*contracts.AdmitConnection)
-		return h(ctx, m)
-	})
-}
-func (t AdmitConnectionTopic) receive(ctx context.Context, raw []byte) error {
-	var m contracts.AdmitConnection
-	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
-}
 
 type ReportPresenceTopic struct{ receiver *bus.Receiver }
 type keyReportPresence struct{}
@@ -250,26 +107,6 @@ func (t SocketHeartbeatTopic) Use(h func(context.Context, *contracts.SocketHeart
 }
 func (t SocketHeartbeatTopic) receive(ctx context.Context, raw []byte) error {
 	var m contracts.SocketHeartbeat
-	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
-}
-
-type DeleteAccountTopic struct{ receiver *bus.Receiver }
-type keyDeleteAccount struct{}
-
-func (t DeleteAccountTopic) Publish(ctx context.Context, m *contracts.DeleteAccount) error {
-	return t.receiver.Emit(context.WithValue(ctx, keyDeleteAccount{}, m), contracts.MessageTypeDeleteAccount, m != nil)
-}
-func (t DeleteAccountTopic) Subscribe(h func(context.Context, *contracts.DeleteAccount) error) bool {
-	return t.Use(func(ctx context.Context, m *contracts.DeleteAccount) (context.Context, error) { return ctx, h(ctx, m) })
-}
-func (t DeleteAccountTopic) Use(h func(context.Context, *contracts.DeleteAccount) (context.Context, error)) bool {
-	return t.receiver.Listen(contracts.MessageTypeDeleteAccount, func(ctx context.Context) (context.Context, error) {
-		m, _ := ctx.Value(keyDeleteAccount{}).(*contracts.DeleteAccount)
-		return h(ctx, m)
-	})
-}
-func (t DeleteAccountTopic) receive(ctx context.Context, raw []byte) error {
-	var m contracts.DeleteAccount
 	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
 }
 
@@ -680,13 +517,8 @@ func New(ctx context.Context, h Handlers, registrations ...RegisterHooks) (*Serv
 	if h == nil {
 		h = EmptyHandlers{}
 	}
-	m.SubscribeIssueGuestToken(h.IssueGuestToken)
-	m.SubscribeListRegions(h.ListRegions)
-	m.SubscribeVerifyToken(h.VerifyToken)
-	m.SubscribeAdmitConnection(h.AdmitConnection)
 	m.SubscribeReportPresence(h.ReportPresence)
 	m.SubscribeSocketHeartbeat(h.SocketHeartbeat)
-	m.SubscribeDeleteAccount(h.DeleteAccount)
 	m.SubscribeGetQuota(h.GetQuota)
 	m.SubscribeListRooms(h.ListRooms)
 	m.SubscribeGetRoom(h.GetRoom)

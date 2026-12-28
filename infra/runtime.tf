@@ -1,11 +1,11 @@
 variable "image_version" { type = string }
 
-variable "inspector_connections_per_principal" {
+variable "notary_connections_per_principal" {
   description = "Maximum active connections per user across all regions combined."
   type        = number
   default     = 2
   validation {
-    condition     = contains(range(1, 17), var.inspector_connections_per_principal)
+    condition     = contains(range(1, 17), var.notary_connections_per_principal)
     error_message = "Use an integer from 1 to 16."
   }
 }
@@ -122,7 +122,7 @@ resource "google_project_iam_member" "power" {
 resource "google_secret_manager_secret_iam_member" "guest" {
   secret_id = "stare-guest"
   role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${google_service_account.runtime["inspector"].email}"
+  member    = "serviceAccount:${google_service_account.runtime["notary"].email}"
 }
 variable "default_region" {
   type    = string
@@ -135,14 +135,14 @@ variable "directory_revision" {
 }
 data "google_project" "game" {}
 locals {
+  notary_url     = "https://stare-notary-${data.google_project.game.number}.us-central1.run.app"
   inspector_urls = { for id, r in local.regions : id => "https://stare-inspector${id == "us" ? "" : "-${id}"}-${data.google_project.game.number}.${r.region}.run.app" }
   directory = jsonencode({
     defaultId         = var.default_region
     directoryRevision = var.directory_revision
     regions = [for id, r in local.regions : {
-      regionId         = id
-      inspectorAddress = local.inspector_urls[id]
-      socketAddresses  = ["wss://stare-socket-${id}-${data.google_project.game.number}.${r.region}.run.app/"]
+      regionId        = id
+      socketAddresses = ["wss://stare-socket-${id}-${data.google_project.game.number}.${r.region}.run.app/"]
     }]
   })
 }
@@ -150,15 +150,61 @@ moved {
   from = google_cloud_run_v2_service.inspector
   to   = google_cloud_run_v2_service.inspector["us"]
 }
+# All regions share one authority. Keep its hostname stable across directory changes.
+resource "google_cloud_run_v2_service" "notary" {
+  name     = "stare-notary"
+  location = local.regions.us.region
+  ingress  = "INGRESS_TRAFFIC_ALL"
+  scaling { min_instance_count = 0 }
+  template {
+    service_account                  = google_service_account.runtime["notary"].email
+    timeout                          = "3600s"
+    max_instance_request_concurrency = 1000
+    scaling {
+      min_instance_count = 0
+      max_instance_count = 1
+    }
+    containers {
+      image = "${local.registry}/notary:${var.image_version}"
+      resources {
+        cpu_idle = true
+        limits   = { cpu = "1", memory = "512Mi" }
+      }
+      env {
+        name = "AUTH_SIGNING_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = "stare-guest"
+            version = "2"
+          }
+        }
+      }
+      dynamic "env" {
+        for_each = {
+          REGION_DIRECTORY                           = local.directory
+          SITE_BUCKET                                = google_storage_bucket.site.name
+          SOCKET_SERVICE_ACCOUNT                     = google_service_account.runtime["socket"].email
+          NOTARY_AUDIENCE                            = local.notary_url
+          MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL = tostring(var.notary_connections_per_principal)
+        }
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+    }
+  }
+  depends_on = [google_secret_manager_secret_iam_member.guest]
+}
+
 resource "google_cloud_run_v2_service" "inspector" {
   for_each = local.regions
   name     = each.key == "us" ? "stare-inspector" : "stare-inspector-${each.key}"
   scaling { min_instance_count = 0 }
   location = each.value.region
-  ingress  = each.key == var.default_region ? "INGRESS_TRAFFIC_ALL" : "INGRESS_TRAFFIC_INTERNAL_ONLY"
+  ingress  = "INGRESS_TRAFFIC_INTERNAL_ONLY"
   template {
-    service_account = google_service_account.runtime["inspector"].email
-    # One private admission stream per active socket on the default Inspector.
+    service_account                  = google_service_account.runtime["inspector"].email
     timeout                          = "3600s"
     max_instance_request_concurrency = 1000
     scaling {
@@ -178,27 +224,12 @@ resource "google_cloud_run_v2_service" "inspector" {
         cpu_idle = true
         limits   = { cpu = "1", memory = "512Mi" }
       }
-      env {
-        name = "AUTH_SIGNING_KEY"
-        value_source {
-          secret_key_ref {
-            secret  = "stare-guest"
-            version = "2"
-          }
-        }
-      }
       dynamic "env" {
-        for_each = merge(local.shared, each.key == var.default_region ? {
-          SITE_BUCKET            = google_storage_bucket.site.name
-          SOCKET_SERVICE_ACCOUNT = google_service_account.runtime["socket"].email
-          INSPECTOR_AUDIENCE     = local.inspector_urls[var.default_region]
-          } : {}, {
-          MILLSMESS_PROFILE                             = file("${path.module}/../examples/staring-contest/profile.json")
-          MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL = tostring(var.inspector_connections_per_principal)
-          REGION                                        = each.key
-          REGION_DIRECTORY                              = local.directory
-          ENGINE_ZONE                                   = each.value.zone
-          ENGINE_HTTP                                   = "http://${each.value.ip}:8080"
+        for_each = merge(local.shared, {
+          MILLSMESS_PROFILE = file("${path.module}/../examples/staring-contest/profile.json")
+          REGION            = each.key
+          ENGINE_ZONE       = each.value.zone
+          ENGINE_HTTP       = "http://${each.value.ip}:8080"
         })
         content {
           name  = env.key
@@ -207,7 +238,7 @@ resource "google_cloud_run_v2_service" "inspector" {
       }
     }
   }
-  depends_on = [google_project_iam_member.power, google_secret_manager_secret_iam_member.guest]
+  depends_on = [google_project_iam_member.power]
 }
 resource "google_cloud_run_v2_service" "socket" {
   for_each = local.regions
@@ -231,9 +262,11 @@ resource "google_cloud_run_v2_service" "socket" {
       dynamic "env" {
         for_each = {
           REGION             = each.key
-          REGION_DIRECTORY   = local.directory
           GAME_ORIGIN        = "https://${local.domain}"
-          INSPECTOR_AUDIENCE = local.inspector_urls[var.default_region]
+          INSPECTOR_URL      = local.inspector_urls[each.key]
+          INSPECTOR_AUDIENCE = local.inspector_urls[each.key]
+          NOTARY_URL         = local.notary_url
+          NOTARY_AUDIENCE    = local.notary_url
           ENGINE_URL         = "ws://${each.value.ip}:8080"
         }
         content {
@@ -244,11 +277,19 @@ resource "google_cloud_run_v2_service" "socket" {
     }
   }
 }
-# Each Socket uses its regional Inspector for placement and the default Inspector for admission.
 resource "google_cloud_run_v2_service_iam_member" "invoke" {
-  for_each = merge(google_cloud_run_v2_service.socket, { inspector = google_cloud_run_v2_service.inspector["us"], inspector-eu = google_cloud_run_v2_service.inspector["eu"] })
+  for_each = merge(google_cloud_run_v2_service.socket, { notary = google_cloud_run_v2_service.notary })
   name     = each.value.name
   location = each.value.location
   role     = "roles/run.invoker"
   member   = "allUsers"
+}
+
+# Only the Socket service account can report a verified principal.
+resource "google_cloud_run_v2_service_iam_member" "placement" {
+  for_each = google_cloud_run_v2_service.inspector
+  name     = each.value.name
+  location = each.value.location
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${google_service_account.runtime["socket"].email}"
 }

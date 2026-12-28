@@ -2,7 +2,7 @@
 {
   "id": "AccountDeletion",
   "name": "Delete a guest account",
-  "summary": "Inspector removes the connected guest’s data and revokes the token across regions.",
+  "summary": "Notary removes the connected guest’s data and revokes the token across regions.",
   "steps": [
     {
       "id": "1",
@@ -30,7 +30,7 @@
       "id": "3",
       "title": "Revoke until expiry and remove guest data",
       "container": {
-        "id": "InspectorDatabase",
+        "id": "NotaryDatabase",
         "version": "1.0.0"
       },
       "next_step": {
@@ -39,9 +39,9 @@
     },
     {
       "id": "4",
-      "title": "v1:room.syncMember — leave if playing",
-      "message": {
-        "id": "SyncRoomMember",
+      "title": "Deletion confirmed",
+      "service": {
+        "id": "Socket",
         "version": "1.0.0"
       },
       "next_step": {
@@ -50,10 +50,9 @@
     },
     {
       "id": "5",
-      "title": "Commit removal at the current fence",
-      "container": {
-        "id": "CoordinationStore",
-        "version": "1.0.0"
+      "title": "Deletion confirmed",
+      "actor": {
+        "name": "Client"
       },
       "next_step": {
         "id": "6"
@@ -61,9 +60,9 @@
     },
     {
       "id": "6",
-      "title": "Deletion confirmed",
-      "service": {
-        "id": "Socket",
+      "title": "v1:socket.closeConnections — Revoke active bindings",
+      "message": {
+        "id": "CloseConnections",
         "version": "1.0.0"
       },
       "next_step": {
@@ -72,9 +71,10 @@
     },
     {
       "id": "7",
-      "title": "Deletion confirmed",
-      "actor": {
-        "name": "Client"
+      "title": "Close accepted",
+      "service": {
+        "id": "Notary",
+        "version": "1.0.0"
       },
       "next_step": {
         "id": "8"
@@ -82,10 +82,9 @@
     },
     {
       "id": "8",
-      "title": "v1:socket.closeConnections — Revoke active bindings",
-      "message": {
-        "id": "CloseConnections",
-        "version": "1.0.0"
+      "title": "Close matching streams",
+      "actor": {
+        "name": "Client"
       },
       "next_step": {
         "id": "9"
@@ -93,9 +92,9 @@
     },
     {
       "id": "9",
-      "title": "Close accepted",
-      "service": {
-        "id": "Inspector",
+      "title": "v1:presence.report — Closed",
+      "message": {
+        "id": "ReportPresence",
         "version": "1.0.0"
       },
       "next_step": {
@@ -104,9 +103,10 @@
     },
     {
       "id": "10",
-      "title": "Close matching streams",
-      "actor": {
-        "name": "Client"
+      "title": "Closure recorded",
+      "service": {
+        "id": "Socket",
+        "version": "1.0.0"
       },
       "next_step": {
         "id": "11"
@@ -114,20 +114,9 @@
     },
     {
       "id": "11",
-      "title": "v1:presence.report — Closed",
+      "title": "v1:room.syncMember — leave if playing",
       "message": {
-        "id": "ReportPresence",
-        "version": "1.0.0"
-      },
-      "next_step": {
-        "id": "12"
-      }
-    },
-    {
-      "id": "12",
-      "title": "Closure recorded",
-      "service": {
-        "id": "Socket",
+        "id": "SyncRoomMember",
         "version": "1.0.0"
       }
     }
@@ -139,31 +128,30 @@
 }
 ---
 
-Inspector removes the connected guest’s data and revokes the token across regions.
+Notary removes the connected guest’s data and revokes the token across regions.
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant client as Client
     participant Socket as Socket
+    participant Notary as Notary
+    participant NotaryDatabase as Notary access and credentials
     participant Inspector as Inspector
-    participant InspectorDatabase as Inspector guests and rooms
     participant Engine as Engine
-    participant CoordinationStore as Placement and fencing
     client->>Socket: v1:account.delete — Authenticated control connection
-    Socket->>Inspector: v1:account.delete — Verified caller only
-    Inspector-->>InspectorDatabase: Revoke until expiry and remove guest data
-    Inspector-)Engine: v1:room.syncMember — leave if playing
-    Inspector-->>CoordinationStore: Commit removal at the current fence
-    Inspector-->>Socket: Deletion confirmed
+    Socket->>Notary: v1:account.delete — Verified caller only
+    Notary-->>NotaryDatabase: Revoke until expiry and remove guest data
+    Notary-->>Socket: Deletion confirmed
     Socket-->>client: Deletion confirmed
-    Inspector->>Socket: v1:socket.closeConnections — Revoke active bindings
-    Socket-->>Inspector: Close accepted
+    Notary->>Socket: v1:socket.closeConnections — Revoke active bindings
+    Socket-->>Notary: Close accepted
     Socket-->>client: Close matching streams
     Socket->>Inspector: v1:presence.report — Closed
     Inspector-->>Socket: Closure recorded
+    Inspector-)Engine: v1:room.syncMember — leave if playing
 ```
 
-The request carries an idempotency key and no target ID. Inspector removes the guest’s expiring data, including quota, and preserves existing claim redirects. The client discards the token on success. A stale token fails verification before any deletion. Member profiles are outside this operation.
+The request carries an idempotency key and no target ID. Notary removes the guest’s expiring data, and preserves existing claim redirects. The client discards the token on success. A stale token fails verification before any deletion. Member profiles are outside this operation.
 
 <NodeGraph />

@@ -59,13 +59,13 @@ sequenceDiagram
     autonumber
     participant client as Client
     participant Socket as Socket
-    participant Inspector as Inspector
+    participant Notary as Notary
     client->>Socket: v1:socket.connect — Token only
-    Socket->>Inspector: v1:token.verify
-    Inspector-->>Socket: Reject token
+    Socket->>Notary: v1:token.verify
+    Notary-->>Socket: Reject token
     Socket-->>client: Close without a principal
 ```
 
-Socket rejects an absent token or unexpected data fields locally. Inspector rejects an invalid signature, wrong purpose, expired token, revocation or ban. If Inspector times out, Socket refuses access. None of these failures create a guest.
+Socket rejects an absent token or unexpected data fields locally. Notary rejects an invalid signature, wrong purpose, expired token, revocation or ban. If Notary times out, Socket refuses access. None of these failures create a guest.
 
 <NodeGraph />

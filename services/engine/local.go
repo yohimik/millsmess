@@ -17,6 +17,7 @@ import (
 	"github.com/yohimik/millsmess/pkg/server"
 	"github.com/yohimik/millsmess/pkg/sessionengine"
 	"github.com/yohimik/millsmess/services/inspector"
+	"github.com/yohimik/millsmess/services/notary"
 	"github.com/yohimik/millsmess/services/socket"
 )
 
@@ -108,13 +109,19 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 		s.Manage(svc)
 		targets = append(targets, inspector.Target{ID: id, Commands: localCommands{svc}, Limit: func(context.Context) (int, error) { return limit, nil }})
 	}
-	lobby, api, _, err := inspector.NewLobby(s.Context, inspector.NewGuests([32]byte{}), module.Describe(), "local", video, 12, targets)
+	authority, err := notary.NewAuthority(s.Context, [32]byte{})
+	if err != nil {
+		s.Close()
+		return nil, err
+	}
+	s.Manage(authority.Service())
+	lobby, err := inspector.NewLobby(s.Context, module.Describe(), "local", video, 12, targets)
 	if err != nil {
 		s.Close()
 		return nil, err
 	}
 	s.Manage(lobby.Service())
-	edge, err := socket.Local(s.Context, web, lobby, func(ctx context.Context, conn ports.Stream, key, ticket string) {
+	edge, err := socket.Local(s.Context, web, lobby, authority, func(ctx context.Context, conn ports.Stream, key, ticket string) {
 		if v, ok := pending.LoadAndDelete(key); ok {
 			record := v.(*admission)
 			pool.Serve(ctx, record.receiver, conn, ticket, record.message)
@@ -125,11 +132,13 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 		return nil, err
 	}
 	s.Manage(edge)
-	s.Handle("POST /graphql", api)
+	s.Handle("POST /graphql", authority.GraphQL())
 	if dir := os.Getenv("WEB_DIR"); dir != "" {
+		s.Handle("GET /regions", authority.LocalDirectory("/us/"))
 		s.Handle("GET /us/", http.StripPrefix("/us", edge))
 		s.Handle("GET /", http.FileServer(http.Dir(dir)))
 	} else {
+		s.Handle("GET /regions", authority.LocalDirectory("/"))
 		s.Handle("/", edge)
 	}
 	return s, nil

@@ -45,7 +45,7 @@ func current(ctx context.Context) *peer { return ctx.Value(peerKey{}).(*peer) }
 type proxy struct {
 	EmptyHandlers
 	inspector ports.Placement
-	admission ports.Admission
+	notary    ports.Notary
 	dialer    ports.Dialer
 	engine    string
 }
@@ -67,7 +67,6 @@ func (g *proxy) call(ctx context.Context, m any) error {
 		return errors.New(reply.Error)
 	}
 	if reply.Generation != "" {
-		p.Principal = reply.Principal
 		p.generation = reply.Generation
 	} else if reply.Result != nil {
 		p.output = reply.Result
@@ -91,10 +90,19 @@ func (g *proxy) verify(ctx context.Context, m *c.Connect) error {
 		return denied
 	}
 	verify := &c.VerifyToken{Type: c.MessageTypeVerifyToken, Version: c.ProtocolVersion, MessageID: id(), CorrelationID: m.CorrelationID, OccurredAt: now(), Data: c.VerifyTokenData{Token: m.Data.Token}}
-	if err := g.call(ctx, verify); err != nil {
+	auth, stop := context.WithTimeout(ctx, 5*time.Second)
+	defer stop()
+	principal, err := g.notary.Verify(auth, verify)
+	if err != nil || principal.Player == "" || !principal.Expiry.After(time.Now()) {
+		return denied
+	}
+	p.Principal = principal
+	expiry := c.Timestamp(p.Expiry.UTC().Format("2006-01-02T15:04:05.000Z"))
+	report := &c.ReportPresence{Type: c.MessageTypeReportPresence, Version: c.ProtocolVersion, MessageID: id(), CorrelationID: m.CorrelationID, OccurredAt: now(), Data: c.ReportPresenceData{State: "connected", ConnectionID: p.connection, SocketID: "gateway", PlayerID: &p.Player, ExpiresAt: &expiry, RoomIds: []c.ID{}}}
+	if err := g.call(ctx, report); err != nil {
 		return err
 	}
-	if p.Player == "" || p.generation == "" || !time.Now().Before(p.Expiry) {
+	if p.generation == "" {
 		return denied
 	}
 	return nil
@@ -105,7 +113,7 @@ func (g *proxy) Connect(ctx context.Context, m *c.Connect) error {
 	raw, _ := json.Marshal(c.AdmitConnection{MessageID: id(), Type: c.MessageTypeAdmitConnection, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID,
 		Data: c.AdmitConnectionData{ConnectionID: p.connection, Generation: p.generation, Token: m.Data.Token}})
 	var err error
-	p.revoked, err = g.admission.Watch(ctx, raw)
+	p.revoked, err = g.notary.Watch(ctx, raw)
 	return err
 }
 
@@ -120,6 +128,17 @@ func (g *proxy) Disconnect(ctx context.Context, _ *c.Disconnect) error {
 	err := g.call(context.WithoutCancel(ctx), &c.ReportPresence{Type: c.MessageTypeReportPresence, MessageID: id(), Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: c.ReportPresenceData{State: "closed", SocketID: "gateway", ConnectionID: p.connection, Generation: &p.generation, RoomIds: []c.ID{}}})
 	p.generation = ""
 	return err
+}
+
+func (g *proxy) DeleteAccount(ctx context.Context, m *c.DeleteAccount) error {
+	p := current(ctx)
+	ctx, stop := context.WithTimeout(ctx, 5*time.Second)
+	defer stop()
+	if err := g.notary.Delete(ctx, ports.Binding{Player: p.Player, Connection: p.connection, Generation: p.generation}, m); err != nil {
+		return denied
+	}
+	p.output = map[string]any{"deleted": true}
+	return nil
 }
 
 func (g *proxy) CreateRoom(ctx context.Context, m *c.CreateRoom) error { return g.call(ctx, m) }

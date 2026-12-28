@@ -1,11 +1,15 @@
 // Node has no document origin. Make the destination explicit at the API boundary.
-import { MillsClient, issueGuestToken as issue, type Options as SharedOptions } from './index.js';
+import { MillsClient, issueGuestToken as issue, listRegions as directory, type Options as SharedOptions } from './index.js';
 
-export { loadGameWasm, WasmSessionRunner, roomRegion } from './index.js';
-export type { MillsClient, Admission, GuestAccess, StateUpdate, InputFrame, MediaDescriptionData, MediaCandidatesData, SocketPacket, AttachAck, Position } from './index.js';
+export { loadGameWasm, WasmSessionRunner, regionSocket, roomRegion } from './index.js';
+export type { MillsClient, RegionDirectory, Admission, GuestAccess, StateUpdate, InputFrame, MediaDescriptionData, MediaCandidatesData, SocketPacket, AttachAck, Position } from './index.js';
 
 export interface Options extends SharedOptions {
   baseURL: string | URL;
+}
+
+export function listRegions(options: Options) {
+  return directory(options);
 }
 
 export function issueGuestToken(options: Options) {

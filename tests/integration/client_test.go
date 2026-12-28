@@ -175,11 +175,11 @@ func (p client) connected() c.PlayerConnectedData {
 	return event.Data
 }
 
-func guest(t *testing.T, url string, inspector ...string) client {
+func guest(t *testing.T, url string, notary ...string) client {
 	t.Helper()
 	authority := url
-	if len(inspector) > 0 {
-		authority = inspector[0]
+	if len(notary) > 0 {
+		authority = notary[0]
 	}
 	token := guestToken(t, authority)
 	p := connect(t, url)

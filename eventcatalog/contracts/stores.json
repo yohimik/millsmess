@@ -1,40 +1,74 @@
 [
   {
     "id": "SocketDatabase",
-    "repositories": { "Socket": { "rooms": "roomRepository" } },
+    "repositories": {
+      "Socket": {
+        "rooms": "roomRepository"
+      }
+    },
     "name": "Socket connections",
     "container_type": "database",
     "owner": "Socket",
     "readers": [],
-    "writers": ["Socket"],
+    "writers": [
+      "Socket"
+    ],
     "description": "Socket projects live control connections into its regional database. The live transport in memory is authoritative. Inspector receives presence reports through the API.",
     "technology": "Valkey or Redis with expiring hashes. Socket writes only its own connections and rebuilds the projection from live connections after a loss.",
-    "replication": "In the three-service game deployment, Socket tracks connections in memory and has no Redis client. For high availability, use a primary and at least one replica per shard in separate failure domains in the Socket region. After failover, refresh from live connections. A replica cannot restore a closed transport.",
+    "replication": "In the four-service game deployment, Socket tracks connections in memory and has no Redis client. For high availability, use a primary and at least one replica per shard in separate failure domains in the Socket region. After failover, refresh from live connections. A replica cannot restore a closed transport.",
     "records": [
       ["Connection", "{conn:C}", "One hash per opaque connectionId C. Store socketId, playerId, control generation, state and acknowledged attachments.", "60 seconds. Renew every 20 seconds and mark closed on disconnect. A reconnect receives a new ID."]
     ],
     "rules": "Never store the bearer token. No service reads the projection to verify identity, resume gameplay or choose a destination. Store an attachment only after `AttachAck`."
   },
   {
-    "id": "InspectorDatabase",
-    "repositories": { "Inspector": { "connections": "connectionRepository" } },
-    "name": "Inspector guests and rooms",
+    "id": "NotaryDatabase",
+    "repositories": {
+      "Notary": {
+        "connections": "connectionRepository"
+      }
+    },
+    "name": "Notary access and credentials",
     "container_type": "database",
-    "owner": "Inspector",
-    "readers": ["Inspector"],
-    "writers": ["Inspector"],
-    "entities": ["Room"],
-    "description": "Inspector owns temporary guest state, credentials, quotas and room policy. Every region uses the same authority for a given guest. Room IDs and directory entries belong to the region hosting play.",
-    "technology": "Valkey or Redis with expiring hash fields, sorted sets and atomic procedures. Keep the principal namespace installation-wide and the room directory regional.",
-    "replication": "The sample keeps lobbies and guest state in Inspector memory. The configured default regional Inspector also serves central discovery and global connection admission. This role adds no store. For high availability, each regional room shard has a primary and at least one replica in separate failure domains. Guest, quota and revocation shards use one installation-wide primary per shard with at least one standby in the writer region. All regions check the same primary. Return `retryable-unavailable` if it is unreachable. The volatile ban list stays process-local.",
+    "owner": "Notary",
+    "readers": [
+      "Notary"
+    ],
+    "writers": [
+      "Notary"
+    ],
+    "description": "Notary owns credentials, registration requests and installation-wide admission. Optional Profiles retains durable account data.",
+    "technology": "In-memory admission streams in the sample. Valkey or Redis for expiring identity and revocation data in a replicated deployment.",
+    "replication": "Use one authority for every region. Each identity shard needs a primary and at least one standby in a separate failure domain. Read revocations from the primary. Losing the authority closes its streams.",
     "records": [
       ["Guest", "{profile:P}:meta", "P is the temporary playerId. Store username, role and issue time on first successful connection. Token issuance creates no account.", "Guest credential lifetime, normally 7 days."],
+      ["Active connections", "In memory by verified playerId", "Notary orders each user’s live streams by admission time across all regions. Each entry holds connectionId, generation and the targeted disconnect stream.", "Remove on close, expiry or replacement. Authority restart closes the streams."],
+      ["Revocation", "{profile:P}:revoked", "DeleteAccount leaves a marker for P so the deleted guest cannot reuse a signed credential.", "Until the original credential expires."],
+      ["Key ring", "{auth}:keys", "Key ID maps to issuer, protected key material and validity times. Only Notary holds profile signing keys.", "Longest credential lifetime plus rotation period and one hour. Refresh on rotation."]
+    ],
+    "rules": "Guest token issuance creates no account. A volatile ban list is off by default and clears on restart. Never store raw tokens."
+  },
+  {
+    "id": "InspectorDatabase",
+    "name": "Inspector rooms and membership",
+    "container_type": "database",
+    "owner": "Inspector",
+    "readers": [
+      "Inspector"
+    ],
+    "writers": [
+      "Inspector"
+    ],
+    "entities": [
+      "Room"
+    ],
+    "description": "Inspector owns regional rooms, connection bindings, membership and room quota. No credentials enter this store.",
+    "technology": "Valkey or Redis with expiring hashes, sorted sets and atomic procedures.",
+    "replication": "Sample lobbies live in regional Inspector memory. For high availability give each room shard a primary and a standby in separate failure domains. Route all room quota reservations for a player to the same writer.",
+    "records": [
       ["Control binding", "{profile:P}:conns", "Generation counter and a field per connectionId containing Socket identity and generation. Ignore stale closures.", "Guest lifetime. Renew connection fields every 20 seconds for 60 seconds."],
-      ["Active connections", "In memory by verified playerId", "The default Inspector orders each user’s live streams by admission time across all regions. Each entry holds connectionId, generation and the targeted disconnect stream.", "Remove on close, expiry or replacement. Authority restart closes the streams."],
       ["Quota", "{profile:P}:quota", "Fields owned:R and joined:R for confirmed rooms, reservations and rate counters. Route every region to the same P.", "24 hours from write. Reservations last 30 seconds and rate fields 60 seconds."],
       ["Request result", "{profile:P}:idempotency", "Operation type and idempotencyKey map to payload hash, state, minted IDs and result without secrets.", "10 minutes after completion."],
-      ["Revocation", "{profile:P}:revoked", "DeleteAccount leaves a marker for P so the deleted guest cannot reuse a signed credential.", "Until the original credential expires."],
-      ["Key ring", "{auth}:keys", "Key ID maps to issuer, protected key material and validity times. Each region uses the installation signing set and local relay secret.", "Longest credential lifetime plus rotation period and one hour. Refresh on rotation."],
       ["Room", "{room:R}:meta", "R is roomId. Store ownerProfileId, gameId, gameBuild, regionId, limits, visibility, state, revision and current sessionId.", "24 hours idle, one hour in traceless mode."],
       ["Membership", "{room:R}:members", "Field per playerId with role, seat, connection binding, sagaMessageId and sagaFence. Inspector writes under the player lock.", "60 seconds, renewed every 20 seconds. Add the resume window for seated players. Bound by room expiry."],
       ["Room block", "{room:R}:blocks", "Up to 256 playerId fields with block deadline and revision.", "Each field expires by its deadline or room expiry."],
@@ -43,16 +77,23 @@
       ["Reconciliation", "{region:G}:sagas", "Sorted set of playerId scored by earliest pending saga deadline.", "60 seconds with regional renewal."],
       ["Walk cursor", "{region:G}:reconcile", "Mutex holder and reconciliation cursors for G.", "5 seconds."]
     ],
-    "rules": "The optional temporary ban list lives only in Inspector process memory and clears on restart. A deletion marker is separate from a ban. Engine checks committed membership through the coordination procedures. It cannot browse rooms, guest data or signing keys."
+    "rules": "Room blocks expire with the room. Engine checks committed membership only through coordination procedures."
   },
   {
     "id": "EngineDatabase",
     "name": "Engine recovery",
     "container_type": "database",
     "owner": "Engine",
-    "readers": ["Engine"],
-    "writers": ["Engine"],
-    "entities": ["Session", "SessionPlayer"],
+    "readers": [
+      "Engine"
+    ],
+    "writers": [
+      "Engine"
+    ],
+    "entities": [
+      "Session",
+      "SessionPlayer"
+    ],
     "description": "The current Engine runs the simulation in RAM. Its regional database holds recovery data for other Engine instances taking over the same sessionId.",
     "technology": "Valkey or Redis with binary values, hashes, streams and single-tag procedures. Store recovery data on the same primary and routing tag as the session index and lease.",
     "replication": "The game deployment uses one standalone Redis per region with zero replicas. Only the regional Engine connects. The on-demand VM starts and stops Redis with Engine and discards all keys on restart. For high availability, place the primary and at least one replica of each session shard in separate failure domains within the room region. Ownership writes wait up to 500 ms by default for one replica acknowledgement. A failover can still lose a write. Recheck the holder, incarnation and epoch on the current primary before writing. A replica never runs the simulation.",
@@ -65,12 +106,27 @@
   },
   {
     "id": "CoordinationStore",
-    "repositories": { "Engine": { "placements": "ports.PlacementRepository", "admissions": "ports.AdmissionRepository" } },
+    "repositories": {
+      "Engine": {
+        "placements": "ports.PlacementRepository",
+        "admissions": "ports.AdmissionRepository"
+      }
+    },
     "name": "Placement and fencing",
     "container_type": "database",
-    "readers": ["Inspector", "Engine"],
-    "writers": ["Inspector", "Engine"],
-    "entities": ["Room", "Session", "SessionPlayer"],
+    "readers": [
+      "Inspector",
+      "Engine"
+    ],
+    "writers": [
+      "Inspector",
+      "Engine"
+    ],
+    "entities": [
+      "Room",
+      "Session",
+      "SessionPlayer"
+    ],
     "description": "Inspector and Engine exchange placement and admission decisions through scoped database procedures. Socket uses service calls. The procedures operate on the original tagged keys in the owning databases.",
     "technology": "Valkey or Redis with primary reads and atomic procedures per routing tag. This logical view requires no additional database or replicated copy. Route room, player, engine and region tags to Inspector and session tags to Engine.",
     "replication": "In the game deployment Inspector asks the selected Engine for capacity and confirmation over private HTTP. Engine uses local Redis for the session index (10 minutes), placement results and one-use admission (10 seconds). Failure blocks new placements only in that region. In replicated deployments these procedures use the replicas of the Inspector and Engine databases. They have no independent replica set. Read the current primary for admission and ownership decisions. Retry a failed transition with the same identity and verify its fence after promotion.",
@@ -92,8 +148,15 @@
     "id": "ServiceStreams",
     "name": "Service queues",
     "container_type": "database",
-    "readers": ["Socket", "Inspector", "Engine"],
-    "writers": ["Inspector", "Engine"],
+    "readers": [
+      "Socket",
+      "Inspector",
+      "Engine"
+    ],
+    "writers": [
+      "Inspector",
+      "Engine"
+    ],
     "description": "The regional transport carries queued messages between services. Read means consume and acknowledge a bound queue. Write means publish to a permitted topic.",
     "technology": "The Star Skiff Engine inbox uses Kafka or Google Cloud Pub/Sub. Inspector publishes with the session ID as the ordering key. Kafka uses one consumer group per Engine topic. Pub/Sub uses an ordered pull subscription with the same ID as its topic. Other implementations may use Valkey Streams or Redis Streams with consumer groups.",
     "replication": "The local Kafka broker has one replica. For production Kafka, use three replicas across failure domains per partition, a minimum of two in-sync replicas and acknowledgements from all in-sync replicas. Google Cloud manages Pub/Sub storage replication. For Valkey or Redis, place a primary and at least one replica per stream shard in separate failure domains within each region. Entries, consumer groups, pending deliveries and dead letters replicate asynchronously. Failover can lose accepted messages or acknowledgements. Rebind missing queues, retry with the original message ID and verify authoritative state. Adding replicas creates no new consumers or fan-out deliveries.",
@@ -111,8 +174,12 @@
     "name": "Recording files",
     "container_type": "objectStore",
     "owner": "Engine",
-    "readers": ["Engine"],
-    "writers": ["Engine"],
+    "readers": [
+      "Engine"
+    ],
+    "writers": [
+      "Engine"
+    ],
     "description": "Engine workers write encrypted audio, video and gameplay events only when recording is enabled in standard mode. Changing recording.enabled requires an Engine restart.",
     "technology": "Amazon S3, an S3-compatible object store or a shared filesystem accessible to the recording workers. Use conditional updates for file metadata and keep the bucket private.",
     "replication": "Keep files and their metadata in the source region. Use redundant object storage across failure domains or a replicated filesystem in production. Preserve conditional revisions during failover. A single-host filesystem and the local upload spool have no replica guarantee. Missing data leaves a gap.",

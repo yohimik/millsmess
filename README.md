@@ -2,21 +2,22 @@
 
 # Mills Mess Engine
 
-[![Combined coverage](https://img.shields.io/badge/coverage-97.35%25-brightgreen)](services/README.md#test-and-measure-coverage)
+[![Combined coverage](https://img.shields.io/badge/coverage-97.00%25-brightgreen)](services/README.md#test-and-measure-coverage)
 
-This repository contains the [draft specification](specs/mme/README.md), [EventCatalog documentation](eventcatalog/domains/MME/index.mdx) and generated wire types. The catalog covers guest play with Socket, Inspector and Engine. The [Go service packages](services/README.md) use Kit and generated subscribers. [Star Skiff](examples/arena/README.md) runs all three in Docker or in one local process.
+This repository contains the [draft specification](specs/mme/README.md), [EventCatalog documentation](eventcatalog/domains/MME/index.mdx) and generated wire types. The catalog covers guest play with Notary, Socket, Inspector and Engine. The [Go service packages](services/README.md) use Kit and generated subscribers. [Star Skiff](examples/arena/README.md) runs all three in Docker or in one local process.
 
 | Service | Responsibility |
 | --- | --- |
+| [Notary](eventcatalog/content/Notary.md) | Publish regions and one default, register users with Profiles, issue and verify credentials, enforce global connection limits. |
 | [Socket](eventcatalog/content/Socket.md) | Accept token-only WebSocket connections, relay room updates and carry gateway traffic. |
-| [Inspector](eventcatalog/content/Inspector.md) | Sign and verify guest tokens, check access and place sessions. |
+| [Inspector](eventcatalog/content/Inspector.md) | Control rooms, permissions, placement and growing-room moves. |
 | [Engine](eventcatalog/content/Engine.md) | Run the simulation, attach players, route media, record when enabled and move growing sessions. |
 
-Only [Profiles](specs/mme/profiles.graphql) registers guests and members. The [full credential flows](specs/mme/SPEC.md#47-credential-issuance) show how Profiles obtains signed tokens from Inspector.
+[Notary](specs/mme/notary.graphql) handles registration and sign-in. Optional Profiles supplies durable identity storage. See the [credential flows](specs/mme/SPEC.md#47-credential-issuance).
 
-When Profiles is absent or unreachable, request [temporary guest access](eventcatalog/flows/GuestToken/index.mdx) from [Inspector](eventcatalog/contracts/inspector.graphql) without registration. Use the returned token to [connect to Socket](eventcatalog/flows/VerifyConnection/index.mdx). The [three-service diagrams](eventcatalog/domains/MME/index.mdx#sequence-diagrams) cover guest access, admission, gameplay and recovery. Engine can upload [recording files](eventcatalog/containers/RecordingObjects/index.mdx) to object storage. The optional [Statistics service](specs/mme/SPEC.md#16-statistics-service) owns the match history database and can use ClickHouse.
+When Profiles is absent or unreachable, request [temporary guest access](eventcatalog/flows/GuestToken/index.mdx) from [Notary](eventcatalog/contracts/notary.graphql) without registration. Use the returned token to [connect to Socket](eventcatalog/flows/VerifyConnection/index.mdx). The [four-service diagrams](eventcatalog/domains/MME/index.mdx#sequence-diagrams) cover guest access, admission, gameplay and recovery. Engine can upload [recording files](eventcatalog/containers/RecordingObjects/index.mdx) to object storage. The optional [Statistics service](specs/mme/SPEC.md#16-statistics-service) owns the match history database and can use ClickHouse.
 
-HTTP calls appear as queries, including writes. The [DeleteAccount flow](eventcatalog/flows/AccountDeletion/index.mdx) shows how Inspector removes the verified guest’s data and closes active connections.
+HTTP calls appear as queries, including writes. The [DeleteAccount flow](eventcatalog/flows/AccountDeletion/index.mdx) shows how Notary removes the verified guest’s data and closes active connections.
 
 ## Setup
 
@@ -26,21 +27,24 @@ Run `dispat run deps --since all` from the repository root. [Dispat](dispat.yaml
 
 ## Build a game
 
-Implement [session.Session](pkg/session/session.go) and register a profile and factory with [Engine](services/engine/server.go). The [Star Skiff backend](examples/arena/main.go) does both in one file. Inspector manages guest access and room placement. Socket handles the public connection. Engine runs each game through [the session runner](pkg/sessionengine). Only the Engine image links game code. Inspector reads the exported profile and Vite serves the browser files.
+Implement [session.Session](pkg/session/session.go) and register a profile and factory with [Engine](services/engine/server.go). The [Star Skiff backend](examples/arena/main.go) does both in one file. Notary manages guest access. Inspector manages rooms and placement. Socket handles the public connection. Engine runs each game through [the session runner](pkg/sessionengine). Only the Engine image links game code. Inspector reads the exported profile and Vite serves the browser files.
 
 ## Play Star Skiff
 
-Each game has an independent Dockerfile and Compose project. Compose builds just the game and pulls the stock Inspector and Socket images from Artifact Registry. Authenticate Docker for `us-central1-docker.pkg.dev` with access to the millsmess project.
+Each game has an independent Dockerfile and Compose project. Compose builds just the game and pulls the stock Notary, Inspector and Socket images from Artifact Registry. Authenticate Docker for `us-central1-docker.pkg.dev` with access to the millsmess project.
+
+Both examples discover Socket endpoints with [`listRegions` and `regionSocket`](clients/typescript/src/index.ts). New connections use Notary’s default unless the player selects another region or follows an invitation. The two-digit room prefix takes precedence.
 
 For **unpublished candidates**, including the upcoming `v1.0.0-rc.1` images, run the following first in the same terminal. This uses local images for either game.
 
 ```sh
-dispat run build --package inspector,socket --since all
+dispat run build --package notary,inspector,socket --since all
+export MME_NOTARY_IMAGE=millsmess/notary:local
 export MME_INSPECTOR_IMAGE=millsmess/inspector:local
 export MME_SOCKET_IMAGE=millsmess/socket:local
 ```
 
-To launch the [Star Skiff stack](examples/arena/compose.yaml) with a Socket, Inspector, Engine and Redis in each region and one shared Kafka broker, run
+To launch the [Star Skiff stack](examples/arena/compose.yaml) with a Socket, Inspector, Engine and Redis in each region and one shared Notary and Kafka broker, run
 
 ```sh
 dispat run build --package star-skiff --since all
@@ -113,7 +117,7 @@ The manual [Release workflow](.github/workflows/release.yml) checks the Dispat p
 | `go-ports` | Compile the [service and adapter interfaces](pkg/ports) |
 | `adapter-*` | Build and test each of the eleven [adapter modules](pkg/README.md#go-adapters) independently |
 | `specs` | Validate and version the [specification](specs/mme) |
-| `engine`, `inspector`, `socket` | Build and test the three [service packages](services) |
+| `engine`, `notary`, `inspector`, `socket` | Build and test the four [service packages](services) |
 | `go-session` | Define the [session interface and game profile](pkg/session) |
 | `go-sessionengine` | Drive [one game session](pkg/sessionengine/runner.go) through its callbacks and return each committed snapshot |
 | `staring-contest` | Build and test the [staring contest](examples/staring-contest) and blink predictor |

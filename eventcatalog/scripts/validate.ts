@@ -8,7 +8,7 @@ import matter from 'gray-matter';
 import { buildSchema, parse, validate, getVariableValues, assertValidSchema } from 'graphql';
 import { schema, messages, services, actors, root, readJSON, flows, component, entities } from './model.ts';
 
-const api = buildSchema(await readFile(join(root, 'contracts/inspector.graphql'), 'utf8'));
+const api = buildSchema(await readFile(join(root, 'contracts/notary.graphql'), 'utf8'));
 assertValidSchema(api);
 const ajv = new Ajv({ strict: true, allErrors: true });
 addFormats.default(ajv);
@@ -70,7 +70,7 @@ for (const entity of Object.keys(entities)) {
 const participants = new Set([...services, ...actors]);
 const names = ids(messages);
 assert.equal(new Set(messages.map(m => m.name)).size, messages.length);
-assert.deepEqual(services.toSorted(), ['Engine', 'Inspector', 'Socket']);
+assert.deepEqual(services.toSorted(), ['Engine', 'Inspector', 'Notary', 'Socket']);
 assert.deepEqual((await readdir(join(root, 'services'))).sort(), services.toSorted());
 for (const name of Object.keys(schema.$defs)) ajv.compile({ $ref: schema.$id + '#/$defs/' + name });
 
@@ -81,7 +81,7 @@ for (const { id, name, kind, version, delivery, hops, result, response } of mess
   if (result) assert(names.has(result), 'Unknown reply ' + result);
   assert(hops.length);
   const http =
-    hops.some(([, , channel]) => ['GraphQL', 'Placement', 'PlayerConnects'].includes(channel)) || id === 'ListRegions';
+    hops.some(([, , channel]) => ['GraphQL', 'Placement', 'PlayerConnects', 'TokenVerification', 'AccountAccess'].includes(channel)) || id === 'ListRegions';
   assert.equal(kind === 'queries', http, id + ' must use the kind for its transport');
   assert.equal(Boolean(response), http, id + ' must document the inline result of its HTTP exchange');
   if (http) assert(!result, 'HTTP responses must not create another message type');
@@ -104,7 +104,7 @@ for (const { id, name, kind, version, delivery, hops, result, response } of mess
     'contracts/examples/' + id + '.json',
   );
   if (delivery === 'graphql') {
-    assert.deepEqual(hops, [['client', 'Inspector', 'GraphQL']]);
+    assert.deepEqual(hops, [['client', 'Notary', 'GraphQL']]);
     const document = parse(sample.query);
     assert.deepEqual(validate(api, document), [], id);
     const [operation] = document.definitions;

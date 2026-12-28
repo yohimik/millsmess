@@ -21,4 +21,4 @@ Engine reads `recording.enabled` at startup. It defaults to `false`. Changing it
 
 A background worker uploads encrypted audio, video and permitted gameplay event batches to `/roomid/sessionid/userid/index.format`. One metadata object per session preserves upload indexes and checksums across moves. Storage delays never block simulation. Capture adds no client notification or gameplay event.
 
-Engine has no history database. The recovery database expires with the session. The three-service deployment offers no match listing, playback grants or recording management API.
+Engine has no history database. The recovery database expires with the session. The four-service deployment offers no match listing, playback grants or recording management API.

@@ -1,4 +1,5 @@
 [
+  "channels/AccountAccess/index.mdx",
   "channels/Control/index.mdx",
   "channels/Discovery/index.mdx",
   "channels/EngineInbox/index.mdx",
@@ -11,6 +12,7 @@
   "channels/Session/index.mdx",
   "channels/Simulation/index.mdx",
   "channels/SocketTopic/index.mdx",
+  "channels/TokenVerification/index.mdx",
   "commands/Attach/index.mdx",
   "commands/Attach/schema.json",
   "commands/Connect/index.mdx",
@@ -46,6 +48,7 @@
   "containers/CoordinationStore/index.mdx",
   "containers/EngineDatabase/index.mdx",
   "containers/InspectorDatabase/index.mdx",
+  "containers/NotaryDatabase/index.mdx",
   "containers/RecordingObjects/index.mdx",
   "containers/ServiceStreams/index.mdx",
   "containers/SocketDatabase/index.mdx",
@@ -291,6 +294,7 @@
   "queries/VerifyToken/schema.json",
   "services/Engine/index.mdx",
   "services/Inspector/index.mdx",
+  "services/Notary/index.mdx",
   "services/Socket/index.mdx",
   "teams/platform.mdx"
 ]

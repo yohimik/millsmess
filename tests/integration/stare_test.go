@@ -40,7 +40,7 @@ func TestStaringContest(t *testing.T) {
 				}
 			}
 			for i := range 2 {
-				ins := os.Getenv("STARE_INSPECTOR_PORT")
+				ins := os.Getenv("STARE_NOTARY_PORT")
 				if ins == "" {
 					ins = "8182"
 				}

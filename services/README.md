@@ -1,14 +1,14 @@
 # Go services
 
-The packages use [Kit](https://github.com/yohimik/kit) service lifecycles and private pub/sub pools. Each instance has its own subscriptions and cancellation context. The `bus` package is a library linked into Socket, Inspector and Engine. It dispatches callbacks inside one process. It has no listener, image or database. Each production image links one service. The [development build](engine/local.go) links all three for in-process play.
+The packages use [Kit](https://github.com/yohimik/kit) service lifecycles and private pub/sub pools. Each instance has its own subscriptions and cancellation context. The `bus` package is a library linked into Notary, Socket, Inspector and Engine. It dispatches callbacks inside one process. It has no listener, image or database. Each production image links one service. The [development build](engine/local.go) links all four for in-process play.
 
-Engine, Inspector and Socket each have their own `go.mod` and `go.sum`. Release tags follow the module directory, for example `services/engine/v1.0.0-rc.0`. After [preparing the workspace](../README.md#build-and-test-with-dispat), run `go test github.com/yohimik/millsmess/services/...` from the repository root to test all three modules. The relative pattern `./services/...` stops at their module boundaries.
+Engine, Notary, Inspector and Socket each have their own `go.mod` and `go.sum`. Release tags follow the module directory, for example `services/engine/v1.0.0-rc.0`. After [preparing the workspace](../README.md#build-and-test-with-dispat), run `go test github.com/yohimik/millsmess/services/...` from the repository root to test all four modules. The relative pattern `./services/...` stops at their module boundaries.
 
 All public message methods use concrete Go types. For example, `ConnectTopic.Publish` takes a `*contracts.Connect`. The generator emits the decoder, topic, subscription callback and route registration for each inbound message. No type parameters are needed.
 
 ## Send a Socket notice
 
-The default Inspector limits active connections for each verified user across all regions combined. Configure `MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL` in the images or pass `inspector.WithConnectionsPerPrincipal(n)` to the embedded Inspector. The default is 2 and the supported range is 1–16. Each new connection at capacity displaces the oldest. Each Socket opens one private admission stream to the default Inspector through `PlayerConnects`. A `PlayerDisconnects` event or a lost stream closes that specific connection. Keep a single active default admission authority.
+Notary limits active connections for each verified user across all regions combined. Configure `MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL` in the images or pass `notary.WithConnectionsPerPrincipal(n)` to the embedded Notary. The default is 2 and the supported range is 1–16. Each new connection at capacity displaces the oldest. Each Socket opens one private admission stream to Notary through `PlayerConnects`. A `PlayerDisconnects` event or a lost stream closes that specific connection. Keep a single active default admission authority.
 
 Set `socket.Config.OnConnect` to receive the service and its authenticated socket. The callback runs synchronously after both automatic memberships are ready. Keep it short. Each socket and room implements the generated `socket.Target` interface and owns its own Kit event pool. `socket.TriggerEvents()` lists the available event names.
 
@@ -30,13 +30,15 @@ Disconnect removes the socket from every local group. Release retained socket re
 
 Implement [session.Session](../pkg/session/session.go) and pass a profile and a factory to [engine.Register](engine/server.go). The entry point calls `engine.Main` with that registration. See [Star Skiff](../examples/arena/main.go) for a complete example. A factory must return a fresh object on every call. Engine creates and initializes it once on allocation, verifies the ticket before joining a seat, and retains the instance during local worker migration.
 
-Each service owns its Dockerfile. [Inspector](inspector/Dockerfile) reads the generated game profile at startup. [Socket](socket/Dockerfile) exposes only the exact WebSocket upgrade route `WS_PATH`, default `/`. The health check probes this route and closes before authentication. [Engine](engine/Dockerfile) accepts a `GAME_DIR` build argument for a registered game. [Star Skiff](../examples/arena/Dockerfile) and [Staring Contest](../examples/staring-contest/Dockerfile) each own a self-contained game build and Compose project.
+Each service owns its Dockerfile. [Notary](notary/Dockerfile) runs independently of the game, broker and Engine. [Inspector](inspector/Dockerfile) reads the generated game profile at startup. [Socket](socket/Dockerfile) exposes only the exact WebSocket upgrade route `WS_PATH`, default `/`. The health check probes this route and closes before authentication. [Engine](engine/Dockerfile) accepts a `GAME_DIR` build argument for a registered game. [Star Skiff](../examples/arena/Dockerfile) and [Staring Contest](../examples/staring-contest/Dockerfile) each own a self-contained game build and Compose project.
 
 After successful token verification and admission, Socket sends only the newly connected client `["v1:player.connected",{"region":"us","player":{"playerId":"guest1","connectionId":"c1"}}]`. New room IDs start with `00` for US or `01` for Europe, immediately followed by eight uppercase Base32 characters.
 
 [Staring Contest](../examples/staring-contest) opts into public two-seat pairing with `matchPairs`. Game profiles default to binary. Engine sends changes from a fixed-width game view over ordered WebRTC and accepts a one-byte snapshot request. The separate unordered channel carries inputs. Star Skiff opts into `simulationEncoding` set to `json` for its WebSocket demo. Inspector can load an exported profile from `MILLSMESS_PROFILE` when a mounted file is unavailable. A configured regional VM starts on authenticated demand. Rooms return `engine-starting` until the private occupancy probe succeeds. The game retries on the existing connection.
 
-Each regional Socket and Inspector reads `REGION` and the same JSON `REGION_DIRECTORY`. The [Compose example](../examples/staring-contest/compose.yaml) configures the public Socket addresses, private Inspector addresses, revision and default. The default regional Inspector serves `GET /regions` and `POST /graphql`. Socket sends placement to its own region. Only Inspectors receive the shared 32-byte hex `AUTH_SIGNING_KEY`. The checked-in key is for local development only.
+Only Notary reads `AUTH_SIGNING_KEY` and `REGION_DIRECTORY`. The [Compose example](../examples/staring-contest/compose.yaml) configures the public Socket addresses, a positive revision and exactly one default. Notary exposes `GET /regions` and `POST /graphql`. Supply `notary.WithProfiles(repository)` to enable registration, sign-in, member access and renewal through [ports.Profiles](../pkg/ports/profiles.go). The examples issue temporary guest tokens without creating accounts.
+
+Each Socket requires `NOTARY_URL`, regional `INSPECTOR_URL` and `ENGINE_URL`. Only Connect with an access token can open the gateway. Socket verifies the token through Notary, sends Inspector the verified ID and expiry, then obtains the global admission stream from Notary. The private calls must stay on trusted networks or use authenticated service identities. Compose uses a development signing key and binds its local Notary port to loopback.
 
 ## Embed a service
 
@@ -52,7 +54,7 @@ Use Node 26.15.1 LTS, pnpm 11.15 and Go 1.27.5. From the repository root run `di
 
 ### Publish and subscribe
 
-Each service exposes `svc.Messages`. Use `engine.NewMessages(ctx)`, `inspector.NewMessages(ctx)` or `socket.NewMessages(ctx)` for a standalone client. Call `Stop()` on the owner when finished. Each client owns separate inbound and outbound Kit static pools. Service construction freezes both before startup handlers run. For a standalone client, register listeners before the first publication in each direction or call `Start()` to freeze both explicitly.
+Each service exposes `svc.Messages`. Use `engine.NewMessages(ctx)`, `notary.NewMessages(ctx)`, `inspector.NewMessages(ctx)` or `socket.NewMessages(ctx)` for a standalone client. Call `Stop()` on the owner when finished. Each client owns separate inbound and outbound Kit static pools. Service construction freezes both before startup handlers run. For a standalone client, register listeners before the first publication in each direction or call `Start()` to freeze both explicitly.
 
 - `SubscribeX(handler)` registers an inbound handler. Both inbound and outbound subscriptions return `false` after the pool freezes. Service subscriptions last for the instance lifetime.
 - `svc.X.Use(handler)` registers typed middleware for the message. It returns an updated context and an error. Each handler receives the previous context, and the first error stops delivery.
@@ -111,15 +113,15 @@ func start(ctx context.Context, apply func(context.Context, *c.InputFrame) error
 - Call `defer svc.Stop()` after successful construction. Passing `nil` for the handlers installs empty callbacks.
 - Use `svc.Receive(ctx, "client", "Simulation", raw)` for a frame from an authenticated client. The listener supplies the trusted sender and channel. The receiver checks the route and embedded JSON Schema before decoding. The application still checks credentials, permissions and session state. Allowlist implemented operations at public endpoints because empty handlers return success.
 - For trusted in-process messages use `svc.InputFrame.Publish(ctx, frame)`. Publication runs subscribers synchronously and skips wire validation. Register additional handlers with `svc.Messages.SubscribeInputFrame(handler)` during construction.
-- Inspector uses concrete methods such as `svc.VerifyToken.Call(ctx, req)` and `ReplyVerifyToken(ctx, principal)` for a single inline result. See the [guest handlers](inspector/guest.go).
+- Notary uses concrete methods such as `svc.VerifyToken.Call(ctx, req)` and `ReplyVerifyToken(ctx, principal)` for a single inline result. See the [guest handlers](notary/guest.go).
 
 ## Adapter boundaries
 
 Implement the [Go interfaces](../pkg/ports) and select drivers at startup. Each service wires its own transports. The generated Kit dispatcher remains in process.
 
-The [catalog stores](../eventcatalog/contracts/stores.json) declare the repository interfaces for each service. Socket resolves live delivery rooms in memory. Inspector orders connections in memory. Engine injects [placement and admission repositories](../pkg/ports/repositories.go) into its worker. Their [Redis implementation](../pkg/adapters/redisstore/handoff.go) shares one regional pool and owns keys, expiry, transactions and membership encoding. An embedded Engine accepts caller-owned implementations through `cfg.Backends.Repositories`. Leave this unset to open and close Redis with the server.
+The [catalog stores](../eventcatalog/contracts/stores.json) declare the repository interfaces for each service. Socket resolves live delivery rooms in memory. Notary orders connections in memory. Engine injects [placement and admission repositories](../pkg/ports/repositories.go) into its worker. Their [Redis implementation](../pkg/adapters/redisstore/handoff.go) shares one regional pool and owns keys, expiry, transactions and membership encoding. An embedded Engine accepts caller-owned implementations through `cfg.Backends.Repositories`. Leave this unset to open and close Redis with the server.
 
-- Inspector publishes typed [Engine commands](inspector/commands.go) through a publisher and waits for placement through a separate confirmation interface. The GraphQL adapter calls Inspector for guest access.
+- Inspector publishes typed [Engine commands](inspector/commands.go) through a publisher and waits for placement through a separate confirmation interface. The GraphQL adapter calls Notary for guest access.
 - [Engine](engine/inbox.go) checks the trusted inbox route and catalog schema. Permanent rejections complete delivery. Storage errors request redelivery. A native listener accepts a frame handler and the Engine lifetime context.
 - Socket accepts a stream upgrader. The proxy uses a placement client and a private stream dialer. Session code sees only stream IDs and payloads.
 
@@ -127,15 +129,16 @@ The [catalog stores](../eventcatalog/contracts/stores.json) declare the reposito
 
 | Package | Working paths |
 | --- | --- |
-| [Inspector](inspector/guest.go) | Temporary guest GraphQL issuance, throttling, signing, private token verification, rooms and placement. A zero key generates a new process key. |
-| [Socket](socket/gateway.go) | Same-origin WebSocket upgrade, protocol selection and bounded JSON text tuples. The example requires a token before room controls. |
+| [Notary](notary/server.go) | Region discovery, temporary guests, token verification, global admission and guest deletion. Registration, member sign-in and renewal require an injected Profiles repository. Grants and guest revocations live in memory in the sample. |
+| [Inspector](inspector/lobby.go) | Room creation, pairing, joins, per-user seat checks, session placement and growing-room coordination. |
+| [Socket](socket/gateway.go) | Same-origin WebSocket upgrade, protocol selection and bounded JSON text tuples. A verified token is required before forwarding room or account requests. |
 | [Engine](engine/native.go) | Opt-in TCP records with gnet or tcpserver, plus UDP datagrams with gnet. See [transport selection](../pkg/README.md#transport-selection). Engine manages worker capacity and migration, verifies attachment tickets, schedules the simulation and routes media. |
 
 The default handlers for other catalog operations are scaffolding. The Compose example uses Kafka or Google Cloud Pub/Sub for placement and membership and one isolated Redis per region for temporary Engine handoffs. Only Engine requires `REDIS_ADDR`. Inspector uses `ENGINE_HTTP` for private `GET /{region}/capacity` and `POST /{region}/placements/{message}` requests. Only a confirmed placement permits admission. Socket reaches the regional Engine through `ENGINE_URL`. Durable recovery, recording uploads and optional services remain outside this implementation. TCP and UDP are framing adapters. Keep them private until a secure transport and admission layer is configured. The game opens neither native listener.
 
 ## Test and measure coverage
 
-The [integration suite](../tests/integration) checks each adapter against the shared interfaces at compile time and exercises the generated bus across the three services.
+The [integration suite](../tests/integration) checks each adapter against the shared interfaces at compile time and exercises the generated bus across all four services.
 
 Run `dispat run tests --since all` from the root with local networking available. It checks generated files, tests the generator against a temporary directory, and runs the Go tests under the race detector. Integration tests use ephemeral ports for GraphQL, WebSocket, TCP, UDP and WebRTC. The media test sends synthetic packets and checks delivery and keyframe feedback without hardware.
 

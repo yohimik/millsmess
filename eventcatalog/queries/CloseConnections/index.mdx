@@ -19,7 +19,7 @@ Wire name `v1:socket.closeConnections`
 
 | Sender | Receiver | Channel |
 | --- | --- | --- |
-| Inspector | Socket | Placement |
+| Notary | Socket | AccountAccess |
 
 ## Query result
 
@@ -27,7 +27,7 @@ Close request accepted. Return a result or error in the same exchange. Echo the 
 
 ## Handling
 
-Only Inspector may request a close. Socket closes matching local connections and leaves direct attachments to the membership removal path.
+Only Notary may request a close. Socket closes matching local connections and leaves direct attachments to the membership removal path.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
@@ -56,4 +56,4 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 
 ### Guest access
 
-- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Inspector removes the connected guest’s data and revokes the token across regions.
+- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Notary removes the connected guest’s data and revokes the token across regions.

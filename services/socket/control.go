@@ -86,12 +86,15 @@ func (g *gateway) play(parent context.Context, conn publicStream) {
 		} else if p.output == nil {
 			continue
 		} else {
-			key := map[string]string{c.MessageTypeCreateRoom: "createdRoom", c.MessageTypeJoinRoom: "joinedRoom", c.MessageTypeStartSession: "startedSession"}[h.Type]
+			key := map[string]string{c.MessageTypeDeleteAccount: "deletedAccount", c.MessageTypeCreateRoom: "createdRoom", c.MessageTypeJoinRoom: "joinedRoom", c.MessageTypeStartSession: "startedSession"}[h.Type]
 			data = map[string]any{"requestId": h.MessageID, key: p.output}
 		}
 		reply := map[string]any{"type": h.Type, "messageId": id(), "occurredAt": now(), "version": c.ProtocolVersion, "correlationId": h.CorrelationID, "data": data}
 		buf, _ := json.Marshal(reply)
 		if conn.Write(ctx, 0, buf) != nil {
+			return
+		}
+		if err == nil && h.Type == c.MessageTypeDeleteAccount {
 			return
 		}
 		if err == nil && h.Type == c.MessageTypeJoinRoom {
@@ -122,7 +125,7 @@ func (g *gateway) watch(ctx context.Context, events <-chan []byte, target evicti
 			if ctx.Err() != nil {
 				return
 			}
-			if len(raw) == 0 || g.service.Receive(ctx, "Inspector", "PlayerDisconnects", raw) != nil {
+			if len(raw) == 0 || g.service.Receive(ctx, "Notary", "PlayerDisconnects", raw) != nil {
 				// Losing the authority also ends the grant, including during relay.
 				target.close()
 				return
@@ -145,7 +148,7 @@ func (*proxy) ConnectionSuperseded(ctx context.Context, m *c.ConnectionSupersede
 func (g *gateway) dispatch(ctx context.Context, p *peer, h header, raw []byte) error {
 	switch h.Type {
 	case c.MessageTypeConnect:
-	case c.MessageTypeDisconnect, c.MessageTypeCreateRoom, c.MessageTypeStartSession, c.MessageTypeJoinRoom:
+	case c.MessageTypeDeleteAccount, c.MessageTypeDisconnect, c.MessageTypeCreateRoom, c.MessageTypeStartSession, c.MessageTypeJoinRoom:
 		if p.generation == "" {
 			return denied
 		}

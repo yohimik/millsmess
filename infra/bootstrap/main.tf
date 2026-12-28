@@ -100,7 +100,7 @@ resource "google_project_iam_member" "engine" {
 }
 
 resource "google_cloud_run_v2_service_iam_member" "runtime" {
-  for_each = { stare-inspector = "us-central1", stare-inspector-eu = "europe-west1", stare-socket-us = "us-central1", stare-socket-eu = "europe-west1" }
+  for_each = { stare-notary = "us-central1", stare-inspector = "us-central1", stare-inspector-eu = "europe-west1", stare-socket-us = "us-central1", stare-socket-eu = "europe-west1" }
   name     = each.key
   location = each.value
   role     = google_project_iam_custom_role.rollout.name
@@ -108,7 +108,7 @@ resource "google_cloud_run_v2_service_iam_member" "runtime" {
 }
 
 resource "google_service_account_iam_member" "act_as" {
-  for_each           = toset(["engine", "inspector", "socket"])
+  for_each           = toset(["engine", "inspector", "socket", "notary"])
   service_account_id = "projects/millsmess/serviceAccounts/stare-${each.key}@millsmess.iam.gserviceaccount.com"
   role               = "roles/iam.serviceAccountUser"
   member             = local.member

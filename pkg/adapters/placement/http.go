@@ -1,11 +1,15 @@
-// Package placement sends private Socket requests to Inspector.
+// Package placement sends private Socket requests to Inspector and Notary.
 package placement
 
 import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/ports"
 	"io"
 	"net/http"
 	"time"
@@ -14,6 +18,46 @@ import (
 type HTTP struct {
 	Endpoint string
 	Client   *http.Client
+}
+
+// Notary uses the same authenticated client for both private calls.
+type Notary struct {
+	Base   string
+	Client *http.Client
+}
+
+func (n Notary) Verify(ctx context.Context, m *c.VerifyToken) (ports.Principal, error) {
+	body, _ := json.Marshal(m)
+	raw, err := (HTTP{Endpoint: n.Base + "/verify", Client: n.Client}).Call(ctx, "", body)
+	var p ports.Principal
+	if err != nil || json.Unmarshal(raw, &p) != nil {
+		return p, errors.New("verification refused")
+	}
+	return p, nil
+}
+func (n Notary) Watch(ctx context.Context, request []byte) (<-chan []byte, error) {
+	return (HTTP{Endpoint: n.Base + "/connections", Client: n.Client}).Watch(ctx, request)
+}
+
+func (n Notary) Delete(ctx context.Context, b ports.Binding, m *c.DeleteAccount) error {
+	raw, _ := json.Marshal(struct {
+		Binding ports.Binding
+		Request *c.DeleteAccount
+	}{b, m})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, n.Base+"/account", bytes.NewReader(raw))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := n.Client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		return errors.New("account request refused")
+	}
+	return nil
 }
 
 // Watch keeps one private response open. EOF (including loss of the authority)
@@ -62,7 +106,9 @@ func (a HTTP) Call(ctx context.Context, connection string, message []byte) ([]by
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("X-Mme-Connection", connection)
+	if connection != "" {
+		req.Header.Set("X-Mme-Connection", connection)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := a.Client.Do(req)
 	if err != nil {

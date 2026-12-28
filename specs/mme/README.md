@@ -2,25 +2,25 @@
 
 This package contains the Mills Mess Engine specification under GPL-3.0-or-later. [SPEC.md](./SPEC.md) defines the architecture of a clustered, session-based multiplayer game engine: its entities, services, protocols, failure behavior, budgets and conformance obligations.
 
-The specification defines service boundaries and protocols independently of implementation language. The [Go service architecture](./SPEC.md#service-events-and-middleware) uses static Kit pubsub events and ordered middleware. Every service accesses external databases through [repository interfaces](./SPEC.md#241-scope). The catalog in `eventcatalog/` covers the three required services. This specification also describes the optional services.
+The specification defines service boundaries and protocols independently of implementation language. The [Go service architecture](./SPEC.md#service-events-and-middleware) uses static Kit pubsub events and ordered middleware. Every service accesses external databases through [repository interfaces](./SPEC.md#241-scope). The catalog in `eventcatalog/` covers the four required services. This specification also describes the optional services.
 
 ## Building a game
 
-Implement the [session interface](../../pkg/session/session.go) and [register its profile and factory](../../services/engine/server.go) with Engine. The [Star Skiff backend](../../examples/arena/main.go) fits in a single file and shares the movement rules with the Wasm client. Its [Compose project](../../examples/arena/compose.yaml) builds one game image and uses stock Inspector and Socket images. See the [developer surface](./SPEC.md#292-game-developer-surface) for the full contract and the [example](../../examples/arena/README.md) for the implemented subset.
+Implement the [session interface](../../pkg/session/session.go) and [register its profile and factory](../../services/engine/server.go) with Engine. The [Star Skiff backend](../../examples/arena/main.go) fits in a single file and shares the movement rules with the Wasm client. Its [Compose project](../../examples/arena/compose.yaml) builds one game image and uses stock Notary, Inspector and Socket images. See the [developer surface](./SPEC.md#292-game-developer-surface) for the full contract and the [example](../../examples/arena/README.md) for the implemented subset.
 
 ## What it specifies
 
 The [service diagram](./SPEC.md#23-deployment-profiles) shows which services are required, what each one owns and how they exchange data.
 
-- Three mandatory services, Socket, Inspector and Engine, and seven optional services, Profiles, Statistics, Payment, Inventory, Theater, Social and Feed. The Minimal profile runs guest-only games with audio, video, teams, observers, restart survival and horizontal scaling, and writes nothing to disk in traceless mode.
-- [Profiles](./profiles.graphql) handles all guest and member registration. Inspector alone signs and verifies profile tokens. When Profiles is absent or unreachable, Inspector can issue and verify guest tokens without registering anyone.
-- Socket has one configurable WebSocket path, default `/`. After Inspector verifies the token and admits a player, Socket sends `v1:player.connected` to that connection only. The default Inspector serves `/regions` and `/graphql`.
-- Users and rooms share one Profile entity. The permission matrix distinguishes read and write access. Durable bans require Profiles. Without it, an operator can enable a temporary Inspector ban list that clears on restart.
+- Four mandatory services, Notary, Socket, Inspector and Engine, and seven optional services, Profiles, Statistics, Payment, Inventory, Theater, Social and Feed. The Minimal profile runs guest-only games with audio, video, teams, observers, restart survival and horizontal scaling, and writes nothing to disk in traceless mode.
+- [Notary](./notary.graphql) controls the region directory and its single default, registration, sign-in and global connections. It alone signs and verifies credentials. Optional Profiles stores account data. When Profiles is absent or unreachable, only temporary guest access is available.
+- Socket has one configurable WebSocket path, default `/`. After Notary verifies the token and admits a player, Socket sends `v1:player.connected` to that connection only. Notary serves `/regions` and `/graphql`.
+- Users and rooms share one Profile entity. The permission matrix distinguishes read and write access. Durable bans require Profiles. Without it, an operator can enable a temporary Notary ban list that clears on restart.
 - With Profiles and Statistics configured, Statistics calculates guest and member points and transfers guest points on registration. Otherwise points are unavailable.
 - A room ID starts with two region digits (`00` for US, `01` for Europe) followed immediately by eight uppercase Base32 characters, for example `01ABCDEFGH`.
 - A region selects the Socket and Engine for play. Profiles, quotas, statistics, inventory and other user data span regions. Payment prices and subscriptions use a billing region and currency independent of the connection.
 - Sessions with players, spectators, observers, dynamic groups and a server-enforced mute matrix.
-- [Database ownership and key layout](./SPEC.md#101-store-contract-and-routing-tags) for Socket connections, Inspector guests and rooms, and Engine session recovery. The [EventCatalog storage matrix](../../eventcatalog/domains/MME/index.mdx#data-stores) links to database options, entities, keys and retention rules.
+- [Database ownership and key layout](./SPEC.md#101-store-contract-and-routing-tags) for Socket connections, Notary identities and grants, Inspector rooms, and Engine session recovery. The [EventCatalog storage matrix](../../eventcatalog/domains/MME/index.mdx#data-stores) links to database options, entities, keys and retention rules.
 - [Database replicas](./SPEC.md#251-topology-of-an-installation) and [queue replicas](./SPEC.md#259-topics-and-queues-per-profile) cover regional placement, writer failover, stale reads and the delivery guarantees of each queue adapter.
 - A RAM-authoritative Engine at up to 128 ticks per second with offload to its recovery database, planned restart with connection preservation per transport, and crash re-adoption.
 - When a growing room exceeds Engine capacity, its session can move as a whole. If no Engine can take it, existing players continue and new admissions receive a retry hint.

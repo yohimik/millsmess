@@ -45,6 +45,7 @@ func TestGatewayFailures(t *testing.T) {
 		t.Fatal("invalid url")
 	}
 	t.Setenv("INSPECTOR_URL", h.URL)
+	t.Setenv("NOTARY_URL", h.URL)
 	t.Setenv("ENGINE_URL", "ws://localhost")
 	t.Setenv("WS_DRIVER", "unknown")
 	if _, err := NewServer(ctx, FromEnv()); err == nil {
@@ -62,7 +63,7 @@ func TestGatewayFailures(t *testing.T) {
 }
 
 func TestWebSocketPath(t *testing.T) {
-	cfg := Config{Region: "us", InspectorURL: "http://inspector", EngineURL: "ws://engine"}
+	cfg := Config{Region: "us", NotaryURL: "http://notary", InspectorURL: "http://inspector", EngineURL: "ws://engine"}
 	for _, route := range []string{"bad", "//", "/../x", "/x?query", "/{param}"} {
 		cfg.WSPath = route
 		if _, err := NewServer(t.Context(), cfg); err == nil {

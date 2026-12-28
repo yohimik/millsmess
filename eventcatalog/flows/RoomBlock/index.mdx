@@ -203,7 +203,7 @@ sequenceDiagram
     participant Player as Player
     participant Socket as Socket
     participant Inspector as Inspector
-    participant InspectorDatabase as Inspector guests and rooms
+    participant InspectorDatabase as Inspector rooms and membership
     Owner->>Engine: v1:player.kick — Host ends the seat
     Engine->>Player: v1:session.detach
     Owner->>Socket: v1:room.setBlock — blocked = true

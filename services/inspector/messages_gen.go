@@ -13,13 +13,8 @@ import (
 type Messages struct {
 	*bus.Receiver
 	Outbound            Outbound
-	IssueGuestToken     IssueGuestTokenTopic
-	ListRegions         ListRegionsTopic
-	VerifyToken         VerifyTokenTopic
-	AdmitConnection     AdmitConnectionTopic
 	ReportPresence      ReportPresenceTopic
 	SocketHeartbeat     SocketHeartbeatTopic
-	DeleteAccount       DeleteAccountTopic
 	GetQuota            GetQuotaTopic
 	ListRooms           ListRoomsTopic
 	GetRoom             GetRoomTopic
@@ -51,20 +46,10 @@ func NewMessages(ctx context.Context) (*Messages, error) {
 		return nil, err
 	}
 	m := &Messages{Receiver: r, Outbound: Outbound{pool: r.Outgoing()}}
-	m.IssueGuestToken = IssueGuestTokenTopic{r}
-	r.Bind(contracts.MessageTypeIssueGuestToken, m.IssueGuestToken.receive, bus.Route{From: "client", Channel: "GraphQL"})
-	m.ListRegions = ListRegionsTopic{r}
-	r.Bind(contracts.MessageTypeListRegions, m.ListRegions.receive, bus.Route{From: "client", Channel: "Discovery"})
-	m.VerifyToken = VerifyTokenTopic{r}
-	r.Bind(contracts.MessageTypeVerifyToken, m.VerifyToken.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	m.AdmitConnection = AdmitConnectionTopic{r}
-	r.Bind(contracts.MessageTypeAdmitConnection, m.AdmitConnection.receive, bus.Route{From: "Socket", Channel: "PlayerConnects"})
 	m.ReportPresence = ReportPresenceTopic{r}
 	r.Bind(contracts.MessageTypeReportPresence, m.ReportPresence.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.SocketHeartbeat = SocketHeartbeatTopic{r}
 	r.Bind(contracts.MessageTypeSocketHeartbeat, m.SocketHeartbeat.receive, bus.Route{From: "Socket", Channel: "Placement"})
-	m.DeleteAccount = DeleteAccountTopic{r}
-	r.Bind(contracts.MessageTypeDeleteAccount, m.DeleteAccount.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.GetQuota = GetQuotaTopic{r}
 	r.Bind(contracts.MessageTypeGetQuota, m.GetQuota.receive, bus.Route{From: "Socket", Channel: "Placement"})
 	m.ListRooms = ListRoomsTopic{r}
@@ -106,32 +91,12 @@ func NewMessages(ctx context.Context) (*Messages, error) {
 	return m, nil
 }
 
-func (m *Messages) SubscribeIssueGuestToken(handler func(context.Context, *contracts.IssueGuestToken) error) bool {
-	return m.IssueGuestToken.Subscribe(handler)
-}
-
-func (m *Messages) SubscribeListRegions(handler func(context.Context, *contracts.ListRegions) error) bool {
-	return m.ListRegions.Subscribe(handler)
-}
-
-func (m *Messages) SubscribeVerifyToken(handler func(context.Context, *contracts.VerifyToken) error) bool {
-	return m.VerifyToken.Subscribe(handler)
-}
-
-func (m *Messages) SubscribeAdmitConnection(handler func(context.Context, *contracts.AdmitConnection) error) bool {
-	return m.AdmitConnection.Subscribe(handler)
-}
-
 func (m *Messages) SubscribeReportPresence(handler func(context.Context, *contracts.ReportPresence) error) bool {
 	return m.ReportPresence.Subscribe(handler)
 }
 
 func (m *Messages) SubscribeSocketHeartbeat(handler func(context.Context, *contracts.SocketHeartbeat) error) bool {
 	return m.SocketHeartbeat.Subscribe(handler)
-}
-
-func (m *Messages) SubscribeDeleteAccount(handler func(context.Context, *contracts.DeleteAccount) error) bool {
-	return m.DeleteAccount.Subscribe(handler)
 }
 
 func (m *Messages) SubscribeGetQuota(handler func(context.Context, *contracts.GetQuota) error) bool {
@@ -208,19 +173,6 @@ func (m *Messages) SubscribeCapacityAvailable(handler func(context.Context, *con
 
 func (m *Messages) SubscribeSessionMoved(handler func(context.Context, *contracts.SessionMoved) error) bool {
 	return m.SessionMoved.Subscribe(handler)
-}
-
-type publishedConnectionSuperseded struct{}
-
-// PublishConnectionSuperseded dispatches to local adapters for Socket via PlayerDisconnects.
-func (m *Messages) PublishConnectionSuperseded(ctx context.Context, event *contracts.ConnectionSuperseded) error {
-	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedConnectionSuperseded{}, event), contracts.MessageTypeConnectionSuperseded, event != nil)
-}
-
-func (out Outbound) SubscribeConnectionSuperseded(handler func(context.Context, *contracts.ConnectionSuperseded) error) bool {
-	return out.pool.Listen(contracts.MessageTypeConnectionSuperseded, func(ctx context.Context) (context.Context, error) {
-		return ctx, handler(ctx, ctx.Value(publishedConnectionSuperseded{}).(*contracts.ConnectionSuperseded))
-	})
 }
 
 type publishedClaimAssigned struct{}

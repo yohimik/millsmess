@@ -10,6 +10,7 @@ import (
 	"time"
 
 	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/ports"
 	"github.com/yohimik/millsmess/pkg/session"
 )
 
@@ -39,7 +40,7 @@ type target struct {
 }
 
 type runtime struct {
-	*Guests
+	EmptyHandlers
 	profile  session.Profile
 	region   string
 	ins      *Service
@@ -53,10 +54,9 @@ type runtime struct {
 	online   map[c.ID]*peer // connection ID
 	byPlayer map[c.ID][]*peer
 	serial   int64
-
-	repositories
-	maxConnections int
 }
+
+type Principal = ports.Principal
 
 type peer struct {
 	request sync.Mutex

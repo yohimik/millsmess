@@ -10,6 +10,27 @@ function endpoint(path, base = globalThis.location?.href) {
         throw Error('Missing baseURL outside the browser');
     return new URL(path, base);
 }
+/** Fetch Notary's public directory before opening a regional gateway. */
+export async function listRegions(options = {}) {
+    const response = await fetch(endpoint('/regions', options.baseURL), {
+        signal: AbortSignal.timeout(options.timeoutMs ?? 8000),
+    });
+    if (!response.ok)
+        throw Error('Region directory unavailable');
+    const data = await response.json();
+    if (!Number.isSafeInteger(data.directoryRevision) || data.directoryRevision < 1 ||
+        !Array.isArray(data.regions) || !data.regions.some(r => r.regionId === data.defaultId) ||
+        new Set(data.regions.map(r => r.regionId)).size !== data.regions.length) {
+        throw Error('Invalid region directory');
+    }
+    return data;
+}
+export function regionSocket(directory, region = directory.defaultId) {
+    const address = directory.regions.find(r => r.regionId === region)?.socketAddresses[0];
+    if (!address)
+        throw Error('Region unavailable');
+    return address;
+}
 export async function issueGuestToken(options = {}) {
     const response = await fetch(endpoint('/graphql', options.baseURL), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

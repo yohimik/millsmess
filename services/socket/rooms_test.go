@@ -152,7 +152,7 @@ func TestPrivateRevocationScope(t *testing.T) {
 	target := eviction{"conn", "2", func() { calls++ }}
 	raw, _ := json.Marshal(c.ConnectionSuperseded{MessageID: id(), Type: c.MessageTypeConnectionSuperseded, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: c.ConnectionSupersededData{ConnectionID: "conn", Generation: "1"}})
 	ctx := context.WithValue(t.Context(), evictionKey{}, target)
-	check(t, s.Receive(ctx, "Inspector", "PlayerDisconnects", raw))
+	check(t, s.Receive(ctx, "Notary", "PlayerDisconnects", raw))
 	if calls != 0 {
 		t.Fatal("old generation closed replacement")
 	}

@@ -11,6 +11,7 @@ import (
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/services/engine"
 	"github.com/yohimik/millsmess/services/inspector"
+	"github.com/yohimik/millsmess/services/notary"
 	"github.com/yohimik/millsmess/services/socket"
 )
 
@@ -93,7 +94,10 @@ func TestAllServicePublishers(t *testing.T) {
 	e, err := engine.NewMessages(ctx)
 	check(t, err)
 	defer e.Stop()
-	clients := map[string]reflect.Value{"Socket": reflect.ValueOf(s), "Inspector": reflect.ValueOf(i), "Engine": reflect.ValueOf(e)}
+	n, err := notary.NewMessages(ctx)
+	check(t, err)
+	defer n.Stop()
+	clients := map[string]reflect.Value{"Notary": reflect.ValueOf(n), "Socket": reflect.ValueOf(s), "Inspector": reflect.ValueOf(i), "Engine": reflect.ValueOf(e)}
 	var routes []struct {
 		ID, Kind  string
 		Producers []string

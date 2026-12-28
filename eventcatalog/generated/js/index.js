@@ -13,14 +13,14 @@ export const routes = Object.freeze([
       "client"
     ],
     "consumers": [
-      "Inspector"
+      "Notary"
     ],
     "channel": "GraphQL",
     "delivery": "graphql",
     "hops": [
       [
         "client",
-        "Inspector",
+        "Notary",
         "GraphQL"
       ]
     ],
@@ -98,14 +98,14 @@ export const routes = Object.freeze([
       "client"
     ],
     "consumers": [
-      "Inspector"
+      "Notary"
     ],
     "channel": "Discovery",
     "delivery": "control",
     "hops": [
       [
         "client",
-        "Inspector",
+        "Notary",
         "Discovery"
       ]
     ],
@@ -162,15 +162,15 @@ export const routes = Object.freeze([
       "Socket"
     ],
     "consumers": [
-      "Inspector"
+      "Notary"
     ],
-    "channel": "Placement",
+    "channel": "TokenVerification",
     "delivery": "control",
     "hops": [
       [
         "Socket",
-        "Inspector",
-        "Placement"
+        "Notary",
+        "TokenVerification"
       ]
     ],
     "response": "Verified principal and expiry"
@@ -184,14 +184,14 @@ export const routes = Object.freeze([
       "Socket"
     ],
     "consumers": [
-      "Inspector"
+      "Notary"
     ],
     "channel": "PlayerConnects",
     "delivery": "control",
     "hops": [
       [
         "Socket",
-        "Inspector",
+        "Notary",
         "PlayerConnects"
       ]
     ],
@@ -203,7 +203,7 @@ export const routes = Object.freeze([
     "version": "1.0.0",
     "kind": "events",
     "producers": [
-      "Inspector"
+      "Notary"
     ],
     "consumers": [
       "Socket"
@@ -212,7 +212,7 @@ export const routes = Object.freeze([
     "delivery": "control",
     "hops": [
       [
-        "Inspector",
+        "Notary",
         "Socket",
         "PlayerDisconnects"
       ]
@@ -268,18 +268,18 @@ export const routes = Object.freeze([
     "version": "1.0.0",
     "kind": "queries",
     "producers": [
-      "Inspector"
+      "Notary"
     ],
     "consumers": [
       "Socket"
     ],
-    "channel": "Placement",
+    "channel": "AccountAccess",
     "delivery": "control",
     "hops": [
       [
-        "Inspector",
+        "Notary",
         "Socket",
-        "Placement"
+        "AccountAccess"
       ]
     ],
     "response": "Close request accepted"
@@ -295,7 +295,7 @@ export const routes = Object.freeze([
     ],
     "consumers": [
       "Socket",
-      "Inspector"
+      "Notary"
     ],
     "channel": "Control",
     "delivery": "control",
@@ -307,8 +307,8 @@ export const routes = Object.freeze([
       ],
       [
         "Socket",
-        "Inspector",
-        "Placement"
+        "Notary",
+        "AccountAccess"
       ]
     ],
     "response": "Deletion confirmed and token revoked"

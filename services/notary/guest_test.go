@@ -1,4 +1,4 @@
-package inspector
+package notary
 
 import (
 	"encoding/json"

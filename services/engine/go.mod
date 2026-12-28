@@ -15,6 +15,7 @@ require (
 	github.com/yohimik/millsmess/pkg/session v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/sessionengine v1.0.0-rc.0
 	github.com/yohimik/millsmess/services/inspector v1.0.0-rc.0
+	github.com/yohimik/millsmess/services/notary v1.0.0-rc.0
 	github.com/yohimik/millsmess/services/socket v1.0.0-rc.0
 	golang.org/x/time v0.16.0
 )

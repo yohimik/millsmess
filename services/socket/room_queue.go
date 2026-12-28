@@ -78,6 +78,9 @@ func (q *roomQueue) drain() {
 			if slot.sequence.Load() != next || !q.draining.CompareAndSwap(false, true) {
 				return
 			}
+			// Another drainer may have advanced head and released the role
+			// between the sequence check and our CAS. Reload the current slot.
+			continue
 		}
 		switch slot.op {
 		case join:

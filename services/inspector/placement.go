@@ -36,31 +36,37 @@ func (b *placement) place(ctx context.Context, key string, raw []byte) (reply po
 		reply.Error = invalid.Error()
 		return
 	}
-	if h.Type == c.MessageTypeVerifyToken {
-		var m c.VerifyToken
-		if json.Unmarshal(raw, &m) != nil {
+	if h.Type == c.MessageTypeReportPresence {
+		var m c.ReportPresence
+		if json.Unmarshal(raw, &m) != nil || m.Data.ConnectionID != c.ID(key) {
 			reply.Error = denied.Error()
 			return
 		}
-		principal, err := b.ins.VerifyToken.Call(ctx, &m)
-		if err != nil {
-			reply.Error = denied.Error()
+		if m.Data.State == "connected" {
+			d := m.Data
+			if d.PlayerID == nil || *d.PlayerID == "" || d.ExpiresAt == nil || d.Generation != nil {
+				reply.Error = denied.Error()
+				return
+			}
+			expiry, err := time.Parse(time.RFC3339Nano, string(*d.ExpiresAt))
+			if err != nil || !expiry.After(time.Now()) {
+				reply.Error = denied.Error()
+				return
+			}
+			p := &peer{Principal: Principal{Player: *d.PlayerID, Expiry: expiry}, connection: d.ConnectionID}
+			ctx, err = b.ins.Admit(ctx, bus.Client{ConnectionID: p.connection, PlayerID: p.Player})
+			if err != nil {
+				reply.Error = denied.Error()
+				return
+			}
+			ctx = context.WithValue(ctx, peerKey{}, p)
+			if err := b.ins.ReportPresence.Publish(ctx, &m); err != nil {
+				reply.Error = err.Error()
+				return
+			}
+			reply.Generation = p.generation
 			return
 		}
-		ctx, err = b.ins.Admit(ctx, bus.Client{ConnectionID: c.ID(key), PlayerID: principal.Player})
-		if err != nil {
-			reply.Error = denied.Error()
-			return
-		}
-		p := &peer{Principal: principal, connection: c.ID(key)}
-		ctx = context.WithValue(ctx, peerKey{}, p)
-		if err := b.presence(ctx, "connected"); err != nil {
-			reply.Error = err.Error()
-			return
-		}
-		reply.Principal = principal
-		reply.Generation = p.generation
-		return
 	}
 	b.mu.Lock()
 	p := b.online[c.ID(key)]

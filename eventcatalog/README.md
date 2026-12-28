@@ -1,10 +1,10 @@
 # Editing the EventCatalog docs
 
-Start with [the domain overview](content/Architecture.md) and [the flow index](domains/MME/index.mdx#sequence-diagrams). This catalog documents Socket, Inspector and Engine. The [full specification](../specs/mme/SPEC.md) also covers registration through Profiles. This three-service catalog covers play without registration.
+Start with [the domain overview](content/Architecture.md) and [the flow index](domains/MME/index.mdx#sequence-diagrams). This catalog documents Notary, Socket, Inspector and Engine. The [full specification](../specs/mme/SPEC.md) also covers registration at Notary with Profiles configured. This four-service catalog covers play without registration.
 
 ## Guest access
 
-[Inspector’s public schema](contracts/inspector.graphql) defines temporary guest token issuance at HTTPS `POST /graphql` when registration is unavailable. The [IssueGuestToken example](contracts/examples/IssueGuestToken.json) has no arguments. The client sends only the resulting guest token in `Connect.data`. Socket forwards it to Inspector through the private `VerifyToken` call.
+[Notary’s public schema](contracts/notary.graphql) defines temporary guest token issuance at HTTPS `POST /graphql` when registration is unavailable. The [IssueGuestToken example](contracts/examples/IssueGuestToken.json) has no arguments. The client sends only the resulting guest token in `Connect.data`. Socket forwards it to Notary through the private `VerifyToken` call.
 
 Guest identities can own rooms and join as players or viewers. `SetRoomRole` and `RoomMemberChanged` refer to participation in one room. Room roles do not change a guest’s identity.
 
@@ -18,19 +18,20 @@ The [description](events/MediaDescription/index.mdx) and [candidate batch](event
 
 - Queries cover HTTP request–response calls, including writes. A relay keeps one operation name across both hops. Each query documents its inline result. The GraphQL document for token issuance remains a mutation.
 - Commands ask a queue consumer or a connected peer to act. Events carry state changes, signaling and simulation frames.
-- [DeleteAccount](queries/DeleteAccount/index.mdx) is an Inspector write query. The [deletion flow](flows/AccountDeletion/index.mdx) shows how the caller is verified and disconnected.
+- [DeleteAccount](queries/DeleteAccount/index.mdx) is a Notary write query. The [deletion flow](flows/AccountDeletion/index.mdx) shows how the caller is verified and disconnected.
 - One message can support related actions on the same route. Each action has a closed payload schema. The JS validator checks it and TypeScript narrows by `action`. In Go, fields absent from some actions use pointers. Validate the selected action against its schema at the boundary.
 
 ## Data stores
 
-The default regional Inspector also serves as the central point for region selection. [Room discovery](flows/RoomDiscovery/index.mdx) shows how a client chooses a regional Socket from the configured directory. The [deployment specification](../specs/mme/SPEC.md#252-region-directory-and-discovery) defines the default, revisions and failure behavior.
+Notary owns the region directory and its single default. [Room discovery](flows/RoomDiscovery/index.mdx) shows how a client chooses a regional Socket from the configured directory. The [deployment specification](../specs/mme/SPEC.md#252-region-directory-and-discovery) defines the default, revisions and failure behavior.
 
-The three-service examples run one standalone Redis per region. Only Engine connects to it. Socket and Inspector keep their own state in memory. The cloud example stops Redis with its Engine VM.
+The four-service examples run one standalone Redis per region. Only Engine connects to it. Notary, Socket and Inspector keep their own state in memory. The cloud example stops Redis with its Engine VM.
 
 Each service owns its logical database. The [access matrix](domains/MME/index.mdx#data-stores) links to candidate databases, entity keys, fields, indexes and expiry rules.
 
 - [Socket connections](containers/SocketDatabase/index.mdx) are an expiring projection of live transports.
-- [Inspector guests and rooms](containers/InspectorDatabase/index.mdx) hold installation-wide guest state and regional rooms.
+- [Notary access](containers/NotaryDatabase/index.mdx) holds global admissions and credentials.
+- [Inspector rooms](containers/InspectorDatabase/index.mdx) hold regional membership and placement state.
 - [Engine recovery](containers/EngineDatabase/index.mdx) holds snapshots, seats and journals. Optional [recording files](containers/RecordingObjects/index.mdx) go directly to object storage. Engine has no history database. [Statistics](../specs/mme/SPEC.md#16-statistics-service) owns match history and can use ClickHouse.
 - [Placement and fencing](containers/CoordinationStore/index.mdx) expose only the operations Inspector and Engine need across databases. [Service queues](containers/ServiceStreams/index.mdx) carry messages.
 
@@ -39,7 +40,7 @@ Edit [stores.json](contracts/stores.json) to change ownership and access. Each r
 ## Change a contract
 
 1. Edit [core.ts](contracts/core.ts) for service descriptions, entities, fields, routes and handling rules. A trailing `?` makes a field optional. Use named references for nested records. Each hop lists the sender, receiver and channel in order.
-2. Update [channels](contracts/channels.json) or [storage](contracts/stores.json) if the route changes. Clients and operators are external participants. Only Socket, Inspector and Engine have service pages.
+2. Update [channels](contracts/channels.json) or [storage](contracts/stores.json) if the route changes. Clients and operators are external participants. Only Notary, Socket, Inspector and Engine have service pages.
 3. Edit [flows.ts](contracts/flows.ts) for interactions. Each step becomes a linked workflow step and a Mermaid arrow. Use a null message and a short note for a store operation or a response. Every query hop needs a corresponding response in reverse order. Source and Target represent two Engine instances. Every route must appear in at least one flow.
 4. Edit [the Markdown sources](content/) for the overview and service pages. Run the following from the repository root.
 
@@ -65,7 +66,7 @@ The binding generators read the [shared model](scripts/model.ts). Only the catal
 
 A solid arrow names a control message or a simulation frame. An open arrow names queued work. A dashed arrow describes an unnamed response or state change. Each message page lists the routes, handling rules, an example and its schema.
 
-* A protected request starts at Socket. Inspector verifies the credential, authorizes the operation and owns the membership decision.
+* A protected request starts at Socket. Notary verifies the credential. Inspector authorizes the operation and owns the membership decision.
 * A queue delivery can repeat or arrive early. The Engine checks the committed player fence and the current owner epoch. A placement reply references the original request.
 * Inspector sends one `DeliverProjection` to an addressed Socket. Socket unwraps the client message, checks the audience and forwards over control. The inner message keeps its own service envelope until Socket emits the public tuple.
 * An Engine move preserves the session ID and advances the owner epoch. If placement fails, the current Engine keeps existing seats and refuses new admissions until capacity returns.
@@ -100,7 +101,7 @@ if (validateSocketPacket(packet) && packet[0] === 'v1:media.candidates' && 'cand
 
 ## Scope
 
-Each message has a sender and a receiver in the three-service deployment, including its clients and operators. The catalog excludes events that require an external consumer. Engine reads `recording.enabled` only at startup. The three services can save encrypted audio, video and gameplay event files. History and playback queries require Statistics and are outside this catalog. Experiments, optional service integrations, game extensions and process-local operator and handoff protocols are outside these flows.
+Each message has a sender and a receiver in the four-service deployment, including its clients and operators. The catalog excludes events that require an external consumer. Engine reads `recording.enabled` only at startup. The three services can save encrypted audio, video and gameplay event files. History and playback queries require Statistics and are outside this catalog. Experiments, optional service integrations, game extensions and process-local operator and handoff protocols are outside these flows.
 
 Bindings cover the guest token request and result, control messages, queued work and simulation frames with a JSON representation. The [Engine transport notes](content/Engine.md) describe binary media packets. Transport adapters handle packet limits and WebRTC.
 

@@ -1,9 +1,10 @@
 import type { Fields, Hop, Message, ObjectSchema, Schema } from './types.ts';
 
-// The three-service profile. All wire objects are closed. A trailing ? denotes an optional field.
+// The four-service profile. All wire objects are closed. A trailing ? denotes an optional field.
 export const services: Record<string, string> = {
   Socket: 'Accepts connections on one configurable WebSocket path, routes calls and relays projections and game traffic.',
-  Inspector: 'Issues temporary guest tokens, verifies access, controls room access and coordinates placement.',
+  Notary: 'Handles registration, signs and verifies credentials, publishes the region directory and controls global connections.',
+  Inspector: 'Controls room membership, roles, quotas, session placement and growing-room moves.',
   Engine: 'Runs the authoritative simulation, manages attachments and media, and moves whole sessions under pressure.'
 };
 export const entities = {
@@ -208,37 +209,37 @@ definitions.IssueGuestToken = closed({
   query:literal('mutation IssueGuestToken { issueGuestToken { playerId token expiresAt } }')
 });
 messages.push({
-  id:'IssueGuestToken', name:names.IssueGuestToken, kind:'queries', version:'1.0.0', hops:[['client','Inspector','GraphQL']],
+  id:'IssueGuestToken', name:names.IssueGuestToken, kind:'queries', version:'1.0.0', hops:[['client','Notary','GraphQL']],
   delivery:'graphql', summary:'Request a temporary guest token without registration.',
   semantics:'Available when the registration service is absent or unreachable. Check the issuance limit, choose a fresh random player ID and sign a guest token. Accept no identity, username or role from the caller. Create no account or guest record. A failed request grants no access.'
 });
 
 // Socket receives only an existing access token. Engine negotiation stays at Attach.
 command('Connect','public',{ token:accessToken },
-  'Open a Socket connection with a guest token issued by Inspector.',
-  'Forward the token to Inspector through VerifyToken. Require accepted regional presence and global admission after successful verification. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity.');
+  'Open a Socket connection with a guest token issued by Notary.',
+  'Forward the token to Notary through VerifyToken. Require accepted regional presence and global admission after successful verification. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity.');
 event('PlayerConnected',push,{region:id,player:ref('ConnectedPlayer')},
   'Report the selected region and authenticated player to the newly admitted socket.',
   'Send once after global admission and both local room joins, before handling other commands. Only this socket receives the event. Never include a token or send it to other tabs. A refused connection receives no event.');
 event('Disconnect','public',{},
   'Close the current connection.', 'Socket closes the local streams and reports the current connection ID and generation as closed to Inspector. Use the same cleanup on transport loss or timeout. Repeated closes have no effect on a newer connection. Keep the identity and any resumable seat.');
-query('ListRegions',[['client','Inspector','Discovery']],{},'List configured regions and the default region.', 'GET /regions on the default Inspector returns public Socket URLs before Connect. The first two digits of a room ID select its region, 00 for US and 01 for Europe. Never expose private service addresses.');
+query('ListRegions',[['client','Notary','Discovery']],{},'List configured regions and the default region.', 'GET /regions on Notary returns public Socket URLs before Connect. The first two digits of a room ID select its region, 00 for US and 01 for Europe. Never expose private service addresses.');
 event('SocketDraining',push,{ deadline:time },'Warn clients before Socket maintenance.', 'Reconnect through another Socket in the same region and rebind memberships before expiry.');
 event('CredentialExpiring',push,{ expiresAt:time },'Warn that the credential will expire soon.', 'Socket sends this notice five minutes before expiry. Expiry closes the connection and its gateway streams.');
-query('VerifyToken','placement',{ token:accessToken },'Ask Inspector to verify a guest token for WebSocket.',
-  'Socket uses the private endpoint for every Connect and reconnect. Inspector accepts only guest access tokens. It checks signature, purpose, expiry, revocation and any temporary ban. Failed verification grants no access.');
-query('AdmitConnection',[['Socket','Inspector','PlayerConnects']],{connectionId:id,generation:counter,token:accessToken},
-  'Admit one verified connection across all regions.', 'The default Inspector verifies the token and orders active connections per principal. Accept the new connection and evict the oldest if the global limit is exceeded. Keep the private response open until disconnect, expiry or eviction. Never log the token.');
-event('ConnectionSuperseded',[['Inspector','Socket','PlayerDisconnects']],{connectionId:id,generation:counter},
+query('VerifyToken',[['Socket','Notary','TokenVerification']],{ token:accessToken },'Ask Notary to verify a guest token for WebSocket.',
+  'Socket uses the private endpoint for every Connect and reconnect. Notary accepts only guest access tokens. It checks signature, purpose, expiry, revocation and any temporary ban. Failed verification grants no access.');
+query('AdmitConnection',[['Socket','Notary','PlayerConnects']],{connectionId:id,generation:counter,token:accessToken},
+  'Admit one verified connection across all regions.', 'Notary verifies the token and orders active connections per principal. Accept the new connection and evict the oldest if the global limit is exceeded. Keep the private response open until disconnect, expiry or eviction. Never log the token.');
+event('ConnectionSuperseded',[['Notary','Socket','PlayerDisconnects']],{connectionId:id,generation:counter},
   'Disconnect the oldest active connection for a user.', 'Send only on the displaced connection’s private stream. Match both connection ID and generation, leave both local delivery rooms and close the transport. A late close cannot affect the replacement.');
-query('ReportPresence','placement',{ connectionId:id, socketId:id, 'generation?':counter, roomIds:list(id,256), state:choice('connected','renew','closed') },
-  'Bind a control generation or renew memberships.', 'The first accepted report establishes the connection generation. Refuse banned principals. Global admission replaces the oldest active connection when necessary. For renew and closed, match both the connection ID and generation. Ignore stale closes.');
+query('ReportPresence','placement',{ connectionId:id, socketId:id, 'playerId?':id, 'expiresAt?':time, 'generation?':counter, roomIds:list(id,256), state:choice('connected','renew','closed') },
+  'Bind a control generation or renew memberships.', 'Only the trusted Socket supplies the Notary-verified playerId and expiresAt on connected. Inspector never receives a token. The first accepted report establishes the connection generation. Global admission replaces the oldest active connection when necessary. For renew and closed, match both the connection ID and generation. Ignore stale closes.');
 query('SocketHeartbeat','placement',{ socketId:id, deliveryAddress:str(256), mode:choice('traceless','standard') },
   'Refresh a Socket instance and its private delivery address.', 'Refresh every twenty seconds. An expired instance cannot receive new projection traffic.');
-query('CloseConnections',[['Inspector','Socket','Placement']],{ socketId:id, ...player, reason:choice('revoked','banned') },
-  'Disconnect a revoked or temporarily banned principal.', 'Only Inspector may request a close. Socket closes matching local connections and leaves direct attachments to the membership removal path.');
-query('DeleteAccount','inspector',write,'Delete the authenticated guest’s account data and revoke access.',
-  'Send on the verified control connection. Inspector uses the verified caller only. Remove expiring guest data and quota, preserve existing claim redirects and revoke the token across regions until expiry. Return the deletion result before closing bound connections. A temporary guest has no registered profile. This operation never deletes a member profile.');
+query('CloseConnections',[['Notary','Socket','AccountAccess']],{ socketId:id, ...player, reason:choice('revoked','banned') },
+  'Disconnect a revoked or temporarily banned principal.', 'Only Notary may request a close. Socket closes matching local connections and leaves direct attachments to the membership removal path.');
+query('DeleteAccount',[['client','Socket','Control'],['Socket','Notary','AccountAccess']],write,'Delete the authenticated guest’s account data and revoke access.',
+  'Send on the verified control connection. Notary uses the verified caller only. Remove expiring guest data, preserve existing claim redirects and revoke the token across regions until expiry. Return the deletion result before closing bound connections. A temporary guest has no registered profile. This operation never deletes a member profile.');
 query('GetQuota','inspector',{},'Get the caller’s current room limits and usage.',
   'Use the verified connection. Count reservations across connections and regions.');
 

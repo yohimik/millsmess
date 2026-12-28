@@ -29,8 +29,8 @@ async function checkPages() {
 const key = () => crypto.randomUUID();
 await checkPages();
 const binary = await readFile('dist/skiff.wasm');
-const inspector = 'http://127.0.0.1:' + (process.env.MME_INSPECTOR_PORT || 8082);
-const { token } = await issueGuestToken({ baseURL: inspector });
+const notary = 'http://127.0.0.1:' + (process.env.MME_NOTARY_PORT || 8082);
+const { token } = await issueGuestToken({ baseURL: notary });
 const join = (roomId: string): Parameters<MillsClient['joinRoom']>[0] => ({
   roomId,
   role: 'player',

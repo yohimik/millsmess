@@ -107,7 +107,7 @@ sequenceDiagram
     participant Socket as Socket
     participant SocketDatabase as Socket connections
     participant Inspector as Inspector
-    participant InspectorDatabase as Inspector guests and rooms
+    participant InspectorDatabase as Inspector rooms and membership
     participant Peer as Peer
     Player->>Engine: v1:session.detach — Suspend gameplay
     Player-->>Socket: Transport lost

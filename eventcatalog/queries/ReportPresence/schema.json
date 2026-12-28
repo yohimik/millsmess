@@ -56,6 +56,12 @@
         "socketId": {
           "$ref": "#/$defs/ID"
         },
+        "playerId": {
+          "$ref": "#/$defs/ID"
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
         "generation": {
           "$ref": "#/$defs/Counter"
         },

@@ -3,7 +3,7 @@
 **Version:** 0.0.0 **Status:** Draft for review **Versioning model:** Semantic Versioning 2.0.0
 **License:** GPL-3.0-or-later. See [LICENSE](./LICENSE).
 
-This document is Mills Mess Engine specification **0.0.0**. It is the normative architecture of a clustered, session-based multiplayer game engine whose mandatory services are Socket, Inspector and Engine and whose other services are optional. Draft assembled 2026-10-30; headings are numbered by the assembly step and cross-references use section titles.
+This document is Mills Mess Engine specification **0.0.0**. It is the normative architecture of a clustered, session-based multiplayer game engine whose mandatory services are Notary, Socket, Inspector and Engine and whose other services are optional. Draft assembled 2026-10-30; headings are numbered by the assembly step and cross-references use section titles.
 
 ## Table of contents
 
@@ -718,7 +718,7 @@ This document is Mills Mess Engine specification **0.0.0**. It is the normative 
 
 ## 1. Status and conformance
 
-This specification defines the architecture of a clustered, session-based multiplayer game engine: its entities, services, protocols, failure behavior, budgets and conformance obligations. The wire contracts are language independent. Section 29.1 defines the architecture of the Go services. Every interface is a set of abstract operations, and infrastructure products appear only as reference adapters behind abstract roles. Socket, Inspector and Engine are mandatory, and the seven optional services are Profiles, Statistics, Payment, Inventory, Theater, Social and Feed. This section states the document's status, its normative vocabulary, its conformance targets, the license and the relationship to the draft catalog 1.0.0.
+This specification defines the architecture of a clustered, session-based multiplayer game engine: its entities, services, protocols, failure behavior, budgets and conformance obligations. The wire contracts are language independent. Section 29.1 defines the architecture of the Go services. Every interface is a set of abstract operations, and infrastructure products appear only as reference adapters behind abstract roles. Notary, Socket, Inspector and Engine are mandatory, and the seven optional services are Profiles, Statistics, Payment, Inventory, Theater, Social and Feed. This section states the document's status, its normative vocabulary, its conformance targets, the license and the relationship to the draft catalog 1.0.0.
 
 ### 1.1 Document status
 
@@ -764,7 +764,7 @@ A conformance claim names its target, the build, the deployment profile and the 
 
 | Target | Conforms when | Rule |
 | --- | --- | --- |
-| Socket, Inspector, Engine | every "Conformance" statement of its own section and of each section that names it passes | Engine conformance requires all five required transport adapters |
+| Notary, Socket, Inspector, Engine | every "Conformance" statement of its own section and of each section that names it passes | Engine conformance requires all five required transport adapters |
 | Optional service | its section's statements pass with the service declared, and every Minimal profile statement still passes | each optional service conforms on its own |
 | Generated binding | every conformance vector set passes bit for bit and its loopback session passes | a third-party binding conforms on the same terms |
 | Reference adapter | the contract test suite of its role passes | repository suite, queue and topic contract suite with the shuffling adapter |
@@ -877,19 +877,19 @@ A non-goal is not a promise of a later version. A version that adds one names it
 
 ### 2.3 Deployment profiles
 
-![Service responsibilities and selected data flows across the three required and seven optional services](./services.svg)
+![Service responsibilities and selected data flows across the four required and seven optional services](./services.svg)
 
-Profiles owns all registration through its public GraphQL endpoint. When Profiles is absent or unreachable, Inspector can sign and verify temporary guest tokens without registering anyone. Inspector alone signs and verifies all profile tokens. Socket accepts a token for gameplay and delegates its verification to Inspector. Each service enforces read or write access to the data it owns. The arrows show selected interactions. Appendix C lists the messages.
+Notary is required. It owns the region directory and its single default, registration, credential signing and verification, and the installation-wide connection limit. Profiles is an optional private provider for durable identities. Socket is the token-required WebSocket gateway for other services. Inspector owns regional rooms, membership, room policy and session placement, including moves when a room grows. Engine runs authoritative sessions. Each service enforces read or write access to its own data.
 
 The play region selects Socket and Engine. User data spans regions, while Payment binds prices and subscriptions to a billing market and currency. With Profiles configured, Statistics calculates points for guests and members and transfers a guest's balance on claim.
 
 Engine moves a growing session as a whole when capacity permits. Otherwise it preserves existing seats and limits new admissions. When recording.enabled is true at Engine startup, Engine uploads encrypted audio, video and gameplay event files to object storage at `/roomid/sessionid/userid/index.format`, independently of Theater. Statistics owns the cross-region match history database. ClickHouse is a candidate for its history tables.
 
-A deployment profile is the set of services an installation declares, and presence of an optional service is declared in configuration, never probed. The mode setting is separate from the profile. It has no default, takes traceless or standard and must be equal on Socket, Inspector and Engine (see "Anonymous traceless mode").
+A deployment profile is the set of services an installation declares, and presence of an optional service is declared in configuration, never probed. The mode setting is separate from the profile. It has no default, takes traceless or standard and must be equal on Notary, Socket, Inspector and Engine (see "Anonymous traceless mode").
 
 | Component | Minimal profile | Standard profile | Full profile |
 | --- | --- | --- | --- |
-| Socket, Inspector, Engine | required | required | required |
+| Notary, Socket, Inspector, Engine | required | required | required |
 | Coordination store | one logical database per service with scoped coordination and queues, all ephemeral in traceless mode | required | required |
 | Service queue | coordination-store streams | coordination-store streams, or a broker family for the service topics | as Standard |
 | Event sink | null adapter | coordination-store streams or a broker once a consumer is declared | as Standard |
@@ -908,7 +908,7 @@ A deployment profile is the set of services an installation declares, and presen
 | Mode | traceless or standard; traceless in the reference deployment | standard only | standard only |
 | Writes outside the coordination store | none in traceless mode; configured recording storage only when enabled in standard mode | declared services' stores and enabled Engine recording storage | as Standard |
 
-The Minimal profile has Socket, Inspector and Engine with their own databases, guests only and no optional service declared; Engine recording may add storage in standard mode without adding a service. Run with mode=traceless it is the minimal anonymous deployment: it persists no trace that outlives a session, and every key it writes carries an expiry. The reference single-host compose file runs it that way. mode=standard is legal on the Minimal profile. It permits the relaxations of "Anonymous traceless mode": raw identifiers at info and the operator-enabled diagnostics store persistence, debug logging and a forensic snapshot path. Raw identifiers at info are the default of logging.identifiers in mode=standard.
+The Minimal profile has Notary, Socket, Inspector and Engine with their own databases, guests only and no optional service declared; Engine recording may add storage in standard mode without adding a service. Run with mode=traceless it is the minimal anonymous deployment: it persists no trace that outlives a session, and every key it writes carries an expiry. The reference single-host compose file runs it that way. mode=standard is legal on the Minimal profile. It permits the relaxations of "Anonymous traceless mode": raw identifiers at info and the operator-enabled diagnostics store persistence, debug logging and a forensic snapshot path. Raw identifiers at info are the default of logging.identifiers in mode=standard.
 
 The Standard profile is the mandatory core with at least one optional service declared and not all seven, in mode=standard. Its reference composition is Profiles and Statistics in the statistics bundle image, which adds members, moderation, history and leaderboards. Every other legal subset is a Standard profile as well; Theater alone needs no event-sink topic because it is not a consumer. The Full profile declares Profiles, Statistics, Payment, Inventory, Theater, Social and Feed, in mode=standard. Payment, Inventory and Social require Profiles, Feed requires Statistics and Profiles, and the validate command refuses each without them. Statistics and Theater run without Profiles and then authorize guest principals. Engine recording is independent of this service set: recording.enabled=false by default, and enabling it with its storage in mode=standard does not add a service or change the deployment profile.
 
@@ -922,7 +922,7 @@ Optional services attach through five extension roles, each with a null adapter 
 
 | Extension role | Filled by | Null adapter |
 | --- | --- | --- |
-| Registration and member identity | Profiles | Registration is unavailable. Inspector can sign and verify temporary guest tokens only. |
+| Registration and member identity | Profiles | Registration is unavailable. Notary can sign and verify temporary guest tokens only. |
 | Event sink | every declared sink consumer, excluding Theater | compiled-in no-op that allocates nothing and appends nothing |
 | Entitlement source | Payment | role values of the quotas configuration group |
 | Theater stream | Theater | no uplink, stream buffer or Theater viewer connection exists |
@@ -936,9 +936,9 @@ The matrix covers every feature that depends on an optional service. It states w
 
 | Feature | Requires | Service absent | Declared but unreachable |
 | --- | --- | --- | --- |
-| Guest and member registration | Profiles | Inspector signs and verifies guest tokens without registration | Registration returns retryable-unavailable. Clients can request a temporary guest token separately. |
+| Guest and member registration | Profiles | Notary signs and verifies guest tokens without registration | Registration returns retryable-unavailable. Clients can request a temporary guest token separately. |
 | Members, roles and moderators | Profiles | All principals are guests. IssueControlTicket answers forbidden. | Member authentication, sign-in and renewal return retryable-unavailable. Admitted sessions keep their existing expiry limits. |
-| Durable bans and audited reads | Profiles | Kick, SetRoomBlock, rate limits, credential expiry and an explicitly enabled volatile Inspector list only | projected bans stay enforced until their lifetimes end |
+| Durable bans and audited reads | Profiles | Kick, SetRoomBlock, rate limits, credential expiry and an explicitly enabled volatile Notary list only | projected bans stay enforced until their lifetimes end |
 | Guest-to-member migration | Profiles | RegisterMember and ClaimGuest answer feature-unavailable | registration answers retryable-unavailable; the guest record stays untouched |
 | Guest and member points | Profiles and Statistics | No calculation, balance, point delta or points board for any principal. ReadPoints answers feature-unavailable. | Statistics catches up within the sink horizon. A lost result is reported. Reads of unavailable balances answer retryable-unavailable. |
 | History, achievements and analytics | Statistics | results reach clients and are otherwise forgotten | the sink holds facts for 10 minutes; beyond it the trace is marked partial |
@@ -948,7 +948,7 @@ The matrix covers every feature that depends on an optional service. It states w
 | Items beyond a session | Inventory | empty view; Consume and Grant complete with inventory-absent | the view is marked pending after 2 seconds; Consume and Grant complete with unavailable after 5 seconds |
 | Viewer scaling | Theater | direct Engine participants keep audio, video and game events; AuthorizeTheaterView answers feature-unavailable and no stream opens | bounded Engine output is dropped or reconnected with explicit discontinuities; direct participants and ticks continue |
 | Session history with recordings | Statistics | no match history or playback API. In standard mode Engine can still upload encrypted files | the sink holds session and recording facts for 10 minutes and the record lags; a fact lost past the horizon leaves the last state and counts a gap; ReadHistory, ReadSessionHistory and ReadSessionEvents answer retryable-unavailable |
-| Games history of user and room profiles | Statistics, or Profiles without Statistics | with neither declared Socket answers ReadHistory, ReadSessionHistory and ReadSessionEvents with feature-unavailable without a network call, a session's roster, event ring and result end with the session in Engine memory, and no games-history record is written; Engine match histories keep their own manifests in standard mode | the sink holds the session facts for 10 minutes and entries lag; a fact lost past the horizon leaves the record partial, and a record without an end fact seals with endReason lost 24 hours after its last fact; reads answer retryable-unavailable after 5 seconds, and no Socket, Inspector or Engine path waits for the history owner |
+| Games history of user and room profiles | Statistics, or Profiles without Statistics | with neither declared Socket answers ReadHistory, ReadSessionHistory and ReadSessionEvents with feature-unavailable without a network call, a session's roster, event ring and result end with the session in Engine memory, and no games-history record is written; Engine match histories keep their own manifests in standard mode | the sink holds the session facts for 10 minutes and entries lag; a fact lost past the horizon leaves the record partial, and a record without an end fact seals with endReason lost 24 hours after its last fact; reads answer retryable-unavailable after 5 seconds, and no Notary, Socket, Inspector or Engine path waits for the history owner |
 | History records and history events | Statistics | with Profiles declared, ReadHistory answers at most 50 summary entries of the last 90 days per member and per durable room profile, holding no history event, no other player's identity and no recording entry, and ReadSessionHistory and ReadSessionEvents answer feature-unavailable without a network call; with neither, as Games history of user and room profiles | as Games history of user and room profiles |
 | Friends' games histories | Social and a history owner | no friend row applies, so a member's read of another member's history answers forbidden | the friend check fails closed: a friend's read answers retryable-unavailable, never a wider view; the subject's own reads and the room rows are unaffected |
 | Member progression | Statistics, or Profiles without Statistics | the progression part of every player context bundle is session-only with the declared initial values, SaveProgress answers session-only and end updates are discarded with the session | OnJoin runs within the 2-second context budget with the part pending, and a late part arrives as a later context host event or as unavailable after 5 seconds; checkpoints complete with unavailable; end writes are retried for the 10-minute final-state retention, then each is logged as progression-lost |
@@ -963,7 +963,7 @@ The matrix covers every feature that depends on an optional service. It states w
 | A/B testing analysis and admin definitions | Statistics with statistics.experimentIngest=true for experiment-summary; Profiles for admin definitions | in the Minimal profile and in every deployment without Statistics, observations go to the structured logger only, one experiment-observation line on standard output per accepted observation, and the log store query and the experiments report command are the analysis; without Profiles only the operator credential defines experiments and every subject is a guest | the endpoint, assignment and experiment-observation lines are unaffected, because no experiment path calls Statistics or Profiles; experiment-summary of RunReport answers retryable-unavailable; admin definitions answer retryable-unavailable while the operator credential still defines |
 | Facts for consumers | a declared consumer | no sink writes. Only configured recording files can retain selected events | ticks are unaffected; a Gap event follows 60 seconds of unavailability |
 
-Traceless mode makes every Service absent cell the only legal state, because the start-time gate refuses every declaration. A declared service is never treated as absent at run time: the last column applies, and no Socket, Inspector or Engine path waits for the service.
+Traceless mode makes every Service absent cell the only legal state, because the start-time gate refuses every declaration. A declared service is never treated as absent at run time: the last column applies, and no Notary, Socket, Inspector or Engine path waits for the service.
 
 ### 2.6 Conformance
 
@@ -971,7 +971,7 @@ Traceless mode makes every Service absent cell the only legal state, because the
 2. With mode=traceless, start fails when an optional service, recording.enabled=true, a message broker or a local-disk path is declared, and the error names the key.
 3. The validate command refuses Payment, Inventory or Social declared without Profiles, and Feed declared without Statistics or without Profiles.
 4. Every extension role answers through its null adapter when its service is undeclared, and through its degraded behavior, never the null adapter, when the service is declared but unreachable.
-5. A declared but unreachable optional service never delays the start, readiness or drain of Socket, Inspector or Engine.
+5. A declared but unreachable optional service never delays the start, readiness or drain of Notary, Socket, Inspector or Engine.
 6. A game profile declaring requiresProfiles=true or requiresInventory=true is refused at CreateRoom with feature-unavailable in a deployment that lacks the service.
 7. Every row of the feature degradation matrix behaves as its Service absent cell with the service undeclared, and as its Declared but unreachable cell with the service declared and unreachable.
 8. A module that passes the testkit in the Minimal profile passes it unchanged with every optional service declared.
@@ -981,10 +981,10 @@ Traceless mode makes every Service absent cell the only legal state, because the
 12. A roomId presented to another region's Socket is never redirected.
 13. The single-host compose file runs the Minimal profile in traceless mode and passes the anonymous-mode suite of "Testing strategy and acceptance gates".
 14. Without Social, Inspector writes no presence field, key or fact and CreateRoom refuses private visibility with feature-unavailable; with Social declared, the validate command turns presence tracking on.
-15. With Social or Feed undeclared, its client operations answer feature-unavailable from Socket without a network call; declared but unreachable, they answer retryable-unavailable while no Socket, Inspector or Engine path waits on it.
+15. With Social or Feed undeclared, its client operations answer feature-unavailable from Socket without a network call; declared but unreachable, they answer retryable-unavailable while no Notary, Socket, Inspector or Engine path waits on it.
 16. A Full profile deployment declares exactly the seven optional services Profiles, Statistics, Payment, Inventory, Theater, Social and Feed in mode=standard.
 17. With Statistics or Profiles declared, the stats, unlocks and save that a member's session wrote at its end are delivered in the player context bundle of that member's next session of the same game before OnJoin.
-18. The Minimal profile and traceless mode issue no progression call, deliver the progression part of every player context bundle as session-only, answer SaveProgress with session-only and make no progression write outside expiring coordination-store keys, and the RPC adapter carries only the placement channel's calls and, with experiments enabled, the Engine's ReadVariants and RecordObservation calls and the operator credential's DefineExperiment, CloseExperiment and ReadExperiments calls on Socket between Socket, Inspector and Engine.
+18. The Minimal profile and traceless mode issue no progression call, deliver the progression part of every player context bundle as session-only, answer SaveProgress with session-only and make no progression write outside expiring coordination-store keys, and the RPC adapter carries only the placement channel's calls and, with experiments enabled, the Engine's ReadVariants and RecordObservation calls and the operator credential's DefineExperiment, CloseExperiment and ReadExperiments calls on Socket between Notary, Socket, Inspector and Engine.
 19. A 60 Hz session of 16 players whose progression owner and Inventory are unreachable for 10 minutes keeps its p99 tick below 80% of the period, calls OnJoin for every player within 2 seconds with the parts pending, and no call is issued from a simulation worker.
 20. Only Engine reads recording.enabled. A change takes effect after Engine restart. Recording leaves room views, admission, attachment and session messages unchanged.
 21. With Statistics declared, the session history record of a recorded session names its recordingId and converges to its sealed, partial or deleted state whatever order the recording facts arrive in; without Statistics no indexed SessionHistory exists and no playback route exists.
@@ -995,7 +995,7 @@ Traceless mode makes every Service absent cell the only legal state, because the
 26. With Statistics declared, a member that played three sessions in two rooms reads them through ReadHistory newest first with every item timestamped, the room owner lists each room's history and reads every record of it, and a participant reads only the records in which it holds a tenure; with Profiles declared and Statistics absent ReadHistory answers at most 50 summary entries and ReadSessionHistory answers feature-unavailable.
 27. In the Minimal profile, in traceless mode and in a Standard profile with neither Statistics nor Profiles, ReadHistory, ReadSessionHistory and ReadSessionEvents answer feature-unavailable from Socket without a network call, and no games-history record is written outside expiring coordination-store keys; independently enabled Engine match histories may persist in standard mode.
 28. With the history owner declared but unreachable, no tick, admission, placement or settlement waits for it, and a history read answers retryable-unavailable within its 5-second budget.
-29. In the Minimal profile with experiments.enabled=true and no optional service, a valid client observation yields exactly one experiment-observation line on standard output carrying the variant that AssignVariant gives for the connection's principal, no process beyond Socket, Inspector, Engine and the coordination store runs, and no store, file or event sink receives the observation.
+29. In the Minimal profile with experiments.enabled=true and no optional service, a valid client observation yields exactly one experiment-observation line on standard output carrying the variant that AssignVariant gives for the connection's principal, no process beyond Notary, Socket, Inspector, Engine and the coordination store runs, and no store, file or event sink receives the observation.
 30. With experiments.enabled=false every experiment operation answers feature-unavailable, no {experiments:G} key exists and no player context bundle calls ReadVariants.
 31. With mode=traceless, start fails naming the key when experiments.enabled=true is set without privacy.experimentsAllowed=true, and with both set no experiment line carries a subject field, a playerId, an address or a token.
 32. A 60 Hz session of 16 players calling Observe on every tick keeps its p99 tick below 80% of the period while Socket's experiment endpoint is unreachable, and no simulation worker waits for RecordObservation.
@@ -1008,7 +1008,7 @@ Traceless mode makes every Service absent cell the only legal state, because the
 
 ## 3. Identifiers, time, counters and envelopes
 
-This section fixes the scalar types, identifiers, clocks and envelopes that every contract uses. It holds unchanged in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only, no optional service. Optional services reuse these scalars and envelopes and add no field to the client control envelope. Payloads, channels and delivery classes belong to "Contracts and code generation" and "Transports and wire codec".
+This section fixes the scalar types, identifiers, clocks and envelopes that every contract uses. It holds unchanged in the Minimal profile: Notary, Socket, Inspector and Engine with their own databases, guests only, no optional service. Optional services reuse these scalars and envelopes and add no field to the client control envelope. Payloads, channels and delivery classes belong to "Contracts and code generation" and "Transports and wire codec".
 
 ### 3.1 Scalar types
 
@@ -1041,7 +1041,7 @@ The owning service mints each identifier. Other components store, compare and fo
 
 | Identifier | Minted by | Scope and lifetime |
 | --- | --- | --- |
-| playerId of a guest | Profiles at RegisterGuest, or Inspector for an unregistered temporary token | guest credential lifetime |
+| playerId of a guest | Profiles at RegisterGuest, or Notary for an unregistered temporary token | guest credential lifetime |
 | profileId of a member, subscriber, moderator or admin | Profiles at registration | durable; a tombstone id after erasure |
 | profileId of a room profile | Inspector at CreateRoom in every deployment; with Profiles present, Profiles stores the durable aggregate under that profileId | never assumed equal to roomId |
 | roomId | Inspector at CreateRoom | two-digit home region prefix followed by an eight-character code; until the room closes or idles out |
@@ -1052,9 +1052,9 @@ The owning service mints each identifier. Other components store, compare and fo
 | correlationId | the originator of a unit of work | that work and its retries |
 | idempotencyKey | the client, once per logical command | every retry of that command |
 
-Identifiers are never reused: a closed room, ended session or closed connection never lends its identifier to a new entity. A client-supplied identifier names a target, never the caller. Inspector takes the caller from the verified principal. Only authenticated Profiles can supply a newly registered guest ID to the private signing call. A data field naming a caller other than that principal is refused with forbidden.
+Identifiers are never reused: a closed room, ended session or closed connection never lends its identifier to a new entity. A client-supplied identifier names a target, never the caller. Inspector takes the caller from the verified principal. Only authenticated Profiles can supply a newly registered guest ID to Notary. A data field naming a caller other than that principal is refused with forbidden.
 
-Guest playerIds are pseudonymous, not anonymous: they link a guest's actions for the credential lifetime. "Anonymous traceless mode" therefore keeps them out of every log line at every level. Profiles allocates registered guest IDs and durable member IDs. Inspector allocates only temporary guest IDs while registration is unavailable. ClaimGuest rewrites no identifier: the guest playerId stays valid until its credential expires and the guest record redirects to the member profileId.
+Guest playerIds are pseudonymous, not anonymous: they link a guest's actions for the credential lifetime. "Anonymous traceless mode" therefore keeps them out of every log line at every level. Profiles allocates registered guest IDs and durable member IDs. Notary allocates temporary guest IDs while registration is unavailable. ClaimGuest rewrites no identifier: the guest playerId stays valid until its credential expires and the guest record redirects to the member profileId.
 
 ### 3.4 Installation, region and cluster scope
 
@@ -1062,7 +1062,7 @@ An installation is single-tenant: one configuration and one installation signing
 
 A region is an operator-declared placement domain with its own placement keyspace, Inspector pool and engine fleet. regionId comes from the region directory, which is configuration, not an enum compiled into clients. regionId belongs to the connection context: the Socket a client reaches fixes the region for the whole connection. The client control envelope carries no regionId. A placement command naming a region in its data, such as CreateRoom, must name the connection's region; any other value is refused with region-unknown and nothing is forwarded.
 
-Every region runs the same Inspector service. The operator selects one entry in region.directory with region.defaultId. That region's Inspector also acts as the central Inspector for discovery and global connection admission. The default is a role of that regional pool. It adds no fourth service, extra Inspector pool or central placement database. See "Region directory and discovery".
+Notary publishes one installation-wide directory at GET /regions. It validates exactly one default and serves the same revision to every client. Changing that default affects new selections only. Socket uses a configured private Notary endpoint and routes room calls to its local Inspector. Each regional Inspector controls placement independently. An invitation selects its original region even after a default change.
 
 Region choice selects the Socket pool and Engine fleet. A live room uses the Socket and Engine of its home region. A roomId presented to a different region's Socket answers room-closed. Placement keys are isolated. Identity, guest claims, quotas, profiles, statistics, progression, history, leaderboards, inventory, social data, feed and entitlements have installation-wide scope. Switching regions never forks or resets them. Sink facts carry regionId for provenance. Payment uses an independent pricingRegion and currency for prices and subscriptions (see "Plans and periods").
 
@@ -1228,7 +1228,7 @@ Default idempotency record lifetime: **10 minutes** after completion; a pending 
 
 The recorded result never holds a ticket, credential, resume token or attachment secret. A replay re-runs only the issuance step: a replayed JoinRoom returns the recorded revision with a freshly signed ticket and nonce. No secret lies in the store beside a result.
 
-RegisterGuest and IssueGuestToken run before a principal exists. Neither accepts a caller-selected playerId or role. A lost response can leave a newly issued credential unused until expiry. A retry of the private IssueGuest for a registered guest uses the same server-assigned playerId. Connect authenticates an existing token and never creates an identity.
+RegisterGuest and IssueGuestToken run before a principal exists. Neither accepts a caller-selected playerId or role. A lost response can leave a newly issued credential unused until expiry. Notary signs registered guest credentials using the playerId assigned by Profiles. Connect authenticates an existing token and never creates an identity.
 
 Session controls travel on the reliable-ordered lane, which never duplicates within a generation, and the Engine executes each at most once per messageId. A control resent after a reconnect is a new command. Every executed control appears as a control host event with its tick and decision, so a binding reads those events before resending a control whose reply it lost. The sequenceWatermark per player is part of the snapshot envelope, so an adopter refuses every input its predecessor applied.
 
@@ -1311,13 +1311,13 @@ The table fixes where each field lives. The Minimal profile column is complete o
 | claimedBy, redirectTo | user, guest only | guest record after a claim | guest record; Profiles keeps the claim record |
 | games history | user and room | nothing beyond the running session | summary list in the profile and room profile aggregates without Statistics; entries in SessionHistoryRepository with Statistics (see "Games history") |
 
-Profiles owns registered identities. Inspector stores only the installation-wide operational state needed for a guest to play. A temporary token requires no account, profile write or reserved username. A successful connect report initializes missing expiring guest metadata in {profile:P}:meta for quotas, room ownership, revocation and later claim checks. These fields expire no later than the token and carry no balance. Only Inspector's VerifyToken establishes identity.
+Profiles stores registered identities. Notary owns registration and temporary guest credentials. A temporary token requires no account, profile write or reserved username. Inspector keeps only room-related state under a verified player ID.
 
 ### 4.2 User kinds and roles
 
 Five user kinds exist: guest, member, member with subscription, moderator and admin. The stored role takes four values, guest, member, moderator and admin, ranked in that order. Member with subscription is a derived kind with the configuration value subscriber; it ranks as member and is never a stored role. No other role value is accepted by any operation.
 
-A guest plays under a server-assigned playerId with role guest. RegisterGuest at Profiles accepts a username. When Profiles is absent or unreachable, a temporary guest instead receives an Inspector-signed token with a fresh pseudonymous ID and generated display label. No registration occurs. Neither path requires email or personal fields. Reuse the token to reconnect. A fresh temporary token represents a different player.
+A guest plays under a server-assigned playerId with role guest. RegisterGuest at Notary accepts a username. When Profiles is absent or unreachable, a temporary guest instead receives an Notary-signed token with a fresh pseudonymous ID and generated display label. No registration occurs. Neither path requires email or personal fields. Reuse the token to reconnect. A fresh temporary token represents a different player.
 
 A member is a durable principal that exists only when Profiles is present. A member registers with or without a live guest credential; with one, the guest's points, history and achievements, when available, move to the member (see "Guest-to-member migration"). A member is a member with subscription while the installation's entitlement projection holds at least one entitlement whose source is a subscription and whose until has not passed. Subscription status follows the projection, never the credential: credentials carry no entitlements, so a canceled subscription ends at its until whatever credential the member holds.
 
@@ -1383,9 +1383,9 @@ Identity and moderation actions follow. The separate ReadPoints route requires b
 
 | Action | Access | Allowed kinds | Requires |
 | --- | --- | --- | --- |
-| Register a guest or member | write | unauthenticated caller | Profiles |
-| Register a member and claim a guest identity | write | caller with a live guest token | Profiles |
-| Obtain a temporary guest token without registration | write | unauthenticated caller | Inspector when Profiles is absent or unreachable |
+| Register a guest or member | write | unauthenticated caller | Notary with Profiles |
+| Register a member and claim a guest identity | write | caller with a live guest token | Notary with Profiles |
+| Obtain a temporary guest token without registration | write | unauthenticated caller | Notary when Profiles is absent or unreachable |
 | Read own member profile | read | every kind except guest | Profiles |
 | Read own points | read | every kind | Profiles and Statistics |
 | Edit own personal fields | write | every kind except guest | Profiles |
@@ -1461,95 +1461,75 @@ Lowering a quota never closes a room or removes a membership. Existing rooms and
 
 ### 4.7 Credential issuance
 
-Inspector alone signs and verifies profile tokens, including guest and member credentials and renewal tokens. A credential carries playerId, username, role, issuer, kid, issuedAt and expiresAt. It carries no email, personal fields, entitlements or points. VerifyToken(token) on Inspector's private call listener returns the principal (playerId, role, username, expiresAt, issuer, kid). Inspector accepts only guest tokens while Profiles is absent or unreachable. Member authentication returns feature-unavailable when Profiles is absent and retryable-unavailable during an outage. Inspector checks the signature, issuer, key purpose, validity interval, role and revocation. An unknown issuer or key, wrong token kind or invalid signature yields issuer-unknown. Expiry, revocation and bans yield expired, revoked and banned respectively.
+**Notary is the only public registration and credential authority.** Use [the Notary schema](./notary.graphql) at HTTPS POST /graphql. Notary also serves GET /regions without a credential. Clients use Socket for authenticated control. Socket accepts only Connect(token) before authentication. It never accepts a caller-selected player, role, target service or upstream URL. Direct Engine transports still require a room admission ticket.
 
-Clients register at Profiles and use Socket's WebSocket for play. Public GraphQL operations and private service calls have separate listeners. Socket, Profiles and any other service that receives a profile token for authentication must call Inspector's authenticated endpoint. No caller verifies locally, accepts caller-supplied claims or uses a cached verification in place of that call. Downstream operations on an authenticated connection can use the trusted principal context from Socket. A service receiving only that context checks its caller and permissions without collecting a bearer token. A timeout or missing required dependency returns retryable-unavailable and grants no new access.
+Notary owns the authentication decisions, rate limits, signing keys and global admission order. Profiles is optional. It supplies private registration, proof validation, identity status, durable claims and atomic renewal-family storage. No client calls Profiles directly. Each registration requires an available Profiles repository. Registration must never silently become temporary access. The Go service accepts the repository through WithProfiles. The stock four-service examples leave it unset.
 
-**Registration belongs exclusively to Profiles.** Clients submit RegisterGuest(username) or RegisterMember(registration, guestToken if claiming) to Profiles over HTTPS at POST /graphql. SignIn and RenewCredential use that same endpoint. Profiles validates input, applies the registration limits and allocates identities. Inspector has no registration operation. Socket accepts an existing access token only.
+| Operation | Notary behavior |
+| --- | --- |
+| IssueGuestToken() | Available only while Profiles is absent or unavailable. Choose a fresh random guest ID and sign a temporary token. Accept no identity, role or proof and write no account. |
+| RegisterGuest(username) | Ask Profiles to validate the name and allocate a guest ID. Return the signed guest credential only on success. |
+| RegisterMember(registration, guestToken?) | Verify any guest proof before sending its subject to Profiles. Request the durable member and claim. Issue a member credential and renewal token after success. |
+| SignIn(method, proof) | Validate the proof through Profiles. Sign a new access and renewal pair for the authorized family. |
+| RenewCredential(renewalToken) | Verify the renewal purpose, expiry, subject and family. Ask Profiles to consume the current rotation exactly once. Require the same member and family and a new rotation. |
+| VerifyToken(token) | Private POST /verify. Check purpose, signature, expiry, revocation and applicable bans. Member access also requires an active family at Profiles. Never accept a renewal token for Connect. |
+| AdmitConnection | Private POST /connections. Verify the credential independently before ordering connections by user. Hold the response open for targeted revocation. |
 
-For RegisterGuest, Profiles normalizes and validates the username and allocates a fresh random 128-bit playerId. It calls Inspector's private IssueGuest(playerId, username) with its service credential. Inspector accepts this operation only from Profiles, fixes the role to guest and signs the access token. Profiles returns playerId, token and expiresAt. Inspector retains the registered guest’s expiring gameplay metadata in the shared store. Profiles keeps no duplicate guest record. Neither the client nor Socket may invoke IssueGuest. A failed signing call returns retryable-unavailable and grants no access.
-
-**Temporary access without registration.** When Profiles is absent or unreachable, a client can explicitly call IssueGuestToken at Inspector's public HTTPS POST /graphql endpoint. This mutation takes no arguments. Inspector checks availability from deployment configuration and service health, applies the issuance limit, generates a fresh 128-bit playerId and a guest label, and signs a guest access token. It returns playerId, token and expiresAt. It creates no guest registration, user profile, credential family, connection or membership. With Profiles healthy, direct issuance returns feature-unavailable. Invalid input, a duplicate registration or an authorization refusal is never an outage. A failed registration does not automatically invoke this operation.
-
-In this mode Inspector signs and verifies only guest profile tokens. It refuses member and renewal tokens and cannot register, sign in, renew or promote an account. Existing valid guest tokens continue to work after recovery. Recovery never registers a temporary guest automatically. A subsequent explicit RegisterMember may present a live guest token as claim proof. Losing a temporary token loses access to that identity.
-
-Guest credentials last **7 days** by default, configurable from 1 hour to 30 days. Each public endpoint limits its guest requests to 60 per minute per address digest. The digest stays in the receiving process. Inspector never receives a forwarded client address. Clients keep credentials in memory unless the user consents to local storage. Tokens never appear in URLs, logs or metrics.
-
-The installation key set is installation-wide, so a guest credential verifies in every region. A single-region installation without AUTH_SIGNING_KEY generates its key at Inspector start with an atomic create-if-absent. Losing an ephemeral store then invalidates every guest credential, and guests obtain new identities. The validate command refuses more than one region without AUTH_SIGNING_KEY, and Inspector seeds {auth} from the operator-supplied set. Keys rotate every 24 hours with overlapping key ids. A retired key stays verifiable for the longest configured credential lifetime plus 1 hour, so no credential outlives its signing key.
-
-Profiles validates registration and sign-in proofs. After success it calls Inspector's IssueMember(profileId, familyId, tokenId) with its service credential. Only Profiles may request member issuance. It creates fresh family and token identifiers on sign-in or registration and keeps the family identifier on renewal. Inspector calls ResolveIdentity(profileId) at Profiles for the current username, stored role, erasure and ban state before signing. It refuses unknown, erased or banned principals and never accepts a requested role. The default member credential lifetime is **1 hour**. Renewal repeats that lookup. With Profiles available, Inspector can verify an unexpired member credential using its keys and revocation state. When a decision requires current profile data Inspector calls Profiles, and a failed lookup never becomes an authorization.
-
-Profile tokens and transport tickets use separate keys and purposes. Only Inspector has the profile token keys. Socket and Engine can check the tickets they route or consume. Admission and control tickets still require the applicable ban, quota and grant checks. Engine resume tokens, Statistics playback grants, provider assertions and service authentication retain their own protocols.
-
-```mermaid
-flowchart LR
-  Client[Client] <-->|Connect with token| Socket[Socket]
-  Client <-->|GraphQL registration and sign-in| Profiles[Profiles]
-  Client <-->|Temporary guest token only when Profiles unavailable| Inspector[Inspector]
-  Socket <-->|VerifyToken and admission| Inspector
-  Profiles -->|IssueGuest, IssueMember, VerifyToken, ClaimGuest| Inspector
-  Inspector -->|ResolveIdentity| Profiles
-  Inspector <-->|Keys and expiring play state| Store[(Inspector database)]
-  Client -->|Attach with ticket| Engine[Engine]
-```
+Guest access lasts seven days by default. Member access lasts one hour and renewal tokens last 30 days. Rate-limit issuance and registration by address digest to 60 requests per minute. Never log credentials, proofs or signing keys. The installation-wide AUTH_SIGNING_KEY belongs to Notary alone. A development instance may use an ephemeral key. Inspector ticket keys and Engine resume secrets have separate purposes and cannot authenticate Socket.
 
 **Register and connect with Profiles available**
 
 ```mermaid
 sequenceDiagram
     participant C as Client
+    participant N as Notary
     participant P as Profiles
-    participant I as Inspector
     participant S as Socket
-    alt Register a guest
-        C->>P: RegisterGuest(username)
-        P->>P: Check limits and allocate guest ID
-        P->>I: IssueGuest(playerId, username)
-    else Register a member
-        C->>P: RegisterMember(registration, optional guestToken)
-        opt Explicit guest claim
-            P->>I: VerifyToken(guestToken)
-            I-->>P: Verified guest or refusal
-        end
-        P->>P: Validate proof and commit registration
-        P->>I: IssueMember(profileId, familyId, tokenId)
-        I->>P: ResolveIdentity(profileId)
-        P-->>I: Current identity and sanctions
-    end
-    I-->>P: Signed credentials
-    P-->>C: Registration result
+    participant I as Regional Inspector
+    C->>N: GET /regions
+    N-->>C: One default and available Socket URLs
+    C->>N: RegisterGuest or RegisterMember
+    N->>P: Validate proof and persist registration
+    P-->>N: Verified identity or refusal
+    N-->>C: Signed access on success
     C->>S: Connect(token)
-    S->>I: VerifyToken(token)
-    I-->>S: Verified principal
-    S->>I: ReportPresence(connected)
-    I-->>S: Accepted generation
-    S-->>C: Connection ready
+    S->>N: VerifyToken
+    N-->>S: Verified player ID and expiry
+    S->>I: ReportPresence connected with verified identity
+    I-->>S: Regional generation
+    S->>N: AdmitConnection for that generation
+    N-->>S: Global admission stream
+    S-->>C: PlayerConnected
+    C->>S: JoinRoom
+    S->>I: JoinRoom with trusted binding
 ```
 
-A rejected proof stops the corresponding branch before account creation. The claim sequence below defines how a successful registration with proof migrates the guest.
-
-**Play when registration is unavailable**
+**Guest access without Profiles**
 
 ```mermaid
 sequenceDiagram
     participant C as Client
-    participant I as Inspector
+    participant N as Notary
     participant S as Socket
-    C->>I: IssueGuestToken (no input)
-    I->>I: Check availability and issuance limit
-    I-->>C: Temporary guest token and expiry
+    participant I as Regional Inspector
+    C->>N: IssueGuestToken
+    N-->>C: Temporary token, player ID and expiry
     C->>S: Connect(token)
-    S->>I: VerifyToken(token)
-    alt Valid guest token
-        I-->>S: Verified guest
-        S->>I: ReportPresence(connected)
-        I-->>S: Accepted generation
-        S-->>C: Connection ready
-        C->>S: Disconnect
-        S->>I: ReportPresence(closed)
-    else Invalid, expired, revoked or non-guest token
-        I-->>S: Refuse access
+    S->>N: VerifyToken
+    alt Invalid, expired or unavailable
         S-->>C: Close without presence
+    else Valid
+        N-->>S: Verified guest
+        S->>I: ReportPresence connected
+        I-->>S: Generation
+        S->>N: AdmitConnection
+        alt Admission refused
+            S->>I: ReportPresence closed
+            S-->>C: Close without access
+        else Accepted
+            N-->>S: Hold stream
+            S-->>C: PlayerConnected
+        end
     end
 ```
 
@@ -1557,10 +1537,10 @@ sequenceDiagram
 
 Registration can link a live guest to a new member without interrupting play. The member gets a fresh profileId. Profiles owns the unique claim and Inspector redirects the guest identity. Statistics alone moves the guest's points, history, progression and achievements when configured. Without Profiles, registration and claims answer feature-unavailable.
 
-1. Profiles receives RegisterMember(registration, guestToken) directly from the client over GraphQL. It calls Inspector's VerifyToken for the proof, requiring a live unrevoked guest. An invalid proof creates no member.
+1. Notary receives RegisterMember over GraphQL and verifies the optional guest credential. It sends only a verified guest ID to Profiles. An invalid proof creates no member.
 2. In one unit of work Profiles creates the member, records the guest in formerGuestIds, inserts a pending claim (claimId, guestPlayerId, memberProfileId) unique on guestPlayerId and enqueues ClaimGuest. The verified mapping is sufficient for retry. No token reaches the outbox. A competing registration receives already-claimed.
 3. Inspector accepts ClaimGuest only from Profiles. The single-tag guest_claim installs claimedBy and redirectTo for the credential's remaining lifetime. The same mapping returns success, a conflicting mapping returns already-claimed. Expiry retires the guest and does not invalidate a previously authorized claim.
-4. Profiles records the acknowledgement and enqueues GuestClaimed with the claim identifiers for Statistics in one transaction. RegisterMember obtains the member credentials from Inspector and returns the claim state. CompleteClaim(guestCredential) lets the same member retry a pending claim after Inspector verifies the proof. Outbox retries continue independently.
+4. Profiles records the acknowledgement and enqueues GuestClaimed with the claim identifiers for Statistics in one transaction. RegisterMember obtains the member credentials from Notary and returns the claim state. CompleteClaim(guestCredential) lets the same member retry a pending claim after Notary verifies the proof. Outbox retries continue independently.
 5. Statistics applies the mapping once per claimId under "Points and achievements". Profiles keeps the pending job until Statistics acknowledges the mapping through ApplyGuestClaim, a retryable service call carrying the same identifiers as GuestClaimed. Both paths use the same transaction so either can arrive first. Without Statistics, Inspector's acknowledgement completes the claim.
 6. After redirection, existing memberships, attachments and resumes continue. New joins with the guest credential answer already-claimed. With Statistics configured, on completion the member sees its combined balance and the guest has no separate balance.
 
@@ -1577,7 +1557,7 @@ stateDiagram-v2
   retired --> [*]
 ```
 
-A claimed record answers admission only for memberships and attachments that existed before the claim. A retired id cannot be issued again, because Profiles allocates a fresh ID for registration and Inspector generates a fresh ID for temporary access. Neither accepts a client-selected ID. A forgotten record keeps only its revoked entry until the credential lifetime ends, plus claimedBy and redirectTo when it was claimed. The state applies across the installation.
+A claimed record answers admission only for memberships and attachments that existed before the claim. A retired id cannot be issued again, because Profiles allocates a fresh ID for registration and Notary generates a fresh ID for temporary access. Neither accepts a client-selected ID. A forgotten record keeps only its revoked entry until the credential lifetime ends, plus claimedBy and redirectTo when it was claimed. The state applies across the installation.
 
 These are required runtime tests for migration, not tests performed by this specification. Each row names a fault and the result that must be observable.
 
@@ -1597,7 +1577,7 @@ These are required runtime tests for migration, not tests performed by this spec
 
 A durable ban is a Profiles fact: profileId, scope installation or room, roomId for room scope, until or none, reason, issuedBy and revision, stored through BanRepository. A suspension is a ban with until; a ban without until lasts until an unban. The target may be a member or a guest playerId. Profiles appends the AuditRecord in the same unit of work as the ban or unban, and fails the action with audit-unavailable when the append fails.
 
-Profiles projects every ban into every region of the installation directory through ProjectBan and removes it through RevokeBan, idempotent by revision with outbox retry (see "Inspector"). An installation-scope ban writes the revoked entry of {profile:P}. Its lifetime is until for a suspension; for a ban without end it is the longest configured credential lifetime plus 1 hour. That lifetime suffices because the projection only has to outlive every credential the principal can still present. Inspector issues and renews no member credential for a banned profile, and a guest id never receives a new credential.
+Profiles projects every ban into every region of the installation directory through ProjectBan and removes it through RevokeBan, idempotent by revision with outbox retry (see "Inspector"). An installation-scope ban writes the revoked entry of {profile:P}. Its lifetime is until for a suspension; for a ban without end it is the longest configured credential lifetime plus 1 hour. That lifetime suffices because the projection only has to outlive every credential the principal can still present. Notary issues and renews no member credential for a banned profile, and a guest id never receives a new credential.
 
 A room-scope ban is projected as an entry of that room's blocks hash carrying a ban marker, with expiry at until or the end of the room, whichever comes first. JoinRoom answers banned for an entry with the ban marker and blocked for an owner's SetRoomBlock(blocked=true) entry. Room closure is terminal, so the room-scope entry never needs to outlive the room; the ban fact stays in BanRepository as the durable record. A projection with a revision not higher than the stored one changes nothing, so an unban delivered before its ban leaves the principal unbanned.
 
@@ -1609,9 +1589,9 @@ In one unit of work Block deletes the pair's friendship and pending friend reque
 
 Without Profiles there is no durable ban. Kick, SetRoomBlock, rate limits and credential expiry remain available. No moderator role exists. A sanctioned guest can obtain a different identity subject to the issuance limit.
 
-An operator without Profiles may explicitly set inspector.banListEnabled=true. The default is false. A disabled list consumes no memory and is never consulted. When enabled the operator can add or remove a guest playerId with an expiry no later than credential expiry in Inspector memory. The list is bounded by inspector.banListLimit. Reject an addition at the limit instead of evicting an active entry. No public client can edit the list. The operator applies changes to every serving Inspector instance and confirms coverage before relying on enforcement. An instance checks its live entries at VerifyToken, connect, JoinRoom and GetSessionTicket and refuses with banned. A new entry triggers the same local leave and connection closure as an installation ban.
+An operator without Profiles may explicitly set notary.banListEnabled=true. The default is false. A disabled list consumes no memory and is never consulted. When enabled the operator can add or remove a guest playerId with an expiry no later than credential expiry in Notary memory. The list is bounded by notary.banListLimit. Reject an addition at the limit instead of evicting an active entry. No public client can edit the list. The operator applies changes to every serving Notary instance and confirms coverage before relying on enforcement. An instance checks its live entries at VerifyToken, connect, JoinRoom and GetSessionTicket and refuses with banned. A new entry triggers the same local leave and connection closure as an installation ban.
 
-The list is volatile. Each restarted Inspector begins empty. No key, snapshot, outbox, log or file restores an entry. The list grants no restart or replica consistency guarantee and never substitutes for Profiles during an outage. The validate command rejects an enabled list with Profiles configured. Profiles owns durable bans.
+The list is volatile. Each restarted Notary begins empty. No key, snapshot, outbox, log or file restores an entry. The list grants no restart or replica consistency guarantee and never substitutes for Profiles during an outage. The validate command rejects an enabled list with Profiles configured. Profiles owns durable bans.
 
 ### 4.10 Deletion and tombstones
 
@@ -1631,19 +1611,19 @@ Audit records survive erasure. AuditRepository is append-only, so its records ke
 
 Chat history survives erasure only as ciphertext. The peer's own entries stay readable to the peer under the peer's keys. The versioned journal store and its mirrors keep ciphertext, random conversationIds, positions, slots, months and commit times only. No erasure rewrites a journal commit, and key backups are kept at most 30 days, so the last copy of a destroyed key disappears 30 days after its destruction. Erasure publishes no FriendshipEnded or BlockAdded, because Social and Feed each act on ProfileErased themselves.
 
-DeleteAccount is an Inspector write query. A guest submits it through Socket with an idempotencyKey. Socket uses the connection's verified binding. The query accepts no target playerId, role or credential in the request data. Reject a non-guest caller. Member erasure remains EraseProfile at Profiles.
+DeleteAccount is a Notary write query. A guest submits it through Socket with an idempotencyKey. Socket uses the connection's verified binding. The query accepts no target playerId, role or credential in the request data. Reject a non-guest caller. Member erasure remains EraseProfile at Profiles.
 
-Inspector removes the caller's guest metadata, quota and entitlements, retains any claimedBy and redirectTo, and revokes the credential installation-wide with reason forgotten until expiry. A temporary guest has no registered profile to delete. Inspector commits membership removals, returns success and closes the credential's active connections. The client discards the token. A subsequent verification fails with revoked. DeleteAccount produces no sink fact. Statistics retains pseudonymous history under its retention rules. A deleted guest cannot access a balance.
+Notary revokes guest access across regions until credential expiry and preserves any claim redirect. After confirming the request it closes the affected grants. Socket reports the exact closed generation to Inspector, which releases the corresponding membership and room quota. No member account is erased by this operation.
 
 ### 4.11 Deployments without Profiles
 
-The Minimal profile runs this section on Inspector alone. Every principal is a guest issued by Inspector, no user registration is stored and every room profile is an Inspector room key. Quotas come from the quotas configuration group with role guest. Ownership is checked against the guest playerId. Points are unavailable even if Statistics is declared. Nothing in this section writes to disk in the Minimal profile.
+The Minimal profile uses Notary for temporary guests and global access control. Inspector keeps room quotas, ownership and blocks. Registered accounts and member tokens require Profiles.
 
 Without Profiles there are no members, personal fields, moderators, admins, audit records, durable bans, migration or member erasure. RegisterGuest, RegisterMember, CompleteClaim and ClaimGuest are unavailable. A game profile declaring requiresProfiles=true is refused at CreateRoom with feature-unavailable instead of degrading silently. Statistics adds the games history of guest and room profiles, keyed by pseudonymous guest ids, and achievements; Payment and Inventory, which both require Profiles, add the member with subscription and items beyond a session. A declared but unreachable service is degraded, never absent: projected bans and entitlements stay enforced until their lifetimes end.
 
 ### 4.12 Conformance
 
-1. Only Inspector signs and verifies profile tokens. A credential signed by another service is refused with issuer-unknown.
+1. Only Notary signs and verifies profile tokens. A credential signed by another service is refused with issuer-unknown.
 2. A guest credential carries a server-generated 128-bit playerId and no email, personal field, entitlement or points.
 3. A guest credential issued in one region authenticates in every other region of the installation.
 4. The validate command refuses a configuration with more than one region and no AUTH_SIGNING_KEY.
@@ -1679,11 +1659,11 @@ Without Profiles there are no members, personal fields, moderators, admins, audi
 34. Within 24 hours of ProfileErased, Statistics holds no event keyed by the member id or its former guest ids.
 35. DeleteAccount revokes the guest credential in every region with one request.
 36. In the Minimal profile no operation of this section writes a file, and every key it writes carries a positive expiry.
-37. Profiles refuses RegisterGuest with username-invalid for more than 32 code points after NFC normalization or a control, bidirectional-override or invisible code point. IssueGuestToken accepts no username.
+37. Notary refuses RegisterGuest with username-invalid for more than 32 code points after NFC normalization or a control, bidirectional-override or invisible code point. IssueGuestToken accepts no username.
 38. The 61st RegisterGuest or temporary token request within one minute at its public endpoint from one address digest is refused with rate-limited.
-39. An Inspector outage prevents authentication on WebSocket. A caller cannot fall back to local verification or supply its own role.
+39. A Notary outage prevents authentication on WebSocket. A caller cannot fall back to local verification or supply its own role.
    - When Profiles is absent or unreachable, IssueGuestToken succeeds without a registration write. No member token is issued or accepted. When Profiles recovers, this token remains a guest credential until expiry or revocation and no account appears.
-   - With Profiles ready, direct guest issuance is refused. RegisterGuest and RegisterMember never route through Socket. Calling private IssueGuest without the Profiles service credential returns forbidden.
+   - With Profiles ready, direct temporary issuance is refused. RegisterGuest and RegisterMember go only to Notary. The client cannot choose an identity or role.
 40. DeleteAccount on a claimed guest record keeps claimedBy and redirectTo, so the member still passes the ownership check on the guest's rooms and receives the delta of a session that ends afterwards.
 41. A guest receives member-required from every Social and Feed operation of the permission matrix, and with Social or Feed absent those operations answer feature-unavailable.
 42. ModerateConversation by a member fails with forbidden; by a moderator it appends exactly one AuditRecord, or fails with audit-unavailable and returns no entry.
@@ -1700,7 +1680,7 @@ Without Profiles there are no members, personal fields, moderators, admins, audi
 53. A moderator's history read appends exactly one AuditRecord, or fails with audit-unavailable and returns nothing; no history read returns a URL or an object key.
 54. Within 24 hours of ProfileErased no history entry of the member exists, no other player's record of its sessions holds the member's profileId in a tenure, an event actor, roomOwnerId or a history event payload, every such record names the tombstone id there, or under history.erasure=remove holds none of its tenures and none of the events about it with playerCount unchanged, and no custom payload of the member remains.
 55. With Profiles and without Statistics, ReadHistory answers at most 50 summary entries of the last 90 days, ReadSessionHistory answers feature-unavailable and erasure leaves no summary list of the member.
-56. Without Profiles and with the list off, no Inspector ban survives a kick. With the list explicitly enabled, a listed guest is refused until removal, expiry or Inspector restart. Restart restores no entry.
+56. Without Profiles and with the list off, no Notary ban survives a kick. With the list explicitly enabled, a listed guest is refused until removal, expiry or Notary restart. Restart restores no entry.
 57. A read grant on a feed permits ReadFeed only on the caller's feed and cannot authorize MarkFeedSeen. A write grant for MarkFeedSeen cannot authorize ReadFeed. Both transports enforce the same distinction.
 
 ## 5. Client connection and presence
@@ -1751,13 +1731,13 @@ stateDiagram-v2
   closed --> [*]
 ```
 
-Only Connect is accepted on an open WebSocket. Disconnect or transport loss ends the connection. GET /regions is public on the default Inspector. Room and board queries require an authenticated Socket connection. Clients obtain access tokens separately. Service-only operations, including VerifyToken, are never dispatched from a public client frame.
+Only Connect is accepted on an open WebSocket. Disconnect or transport loss ends the connection. GET /regions is public on Notary. Room and board queries require an authenticated Socket connection. Clients obtain access tokens separately. Service-only operations, including VerifyToken, are never dispatched from a public client frame.
 
-VerifyToken(token) → principal (playerId, role, username, expiresAt, issuer, kid); errors expired, revoked, banned, issuer-unknown, feature-unavailable and retryable-unavailable. Socket calls Inspector and enters reporting only on success. Socket then sends the connect report, the first ReportPresence call of the connection, which assigns the regional control generation and checks an installation-scope ban. Authentication requires both an accepted report and successful global admission. A ban closes the connection with banned. A signature check is necessary, not sufficient: a valid signature on a banned principal never yields authenticated.
+Socket calls Notary's private VerifyToken on every connect and reconnect. Missing, invalid, expired or revoked tokens and an unavailable authority fail closed. Only after verification may Socket report connected to the regional Inspector. This private request carries the verified playerId and expiresAt, connectionId and socketId. It carries no bearer token. Inspector assigns a regional control generation. Socket must then open a global admission stream at Notary for this exact connection and generation. On refusal or stream loss it closes the transport and reports that generation closed to Inspector.
 
 A connection in reporting relays Attach by resume token only and answers every other Inspector-bound operation with retryable-unavailable. Reporting is a wait, not a grant: it forwards no JoinRoom, GetSessionTicket or room mutation to Inspector and holds no membership binding. Revoked is reserved for a forgotten guest credential and a rotated renewal token presented again; a ban is always banned, whether Socket meets it at the connect report or after authenticated.
 
-Socket returns ordinary Connect success only after Inspector accepts presence and global admission. The reply never issues a token. A connection cannot change its principal. A client with a renewed token opens a fresh connection with Connect. The old connection closes on Disconnect, expiry, revocation or transport loss. A close report names the old connection ID and generation, so a delayed close cannot remove a newer binding.
+Socket returns ordinary Connect success only after Inspector accepts regional presence and Notary grants global admission. The reply never issues a token. A connection cannot change its principal. A client with a renewed token opens a fresh connection with Connect. The old connection closes on Disconnect, expiry, revocation or transport loss. A close report names the old connection ID and generation, so a delayed close cannot remove a newer binding.
 
 Closing is bounded: Socket stops reading client messages, flushes the reliable queue within its slow-consumer budget and closes the transport. Closing tears down nothing that another service owns. Gateway attachments of the connection move to suspended at the owning Engine, memberships stay bound until they expire or are rebound, and direct-transport attachments are unaffected. Socket sends WebSocket ping frames every 20 seconds and closes a peer after 60 seconds without an incoming frame, including pong. Transport keepalive has no application message. A connection that collects 100 rate-limited refusals within 1 minute closes with rate-limited. A Socket drain closes it with socket-draining.
 
@@ -1814,7 +1794,7 @@ The owning Engine mints a resume token on every accepted Attach and returns it w
 Reconnect procedure, run by the generated client binding:
 
 1. Upgrade a WebSocket in the room's region and send Connect with the stored access token.
-2. Socket calls Inspector's VerifyToken and sends the connect report; Inspector returns the new control generation.
+2. Socket calls Notary's VerifyToken and sends the connect report; Inspector returns the new control generation.
 3. Socket calls ReportPresence with the held roomIds; Inspector rebinds each membership to the new connection and returns the outcome per room.
 4. For each suspended attachment, send Attach with the resumeToken, as a gateway stream through Socket or as the first message of a direct transport connection.
 5. The Engine verifies the digest, increments the attachment generation and answers AttachAck with a new resume token, followed by a resync; the client sees a resync, never a leave and join.
@@ -1871,9 +1851,9 @@ A principal may hold memberships in several rooms across regions at once, up to 
 
 The quotas configuration group applies in every deployment profile, the Minimal profile included, and a value of 1 configures single-room connections. The validate command refuses a negative value and a roomsJoined of 0. With Payment present, an entitlement value rooms.joined from the entitlement projection overrides the role value for its principal; without Payment the role value is final. The quota spans all connections in all regions.
 
-The default Inspector enforces `inspector.connectionsPerPrincipal` across the entire installation. Each active connection counts as one player for this limit. The default is 2 connections per verified user across all regions combined. Set `MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL` to an integer from 1 to 16. Invalid settings prevent startup. Socket requests admission on `PlayerConnects` with `v1:connection.admit` over the private `POST /connections` endpoint. The default Inspector verifies the token and orders admissions per user. At the limit, the newest connection replaces the oldest active one. Inspector sends `v1:connection.superseded` on `PlayerDisconnects` through the displaced connection’s response stream. Socket matches both connection ID and generation, closes the transport and reports that generation closed. Loss of the private stream ends its grant. A failed admission cannot grant room access. Inputs and unreliable frames belong to an attachment keyed by sessionId, so multi-room membership never makes input sequencing ambiguous. The gateway path carries several attachments as streams of one control connection, while a direct transport connection carries exactly one attachment.
+Notary enforces `notary.connectionsPerPrincipal` across the entire installation. Each active connection counts as one player for this limit. The default is 2 connections per verified user across all regions combined. Set `MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL` to an integer from 1 to 16. Invalid settings prevent startup. Socket requests admission on `PlayerConnects` with `v1:connection.admit` over the private `POST /connections` endpoint. The default Notary verifies the token and orders admissions per user. At the limit, the newest connection replaces the oldest active one. Notary sends `v1:connection.superseded` on `PlayerDisconnects` through the displaced connection’s response stream. Socket matches both connection ID and generation, closes the transport and reports that generation closed. Loss of the private stream ends its grant. A failed admission cannot grant room access. Inputs and unreliable frames belong to an attachment keyed by sessionId, so multi-room membership never makes input sequencing ambiguous. The gateway path carries several attachments as streams of one control connection, while a direct transport connection carries exactly one attachment.
 
-Once Inspector accepts presence and global admission, Socket subscribes the connection to two process-local Kit pub/sub rooms. One is keyed by the server-assigned connection ID and the other by the verified player ID (user ID). The key spaces are disjoint. Each socket and room has an independent Kit pub/sub pool with the same generated typed triggers and subscriptions. Custom delivery rooms support concurrent Join, Leave and Trigger. A bounded Vyukov-style ring orders membership changes and snapshots. Handlers and writes execute outside the ring. A connection leaving and rejoining cannot receive a pending delivery through its old membership. The user room reaches every live local connection of that principal. Connection-specific credentials and expiry notices target one connection. Closing or expiring a connection removes its two subscriptions independently of the close report. These delivery rooms grant no game membership or projection rights and carry no simulation frames.
+Once Inspector accepts regional presence and Notary grants global admission, Socket subscribes the connection to two process-local Kit pub/sub rooms. One is keyed by the server-assigned connection ID and the other by the verified player ID (user ID). The key spaces are disjoint. Each socket and room has an independent Kit pub/sub pool with the same generated typed triggers and subscriptions. Custom delivery rooms support concurrent Join, Leave and Trigger. A bounded Vyukov-style ring orders membership changes and snapshots. Handlers and writes execute outside the ring. A connection leaving and rejoining cannot receive a pending delivery through its old membership. The user room reaches every live local connection of that principal. Connection-specific credentials and expiry notices target one connection. Closing or expiring a connection removes its two subscriptions independently of the close report. These delivery rooms grant no game membership or projection rights and carry no simulation frames.
 
 ### 5.9 Presence, membership and transport connectivity
 
@@ -1968,7 +1948,7 @@ A room is the profile of kind room: a lobby with a home region, an owner, member
 
 A room has two identifiers: roomId names the live lobby in its region and profileId names the room profile. The profileId remains opaque. The roomId includes its home region. Inspector generates both at CreateRoom in every deployment. In the Minimal profile the room profile exists only as the room's keys with their lifetimes. With Profiles present, the room profile is also a durable aggregate in RoomProfileRepository under the profileId Inspector minted, and Inspector caches only what admission needs. The room profile's games history is keyed by that profileId and held by the history owner, never by Inspector (see "Room games history").
 
-By default Inspector mints roomId as exactly ten ASCII characters. The first two digits are the stable home region code (00 for US, 01 for Europe), immediately followed by eight random uppercase Base32 characters from A–Z and 2–7. There is no dash or other separator. For example, 00ABCDEFGH and 01ABCDEFGH name separate rooms. Retry a collision before exposing the room. Keep the full ID including leading zeros in URLs, events, keys and storage paths. Directory order and the choice of central Inspector never change an assigned code. Local development uses 00. The prefix only helps clients choose a Socket. Inspector always checks membership and access independently.
+By default Inspector mints roomId as exactly ten ASCII characters. The first two digits are the stable home region code (00 for US, 01 for Europe), immediately followed by eight random uppercase Base32 characters from A–Z and 2–7. There is no dash or other separator. For example, 00ABCDEFGH and 01ABCDEFGH name separate rooms. Retry a collision before exposing the room. Keep the full ID including leading zeros in URLs, events, keys and storage paths. Directory order and the choice of Notary never change an assigned code. Local development uses 00. The prefix only helps clients choose a Socket. Inspector always checks membership and access independently.
 
 | Field | Content | Mutable |
 | --- | --- | --- |
@@ -2049,7 +2029,7 @@ The owner is the principal named by ownerProfileId, fixed for the room's lifetim
 
 Ownership transfer is outside this version. An owner that leaves the room or goes offline keeps ownership, and the room keeps running. The room cannot start a new session until the owner returns, and it closes at idle expiry after its last member leaves. A guest owner that registers as a member keeps ownership of its open rooms: the owner check follows the guest record's redirect to the member identity (see "Profile, roles, permissions and quotas").
 
-SetRoomBlock with blocked=true writes a block entry with an until equal to the room's lifetime, removes the member's field and increments the room revision. A block is a room fact and a Kick is a session fact: a block never removes a seat from a running session. The client binding of the owner therefore issues Kick through the session controls when the blocked player is seated. Neither action creates a durable ban. The optional volatile Inspector ban list is independent. Setting blocked=false removes the room block without restoring membership or overriding a ban. Both settings require the owner and return the new room revision.
+SetRoomBlock with blocked=true writes a block entry with an until equal to the room's lifetime, removes the member's field and increments the room revision. A block is a room fact and a Kick is a session fact: a block never removes a seat from a running session. The client binding of the owner therefore issues Kick through the session controls when the blocked player is seated. Neither action creates a durable ban. The optional volatile Notary ban list is independent. Setting blocked=false removes the room block without restoring membership or overriding a ban. Both settings require the owner and return the new room revision.
 
 With Profiles present, a moderator or admin bans a room profile through ProjectBan with the room's profileId. Inspector then closes the room under the CloseRoom rules and refuses JoinRoom with banned. A ban with scope room on a user profile refuses that user's JoinRoom and GetSessionTicket for the room with banned. Inspector projects it as an entry of the room's blocks hash carrying a ban marker, which ends with the room. JoinRoom answers banned for a ban entry and blocked for an owner's block. Every such ban is audited by Profiles.
 
@@ -2142,7 +2122,7 @@ Every figure below is a starting value for load tests, not an advertised capacit
 | --- | --- | --- |
 | Rooms owned per principal | guest 1; member, moderator and admin 3; subscriber 10 | quotas.<role>.roomsOwned; entitlement rooms.owned overrides; installation-wide |
 | Rooms joined concurrently | guest 2; member, moderator and admin 3; subscriber 4 | quotas.<role>.roomsJoined, at least 1; entitlement rooms.joined overrides; installation-wide |
-| Concurrent connections | `inspector.connectionsPerPrincipal` per user across all regions (default 2) | replace the oldest connection |
+| Concurrent connections | `notary.connectionsPerPrincipal` per user across all regions (default 2) | replace the oldest connection |
 | Players per room | game profile maxPlayers; 64 up to 64 Hz and 32 above; 64 under JSON | hard ceiling 256 seats |
 | Spectators and observers | maxSpectators up to 1024, 256 under JSON; 64 observers | separate from maxPlayers |
 | Blocks per room | 256 entries | each until the room's lifetime |
@@ -2238,7 +2218,7 @@ Every limit has a counter and a refusal code; none is enforced by truncation or 
 
 A session is one run of a game module inside one room, owned by exactly one Engine at a time under a lease and an owner epoch. The owner Engine holds the session, its SessionPlayer records, its group graph, its mute matrix and its event ring in RAM. Inspector holds the room, the placement and the lease (see "Inspector"). This section defines these session-scoped entities, their state machines and the rules that decide who sees, hears and controls what. It does not define room lifecycle, transport framing or the boundary of the session object. Those belong to "Room", "Transports and wire codec" and "Portable session object, client prediction and state synchronization".
 
-Every rule in this section holds in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only, no optional service. Players, spectators, observers, groups and both mute kinds need no optional service. A separate service owns session text messaging outside the three-service profile. The subsection "Optional services and traceless mode" states each change an optional service makes; no other subsection depends on one.
+Every rule in this section holds in the Minimal profile: Notary, Socket, Inspector and Engine with their own databases, guests only, no optional service. Players, spectators, observers, groups and both mute kinds need no optional service. A separate service owns session text messaging outside the four-service profile. The subsection "Optional services and traceless mode" states each change an optional service makes; no other subsection depends on one.
 
 ### 7.1 Session
 
@@ -3030,7 +3010,7 @@ Socket is the public gateway of one region. It terminates TLS for client control
 | --- | --- | --- |
 | Transport | Terminates TLS for the WebSocket upgrade and mirrors the chosen protocol in the subprotocol token | Terminates TLS for a direct Engine transport |
 | Connection | Requires a token-only Connect, calls Inspector, reports presence and handles Disconnect | Registers identities or accepts credentials for account creation |
-| Credentials | Calls Inspector for authentication and relays the result | Signs or verifies profile tokens, issues tickets or resume tokens |
+| Credentials | Calls Notary for authentication and relays the result | Signs or verifies profile tokens, issues tickets or resume tokens |
 | Budgets | Applies admission budgets, rate limits and parser ceilings | Enforces a room quota, ban or engine capacity |
 | Connection state | Runs the Client connection state machine; writes {conn:C}; refreshes the experiment registry {experiments:G} and writes it only through experiment_define, experiment_close and experiment_restore | Reads any key of the coordination store other than {experiments:G} outside the messaging adapter's calls on its own Socket queue |
 | Routing | Routes control messages to Inspector or a declared optional service; relays gateway streams, signaling included, to the owning Engine | Retries a client command; routes by a client-supplied address |
@@ -3044,7 +3024,7 @@ Socket takes no part in the work topics of the service queue. The mandatory core
 
 ### 9.2 Instance identity and internal operations
 
-A Socket instance serves exactly one region and routes placement only to its regional Inspector and Engine fleet. Global connection admission goes to the default Inspector. socketId is opaque and generated at process start, so a restarted process is a new instance with no inherited connections. At start the instance loads the region directory from configuration, fetches ticket verification keys from Inspector, binds its listeners, declares its Socket topic, its queue and their fan-out binding, and registers through SocketHeartbeat. The declaration precedes the first SocketHeartbeat, so no directory entry ever names a socketId whose topic does not exist yet. Readiness is true only after all five steps succeed; liveness comes from the age of the instance's event loop.
+A Socket instance serves exactly one region and routes placement only to its regional Inspector and Engine fleet. Global connection admission goes to Notary. socketId is opaque and generated at process start, so a restarted process is a new instance with no inherited connections. At start the instance loads its private Notary and regional service endpoints, fetches ticket verification keys from Inspector, binds its listeners, declares its Socket topic, its queue and their fan-out binding, and registers through SocketHeartbeat. The declaration precedes the first SocketHeartbeat, so no directory entry ever names a socketId whose topic does not exist yet. Readiness is true only after all five steps succeed; liveness comes from the age of the instance's event loop.
 
 Inspector reaches an instance in two ways. CloseConnections is a call to the delivery address in its directory entry, which Inspector holds in the region directory with a 60-second expiry (see "Inspector"). DeliverProjection is a message Inspector publishes to the Socket topic of the instance's socketId, never a call (see "Socket topic and queue"). The operations below form Socket's side of the placement channel, of the queue channel and of the service channel, whose calls reach its call listener at the region's internal Socket address. Every call carries a correlationId and a service credential, and every message carries the service envelope of "Integration bus". Socket accepts DeliverProjection and CloseConnections only from Inspector, DefineExperiment, CloseExperiment and ReadExperiments only under the operator credential or Profiles' service credential, and every other caller of those three receives forbidden.
 
@@ -3089,7 +3069,7 @@ Budgets apply before any business call, in the order of the table, so a refused 
 
 The experiment endpoint adds its own per-connection limits and its 2 KiB object cap inside the control rate and the 64 KiB cap (see "Experiment endpoint route"). The parser ceiling applies to the frame length before any decoding, and the 64 KiB cap applies to the decoded control message. A frame above the ceiling closes the connection because its remaining bytes cannot be skipped safely; a message between the two figures is refused and the connection stays open. Room operations are CreateRoom, UpdateRoom, CloseRoom, JoinRoom, LeaveRoom, SetRoomBlock. Pausing reads under the inbound budget delays the control stream of the same connection; the flooding client pays for its own traffic, never another client.
 
-Every Socket limit lives in process memory per instance, so a client spread over N instances meets up to N times a per-instance limit. The authoritative limits live elsewhere. Inspector enforces room quotas, the room-operation limit of 5 per minute per principal through rate_take, and the installation-wide connection limit at the default Inspector. Socket's room-operations row is a per-instance pre-filter of that limit. The owning Engine enforces the reconnect limit of 3 per minute per principal at Attach, because only the Engine verifies the resume token that keys it.
+Every Socket limit lives in process memory per instance, so a client spread over N instances meets up to N times a per-instance limit. The authoritative limits live elsewhere. Inspector enforces room quotas, the room-operation limit of 5 per minute per principal through rate_take, and the installation-wide connection limit at Notary. Socket's room-operations row is a per-instance pre-filter of that limit. The owning Engine enforces the reconnect limit of 3 per minute per principal at Attach, because only the Engine verifies the resume token that keys it.
 
 The address digest is a keyed digest under a per-process key rotated every 24 hours, with entries expiring within 24 hours. The address comes from the transport connection, or from a proxy header only when that header arrives from a configured balancer address: a forwarded address is trusted from the balancer, not from the client. Without either source every client shares the balancer's digest.
 
@@ -3101,13 +3081,13 @@ The client offers subprotocol tokens in the WebSocket upgrade. Socket selects th
 
 The client sends supported simulationEncodings on JoinRoom and GetSessionTicket. Socket forwards the list with the request. Inspector assumes binary only when absent and refuses encoding-unsupported before the player lock. Engine verifies the list independently at Attach. Only Attach carries clientBuild and schemaHash.
 
-Socket submits the token to Inspector's private VerifyToken within the 2-second Inspector budget on every connection and reconnect. Only a successful verification and accepted connect report establish an authenticated connection. No new connection succeeds during an Inspector outage. For routing tickets, Socket refreshes its ticket verification keys every hour and on an unknown ticket kid at most once per 10 seconds.
+Socket submits the token to Notary's private VerifyToken endpoint on each connection and reconnect. Only successful verification, accepted regional presence and global admission establish an authenticated connection. If Notary or the regional Inspector is unavailable, refuse new connections. Forward only catalogued requests to the configured owner, with authenticated connection context. Reject unrecognized routes, spoofed identities and private envelopes from clients. For routing tickets, refresh ticket verification keys every hour and on an unknown ticket kid at most once per 10 seconds.
 
 Socket receives public ticket verification material only and never holds the ticket-encryption key, so a compromised Socket cannot decrypt the secure UDP attachment secret encrypted inside a ticket. The GetSessionTicket reply and AttachRedirect carry that secret in plaintext over the client's TLS connection, and Socket relays both without retaining or logging the secret.
 
 Socket sends CredentialExpiring 5 minutes before expiresAt. A member can renew through Profiles and reconnect with the new token. At expiry Socket closes the connection and its gateway streams with expired.
 
-Socket exposes exactly one public WebSocket upgrade route. Configure socket.wsPath (WS_PATH) as a literal absolute path, default /. Match that path exactly. Socket provides no sibling HTTP endpoints, static files or health routes. Probe the configured upgrade directly and close before Connect. The default Inspector serves GET /regions and POST /graphql. Run protected queries such as GetQuota and DeleteAccount on the authenticated WebSocket. Keep tokens out of URLs and logs.
+Socket exposes exactly one public WebSocket upgrade route. Configure socket.wsPath (WS_PATH) as a literal absolute path, default /. Match that path exactly. Socket provides no sibling HTTP endpoints, static files or health routes. Probe the configured upgrade directly and close before Connect. Notary serves GET /regions and POST /graphql. Run protected queries such as GetQuota and DeleteAccount on the authenticated WebSocket. Keep tokens out of URLs and logs.
 
 After verification, presence, global admission and local room binding, send PlayerConnected once to that connection before any other application event. The default control frame is ["v1:player.connected",{"region":"us","player":{"playerId":"guest1","connectionId":"connection1"}}]. Use the actual Socket region and server-bound IDs. Never broadcast it, include credentials or send it after failed admission. No client acknowledgement is required.
 
@@ -3119,7 +3099,8 @@ Socket dispatches on type + version + authorized channel, from the route table g
 | --- | --- | --- | --- |
 | Connect, Disconnect | Socket | Token-only Connect, connection state and size | unauthenticated, expired, revoked, banned, quota-exceeded or retryable-unavailable |
 | RecordObservation, ReadVariants | Socket, through the experiments feature of the kernel library | Authenticated state, experiment rates, 2 KiB object cap, size | Every outcome, under "Experiment endpoint route"; never forwarded |
-| ListRooms, ReadBoard, GetRoom, room mutations, StartSession, GetSessionTicket, IssueControlTicket, GetQuota, DeleteAccount; SetPresenceStatus while presence tracking is on | Inspector of the region | State, rates, size | unauthenticated; retryable-unavailable after 2 seconds, after 11 seconds for a saga operation |
+| DeleteAccount | Notary via Socket | Verified connection and generation | unauthenticated, forbidden, retryable-unavailable |
+| ListRooms, GetRoom, room mutations, StartSession, GetSessionTicket, IssueControlTicket, GetQuota | Regional Inspector via Socket | Regional generation, rates and size | unauthenticated, retryable-unavailable |
 | Attach on a new attachment stream | Engine resolved by "Gateway attachment routing" | Stream budget, ticket signature | ticket-invalid; retryable-unavailable |
 | `v1:media.description` and `v1:media.candidates` on an attachment stream, the first `v1:media.description` message opening a new stream | Engine resolved by "Gateway attachment routing" from the ticket the first `v1:media.description` message carries | Stream budget, ticket signature on the first `v1:media.description` message, size | ticket-invalid; retryable-unavailable |
 | Any frame on a live attachment stream | Engine holding the stream | Size, inbound bytes | payload-too-large; stream closed with link-lost when the link fails |
@@ -3132,7 +3113,7 @@ Socket dispatches on type + version + authorized channel, from the route table g
 | Other client-facing messages of a declared optional service | That service | State, rates, size | feature-unavailable; retryable-unavailable after 5 seconds |
 | Any other type + version | None | | message-unknown |
 
-ListRegions returns the public view of the central Inspector's configured directory. Clients call GET /regions on that Inspector directly. Discovery has no dependency on a running Engine. A call that Inspector does not answer within its route deadline, 2 seconds by default, is answered with retryable-unavailable and the 1-second jittered retry hint. Socket never retries a client-originated message on its own: the client retries a command with the same idempotencyKey, and the destination's idempotency record returns the first result. Socket forwards messages of one connection in arrival order and relays replies in completion order; the client matches each reply by result.requestId, which equals the request's messageId.
+ListRegions returns the public view of the configured directory. Clients call GET /regions on Notary directly. Discovery has no dependency on a running Engine. A call that Notary does not answer within its route deadline, 2 seconds by default, is answered with retryable-unavailable and the 1-second jittered retry hint. Socket never retries a client-originated message on its own: the client retries a command with the same idempotencyKey, and the destination's idempotency record returns the first result. Socket forwards messages of one connection in arrival order and relays replies in completion order; the client matches each reply by result.requestId, which equals the request's messageId.
 
 JoinRoom, LeaveRoom, GetSessionTicket, SetRoomRole and SetRoomBlock(blocked=true) are saga operations. Inspector answers them only after it acquired the player's lock, ran the saga's shared-store steps and released the lock, and a waiter holds for at most the 6-second lock wait before saga-busy. Default saga route deadline: **11 seconds**, the 6-second lock wait plus the 4-second holder bound plus 1 second; every other Inspector route keeps 2 seconds. A shorter deadline would answer retryable-unavailable for a saga that later commits, which the client's retry repairs but the reply misreports. Arrival order on a connection is a forwarding order, not a saga order. Inspector orders the room operations of one player by the fence of the player lock, so two operations sent through two instances need no order between them. Socket relays saga-busy, session-moving and capacity-exhausted unchanged with the retry hint Inspector set and never converts one into another or retries it.
 
@@ -3153,7 +3134,7 @@ Every WebSocket message belongs to exactly one stream: the control stream or one
 
 ### 9.6 Optional service routes
 
-Clients reach the public GraphQL listeners of Profiles for registration and Inspector for temporary access, Socket for gameplay control, Engine transport ports and the relay. With Theater declared they may also connect to Theater's viewer media endpoint after AuthorizeTheaterView. Authenticated optional-service control operations continue through Socket. Service RPC listeners stay private. Socket directs full history and playback queries to Statistics. A signed playback link reaches the Statistics media endpoint in the region holding the files. Every route uses the same state, rate and size checks and trusted principal context; the callee makes the authorization decision.
+Clients reach Notary for GraphQL registration and temporary access, Socket for gameplay control, Engine transport ports and the relay. With Theater declared they may also connect to Theater's viewer media endpoint after AuthorizeTheaterView. Authenticated optional-service control operations continue through Socket. Service RPC listeners stay private. Socket directs full history and playback queries to Statistics. A signed playback link reaches the Statistics media endpoint in the region holding the files. Every route uses the same state, rate and size checks and trusted principal context; the callee makes the authorization decision.
 
 After authentication, each optional route dispatches one call on the service channel, whose reference adapter is command-style RPC over HTTP (see "Service channel"). The client's control message travels as the one request envelope to the service's configured address, and the callee's reply envelope returns to the client unchanged. Socket is the only caller whose request may carry a principal context, and it writes that context from its call context, never from a data field. Default optional route deadline: **5 seconds**; a call unanswered within it is answered with retryable-unavailable and the 1-second jittered retry hint. A reply that Socket relays still obeys the 64 KiB control message cap, so a paged operation on these routes, a history page or a recording list included, bounds its page by bytes as well as by rows. Socket never splits, merges or truncates a reply.
 
@@ -3165,7 +3146,7 @@ With a history owner declared, the route table also holds the history routes of 
 
 Every relayed history reply obeys the 64 KiB control cap. A ReadHistory page of at most 100 entries, a ReadSessionHistory page of at most 100 tenures and a ReadSessionEvents page of at most 100 history events are therefore bounded by bytes as well as by rows. A history reply names a recording by recordingId and an access class, never by a URL or an object key. A client requests media access only through AuthorizePlayback on Statistics (see "Playback authorization"). With no history owner declared, as in the Minimal profile, in traceless mode and in a Standard profile with neither Statistics nor Profiles, ReadHistory, ReadSessionHistory and ReadSessionEvents are answered with feature-unavailable without any network call. With Statistics absent, Socket refuses playback and recording management locally even when Engine uploads files. A recording token travels inside the request data of these routes and a signed Statistics playback URL inside an AuthorizePlayback reply. Socket relays both without retaining or logging them, as it relays an attachment secret.
 
-In the Minimal profile no optional service is declared, so the route table holds Socket, Inspector and Engine routes only, and a message of an optional domain is answered with feature-unavailable without any network call. In traceless mode a declared optional service fails start (see "Anonymous traceless mode"), so the same holds there by construction. Optional services never deliver to connections through Socket: their facts reach clients through Inspector projections after a projection operation, or as replies to a routed call. Social and Feed reach a principal's connections only through DeliverToPrincipals of "Delivery to principals", a message on the delivery topic. Inspector turns it into DeliverProjection messages with roomId none on Socket topics (see "Socket topic and queue"). Provider webhooks of Payment are not client traffic and never pass through Socket.
+In the Minimal profile no optional service is declared, so the route table holds Notary, Socket, Inspector and Engine routes only, and a message of an optional domain is answered with feature-unavailable without any network call. In traceless mode a declared optional service fails start (see "Anonymous traceless mode"), so the same holds there by construction. Optional services never deliver to connections through Socket: their facts reach clients through Inspector projections after a projection operation, or as replies to a routed call. Social and Feed reach a principal's connections only through DeliverToPrincipals of "Delivery to principals", a message on the delivery topic. Inspector turns it into DeliverProjection messages with roomId none on Socket topics (see "Socket topic and queue"). Provider webhooks of Payment are not client traffic and never pass through Socket.
 
 ### 9.7 Experiment endpoint route
 
@@ -3179,7 +3160,7 @@ Socket checks a RecordObservation in a fixed order, answers the first failure wi
 
 The object's encoded bytes are at most **2 KiB**, measured before the object is decoded, so an oversized object costs one length comparison and no parse. The control message around it stays under the 64 KiB control cap and the 256 KiB parser ceiling of "Connection admission budgets". The generated codec decodes ExperimentObject in one pass as a map of at most 32 members whose values are JSON booleans, numbers or strings of at most 64 characters. It refuses nesting, arrays, null and duplicate members with message-invalid. The check against the definition is the kernel's fixed validator, never a general schema engine.
 
-Per connection, Socket admits 60 RecordObservation calls per minute with a burst of 10 and 6 ReadVariants calls per minute. Both count toward the 20 control messages per second of "Connection admission budgets", and a call beyond its own limit answers rate-limited with a retry hint. The counters live in process memory per connection, never in a store. Because they are per connection, not per instance, spreading connections over instances raises nothing. At the default of two connections per principal, the combined limit is 120 client observations per minute across all regions. With a custom limit the bound is 60 times `inspector.connectionsPerPrincipal`. These figures are starting values for the load test, not advertised capacity.
+Per connection, Socket admits 60 RecordObservation calls per minute with a burst of 10 and 6 ReadVariants calls per minute. Both count toward the 20 control messages per second of "Connection admission budgets", and a call beyond its own limit answers rate-limited with a retry hint. The counters live in process memory per connection, never in a store. Because they are per connection, not per instance, spreading connections over instances raises nothing. At the default of two connections per principal, the combined limit is 120 client observations per minute across all regions. With a custom limit the bound is 60 times `notary.connectionsPerPrincipal`. These figures are starting values for the load test, not advertised capacity.
 
 On success Socket answers observationId, which equals the request's messageId, and the variant. It emits exactly one experiment-observation line of at most 4 KiB on standard output (see "Observability and logging"). While the process log queue is above 75% of its bound, RecordObservation answers retryable-unavailable with a 1-second retry hint and emits nothing. An accepted line is therefore never dropped from that queue. Socket keeps no idempotency record and never retries an observation. A client retry with the same messageId may emit a second line with the same observationId, which every analysis counts once. The line carries no playerId, profileId, username, address, connectionId, credential, salt or free-text string, and in traceless mode no subject field and no digest of one.
 
@@ -3260,7 +3241,7 @@ AttachRedirect is the one room projection addressed to a principal. After a sess
 
 Each connection has one write buffer toward the client, shared by replies, projections and relayed stream frames. Default write buffer cap: **256 KiB**; slow-consumer close after 5 seconds above the cap. When the buffer is full, Socket first withholds credit from attachment streams, so the Engine drops unreliable frames, coalesces and lowers snapshot frequency for that receiver. It then holds room and principal projection slots, which keep only their newest revision, and then delays control replies, which wait and are never dropped. Last, it closes with slow-consumer and requires resync. A reply that cannot be written within the slow-consumer budget closes the connection instead of disappearing.
 
-CloseConnections is the second fan-out path, a call to the delivery address and never a message on the Socket topic. Inspector sends it to every instance of the region directory when a region acknowledges a ProjectBan of installation scope, and Socket closes each local connection of the principal with banned. CloseConnections never reaches an attachment on a direct transport: the leave sagas with SyncRoomMember(leave, banned) that Inspector runs for the principal's room memberships in the region end those (see "Operations and sagas" in "Inspector"). DeleteAccount produces the same call keyed by the credential digest, and Socket closes with revoked. In the Minimal profile only the explicitly enabled volatile Inspector list can cause a banned close; Kick and SetRoomBlock(blocked=true) act in the Engine and Inspector without any Socket close order.
+CloseConnections is the second fan-out path, a call to the delivery address and never a message on the Socket topic. Notary sends it to affected Socket instances when a region acknowledges a ProjectBan of installation scope, and Socket closes each local connection of the principal with banned. CloseConnections never reaches an attachment on a direct transport: the leave sagas with SyncRoomMember(leave, banned) that Inspector runs for the principal's room memberships in the region end those (see "Operations and sagas" in "Inspector"). DeleteAccount produces the same call keyed by the credential digest, and Socket closes with revoked. In the Minimal profile only the explicitly enabled volatile Notary list can cause a banned close; Kick and SetRoomBlock(blocked=true) act in the Engine and Inspector without any Socket close order.
 
 ### 9.12 Reconnect and resume
 
@@ -3282,7 +3263,7 @@ Socket fails per dependency and never blocks one path on another. The table list
 | --- | --- | --- |
 | Coordination store unavailable | Registry writes fail and are retried at the next renewal, never awaited; under the coordination-store stream adapter Consume on the Socket queue fails and is retried, so no projection arrives | Established gateway relay, resume at a reachable owner, the experiment endpoint on the last copy of the definitions; Inspector replies retryable-unavailable |
 | Inspector unreachable | Inspector-bound calls answered retryable-unavailable after 2 seconds | Existing connections until expiry, gateway relay, Attach routing by ticket and cache |
-| Profiles unreachable | Registration, sign-in, renewal and member authentication return retryable-unavailable | Inspector can issue and verify guest tokens without registration. No local verification occurs at Socket. |
+| Profiles unreachable | Registration, sign-in, renewal and member authentication return retryable-unavailable | Notary can issue and verify guest tokens without registration. No local verification occurs at Socket. |
 | One Engine unreachable | Its link retried for 2 seconds, then its streams closed with link-lost | Streams of every other engine |
 | Declared optional service unreachable | Its routes answer retryable-unavailable after the 5-second route deadline | Everything outside those routes |
 | Service queue or declared broker unavailable | Consume on the Socket queue is retried and no projection arrives meanwhile; nothing else changes | Every other Socket path; clients repair projection gaps by read-back; Inspector answers new sagas with retryable-unavailable and writes nothing |
@@ -3320,10 +3301,10 @@ Track connections by state, messages per second by route, relay throughput, proj
 5. A frame longer than the 256 KiB parser ceiling closes the connection with payload-too-large, and a 100 KiB control message is refused while the connection stays open.
 6. The 21st control message within one second on a connection is refused with rate-limited and never reaches Inspector.
 7. An unknown credential kid goes to Inspector and triggers no Socket key fetch. Unknown ticket kids trigger at most one ticket key fetch per 10 seconds.
-8. A validly signed credential yields authenticated only after Inspector accepts the connect report.
+8. A validly signed credential yields authenticated only after Inspector accepts regional presence and Notary grants global admission.
 9. A forwarded call carries the principal Socket verified, and a client-written playerId that differs is refused with forbidden by the destination.
 10. A message whose type + version is absent from the route table is answered with message-unknown and forwarded nowhere.
-11. A call that Inspector does not answer within 2 seconds is answered with retryable-unavailable, and Socket sends the command to Inspector exactly once.
+11. A call that Notary does not answer within 2 seconds is answered with retryable-unavailable, and Socket sends the command to Inspector exactly once.
 12. Replies carry result.requestId equal to the request's messageId when Inspector completes requests out of order.
 13. An Attach carrying an expired ticket with a valid signature is relayed to the engine the ticket names, and that engine's verdict reaches the client unchanged.
 14. An Attach carrying neither a ticket nor a session in the routing cache is answered with ticket-invalid and no Engine receives it.
@@ -3368,7 +3349,7 @@ Track connections by state, messages per second by route, relay throughput, proj
 53. A message on the Socket topic whose type is not DeliverProjection, or whose socketId is another instance's, is dead-lettered at once, delivers nothing, yields one error line and one counter record, and is never redelivered.
 54. A Consume answered queue-unknown makes Socket declare its topic, queue and binding again, and the next projection Inspector publishes reaches its connections.
 55. With Social and Feed declared, a ConversationEntry, an InviteChanged, a FriendPresence and a FeedUpdated published as DeliverToPrincipals on the delivery topic of a region reach every connection of the recipient in that region through the Socket topic of each instance holding one, and Socket consumes no queue of the delivery topic or the sink topic.
-56. In the Minimal profile, RoomState and AttachRedirect reach clients through the Socket topic on the coordination-store stream adapter with no process beyond Socket, Inspector, Engine and their storage infrastructure, and in traceless mode the Socket topic, its queue and its dead-letter key each carry a positive expiry.
+56. In the Minimal profile, RoomState and AttachRedirect reach clients through the Socket topic on the coordination-store stream adapter with no process beyond Notary, Socket, Inspector, Engine and their storage infrastructure, and in traceless mode the Socket topic, its queue and its dead-letter key each carry a positive expiry.
 57. ReadOwnProgression reaches Statistics when Statistics is declared and Profiles when only Profiles is, in both cases with the principal from the call context, and with neither declared it is answered with feature-unavailable without any network call, as in the Minimal profile and in traceless mode.
 58. With Statistics declared, Socket sends history and playback queries to Statistics with the verified principal. History replies contain no URLs or object keys. Without Statistics, recording files never enable playback or indexed history routes on Engine.
 59. Every request on an optional service route is one POST to /rpc/<type>/<version> carrying the client's message as its one request envelope, the client receives the callee's reply envelope unchanged within the 64 KiB control cap, and a call unanswered within 5 seconds is answered with retryable-unavailable.
@@ -3384,19 +3365,20 @@ Track connections by state, messages per second by route, relay throughput, proj
 69. With the process log queue above 75% of its bound, RecordObservation answers retryable-unavailable with a 1-second retry hint and emits nothing, and no accepted line is dropped under a burst of error lines.
 70. A client retry with one messageId yields at most two lines with one observationId, and Socket makes no store write and no Inspector call per observation.
 71. With the coordination store unavailable, a client observation for a running experiment is still answered from the instance's last copy of the definitions while gateway relay keeps its tick rate.
-72. In the Minimal profile with experiments enabled, a client observation is answered by Socket with no process beyond Socket, Inspector, Engine and their storage infrastructure, and in traceless mode with privacy.experimentsAllowed=true no line carries a subject field, a playerId, an address or a token.
+72. In the Minimal profile with experiments enabled, a client observation is answered by Socket with no process beyond Notary, Socket, Inspector, Engine and their storage infrastructure, and in traceless mode with privacy.experimentsAllowed=true no line carries a subject field, a playerId, an address or a token.
 
 ## 10. Inspector
 
-Inspector coordinates regional placement and installation-wide identity. It owns the room registry and room membership, presence, the engine registry and capacity reservations, session placement, ownership leases and epochs, quotas, idempotency records of client writes, admission and control tickets, temporary guest access, signing and verification of all profile tokens, the projection operations, the read path of live leaderboards and the reconciler. With Social declared it also owns per-principal presence tracking and the invite grants of private rooms, and with Social or Feed declared the delivery to principals. It also owns the per-player locks and saga records, the fallback assignment of session moves and the re-ticketing of a moved session. Inspector stores placement and principal state under expiring keys in their respective coordination namespaces. The explicitly enabled volatile ban list is process-local. Inspector does not own game simulation, seats, transport state, node pressure, durable member profiles, the event trace or media. It never consumes the event sink: facts that an optional service must place into Inspector keys arrive through the projection operations. Through the topic role and the queue role of "Integration bus" each Inspector instance consumes exactly three queues: its member queue of the round-robin group inspector on the Inspector work topic, its member queue of the round-robin group inspector on the delivery topic when Social or Feed is declared, and its own fan-out fleet queue. It publishes to the engine inbox topics, the fleet topic and the Socket topics, and never consumes a queue of another identity except a pruned engine's inbox queue in the reconciler.
+Inspector controls rooms and session placement in its region. It owns the room registry, membership and role checks, room blocks, quotas, engine capacity reservations, room and session tickets, placement leases and epochs, player locks, sagas and reconciliation. It moves growing rooms as a unit and reissues tickets only after a fenced move succeeds. Socket is its authenticated gateway. Inspector accepts trusted regional bindings and releases them on closure. Only Notary accepts bearer credentials, signs profile tokens, controls global admission and publishes region choices. Inspector never receives a profile token or reads Notary storage.
 
-The coordination store is an abstract role implemented across the service databases. Each database uses a networked key-value store with per-key atomic operations, key and hash-field expiry, server-side procedures over keys sharing one routing tag, an incremental key scan by pattern, and append-only streams with consumer groups. The reference adapter is a Redis-protocol store, with Valkey 9.0 or later as the default image and Redis 7.4 or later as the tested alternative. Every statement in this section holds in the Minimal profile, where Socket, Inspector and Engine use their own databases and serve guests only and persist no trace. The Standard and Full profiles change only what the presence of an optional service changes, and "Without Profiles" and "Minimal profile and traceless mode" in "Inspector" state each change.
+The coordination store is an abstract role implemented across the service databases. Each database uses a networked key-value store with per-key atomic operations, key and hash-field expiry, server-side procedures over keys sharing one routing tag, an incremental key scan by pattern, and append-only streams with consumer groups. The reference adapter is a Redis-protocol store, with Valkey 9.0 or later as the default image and Redis 7.4 or later as the tested alternative. Every statement in this section holds in the Minimal profile, where Notary, Socket, Inspector and Engine use their own databases and serve guests only and persist no trace. The Standard and Full profiles change only what the presence of an optional service changes, and "Without Profiles" and "Minimal profile and traceless mode" in "Inspector" state each change.
 
 ```mermaid
 flowchart LR
   Socket[Socket] -->|control operations and presence| Inspector[Inspector pool]
   Socket -->|connection projection| SD[(Socket database)]
-  Inspector -->|guests, keys and rooms| ID[(Inspector database)]
+  Notary -->|credentials and global admission| ND[(Notary database)]
+  Inspector -->|rooms and membership| ID[(Inspector database)]
   Engine[Engine] -->|snapshots, journal and seats| ED[(Engine database)]
   Inspector -->|placement| Shared[Scoped coordination procedures]
   Engine -->|registration, capacity and fencing| Shared
@@ -3423,11 +3405,12 @@ Give each service its own database and credentials. Instances of the same servic
 | Owner | Database and keys | Permitted cross-service access |
 | --- | --- | --- |
 | Socket | Regional connection projection {conn:C} and the optional experiment registry {experiments:G} | None. Inspector receives ReportPresence and SocketHeartbeat. Socket rebuilds connection records from memory. |
-| Inspector | Installation-wide guest and quota state {profile:P}, regional signing material {auth}, rooms {room:R}, player locks and sagas {player:P}, capacity {engine:E}, directory {region:G} and optional presence indexes | Engine can check a committed member field and saga, acquire and release the player lock and execute the specified registry, reservation and region procedures. Guest records, quotas, directory browsing and signing keys remain private. |
+| Notary | Registration requests, access keys, revocations and active connection grants | Private to Notary. Profiles stores registered identities through a private interface. |
+| Inspector | Room quota state, rooms {room:R}, player locks and sagas {player:P}, capacity {engine:E}, directory {region:G} and optional presence indexes | Engine can check a committed member field and saga and run the specified placement procedures. |
 | Engine | Regional session aggregate {session:S} including placement, lease, snapshot, journal and seat data | Inspector may inspect placement and lease state and run the specified placement, claim and reconciliation procedures. Only Engine can read recovery payloads or seat secrets. |
 | Engine | Optional encrypted recording files and per-session file metadata in object storage | Statistics can read sealed files for authorized playback and request deletion. No history database or user index exists on Engine. |
 | Statistics, when declared | Cross-region match history, session events, subject indexes and playback permissions | Socket forwards authorized queries. Engine publishes session and recording facts and never connects to this database. |
-| Transport | Regional topics, bound queues and dead letters {bus:G:topic}, plus sink shards only with consumers | Publishers append to named topics. Consumers read and acknowledge their own queues. Socket only consumes its projections in the three-service deployment. |
+| Transport | Regional topics, bound queues and dead letters {bus:G:topic}, plus sink shards only with consumers | Publishers append to named topics. Consumers read and acknowledge their own queues. Socket only consumes its projections in the four-service deployment. |
 
 Placement and fencing describe a restricted view of the owning databases. The adapter routes by tag to the original owner. For example, room membership and metadata stay together in Inspector. A snapshot commit checks the lease, replaces snapshot and players, advances the index and trims the journal together in Engine. Never copy a lease or member field into a second database to decide ownership. No service gets general read, scan or write access to another service's database.
 
@@ -3472,20 +3455,20 @@ Engine and region keys follow. The region directory is six keys under one tag, s
 | {region:G}:sagas | sorted set | key as engines | Inspector through region_saga_put and region_saga_remove | playerId scored by the deadline of its oldest pending saga entry; the reconciler's saga walk |
 | {region:G}:reconcile | string | 5 seconds | Inspector | reconciler mutex holder, walk cursor, quota cursor and the set of normal engines seen by the previous run |
 
-The profile meta, quota and idempotency keys have one authority per principal across the installation. Inspector uses the shared coordination namespace for these keys, routing every reservation for the same principal to one atomic writer. A quota field includes the room's region so each regional reconciler repairs only its own fields. Connection and presence keys describe regional Socket connections. Durable ban and entitlement projections are regional. DeleteAccount writes its revoked marker to the shared namespace. Each regional Inspector checks that marker before admission and during presence renewal. On finding it, Inspector closes the local connections with revoked. Procedures address a single namespace at a time. The guest meta hash exists only for guests.
+Notary owns the global identity namespace. Inspector owns regional room bindings and coordinates room quotas through a consistent writer per player. Even when the identifiers are equal the databases have different owners. No service reads another service's private records. The following tables indicate the owning service for each key.
 
 | Key pattern | Type | Lifetime | Writer | Purpose |
 | --- | --- | --- | --- | --- |
-| {profile:P}:meta | hash | guest credential lifetime, 7 days by default | Inspector | expiring gameplay metadata on registered guest issuance or first temporary guest connection: username, role, issuedAt, claimedBy, redirectTo |
+| {profile:P}:meta | hash | guest credential lifetime, 7 days by default | Notary | expiring gameplay metadata on registered guest issuance or first temporary guest connection: username, role, issuedAt, claimedBy, redirectTo |
 | {profile:P}:conns | hash, per-field expiry | principal's credential lifetime, renewed at every connect report; connection fields 60 seconds | Inspector | control generation counter; connectionId → generation and socketId for live connections; with presence tracking on, each field also carries status (available or away) and activity (roomId, gameId and room visibility, or none) |
 | {profile:P}:presence | hash | as {profile:P}:conns | Inspector, recomputed by every procedure that writes a conns field | exists only with presence tracking on: state (online, away, in-session or offline), revision, since, gameId, roomId, roomVisibility, lastActiveAt; read by ReadPresence |
 | {profile:P}:quota | hash, per-field expiry | 24 hours, renewed on write; reservation fields 30 seconds; rate fields 60 seconds | Inspector | confirmed fields owned:R and joined:R; reservation fields; room-operation rate counter |
 | {profile:P}:idempotency | hash, per-field expiry | each field 10 minutes after completion | Inspector | type + idempotencyKey → payload hash, state, minted identifiers, result without secrets |
 | {profile:P}:entitlements | hash, per-field expiry | each field until + 24 hours | Inspector through ProjectEntitlement | feature → value, until, revision |
-| {profile:P}:revoked | string | until guest expiry for DeleteAccount or ban expiry for a suspension, otherwise the longest configured credential lifetime + 1 hour | Inspector through ProjectBan, RevokeBan and DeleteAccount | until, scope, reason, revision |
+| {profile:P}:revoked | string | until guest expiry for DeleteAccount or ban expiry for a suspension, otherwise the longest configured credential lifetime + 1 hour | Notary through ProjectBan, RevokeBan and DeleteAccount | until, scope, reason, revision |
 | {conn:C} | hash | 60 seconds, renewed every 20 seconds | Socket | socketId, playerId, generation, state, attachments |
 | {experiments:G} | hash, per-field expiry | each field until endsAt + 7 days, or closedAt + 7 days after an early close; the key until its latest field | Socket through experiment_define, experiment_close and experiment_restore | experiment registry: experimentId → ExperimentDefinition with revision, salt and overrides, and a rev field; exists only with experiments.enabled=true |
-| {auth}:keys | hash | longest configured credential lifetime + rotation period + 1 hour, 8 days + 1 hour by default without Profiles or 31 days + 1 hour with Profiles, renewed at every rotation | Inspector only | kid → issuer, material, notBefore, retiredAt: signing keys and the region's relay secret |
+| {auth}:keys | hash | longest configured credential lifetime + rotation period + 1 hour, 8 days + 1 hour by default without Profiles or 31 days + 1 hour with Profiles, renewed at every rotation | Notary only | kid → issuer, material, notBefore, retiredAt: signing keys and the region's relay secret |
 | {events:G:n} | stream | entries trimmed to 10 minutes; key renewed on append | Engine, Inspector, Profiles | sink shards, 16 per region; created only when a consumer is declared |
 | {presence:G:n} | sorted set | 60 seconds, renewed by every write and by Reconcile | Inspector | exists only with presence tracking on; 16 per region by playerId hash: playerId scored by the expiry of its latest conns field; the reconciler's presence sweep |
 | {board:B} | sorted set | season horizon + 7 days | Statistics | live leaderboard projection read by ReadBoard |
@@ -3637,7 +3620,7 @@ The installation key set has one procedure on {auth}. auth_publish(kid, issuer, 
 
 ### 10.4 Operations and sagas
 
-Clients call IssueGuestToken directly on Inspector under the limits in "Credential issuance". Socket routes the remaining operations for authenticated clients after the client obtains the directory directly from Inspector. Every authenticated client mutation first runs rate_take where the room-operation limit applies, then idempotency_claim, and finishes with idempotency_complete, under the rules of "Identifiers, time, counters and envelopes". A replay returns the recorded result and re-runs only the issuance of tickets, credentials and secrets, which are never stored. Every mutation answers retryable-unavailable with a retry hint of 1 second, full jitter, up to 10 seconds, while the store is unreachable.
+Clients use Notary for discovery, temporary issuance and registration. Socket routes authenticated room operations to Inspector with a verified connection context. Identity operations listed below belong to Notary. No room operation accepts a client-supplied principal.
 
 The room operations create and change rooms and their memberships.
 
@@ -3681,11 +3664,8 @@ Engines and optional services call the service operations with their service cre
 | ReportSessionResult | lease_release(final) → session_settle → room_attach_session(clear) → region_session_remove | each step idempotent, so the Engine's retry converges; stale-epoch |
 | ClaimGuest | require Profiles caller → apply verified mapping through guest_claim | already-claimed, forbidden |
 | ReadGuest(playerId) | caller holds the Profiles service credential, for an audited ReadProfile → read the guest record → internal quota calculation for playerId; answers username, effective limits and current counts | forbidden, not-found |
-| IssueGuest(playerId, username) | authenticate Profiles as caller → accept its registered guest ID and validated name → guest_touch → sign with fixed guest role | forbidden, username-invalid, retryable-unavailable |
 | ProjectBan, RevokeBan | installation scope: profile_project(revoked) → for every room of the region named by the principal's joined quota fields whose members hash holds a member field of P, the leave saga with that field's connectionId: lock_acquire(P) → SyncRoomMember(leave, banned) when a session is active → region_saga_put → saga_prepare(leave) → room_leave → saga_commit → quota_release(joined) → lock_release → region_saga_remove → region_room_put → CloseConnections to the Sockets of the principal's live connections, retried for 60 seconds; a repeat with the same revision writes no second revoked entry and runs only the leave sagas still missing; room scope, RevokeBan: room_unblock on that room; room scope, ProjectBan on a current member: lock_acquire(P) → SyncRoomMember(leave, banned) when a session is active → region_saga_put → saga_prepare(leave) → room_block with the fence → saga_commit → quota_release(joined) → lock_release → region_saga_remove; room scope, ProjectBan on a non-member: room_block with no fence; room profile: room_close | an older revision returns ignored; saga-busy is retried by the calling service's outbox |
 | ProjectEntitlement | profile_project(entitlements) → EntitlementUpdated to the owner of each active session in a room named by the principal's joined quota fields | an older revision returns ignored |
-| VerifyToken | require available Profiles for any non-guest token → verify credential by purpose → check revocation and bans → resolve identity at Profiles when needed | expired, revoked, banned, issuer-unknown, feature-unavailable, retryable-unavailable |
-| IssueMember | require Profiles caller → ResolveIdentity → check sanctions → sign member credential and renewal token | forbidden, banned, erased, retryable-unavailable |
 | ReadPresence(profileIds) | at most 500 ids → presence_read per id → the presence hash per id | message-invalid above 500 ids |
 | ProjectInvite(roomId, inviterId, inviteeId, inviteId, until) | room_grant → gameId and visibility | room-unknown, room-closed, forbidden, invites-full; never an outbox entry, because its answer decides whether the invite exists |
 | RevokeInvite(roomId, inviteeId, inviteId) | room_ungrant | none; idempotent, retried by Social's outbox |
@@ -3790,11 +3770,9 @@ Inspector exposes deliveries to principals by projection type, delivered connect
 
 ### 10.8 Credentials, tickets and keys
 
-Inspector signs guest and member credentials, renewal tokens, admission tickets and control tickets with the installation key set in {auth}:keys; credential content and lifetimes are those of "Profile, roles, permissions and quotas". Inspector encrypts each attachment secret inside the signed ticket under the installation ticket-encryption key, as "Security and privacy" defines. Inspector distributes only public ticket verification keys to Socket and Engine, plus the ticket-encryption key to Engine alone. Profile token keys remain private to Inspector. Engines verify only tickets, never credentials.
+Notary signs profile credentials and renewal tokens and owns {auth}:keys. The signing key is never distributed to Inspector, Engine or Socket. Only an authenticated private service can call VerifyToken. A failure grants no access.
 
-A single-region installation without AUTH_SIGNING_KEY generates its signing key with auth_publish(ifAbsent), so concurrent Inspector processes converge on one key. Rotation every 24 hours uses a kid derived from the rotation period's index, so every process proposes the same kid and the first ifAbsent write wins. A retired key stays verifiable for the longest configured credential lifetime + 1 hour, which the {auth} lifetime covers. Inspector never re-publishes a generated key from its memory: a lost generated key is replaced by a new one, and guests obtain new identities.
-
-A multi-region installation always runs with an operator-supplied key set; the validate command refuses more than one region without AUTH_SIGNING_KEY. Every region's Inspector seeds {auth}:keys from that set with auth_publish(ifAbsent) at start and whenever it finds the key absent, so a guest credential verifies in every region by construction. The ticket-encryption key is a symmetric member of the set, seeded and rotated with the signing keys under the same kid rule. The relay secret is the one per-region member: each region generates its own with auth_publish(ifAbsent) under issuer relay and rotates it with the signing keys.
+Inspector signs room admission and control tickets with separate ticket keys. Engine checks those tickets, the current ownership epoch and the committed membership fence. Ticket verification neither grants a new Socket connection nor substitutes for Notary. Rotate ticket keys independently of profile credentials.
 
 ### 10.9 Reconciler
 
@@ -3827,7 +3805,7 @@ Takeover is proactive through the reconciler, and the crash re-adoption target o
 
 **Single Redis instance per region**
 
-The three-service game deployment uses one standalone Redis instance per region with zero replicas. No regional data is copied to another region. The US and EU instances have independent lifecycles. Logical ownership remains separate. Socket keeps live connections in memory. Inspector keeps its lobby and guest state in memory in the sample. Only Engine connects to the local Redis instance. Use the same isolation in Compose with one private network per regional store.
+The four-service game deployment uses one standalone Redis instance per region with zero replicas. No regional data is copied to another region. The US and EU instances have independent lifecycles. Logical ownership remains separate. Socket keeps live connections in memory. Inspector keeps its lobby and guest state in memory in the sample. Only Engine connects to the local Redis instance. Use the same isolation in Compose with one private network per regional store.
 
 In the on-demand deployment the regional Engine VM starts one Redis container bound to 127.0.0.1. Engine waits for Redis readiness and uses its configured session ceiling. Inspector queries capacity and waits for placement confirmation over the private regional Engine endpoint. A failed store blocks new placements and admissions in that region. Guest signing, directory discovery and other regions remain available. Engine stops the VM and Redis together after one idle minute without new placements or occupied seats. It fences new admission before requesting shutdown and reopens admission if the request fails.
 
@@ -3837,7 +3815,7 @@ Redis holds the session-to-room index for ten minutes after the last use, placem
 
 **Optional replicated deployments**
 
-Each Valkey or Redis database supports the three topologies below. A deployment changes topology by configuration. The production layout in "Topology of an installation" applies separately to the Socket, Inspector and Engine databases and any separately hosted stream store.
+Each Valkey or Redis database supports the three topologies below. A deployment changes topology by configuration. The production layout in "Topology of an installation" applies separately to the Notary, Socket, Inspector and Engine databases and any separately hosted stream store.
 
 | Topology | Use | Failover and write loss | Requirements |
 | --- | --- | --- | --- |
@@ -3891,7 +3869,7 @@ An engine-only partition is the case in which play on the isolated copy is disca
 
 ### 10.13 Region locality
 
-Each region has its own placement keyspace, regional Inspector, Socket and Engine fleet. The central Inspector serves the configured region choices and handles its own region like any other regional Inspector. Once a client selects another region, that region's Socket contacts its own Inspector directly. Inspector instances coordinate local rooms and sessions and share installation-wide identity and quota state. ListRegions uses the static region directory. A failed placement store makes that region unavailable. No live room silently changes region.
+Each region has its own Inspector, Socket and Engine fleet. Notary publishes the public directory and selects a default for new clients. Socket uses the same Notary authority across regions but reports membership only to its own Inspector. Region selection never moves an account or changes its signing key.
 
 Inspector uses store.principalAddresses for the shared profile keys. In a single region they may use its own regional database. The same lifetime, atomicity and privacy rules apply in both namespaces. If the shared authority is unreachable, operations requiring it return retryable-unavailable without issuing a new identity, assuming an unused quota or clearing a claim. A regional connection count concerns only that Socket pool. Relay secrets are local to the Engine fleet.
 
@@ -3899,21 +3877,21 @@ A regional projection operation writes only the keyspace of the region whose Ins
 
 ### 10.14 Without Profiles
 
-Without Profiles every principal uses an unregistered guest token, and Inspector is the only signer. GetQuota reads the role values of the quotas configuration group; the guest defaults are 1 room owned and 2 rooms joined across the installation. No moderator or admin exists, so IssueControlTicket answers forbidden for every principal; a room owner's player uses the host controls of its own attachment. ClaimGuest has no caller and the registration operations of "Profile, roles, permissions and quotas" answer feature-unavailable.
+Without Profiles every principal uses an unregistered guest token, and Notary is the only credential signer. GetQuota reads the role values of the quotas configuration group; the guest defaults are 1 room owned and 2 rooms joined across the installation. No moderator or admin exists, so IssueControlTicket answers forbidden for every principal; a room owner's player uses the host controls of its own attachment. ClaimGuest has no caller and the registration operations of "Profile, roles, permissions and quotas" answer feature-unavailable.
 
-No projection operation has a caller, so {profile:P}:revoked holds only forgotten entries and {profile:P}:entitlements stays absent. Social and Feed require Profiles, so presence tracking stays off and no grant, private visibility, delivery topic or delivery to principals exists. Sanctions are Kick from a session, SetRoomBlock(blocked=true) for the room's lifetime, the rate limits and credential expiry; no durable ban exists, because no durable identity exists. An operator may enable the volatile Inspector ban list of “Bans, suspension and sanctions”. Points are unavailable, including with Statistics alone. A game profile declaring requiresProfiles=true or requiresInventory=true is refused at CreateRoom with feature-unavailable.
+No projection operation has a caller, so {profile:P}:revoked holds only forgotten entries and {profile:P}:entitlements stays absent. Social and Feed require Profiles, so presence tracking stays off and no grant, private visibility, delivery topic or delivery to principals exists. Sanctions are Kick from a session, SetRoomBlock(blocked=true) for the room's lifetime, the rate limits and credential expiry; no durable ban exists, because no durable identity exists. An operator may enable the volatile Notary ban list of “Bans, suspension and sanctions”. Points are unavailable, including with Statistics alone. A game profile declaring requiresProfiles=true or requiresInventory=true is refused at CreateRoom with feature-unavailable.
 
-When Profiles is declared, Inspector still signs and verifies all profile credentials. Profiles supplies current member identity and projects durable bans for enforcement. Room profiles become durable aggregates in Profiles. The room key caches admission fields and Inspector still owns live membership, state, sessionId and revision.
+When Profiles is declared, Notary signs and verifies all profile credentials. Profiles supplies current member identity and projects durable bans for enforcement. Room profiles become durable aggregates in Profiles. The room key caches admission fields and Inspector still owns live membership, state, sessionId and revision.
 
 With Payment present, GetQuota reads entitlement values from {profile:P}:entitlements and falls back to role values only when the projection is absent, logging a warning for a member. Tickets re-signed for a moved session carry the feature list from the current projection. A Payment or Profiles outage never downgrades a principal whose projected entitlement has not reached until. With Statistics present, ReadBoard answers from {board:B}, and a move reaches the trace as Inspector's placement facts; without it, ReadBoard answers feature-unavailable. No optional service consumes a queue of the work, engine inbox, fleet, delivery or Socket topics, so locks, sagas and moves behave identically in every profile. Recording configuration never affects room operations. With Social present, presence tracking is on, private rooms and their grants exist, and ReadPresence, ProjectInvite, RevokeInvite and DeliverToPrincipals have a caller; with Feed present, DeliverToPrincipals carries FeedUpdated. Either one's presence creates the delivery topic, to which both only publish. Neither consumes a queue of a core topic or takes a player lock, and no room, session or admission path waits on either. A declared but unreachable optional service is degraded, never absent: its projections stay enforced until their lifetimes end, and no Inspector operation waits for it.
 
 ### 10.15 Minimal profile and traceless mode
 
-The minimal anonymous deployment is the Minimal profile in traceless mode: Socket, Inspector and Engine with their own databases, guests only, mode=traceless on all three services. The mode setting has no default; an Inspector started without it fails start and names both values. In traceless mode Inspector refuses to start when any optional service or a message broker is declared, or the store reports persistence enabled. The coordination-store stream adapter is the only legal adapter of the topic role and the queue role, because every broker family may retain messages on disk. The work, engine inbox, fleet and Socket topics, their queues and their dead-letter streams are keys with expiries: 10-minute and 60-second horizons, a 1-hour dead-letter retention and a 60-second idle expiry. Messages carry playerId and connectionId only inside these expiring keys, and a move writes nothing outside expiring store keys. Inspector queries the store's snapshot and append-log settings at start and every 60 seconds. On a change it logs at error, answers StartSession with retryable-unavailable while the violation lasts and leaves running sessions and adoptions untouched.
+The minimal anonymous deployment is the Minimal profile in traceless mode: Notary, Socket, Inspector and Engine with their own databases, guests only, mode=traceless on all four services. The mode setting has no default; an Inspector started without it fails start and names both values. In traceless mode Inspector refuses to start when any optional service or a message broker is declared, or the store reports persistence enabled. The coordination-store stream adapter is the only legal adapter of the topic role and the queue role, because every broker family may retain messages on disk. The work, engine inbox, fleet and Socket topics, their queues and their dead-letter streams are keys with expiries: 10-minute and 60-second horizons, a 1-hour dead-letter retention and a 60-second idle expiry. Messages carry playerId and connectionId only inside these expiring keys, and a move writes nothing outside expiring store keys. Inspector queries the store's snapshot and append-log settings at start and every 60 seconds. On a change it logs at error, answers StartSession with retryable-unavailable while the violation lasts and leaves running sessions and adoptions untouched.
 
 The store runs in its ephemeral profile: persistence disabled, diskless replication on both sides, slow-query log and command monitoring disabled, memory bounded with eviction disabled and server-log redaction of user data where the adapter offers it. A store at its bound therefore refuses writes, and every caller fails closed. The conformance suite inspects the store's own log for identifiers instead of trusting the redaction setting. Every key Inspector writes carries a positive expiry; the longest-lived are {auth}:keys at 8 days + 1 hour with the defaults and the guest record at the guest credential lifetime. Room idle lifetime is 1 hour.
 
-No {events:G:n} or {board:B} key exists, because no consumer and no Statistics can be declared. No {profile:P}:presence, {presence:G:n}, {room:R}:grants or {bus:G:deliver} key exists either, connection fields carry no status or activity, and visibility private answers feature-unavailable, because Social cannot be declared. A clean session end deletes the snapshot, journal and players keys inside lease_release; the remaining index holds no playerId, username or address and expires 10 minutes later. Inspector limits temporary guest issuance using a rotating, in-memory address digest on its own public endpoint. No service call carries an address. At every level Inspector logs sessionId and roomId only as 64-bit keyed digests under a per-process key rotated every 24 hours, never playerId, username, token, ticket, attachment secret or payload; correlationId stays. The generated signing key is legal only in a single-region installation, and its loss with the ephemeral dataset ends every guest identity, which traceless mode accepts.
+No {events:G:n} or {board:B} key exists, because no consumer and no Statistics can be declared. No {profile:P}:presence, {presence:G:n}, {room:R}:grants or {bus:G:deliver} key exists either, connection fields carry no status or activity, and visibility private answers feature-unavailable, because Social cannot be declared. A clean session end deletes the snapshot, journal and players keys inside lease_release; the remaining index holds no playerId, username or address and expires 10 minutes later. Notary limits temporary guest issuance using a rotating, in-memory address digest on its own public endpoint. No service call carries an address. At every level Inspector logs sessionId and roomId only as 64-bit keyed digests under a per-process key rotated every 24 hours, never playerId, username, token, ticket, attachment secret or payload; correlationId stays. The generated signing key is legal only in a single-region installation, and its loss with the ephemeral dataset ends every guest identity, which traceless mode accepts.
 
 ### 10.16 Conformance
 
@@ -3954,7 +3932,7 @@ No {events:G:n} or {board:B} key exists, because no consumer and no Statistics c
 35. An installation-scope ban is enforced in a region only after that region acknowledged the projection.
 36. A guest credential issued in one region verifies in every region of a multi-region installation, and the guest keeps the same profile and quotas.
 37. The validate command refuses a configuration with more than one region and no AUTH_SIGNING_KEY.
-38. Concurrent Inspector processes starting on an empty {auth} converge on one generated signing key.
+38. Concurrent Notary processes starting on an empty {auth} converge on one generated signing key.
 39. Without Profiles, ClaimGuest and moderator control tickets are unavailable and CreateRoom for a game requiring Profiles answers feature-unavailable.
 40. In traceless mode Inspector refuses to start when an optional service is declared or store persistence is enabled, and answers StartSession with retryable-unavailable within 60 seconds of persistence being enabled at run time while running sessions and adoptions continue.
 41. In traceless mode no Inspector log line at info or above, and no line of the store's own log, matches a playerId, username, address, token or ticket pattern.
@@ -4035,7 +4013,7 @@ No {events:G:n} or {board:B} key exists, because no consumer and no Statistics c
 116. Without Social and Feed no {bus:G:deliver} key exists and no Inspector instance declares a queue on the delivery topic.
 117. A DeliverToPrincipals message is handled by exactly one Inspector instance except as a redelivery after a visibility lapse, and one older than the 60-second horizon is acknowledged unread and counted as expired.
 118. A message on the Inspector work topic, an engine inbox topic or the delivery topic whose type, schema or producer kind the topic does not admit is dead-lettered at once, logged at error and counted, and nothing redelivers it.
-119. The Minimal profile runs the work, engine inbox, fleet and Socket topics on the regional coordination-store stream adapter, creates no delivery topic and runs no process beyond Socket, Inspector, Engine and their storage infrastructure.
+119. The Minimal profile runs the work, engine inbox, fleet and Socket topics on the regional coordination-store stream adapter, creates no delivery topic and runs no process beyond Notary, Socket, Inspector, Engine and their storage infrastructure.
 120. After an ephemeral store restart each Inspector instance answered queue-unknown declares its queues and bindings again and resumes consuming without a restart.
 121. JoinRoom and GetSessionTicket with the progression owner and Inventory unreachable answer within their budgets with the same outcome as with both reachable, Inspector issues no call on the service channel for either, and every admission ticket carries the feature list Inspector read at issue and no progression or inventory data.
 122. After a region acknowledged an installation-scope ProjectBan, every attachment of the principal in that region, direct transports included, ends through a committed leave saga with SyncRoomMember(leave, banned) for each of its room memberships there, each saga-busy is retried by the calling service's outbox until those sagas commit, and CloseConnections reaches the Sockets of its live connections within 60 seconds.
@@ -4049,7 +4027,7 @@ Engine owns the runtime of every session whose lease it holds at the current epo
 
 Engine receives work as messages on its own inbox queue, which delivers at least once with order optional. A message is a trigger, not authority: the coordination store holds every outcome, and the Engine checks the store against every message id it received before it admits an attachment. A session never spans engines in this version. A session that outgrows its node moves whole to a free engine, which adopts it from the offloaded state, or stops admitting new members; it never ends for capacity.
 
-Every rule in this section holds in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only and no optional service. Each database uses its ephemeral profile in traceless mode, which leaves no persisted trace; standard mode may explicitly enable Engine recording storage. There the topic role and the queue role run on coordination-store streams, and the player lock, the saga record, the move offer and the claim are store keys, so sagas and moves need nothing else. Each subsection states what changes when an optional service is present.
+Every rule in this section holds in the Minimal profile: Notary, Socket, Inspector and Engine with their own databases, guests only and no optional service. Each database uses its ephemeral profile in traceless mode, which leaves no persisted trace; standard mode may explicitly enable Engine recording storage. There the topic role and the queue role run on coordination-store streams, and the player lock, the saga record, the move offer and the claim are store keys, so sagas and moves need nothing else. Each subsection states what changes when an optional service is present.
 
 ### 11.1 Process architecture
 
@@ -4584,7 +4562,7 @@ A suspended or fenced engine sends no end write. A session ending faulted or fai
 
 The snapshot envelope carries each tenure's baseRevision and context part states, never a pending write or an unsubmitted observation (see "Offload worker"). An adopter, a move target and a class A successor write under their own ownerEpoch and incarnation, so their first write of a tenure supersedes the predecessor's last. An adopter that resumed from an older snapshot reports the contribution and the save of the state it holds, so the sum keys and the save rewind exactly as far as the session did, never further. Max and min keys and unlocks keep every value a checkpoint applied, even when the session rewinds. After Restore the context worker fetches the bundle again for every seated tenure under the context budget. It delivers the answers in a later OnPlayerContext without a second OnJoin, and each tenure keeps its baseRevision.
 
-Track context budget lapses, progression writes by outcome, save refusals, progression-busy answers and progression-lost, and experiment_module_observations_total by game and outcome, submitted, dropped or refused, and by code for outcome refused, with the experiments part in the context series. Alert on progression-lost above zero, on context budget lapses above 5% of admissions for 5 minutes and on Observe drops above 1% of Observe calls for 10 minutes. Log every call at debug. Log a lapsed context budget, save-refused and, coalesced, Observe refusals by experiment and code as experiment-refused and Observe drops as experiment-module-dropped at warn, the last two with component experiments. Log progression-lost at error. Metric labels carry region, engine, game and outcome only, and code on outcome refused, never a playerId or a subjectId. In traceless mode no progression call exists, an experiment call exists only when privacy.experimentsAllowed=true accompanies experiments.enabled=true, and the context worker's log lines follow "Anonymous traceless mode". The Minimal profile carries the experiment path with no process beyond Socket, Inspector, Engine and their storage infrastructure.
+Track context budget lapses, progression writes by outcome, save refusals, progression-busy answers and progression-lost, and experiment_module_observations_total by game and outcome, submitted, dropped or refused, and by code for outcome refused, with the experiments part in the context series. Alert on progression-lost above zero, on context budget lapses above 5% of admissions for 5 minutes and on Observe drops above 1% of Observe calls for 10 minutes. Log every call at debug. Log a lapsed context budget, save-refused and, coalesced, Observe refusals by experiment and code as experiment-refused and Observe drops as experiment-module-dropped at warn, the last two with component experiments. Log progression-lost at error. Metric labels carry region, engine, game and outcome only, and code on outcome refused, never a playerId or a subjectId. In traceless mode no progression call exists, an experiment call exists only when privacy.experimentsAllowed=true accompanies experiments.enabled=true, and the context worker's log lines follow "Anonymous traceless mode". The Minimal profile carries the experiment path with no process beyond Notary, Socket, Inspector, Engine and their storage infrastructure.
 
 ### 11.16 Recording setting and session history
 
@@ -4754,13 +4732,13 @@ With an event sink consumer declared, the flusher publishes the session's remain
 132. A game whose GameProfile.experiments lists none, and every game while experiments.enabled=false, makes no ReadVariants call, and a rejoin inside the resume window makes none either.
 133. A session adopted from an older snapshot re-issues the observationIds of the re-simulated ticks, and an observation recorded before Restore and not yet submitted is never submitted.
 134. The generator counts 8 experiment pairs in the maximal OnPlayerContext it checks against the 4 KiB host event payload cap.
-135. The Minimal profile runs the experiment path with no process beyond Socket, Inspector, Engine and their storage infrastructure, and in traceless mode the context worker issues no experiment call unless privacy.experimentsAllowed=true accompanies experiments.enabled=true.
+135. The Minimal profile runs the experiment path with no process beyond Notary, Socket, Inspector, Engine and their storage infrastructure, and in traceless mode the context worker issues no experiment call unless privacy.experimentsAllowed=true accompanies experiments.enabled=true.
 
 ## 12. Transports and wire codec
 
 The Engine owns every transport adapter that reaches a session, the simulation-plane codec and the per-receiver sequencing, acknowledgement and baseline state. Socket owns the Client connection, WebSocket protocol negotiation and the gateway adapter, which terminates TLS for WebSocket clients and relays their attachment streams to the owning Engine (see "Socket"). This section defines the adapter interface, lanes, the simulation encodings and their limits, negotiation, tick and send rates up to 128 Hz per transport, ticket consumption, the attachment gate, re-attachment after a session move, frame budgets, the binary frame layout, the JSON frame, sequencing, acknowledgement, snapshots and deltas, interest management, replay windows and rate limits. It does not define the session object boundary, prediction or lockstep, which belong to "Portable session object, client prediction and state synchronization", nor media routing and the media frame envelope, which belong to "Audio and video". The service queue, the player lock, the join saga and the move procedure belong to "Integration bus", "Inspector" and "Engine runtime". This section defines only the point where their outcome becomes a transport connection.
 
-Every rule here holds in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only, no optional service. The five required adapters, the optional QUIC-based adapter and the embedded relay all run in the Minimal profile, as do both simulation encodings and every tick rate up to 128 Hz. The attachment gate and session moves run there on the coordination-store stream adapter of the service queue and need no other component. No optional service changes a byte on the wire; the subsection "Optional services, traceless mode and restarts" states what changes around it.
+Every rule here holds in the Minimal profile: Notary, Socket, Inspector and Engine with their own databases, guests only, no optional service. The five required adapters, the optional QUIC-based adapter and the embedded relay all run in the Minimal profile, as do both simulation encodings and every tick rate up to 128 Hz. The attachment gate and session moves run there on the coordination-store stream adapter of the service queue and need no other component. No optional service changes a byte on the wire; the subsection "Optional services, traceless mode and restarts" states what changes around it.
 
 ### 12.1 Lanes and reliability classes
 
@@ -5204,11 +5182,11 @@ Every limit below is a starting budget, not advertised capacity. Exceeding a rat
 | --- | --- | --- | --- |
 | Control messages | 20 per second | Per Client connection and per direct Transport connection | Socket on the control connection and gateway streams; Engine on direct transports |
 | Room operations | 5 per minute | Per principal | Inspector |
-| Guest registration or temporary token issuance | 60 per minute | Per address digest | Profiles for registration, Inspector for temporary issuance, in memory |
+| Guest registration or temporary token issuance | 60 per minute | Per address digest | Profiles for registration, Notary for temporary issuance, in memory |
 | Reconnects | 3 per minute | Per principal, keyed by the resume token's playerId | Owning Engine |
 | Inputs | 128 queued per player, which holds the 16-tick early edge at 128 Hz with 8 inputs per tick | Per SessionPlayer | Engine; overflow dropped and counted |
 | Simulation rates | tickRate 1 to 128 Hz and a sendRate dividing it; under JSON at most 30 Hz and 15 Hz | Per game profile | Validate command; placement by maxTickRate |
-| Concurrent connections | `inspector.connectionsPerPrincipal` (default 2) | Per principal across all regions | Default Inspector replaces the oldest |
+| Concurrent connections | `notary.connectionsPerPrincipal` (default 2) | Per principal across all regions | Notary replaces the oldest |
 
 A reconnect is an Attach by resume token after the attachment's previous transport connection closed. A transport switch while the previous connection is still open does not count, and neither does a re-attach with the ticket of an AttachRedirect or of a move's fallback GetSessionTicket. Parser ceilings apply before decoding, and a version outside the supported range is refused before any payload is parsed. Every attachment carries at least one frame per second in each direction while live. Default idle timeout: **15 seconds** without a valid frame; the receiver then closes the Transport connection with idle-timeout and the attachment enters suspended for the resume window.
 
@@ -5331,7 +5309,7 @@ Export and Import serve the planned-restart handoff only; the last column of the
 
 The session object is the game session a developer implements: a pure simulation that holds its state in a generated state container and touches the world only through the host/session boundary. This section defines that boundary, the determinism the object must keep, the runners that host it, the two sync models, the client prediction protocol and the state synchronization operations. It does not define the tick scheduler, lag policy or offload of the owning Engine, the binary frame layout or the group and mute rules. Those belong to "Engine runtime", "Transports and wire codec" and "Session, players, teams, groups, observer and session events".
 
-Every rule in this section holds in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only, no optional service. Prediction, lockstep, the sandboxed server runner, snapshots, deltas and digests need no optional service. Socket is unchanged by this section, and Inspector changes only in that an engine may refuse a placement whose artifact it cannot load. The subsection "Optional services and the Minimal profile" states each change an optional service or traceless mode makes; no other subsection depends on one.
+Every rule in this section holds in the Minimal profile: Notary, Socket, Inspector and Engine with their own databases, guests only, no optional service. Prediction, lockstep, the sandboxed server runner, snapshots, deltas and digests need no optional service. Socket is unchanged by this section, and Inspector changes only in that an engine may refuse a placement whose artifact it cannot load. The subsection "Optional services and the Minimal profile" states each change an optional service or traceless mode makes; no other subsection depends on one.
 
 ### 13.1 Session object
 
@@ -5976,8 +5954,8 @@ Each concern has one owner. The table names what Profiles holds and what stays w
 
 | Concern | Profiles owns | Owned elsewhere |
 | --- | --- | --- |
-| Registration | all guest and member registration, guest claims, member aggregate and account roles | Inspector signs tokens and maintains expiring gameplay state. Temporary access creates no account. |
-| Credentials | sign-in proof, stored identity and renewal family state | Inspector issues and verifies all profile tokens and signs tickets |
+| Registration | Private registration persistence, unique guest claims, member aggregate and account roles | Notary owns the public registration and sign-in operations. Temporary access creates no account. |
+| Credentials | Stored proofs, identity status and renewal family state | Notary signs and verifies credentials. Inspector issues independent room tickets. |
 | Sanctions | ban facts, audit records | enforcement: Inspector and Socket |
 | Rooms | durable room profile | live room key and room lifecycle: Inspector |
 | Points | optional read through Statistics | Statistics calculates and holds guest and member balances when Profiles is configured |
@@ -6003,13 +5981,13 @@ SignIn(method, proof) → member credential, renewal token. The password method 
 
 RenewCredential(renewalToken) → member credential, renewalToken. Renewal re-reads the stored role and the ban state, never the previous credential. Each renewal rotates the token; presenting a rotated token again revokes every token of that sign-in with revoked, because reuse means the token leaked. SignOut(renewalToken) revokes the same family. Default member credential lifetime: **1 hour**; renewal token lifetime: 30 days, rotated on every use. These are starting values, not security guarantees.
 
-Profiles forwards each presented guest credential and renewal token to Inspector's VerifyToken. For renewal and sign-out the call specifies purpose renewal and only Profiles may request it. Inspector verifies the token's purpose, signature, subject, family and expiry. Profiles checks the returned family and token identifier against its active record and atomically consumes it on rotation. It requests a replacement from IssueMember for the same family. Only the winning rotation can return the new pair. Sign-out and replay revoke the family. Profiles stores identifiers and revocation state only.
+Notary verifies presented guest and renewal credentials before calling Profiles. Profiles consumes a rotation atomically, persists only identifiers and revocation state, and returns a fresh rotation in the same family. Only Notary can sign the next credential pair.
 
-ResolveIdentity is a private read restricted to Inspector. It returns stored identity and sanction state without a credential and never calls Inspector recursively. RegisterGuest, RegisterMember, SignIn and RenewCredential return only tokens issued by Inspector. An unavailable Inspector prevents issuance even if the proof was valid.
+ResolveIdentity is a private read restricted to Notary. It returns stored identity and sanction state without a credential and never calls Notary recursively. RegisterGuest, RegisterMember, SignIn and RenewCredential return only tokens issued by Notary. An unavailable Notary prevents issuance even if the proof was valid.
 
 ### 15.4 Public operations
 
-Profiles exposes its own public HTTPS POST /graphql endpoint for RegisterGuest, RegisterMember, SignIn and RenewCredential. The client sends registration variables only to Profiles. The public contract is [Profiles GraphQL](./profiles.graphql). Inspector's separate public endpoint provides IssueGuestToken without arguments only when registration is unavailable. Credentials are returned only after Inspector signs them. Other authenticated account operations use Socket's Profiles route. State changes on an authenticated Socket connection carry idempotencyKey. Registration and sign-in precede connection and carry no principal-scoped key. GraphQL operation names use the message names in Appendix C, with lower camel case mutation fields as defined in the schema. A repeated RegisterMember creates no second member or claim, because email and claim records are unique by store constraint. A repeated SignIn issues one more renewal token family. A RenewCredential repeated after a lost reply presents a rotated token and revokes that sign-in, so the client signs in again. Profiles checks every moderator and admin operation against the stored role at the time of the call; the role inside a credential is a hint, not authority.
+The public registration, sign-in and renewal operations in this table run at [Notary](./notary.graphql). Profiles supplies private account operations. Authenticated profile requests use the Socket gateway.
 
 | Operation | Caller | Result | Errors |
 | --- | --- | --- | --- |
@@ -6095,9 +6073,9 @@ Profiles produces GuestClaimed, ProfileErased and RoleChanged. Each uses the sin
 
 ### 15.10 Absence and degradation
 
-When Profiles is absent there is no registration endpoint. The client binding reports feature-unavailable for RegisterGuest, RegisterMember, SignIn and RenewCredential without sending a request. Clients can explicitly request an unregistered guest token from Inspector. Authenticated account operations through Socket return feature-unavailable without a network call. Payment, Inventory, Social and Feed cannot be declared, because the validate command refuses each of them without Profiles. A game profile with requiresProfiles=true is refused at CreateRoom with feature-unavailable. Guest progression is then owned by Statistics when Statistics is declared and is session-only otherwise. The games history is then owned by Statistics when Statistics is declared. With neither declared no history exists, and ReadHistory, ReadSessionHistory and ReadSessionEvents answer feature-unavailable from Socket without a network call.
+When Profiles is absent there is no registration endpoint. The client binding reports feature-unavailable for RegisterGuest, RegisterMember, SignIn and RenewCredential without sending a request. Clients can explicitly request an unregistered guest token from Notary. Authenticated account operations through Socket return feature-unavailable without a network call. Payment, Inventory, Social and Feed cannot be declared, because the validate command refuses each of them without Profiles. A game profile with requiresProfiles=true is refused at CreateRoom with feature-unavailable. Guest progression is then owned by Statistics when Statistics is declared and is session-only otherwise. The games history is then owned by Statistics when Statistics is declared. With neither declared no history exists, and ReadHistory, ReadSessionHistory and ReadSessionEvents answer feature-unavailable from Socket without a network call.
 
-When Profiles is declared but unreachable, the client binding reports retryable-unavailable for registration, sign-in and renewal. It never forwards these requests to Inspector or Socket. No new member authentication or renewal succeeds. Already admitted sessions follow their expiry and lease rules. Clients may separately request temporary guest access from Inspector. As progression owner, an unreachable Profiles leaves each admitted member's progression part pending and then unavailable, and a checkpoint answers unavailable. Each end write is retried for the 10-minute final-state retention, then logged as progression-lost at error with a counter. As history owner, an unreachable Profiles leaves ReadHistory answered with retryable-unavailable from Socket after 5 seconds, and its summary lists catch up from the sink when it returns within the 10-minute horizon.
+When Profiles is declared but unreachable, the client binding reports retryable-unavailable for registration, sign-in and renewal. It never forwards these requests to Inspector or Socket. No new member authentication or renewal succeeds. Already admitted sessions follow their expiry and lease rules. Clients may separately request temporary guest access from Notary. As progression owner, an unreachable Profiles leaves each admitted member's progression part pending and then unavailable, and a checkpoint answers unavailable. Each end write is retried for the 10-minute final-state retention, then logged as progression-lost at error with a counter. As history owner, an unreachable Profiles leaves ReadHistory answered with retryable-unavailable from Socket after 5 seconds, and its summary lists catch up from the sink when it returns within the 10-minute horizon.
 
 Projected bans stay enforced in every region until their lifetimes end, because enforcement reads only Inspector's keys. Only operations that need Profiles wait within their call budget. Active sessions continue. In traceless mode a declared Profiles fails start (see "Anonymous traceless mode").
 
@@ -6105,21 +6083,21 @@ Projected bans stay enforced in every region until their lifetimes end, because 
 
 The password verifier is the output of a salted memory-hard password-hashing function with cost parameters in configuration; the password itself is never stored, logged or placed in an outbox. Failed sign-ins are limited per email digest and per address digest: default 5 failures per 15 minutes, then rate-limited for 15 minutes. These are starting values for abuse tests, not lockout guarantees. Registration shares the 60 issuances per minute per address digest limit of guest issuance.
 
-Profiles authenticates every call to Inspector with its service credential. Only Profiles can request IssueGuest, IssueMember or ClaimGuest. Its public registration listener exposes no service calls or signing keys. Variables, credentials and proofs remain in memory for the request and never enter logs or the outbox.
+Profiles accepts private registration and authentication operations from Notary with a verified service identity. Only Notary holds signing keys. Variables, proofs and credentials stay out of logs.
 
 Logs follow "Observability and logging": lines carry profileId only as a keyed digest above debug and never carry email, personal fields, passwords, tokens or addresses. Every ReadProfile on another principal, SetRole, Ban, Unban, DefineExperiment, CloseExperiment and erasure appends an AuditRecord in the same unit of work, under the security and abuse retention class of 6 to 12 months with pseudonymous identifiers. An action whose audit append fails is refused with audit-unavailable, so no unaudited moderator action exists.
 
 ### 15.12 Conformance
 
-1. Without Profiles there is no registration. Socket answers feature-unavailable for authenticated account routes without a network call. Temporary guest issuance at Inspector creates no account.
+1. Without Profiles there is no registration. Socket answers feature-unavailable for authenticated account routes without a network call. Temporary guest issuance at Notary creates no account.
 2. The validate command refuses a configuration declaring Payment or Inventory without Profiles.
-3. Profiles cannot sign a credential or verify a guest proof locally. An IssueGuest or IssueMember request from any other service fails with forbidden.
+3. Profiles cannot sign credentials. Notary checks the purpose of the supplied proof and obtains a verified account from Profiles before issuing any member credential.
 4. Two concurrent RegisterMember calls with the same email create one member and one email-taken reply.
 5. SignIn answers the same invalid-credentials code for an unknown email and for a wrong password.
 6. A sixth failed SignIn for one email within 15 minutes answers rate-limited.
 7. RenewCredential issues a credential carrying the stored role, not the role of the previous credential.
 8. Presenting a rotated renewal token revokes every renewal token of that sign-in.
-9. A newly issued member credential verifies through Inspector from every Socket region. No profile token key reaches Profiles.
+9. A newly issued member credential verifies through Notary from every Socket region. No profile token key reaches Profiles.
 10. ResolveNames with 101 playerIds fails with ids-too-many, and a guest id in the request answers none.
 11. ReadProfile by a moderator returns historyUnavailable=true and still appends its AuditRecord when Statistics does not answer within 2 seconds.
 12. A Ban whose AuditRecord append fails changes no ban and enqueues no ProjectBan.
@@ -6509,7 +6487,7 @@ A declared but unreachable Statistics is degraded, never absent. Engines and Ins
 
 Statistics stores no email, username, address or raw user credential. Its private playback state keeps only token digests. Events carry pseudonymous playerIds, and payloads come from the closed schemas of the message inventory, so a module cannot place free text into the trace beyond its declared extension messages. Operators keep custom event payloads free of personal data; the ingester refuses a payload above 4 KiB like the Engine's ring. A Progression save is a closed object of the game's declared save struct, at most 2 KiB, so the same rule holds for progression. No history read returns a URL, a manifest, an object key, a segment key, a raw event row or a display name. The experiment observations table holds no playerId, profileId, username, address, connectionId, credential, salt or free-text string, only the fields of the experiment lines. experiment-summary answers an admin or the operator service credential with aggregates only.
 
-Statistics reads the sink and writes its board keys with its own service credential; it holds no right on Inspector keys. It serves ReadStandings to Feed's service credential and calls ReadAudience on Social with its own service credential, receiving only friend recipients and historyVisibility, and its facts for Feed carry playerIds, identifiers and integers only, never a username. Admin operations require the admin role verified by Inspector. Statistics cannot read the stored role, so a demoted admin keeps access for at most its remaining credential lifetime, 1 hour by default. Every correction is audited. Logs follow "Observability and logging" and carry sessionId and playerId only as keyed digests above debug.
+Statistics reads the sink and writes its board keys with its own service credential; it holds no right on Inspector keys. It serves ReadStandings to Feed's service credential and calls ReadAudience on Social with its own service credential, receiving only friend recipients and historyVisibility, and its facts for Feed carry playerIds, identifiers and integers only, never a username. Admin operations require the admin role verified by Notary. Statistics cannot read the stored role, so a demoted admin keeps access for at most its remaining credential lifetime, 1 hour by default. Every correction is audited. Logs follow "Observability and logging" and carry sessionId and playerId only as keyed digests above debug.
 
 ### 16.25 Conformance
 
@@ -6861,7 +6839,7 @@ The pushes travel through Inventory's outbox and are retried until the Engine ac
 
 ### 18.7 Public operations
 
-Clients reach Inventory only through the Inventory route of "Socket", and every operation requires a member principal. Admin operations require a credential with role admin issued and verified by Inspector, so a demoted admin keeps access for at most its remaining credential lifetime of 1 hour. Each appends an AuditRecord through Inventory's own AuditRepository in the same unit of work.
+Clients reach Inventory only through the Inventory route of "Socket", and every operation requires a member principal. Admin operations require a credential with role admin issued and verified by Notary, so a demoted admin keeps access for at most its remaining credential lifetime of 1 hour. Each appends an AuditRecord through Inventory's own AuditRepository in the same unit of work.
 
 | Operation | Caller | Result | Errors |
 | --- | --- | --- | --- |
@@ -7672,7 +7650,7 @@ Statistics owns the history database and playback state. Engine owns capture fil
 
 With recording.enabled=false, Engine allocates no new capture buffers, subscribers, spool or per-match key. openRecordingSegments stays zero. All games run normally and no new match manifest is created. Existing history remains subject to access and retention rules.
 
-In standard mode the three required services can save encrypted recording files without Statistics. They expose no recording discovery, history, playback or deletion API. Files expire under the configured retention rules. With recording disabled, this deployment needs no recording storage.
+In standard mode the four required services can save encrypted recording files without Statistics. They expose no recording discovery, history, playback or deletion API. Files expire under the configured retention rules. With recording disabled, this deployment needs no recording storage.
 
 Traceless mode refuses enabled recording and active recording storage or spool configuration at startup. No match timeline, media or manifest survives the session.
 
@@ -7761,15 +7739,15 @@ Theater conformance:
 12. Theater with a null integration sink streams the committed audience projection without a Session Tap, consumes no sink fact, persists no media or game-event replay, owns no progression/history/recording, and releases all stream resources on close or expiry.
 ## 22. Anonymous traceless mode
 
-Traceless mode is the privacy mode in which the mandatory core leaves no record that outlives a session and can identify a person. It runs on the Minimal profile: Socket, Inspector and Engine with their own databases, guests only and no optional service. The mode is an explicit setting that tests can falsify, not a consequence of which services happen to be configured. This section defines a trace, lists what the core never writes and fixes the store profile, key lifetimes, logging and memory rules. It also names the traces that the core cannot control and states what each optional service adds when an installation runs in mode=standard.
+Traceless mode is the privacy mode in which the mandatory core leaves no record that outlives a session and can identify a person. It runs on the Minimal profile: Notary, Socket, Inspector and Engine with their own databases, guests only and no optional service. The mode is an explicit setting that tests can falsify, not a consequence of which services happen to be configured. This section defines a trace, lists what the core never writes and fixes the store profile, key lifetimes, logging and memory rules. It also names the traces that the core cannot control and states what each optional service adds when an installation runs in mode=standard.
 
 ### 22.1 Definition of a trace
 
 A protected byte is a byte derived from a principal identifier, a username, a network address, a message payload or a media frame. Derived covers copies, encodings, compressed and encrypted forms, and every digest except one keyed under a key held only in process memory. Principal identifiers are playerIds and the profileIds of user profiles. Network addresses are client addresses and ports, forwarded-address headers and ICE candidates. Message payloads are control payloads, inputs, chat, host-event payloads and the session state computed from them.
 
-Volatile memory is the process memory of Socket, Inspector and Engine, plus the memory of the coordination store running in its ephemeral profile. A transfer between two of these processes over a network link or the local handoff socket stays inside volatile memory, because no byte is staged on disk on the way. A participant entitled to a byte is a session participant who receives it under the visibility rules of "Session, players, teams, groups, observer and session events" and "Audio and video". Delivery to such a participant is the purpose of the installation, not a trace.
+Volatile memory is the process memory of Notary, Socket, Inspector and Engine, plus the memory of the coordination store running in its ephemeral profile. A transfer between two of these processes over a network link or the local handoff socket stays inside volatile memory, because no byte is staged on disk on the way. A participant entitled to a byte is a session participant who receives it under the visibility rules of "Session, players, teams, groups, observer and session events" and "Audio and video". Delivery to such a participant is the purpose of the installation, not a trace.
 
-A trace is any of three things. First, a protected byte that exists outside volatile memory, other than at a participant entitled to it or, only with privacy.experimentsAllowed=true, as the variant and the verified object of an experiment-observation line of "Socket", which carries no subject field and no digest of one. Second, a protected byte in the coordination store under a key or hash field without a positive expiry. Third, a record that outlives its session and that the operator can attribute to a person with means reasonably likely to be used. An installation is traceless when Socket, Inspector and Engine run with mode=traceless and the core produces no trace.
+A trace is any of three things. First, a protected byte that exists outside volatile memory, other than at a participant entitled to it or, only with privacy.experimentsAllowed=true, as the variant and the verified object of an experiment-observation line of "Socket", which carries no subject field and no digest of one. Second, a protected byte in the coordination store under a key or hash field without a positive expiry. Third, a record that outlives its session and that the operator can attribute to a person with means reasonably likely to be used. An installation is traceless when Notary, Socket, Inspector and Engine run with mode=traceless and the core produces no trace.
 
 The third clause holds by construction for the records that outlive a session. The guest record, the quota and idempotency fields, the room keys and the session index hold no address, no device identifier and no personal field. A playerId is 128 random bits minted by Inspector, and a username is free text that the guest chose and that nobody verifies. The core holds no means to link either to a person; the treatment of the guest record is a product decision recorded in "Open questions". An experiment-observation line outlives its session in the operator's log store. In traceless mode it holds the variant, the verified object and sessionId only as a keyed digest under a key held only in process memory, never a subject field or a digest of a subject. Its schema admits only booleans, bounded numbers and enum strings under names that declare no identifier; a definer who encodes an identifier into a numeric range defeats that rule, which this section states rather than hides. The override entries of {experiments:G} name guests by playerId only, under the expiry of "Key lifetimes".
 
@@ -7795,18 +7773,18 @@ The join saga of "Inspector" mints the messageId of a client-started saga as a h
 
 ### 22.3 Mode and configuration flags
 
-The mode setting takes the values traceless and standard and has **no default**. A Socket, Inspector or Engine started without it fails start and names both values, so adding an optional service later never flips an installation silently. The mode is one installation-wide value, checked at run time as well as offline. SocketHeartbeat carries the Socket's mode, and RegisterEngine carries the Engine's mode and a digest of its placement group. Inspector refuses a registration whose values differ from its own with configuration-invalid; the refused process logs at error and stays not ready. The validate command takes every service's environment at once for the offline check and refuses a configuration in which the three services carry different values. mode=standard is a privacy mode, not a deployment profile, and a Minimal profile may run in it. The reference single-host compose file sets traceless; the reference orchestrator manifests require the value and supply none.
+The mode setting takes the values traceless and standard and has **no default**. A Notary, Socket, Inspector or Engine started without it fails start and names both values, so adding an optional service later never flips an installation silently. The mode is one installation-wide value, checked at run time as well as offline. SocketHeartbeat carries the Socket's mode, and RegisterEngine carries the Engine's mode and a digest of its placement group. Inspector refuses a registration whose values differ from its own with configuration-invalid; the refused process logs at error and stays not ready. The validate command takes every service's environment at once for the offline check and refuses a configuration in which the four services carry different values. mode=standard is a privacy mode, not a deployment profile, and a Minimal profile may run in it. The reference single-host compose file sets traceless; the reference orchestrator manifests require the value and supply none.
 
 | Key | Values and default | Read by | Rule in traceless mode |
 | --- | --- | --- | --- |
-| mode | traceless or standard; no default | Socket, Inspector, Engine | required; equal on all three services |
-| privacy.debugAllowed | true or false; default false | Socket, Inspector, Engine | debug logging and per-session debug flags refused unless true; a warning at start when true |
-| logging.identifiers | digest or raw; default digest in traceless mode, raw in standard mode | Socket, Inspector, Engine | raw refused |
-| integration.consumers and the optional service addresses | list of declared optional services; default empty | Socket, Inspector, Engine | must be empty |
+| mode | traceless or standard; no default | Notary, Socket, Inspector, Engine | required; equal on all four services |
+| privacy.debugAllowed | true or false; default false | Notary, Socket, Inspector, Engine | debug logging and per-session debug flags refused unless true; a warning at start when true |
+| logging.identifiers | digest or raw; default digest in traceless mode, raw in standard mode | Notary, Socket, Inspector, Engine | raw refused |
+| integration.consumers and the optional service addresses | list of declared optional services; default empty | Notary, Socket, Inspector, Engine | must be empty |
 | recording.enabled | true or false; default false | Engine | must be false |
 | offload.forensicPath, recording.spoolPath, logging.debugPath | local paths; default unset | Engine | must be unset |
-| queue.adapter | store-streams or broker; default store-streams | Socket, Inspector, Engine | must be store-streams |
-| queue.brokerAddresses | list of addresses; default unset | Socket, Inspector, Engine | must be unset |
+| queue.adapter | store-streams or broker; default store-streams | Notary, Socket, Inspector, Engine | must be store-streams |
+| queue.brokerAddresses | list of addresses; default unset | Notary, Socket, Inspector, Engine | must be unset |
 | experiments.enabled | true or false; default false | Socket, Engine | true refused unless privacy.experimentsAllowed=true; false in the traceless preset |
 | privacy.experimentsAllowed | true or false; default false | Socket, Engine | a warning at start when true; experiment-observation lines then carry no subject field whatever experiments.subjectPolicy says |
 
@@ -7818,12 +7796,12 @@ The start-time gate runs before any listener binds. Each refusal logs configurat
 
 | Condition refused in traceless mode | Checked by | Outcome |
 | --- | --- | --- |
-| An optional service declared, by consumer list or by address | Socket, Inspector, Engine | start refused |
+| An optional service declared, by consumer list or by address | Notary, Socket, Inspector, Engine | start refused |
 | Engine recording enabled | Engine | start refused |
 | A path-typed key set | Engine | start refused |
-| queue.adapter=broker, integration.sinkAdapter=broker, or any queue.brokerAddresses or integration.brokerAddresses entry | Socket, Inspector, Engine | start refused, naming the broker family |
-| logging.identifiers=raw | Socket, Inspector, Engine | start refused |
-| Debug logging or a per-session debug flag without privacy.debugAllowed=true | Socket, Inspector, Engine | start refused |
+| queue.adapter=broker, integration.sinkAdapter=broker, or any queue.brokerAddresses or integration.brokerAddresses entry | Notary, Socket, Inspector, Engine | start refused, naming the broker family |
+| logging.identifiers=raw | Notary, Socket, Inspector, Engine | start refused |
+| Debug logging or a per-session debug flag without privacy.debugAllowed=true | Notary, Socket, Inspector, Engine | start refused |
 | Store persistence reported enabled, or the persistence query unanswered | each service at start; Inspector every 60 seconds | start refused; at run time, error log and StartSession refused |
 | experiments.enabled=true without privacy.experimentsAllowed=true | validate command, Socket and Engine | start refused; with both set, a warning at start |
 | A configuration definition of the experiments group holding an override entry | validate command and Socket | start refused with configuration-invalid naming the experimentId |
@@ -7834,7 +7812,7 @@ Presence of an optional service is declared in configuration, never probed. A pr
 
 | Extension role | Real adapter when | Null adapter, the production behavior of the Minimal profile |
 | --- | --- | --- |
-| Registration | Profiles declared | Inspector issues and verifies only temporary guest access tokens. No registration is performed. |
+| Registration | Profiles declared | Notary issues and verifies only temporary guest access tokens. No registration is performed. |
 | Event sink | at least one consumer declared | compiled-in no-op; no tap allocated and no stream key written |
 | Entitlement source | Payment declared | static per-role limits of the quotas configuration group |
 | Theater stream | Theater declared and Engine theater.enabled=true | no uplink, viewer connection or output queue exists |
@@ -7846,7 +7824,7 @@ Social and Feed fill no extension role, and no mandatory-core path calls either.
 
 ### 22.5 Coordination store profile
 
-The Minimal profile uses one logical database per service and regional queues. The three-service game deployment uses process memory for Socket and Inspector and one standalone Redis per region for Engine handoffs. Traceless mode requires the ephemeral profile for every database and queue. Optional Engine recording in mode=standard adds regional object storage and a bounded spool only. Inspector owns player locks and saga records. Expiring service streams provide queues without a separate broker. In traceless mode persistence is disabled on every node: the store takes no point-in-time snapshot of the dataset and keeps no append log. Replication is diskless on both sides, so neither a primary nor a replica stages the dataset in a file. The slow-query log and command monitoring are disabled, because both record command arguments. Memory is bounded, eviction is disabled, and the server log omits key names and values where the adapter offers that redaction.
+The Minimal profile uses one logical database per service and regional queues. The four-service game deployment uses process memory for Socket and Inspector and one standalone Redis per region for Engine handoffs. Traceless mode requires the ephemeral profile for every database and queue. Optional Engine recording in mode=standard adds regional object storage and a bounded spool only. Inspector owns player locks and saga records. Expiring service streams provide queues without a separate broker. In traceless mode persistence is disabled on every node: the store takes no point-in-time snapshot of the dataset and keeps no append log. Replication is diskless on both sides, so neither a primary nor a replica stages the dataset in a file. The slow-query log and command monitoring are disabled, because both record command arguments. Memory is bounded, eviction is disabled, and the server log omits key names and values where the adapter offers that redaction.
 
 The store requires authentication with one account per service, is never reachable by clients and sits on the private network of "Security and privacy".
 
@@ -7854,7 +7832,7 @@ Each service queries the persistence settings of every store node it reaches at 
 
 Eviction is never a memory guard for the coordination store, because the protocol reads the absence of a lock, lease or registry key as its expiry. Operators size the memory limit from the load test so that the declared capacity fits below it. At the memory bound the store refuses writes with an out-of-memory error, which every caller treats as store unavailability and fails closed; Inspector alerts when used memory exceeds 80% of the bound. Inspector also reads the store's eviction counter with the 60-second check and logs at error when it rises, which only a misconfigured policy allows.
 
-A restart of the ephemeral store loses the whole dataset. Engines keep simulating, run index_restore for every session they hold and re-register, and guests whose signing key was generated at Inspector start re-register unless the operator supplies AUTH_SIGNING_KEY. That loss is the intended behavior of the profile: durable state exists only when an optional service holds it. With experiments enabled, each Socket instance that finds {experiments:G} absent while its copy holds live definitions writes them back through experiment_restore, under their stored revisions and expiries.
+A restart of the ephemeral store loses the whole dataset. Engines keep simulating, run index_restore for every session they hold and re-register, and guests whose signing key was generated at Notary start reconnect unless the operator supplies AUTH_SIGNING_KEY. That loss is the intended behavior of the profile: durable state exists only when an optional service holds it. With experiments enabled, each Socket instance that finds {experiments:G} absent while its copy holds live definitions writes them back through experiment_restore, under their stored revisions and expiries.
 
 The same restart removes every player lock, saga record and service queue stream. An Engine holding a join message whose saga record vanished refuses its Attach with saga-incomplete after the verification wait, and the client retry runs the saga afresh. Attachments admitted before the restart continue. A recreated fence counter starts at the store clock in milliseconds × 1024, so no fence issued after the restart repeats one issued before it. A session move in flight completes or aborts under the store failover rule of "Engine runtime", never with two owners.
 
@@ -7918,7 +7896,7 @@ Log lines go to standard output only; the orchestrator's capture of it is the op
 
 ### 22.8 Rate limiters and addresses
 
-Rate limiters and region selection use the client address in process memory only. Each limiter keys its entries by a keyed digest of the address under the same kind of per-process key, rotated every 24 hours, and every entry expires within 24 hours. This is the only address-derived state of the core, and it never leaves process memory. Profiles limits guest registration and Inspector limits temporary guest token issuance. Socket keeps the accept-rate and per-address limits. the Engine keeps the reconnect limit, which it keys by principal at Attach.
+Rate limiters and region selection use the client address in process memory only. Each limiter keys its entries by a keyed digest of the address under the same kind of per-process key, rotated every 24 hours, and every entry expires within 24 hours. This is the only address-derived state of the core, and it never leaves process memory. Notary limits guest registration and temporary guest token issuance. Socket keeps the accept-rate and per-address limits. The Engine keeps the reconnect limit, which it keys by principal at Attach.
 
 Private Inspector operations take no address argument. The public token endpoint uses the client address only to compute a short-lived limiter key. The Engine holds client addresses in the transport state record of each attachment, in memory. During a class A handoff that record crosses the local handoff socket from memory to memory. No address enters a snapshot envelope, a journal batch, a service queue message, a store key, a sink fact or a metric in either mode, nor a log line in traceless mode. In mode=standard an address appears only in debug lines. A session move therefore carries no address from source to target: the target learns each client address only from that client's own re-attach.
 
@@ -7930,7 +7908,7 @@ Socket and Inspector hold protected bytes only for one request or one connection
 
 ### 22.10 Residual traces outside the core
 
-These traces arise outside Socket, Inspector and Engine. The core cannot prevent them; the reference deployments reduce them, and operators document the rest.
+These traces arise outside Notary, Socket, Inspector and Engine. The core cannot prevent them; the reference deployments reduce them, and operators document the rest.
 
 | Residual trace | Source | Reference deployment setting |
 | --- | --- | --- |
@@ -7948,7 +7926,7 @@ These traces arise outside Socket, Inspector and Engine. The core cannot prevent
 
 ### 22.11 Traces in standard mode
 
-An installation that declares an optional service runs in mode=standard, as in the Standard and Full profiles. Each declared service adds exactly the records of its row, under the retention its own section states. Socket, Inspector and Engine keep every rule of this section except the rules that mode=standard relaxes: raw identifiers at info, debug logging, local diagnostic paths, the store's persistence, an adapter of a broker family for the service topics or the sink topic, experiments without privacy.experimentsAllowed=true, and explicitly enabled Engine recording. Their experiment-observation lines carry subjectKind and subjectDigest unless experiments.subjectPolicy=none, and their configuration definitions may hold override entries.
+An installation that declares an optional service runs in mode=standard, as in the Standard and Full profiles. Each declared service adds exactly the records of its row, under the retention its own section states. Notary, Socket, Inspector and Engine keep every rule of this section except the rules that mode=standard relaxes: raw identifiers at info, debug logging, local diagnostic paths, the store's persistence, an adapter of a broker family for the service topics or the sink topic, experiments without privacy.experimentsAllowed=true, and explicitly enabled Engine recording. Their experiment-observation lines carry subjectKind and subjectDigest unless experiments.subjectPolicy=none, and their configuration definitions may hold override entries.
 
 | Source | Records added | Store | Default retention |
 | --- | --- | --- | --- |
@@ -7968,8 +7946,8 @@ Statistics and Engine recording may run without Profiles and then key every reco
 
 ### 22.12 Conformance
 
-1. Socket, Inspector and Engine each fail start without the mode setting, and the error names traceless and standard.
-2. The validate command, given the environments of all three services, refuses a configuration whose services carry different mode values.
+1. Notary, Socket, Inspector and Engine each fail start without the mode setting, and the error names traceless and standard.
+2. The validate command, given the environments of all four services, refuses a configuration whose services carry different mode values.
 3. Start in traceless mode with a Statistics address, or with any other optional service declared, fails with configuration-invalid naming the key.
 4. Start in traceless mode fails with configuration-invalid when recording.enabled=true or any path-typed key of the Engine is set.
 5. Start in traceless mode with debug logging and privacy.debugAllowed unset fails, and with privacy.debugAllowed=true the process logs a warning at start.
@@ -7979,7 +7957,7 @@ Statistics and Engine recording may run without Profiles and then key every reco
 9. A scripted 10-minute session with 4 guests, audio and groups leaves no changed file under any writable path of any container except the handoff socket inode.
 10. After that session every store node's data directory is empty.
 11. Every key and every hash field written during that session, {auth}:keys and the {region:G} keys included, carries a positive expiry.
-12. No log line of Socket, Inspector or Engine at any level, and no line of the store's own log, matches a playerId, username, address, token or payload pattern, the verified object of an experiment-observation line excepted.
+12. No log line of Notary, Socket, Inspector or Engine at any level, and no line of the store's own log, matches a playerId, username, address, token or payload pattern, the verified object of an experiment-observation line excepted.
 13. Every sessionId and roomId in a log line is a 16-character keyed digest, and two processes log different digests for the same session.
 14. Every metric label belongs to the closed label set, and no label value matches an identifier or address pattern.
 15. A clean session end removes the snapshot, journal and players keys within 1 second, and a crashed engine's snapshot expires within 10 minutes of its last write.
@@ -7991,7 +7969,7 @@ Statistics and Engine recording may run without Profiles and then key every reco
 21. A limiter entry keyed by an address digest expires within 24 hours, and a key rotation changes the digest of the same address.
 22. A store at its memory bound refuses writes, and no lease, lock or registry key disappears before its lifetime ends.
 23. In mode=standard a declared but unreachable optional service lets every mandatory service start, and its role answers with the degraded behavior of its own section, never the null adapter.
-24. Start of Socket, Inspector or Engine in traceless mode with queue.adapter=broker, integration.sinkAdapter=broker, or an entry in queue.brokerAddresses or integration.brokerAddresses fails with configuration-invalid naming the key and the broker family.
+24. Start of Notary, Socket, Inspector or Engine in traceless mode with queue.adapter=broker, integration.sinkAdapter=broker, or an entry in queue.brokerAddresses or integration.brokerAddresses fails with configuration-invalid naming the key and the broker family.
 25. Every player lock, saga field, fence counter, {region:G} sagas entry, service queue stream and dead-letter stream written during the scripted session carries a positive expiry.
 26. A session moved between two engines in traceless mode leaves no changed file under any writable path, and every key the move writes carries a positive expiry.
 27. No log line in traceless mode carries a saga messageId, fence or connectionId in clear, and a dead-lettered service queue message is logged without its data.
@@ -8331,7 +8309,7 @@ Bodies: one content type, application/json, with identity content encoding, and 
 
 Mutual authentication on every call: the caller signs the request with a keyed hash under its service credential of "Service authentication". The signature covers the callee's service kind, the caller's service kind and instance, type, version, messageId, a cryptographic digest of the body and issuedAt, and travels in the Call-Signature header. The callee signs its reply the same way over requestId, the caller's service kind, the reply body's digest and its own issuedAt. Each side verifies with the peer's current or previous credential from auth.trustedServices and refuses a signature whose issuedAt lies more than 60 seconds from its own clock. Mutual TLS, where enabled, authenticates the connection in addition to the signatures, never instead of them. The callee authorizes by the caller's service kind against the operation's caller list. Only a Socket caller may carry a principal context (playerId, role, regionId, connectionId and generation) in a request, and a callee trusts that context from no other kind.
 
-Idempotency key: the envelope's messageId is the call's idempotency key. The caller mints it once per logical call and reuses it with a byte-identical body on every retry. A write query whose owning section names its own duplicate basis, such as a revision, a request key, the terminal session index, the tenure rule of progression writes or the observationId of RecordObservation, keeps that basis. For every other write query the callee records caller service kind + type + messageId with the body digest and the reply for 10 minutes. It writes the record in the unit of work of the effect when it owns a store, and under a key with an expiry otherwise. A duplicate returns the recorded reply, and a different body under the same messageId answers idempotency-conflict. A read query keeps no idempotency record and may be repeated after authorization. VerifyToken always checks current validity on every attempt. For IssueMember, the family and token identifiers fix the issuance. Any retry must recheck authorization before reissuing. Neither operation stores a token or a reply containing one in an idempotency record.
+Idempotency key: the envelope's messageId is the call's idempotency key. The caller mints it once per logical call and reuses it with a byte-identical body on every retry. A write query whose owning section names its own duplicate basis, such as a revision, a request key, the terminal session index, the tenure rule of progression writes or the observationId of RecordObservation, keeps that basis. For every other write query the callee records caller service kind + type + messageId with the body digest and the reply for 10 minutes. It writes the record in the unit of work of the effect when it owns a store, and under a key with an expiry otherwise. A duplicate returns the recorded reply, and a different body under the same messageId answers idempotency-conflict. A read query keeps no idempotency record and may be repeated after authorization. VerifyToken always checks current validity on every attempt. For member credentials, the family and token identifiers fix the issuance. Any retry must recheck authorization before reissuing. Neither operation stores a token or a reply containing one in an idempotency record.
 
 Timeouts: every request carries the caller's remaining budget in milliseconds in the Call-Deadline header. Default call timeout: **5 seconds**; the interaction catalog of this subsection names every other budget. The callee never starts work past the deadline and abandons work it has not committed when the deadline passes; committed work keeps its recorded reply for the retry. A caller whose budget lapsed records over-deadline and handles it as unavailable.
 
@@ -8363,10 +8341,10 @@ RegisterEngine and Heartbeat are not cross-service interactions and appear in no
 | Interaction | Pattern and path | Owner | Budget | Failure behavior |
 | --- | --- | --- | --- | --- |
 | Client control request relayed by Socket | call, placement channel | Inspector | 10 seconds for JoinRoom, LeaveRoom, GetSessionTicket and SetRoomRole; 5 seconds otherwise | retryable-unavailable; the client retries with the same messageId and idempotencyKey |
-| Registration and account access | HTTPS GraphQL, client → Profiles | Profiles | 5 seconds | no registration while unavailable, no implicit guest issuance |
-| Temporary guest access | HTTPS GraphQL, client → Inspector | Inspector | 2 seconds | only when Profiles is absent or unreachable, no registration |
-| Profile token verification and signing | private placement calls, Socket and services → Inspector for VerifyToken, Profiles → Inspector for IssueGuest and IssueMember | Inspector | 2 seconds within the caller's deadline | retryable-unavailable, no local fallback |
-| ResolveIdentity | call, Inspector → Profiles | Profiles | within the enclosing authentication budget | fail closed when current data is required |
+| Registration and account access | HTTPS GraphQL, client → Notary | Notary → Profiles | 5 seconds | registration requires Profiles |
+| Temporary guest access | HTTPS GraphQL, client → Notary | Notary | 2 seconds | only when Profiles is absent or unreachable, no registration |
+| Profile token verification and signing | private TokenVerification, Socket → Notary | Notary | 5 seconds | no local verification on failure |
+| ResolveIdentity | call, Notary → Profiles | Profiles | within the enclosing authentication budget | fail closed when current data is required |
 | Socket connect reports, presence renewals and heartbeats | call, placement channel | Inspector | 2 seconds; renewal every 20 seconds | the conns field expires after 60 seconds and offline follows |
 | Client request to an optional service | call, service channel through Socket's route | the routed service | 5 seconds | retryable-unavailable; feature-unavailable from Socket without a call when the domain is undeclared |
 | MigrateSession and ReportSessionResult | call, placement channel, Engine lifecycle worker | Inspector | 5 seconds; ReportSessionResult retried for the 10-minute final-state retention | self-fence and suspension; result-lost after the retention |
@@ -8436,11 +8414,11 @@ An interaction absent from the three tables does not exist in this version. The 
 | Matchmaking, player abuse reports, item trading and gifting, progression feed items | none in this version |
 | Developer-defined services on the service channel | none; a game's extension domain travels only on the session and simulation channels |
 
-In the Minimal profile the adapter carries only the placement channel's calls between Socket, Inspector and Engine and, when experiments are enabled, the Engine's experiment calls to Socket and the operator's definition calls. Optional recording uploads add no service calls. No progression call exists there, the progression part of every player context bundle is session-only and its inventory part absent, and the module interface is the same as in every other profile. In traceless mode only the core's calls travel on the adapter, the experiment calls only with privacy.experimentsAllowed=true, and the adapter keeps no access log. Its log lines carry type, peer kind, duration and code, with sessionId and roomId as keyed digests, and never a body, a principal context, an address, a subjectId or an ExperimentObject. Track call latency per operation and peer kind, replies by code, statuses other than 200, retries, 429 refusals and signature refusals. Alert on signature refusals above zero and on a call p99 above 80% of its budget for 5 minutes. Log every call at debug, a retried call at warn and a signature refusal or an idempotency-conflict at error.
+In the Minimal profile the adapter carries only the placement channel's calls between Notary, Socket, Inspector and Engine and, when experiments are enabled, the Engine's experiment calls to Socket and the operator's definition calls. Optional recording uploads add no service calls. No progression call exists there, the progression part of every player context bundle is session-only and its inventory part absent, and the module interface is the same as in every other profile. In traceless mode only the core's calls travel on the adapter, the experiment calls only with privacy.experimentsAllowed=true, and the adapter keeps no access log. Its log lines carry type, peer kind, duration and code, with sessionId and roomId as keyed digests, and never a body, a principal context, an address, a subjectId or an ExperimentObject. Track call latency per operation and peer kind, replies by code, statuses other than 200, retries, 429 refusals and signature refusals. Alert on signature refusals above zero and on a call p99 above 80% of its budget for 5 minutes. Log every call at debug, a retried call at warn and a signature refusal or an idempotency-conflict at error.
 
 ### 23.21 Minimal profile and traceless mode
 
-The Minimal profile runs both roles on the regional coordination-store stream adapter. The Inspector work, engine inbox, fleet and Socket topics exist, the sink is the null adapter, no delivery topic exists and no process runs beyond Socket, Inspector, Engine and their storage infrastructure. A store outage stops Publish with unavailable, which every path handles as "Inspector" and "Engine runtime" state. An ephemeral restart of the transport namespace loses its topics, and each consumer declares its own again on its next Consume answered queue-unknown.
+The Minimal profile runs both roles on the regional coordination-store stream adapter. The Inspector work, engine inbox, fleet and Socket topics exist, the sink is the null adapter, no delivery topic exists and no process runs beyond Notary, Socket, Inspector, Engine and their storage infrastructure. A store outage stops Publish with unavailable, which every path handles as "Inspector" and "Engine runtime" state. An ephemeral restart of the transport namespace loses its topics, and each consumer declares its own again on its next Consume answered queue-unknown.
 
 In traceless mode every topic uses the coordination-store stream adapter, the only legal adapter in this mode. The start-time gate of "Anonymous traceless mode" refuses an adapter of any broker family by name, because every family may retain messages on disk. The sink and delivery topics do not exist, because no optional service may be declared. The work, inbox, fleet and Socket topics and their dead-letter streams are keys with expiries: 10-minute and 60-second horizons, a 1-hour dead-letter retention and a 60-second idle expiry. A dead-lettered message is logged with its type, a keyed digest of its messageId and its reason, never with its payload or an identifier. The dead-letter reader prints only the same fields unless privacy.debugAllowed=true. Lag metrics carry only the region and engine identity labels and the topic enum label, whose value is the topic kind, as "Anonymous traceless mode rules" in "Observability and logging" states. Queue messages carry playerId and connectionId only inside these expiring keys, which the definition of a trace permits. The experiments feature of "Socket" adds no topic, queue, sink fact or dead-letter stream in any profile or mode. Its calls travel on the service channel, its registry is {experiments:G} and its lines go to standard output.
 
@@ -8502,7 +8480,7 @@ In traceless mode the sink's null adapter is the only legal one, because declari
 48. A consumer of a core topic dead-letters a message whose type or producer kind "Message paths" does not admit for that topic.
 49. A coordination-store failover injected during 1000 joins may lose or repeat messages, and with the scripted clients retrying as the reference bindings do, every engine roster still equals the store's committed state at quiescence.
 50. Lag reports zero ready and in-flight messages within 60 seconds of quiescence.
-51. The Minimal profile runs statements 28 and 39 to 50 with no process beyond Socket, Inspector, Engine and their storage infrastructure.
+51. The Minimal profile runs statements 28 and 39 to 50 with no process beyond Notary, Socket, Inspector, Engine and their storage infrastructure.
 52. In traceless mode, start with an adapter of any broker family declared fails naming the family, every topic, queue and dead-letter key carries a positive expiry, and the file-system diff of "Anonymous traceless mode" shows no change.
 53. A round-robin group declared by a producer through BindQueue with no queue receives the messages published before its first member binds, and that member consumes every one of them still within the topic's horizon.
 54. Every call of a scripted Full-profile run is one HTTP POST to /rpc/<type>/<version> with one envelope each way, the player context fetch from the progression owner and from Inventory included, every request and reply body is application/json encoded and decoded by the generated codecs, with no runtime-reflection codec for contract messages in any binding's build, and a request with another content type or a path disagreeing with its envelope answers 400 and executes nothing.
@@ -8515,7 +8493,7 @@ In traceless mode the sink's null adapter is the only legal one, because declari
 61. A request above 64 KiB answers 413 without being parsed, and a request for a type and version the callee does not serve answers 404 and executes nothing.
 62. A 60 Hz session of 16 players whose progression owner and Inventory are unreachable for 10 minutes keeps its p99 tick below 80% of the period and calls OnJoin for every player within 2 seconds with the parts pending.
 63. No call is issued from a simulation worker in the scripted sessions of "Testing strategy and acceptance gates", which the testkit asserts by failing any call made on one.
-64. In the Minimal profile the RPC adapter carries only placement-channel calls between Socket, Inspector and Engine and, with experiments enabled, the Engine's ReadVariants and RecordObservation calls and the operator credential's DefineExperiment, CloseExperiment and ReadExperiments calls on Socket, and no progression call; recording adds no calls, and in traceless mode no call writes an access log and no call log line carries a body, a principal context, a playerId, an address, a subjectId or an ExperimentObject.
+64. In the Minimal profile the RPC adapter carries only placement-channel calls between Notary, Socket, Inspector and Engine and, with experiments enabled, the Engine's ReadVariants and RecordObservation calls and the operator credential's DefineExperiment, CloseExperiment and ReadExperiments calls on Socket, and no progression call; recording adds no calls, and in traceless mode no call writes an access log and no call log line carries a body, a principal context, a playerId, an address, a subjectId or an ExperimentObject.
 65. RegisterEngine and Heartbeat reach the coordination store only as the store procedures engine_register and engine_heartbeat run by the Engine, and no scripted run carries either as a call on the RPC adapter.
 66. Every experiment call of the Engine's context worker, of an optional service, of the operator's tooling and of Profiles' outbox reaches Socket at its region's internal Socket address, a definition reaches every region of the installation directory and is in effect in each from that region's acknowledgement, no experiment message appears on a topic or as a sink fact, and a RecordObservation retried with one messageId under the fault-injecting call adapter yields at most two experiment-observation lines with one observationId and writes no idempotency record.
 
@@ -8771,11 +8749,11 @@ These are required runtime tests, **not tests already performed by this specific
 
 An installation is one deployment of the mandatory core under one configuration and one installation key set. It is divided into regions, each with its own placement keyspace, Inspector pool, Socket pool and engine fleet, and each region is divided into clusters that act as failure domains. This section defines the region directory, the client's region choice, the room home, the scaling rule of every service, the auto-balancing of growing sessions and the reference deployments. It also defines the deployment of the chosen queue and topic adapters per profile, the call endpoints of the service channel per service, the deployment, backup and restore of Social, Feed and the versioned journal store, health and drain wiring, configuration through the environment and the upgrade and restart runbooks. It does not define the placement algorithm, leases or engine drain counters; "Engine node, lease, epoch, placement and capacity" defines them. Store topologies, the player lock and the join saga belong to "Inspector", and the class A handoff and the session move to "Engine runtime". The queue role, the topic role, their bindings and their adapter families belong to "Integration bus", the call rules of command-style RPC over HTTP to "Service channel" and the Socket drain steps to "Socket".
 
-Every rule here holds in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only and no optional service. A single host running that profile in traceless mode is the smallest conforming installation, and adding regions, clusters or optional services changes configuration only. The subsection "Optional services and the Minimal profile" states what each optional service adds. The mandatory Minimal-profile paths depend on no durable store, message broker or service mesh; optional recording in mode=standard adds the storage specified in "Recording".
+Every rule here holds in the Minimal profile: Notary, Socket, Inspector and Engine with their own databases, guests only and no optional service. A single host running that profile in traceless mode is the smallest conforming installation, and adding regions, clusters or optional services changes configuration only. The subsection "Optional services and the Minimal profile" states what each optional service adds. The mandatory Minimal-profile paths depend on no durable store, message broker or service mesh; optional recording in mode=standard adds the storage specified in "Recording".
 
 ### 25.1 Topology of an installation
 
-Each region has a placement keyspace. One of the regional Inspector pools doubles as the central Inspector for discovery and global connection admission. Inspector also serves a shared principal namespace. Socket and Inspector processes are interchangeable inside their region. An Engine is one process per node, registered under an engineId in one region and one cluster. Clients discover regions through the public directory and reach the selected region through Socket. They may also reach Inspector for temporary access, the Engine transport ports and optional relay, and Profiles for registration when configured. Every asynchronous message between services travels through the topic role and the queue role. A producer publishes only to a topic, a consumer reads only its own queue bound to that topic with binding mode fan-out or round-robin, and no consumer assumes any order between two messages. Every request and reply between services is a call on the service channel: one HTTP POST of command-style RPC to the callee's call listener on the private network. A worker that holds a budget makes each call, never a simulation worker (see "Service channel endpoints").
+Each region has a placement keyspace. Notary serves discovery and global connection admission. Inspector also serves a shared principal namespace. Socket and Inspector processes are interchangeable inside their region. An Engine is one process per node, registered under an engineId in one region and one cluster. Clients discover regions through the public directory and reach the selected region through Socket. Clients reach Notary for registration or temporary access and the Engine transport ports or optional relay for play. Every asynchronous message between services travels through the topic role and the queue role. A producer publishes only to a topic, a consumer reads only its own queue bound to that topic with binding mode fan-out or round-robin, and no consumer assumes any order between two messages. Every request and reply between services is a call on the service channel: one HTTP POST of command-style RPC to the callee's call listener on the private network. A worker that holds a budget makes each call, never a simulation worker (see "Service channel endpoints").
 
 ```mermaid
 flowchart LR
@@ -8818,7 +8796,8 @@ Social and Feed are installation-scoped and run in one region only. Social runs 
 | Component | Count per region | State | Reached by |
 | --- | --- | --- | --- |
 | Socket | one or more instances | rebuildable connection registry only | clients through a layer-4 balancer |
-| Inspector | one regional pool of one or more processes. The default pool also serves central discovery | regional rooms and one installation-wide guest authority | Socket, Engine and trusted services on the private listener. Clients discover regions through Socket and request temporary access on Inspector's public endpoint. |
+| Notary | one installation-wide authority | region directory, credentials, revocations and global admission streams | public discovery and GraphQL, private verification and admission from Socket |
+| Inspector | one regional pool per region | room membership, capacity and placement | private Socket and Engine calls |
 | Engine | one per node, any number of nodes | sessions in RAM and recovery keys in the Engine database | clients directly; Socket gateway link; Inspector through the engine's inbox queue; Inventory's InventoryChanged calls at its registered service address |
 | Coordination store | one standalone Redis per region in the game deployment. Separate logical databases by owner | expiring keys grouped by owner and tag | owning service and scoped coordination procedures only |
 | Topics and queues | one Inspector work topic, one inbox topic per engine, one fleet topic and one Socket topic per Socket instance; the delivery topic with Social or Feed; the sink topic with any optional service; each with its bound queues and dead-letter queues | messages within their horizon, dead letters 24 hours; never an outcome | the producers and consumers that "Integration bus" lists per topic; never clients |
@@ -8829,7 +8808,7 @@ Social and Feed are installation-scoped and run in one region only. Social runs 
 
 **Database replicas by region**
 
-The three-service game deployment uses the standalone layout in "Topology options". The following high-availability layout is optional for core databases. It separates replicas across failure domains. Counts apply per shard of each logical database. Standalone development and the single-host preset have no automatic database failover. Replication preserves the owner's access controls, expiry and erasure rules. In traceless mode every copy stays in memory with diskless replication.
+The four-service game deployment uses the standalone layout in "Topology options". The following high-availability layout is optional for core databases. It separates replicas across failure domains. Counts apply per shard of each logical database. Standalone development and the single-host preset have no automatic database failover. Replication preserves the owner's access controls, expiry and erasure rules. In traceless mode every copy stays in memory with diskless replication.
 
 | Data | Replica placement | Behavior after a failure |
 | --- | --- | --- |
@@ -8845,36 +8824,34 @@ The placement and fencing procedures use the replicas of their underlying databa
 
 ### 25.2 Region directory and discovery
 
-The region directory is static configuration. Each entry holds regionId, displayName, inspectorAddress (the private regional Inspector endpoint), socketAddresses, internalSocketAddress (the region's internal Socket address, a private address resolving to the call listener of every ready Socket instance, required with experiments.enabled=true), the advertised protocol range, the capacity classes the region offers with the maxTickRate each declares and a residency statement. Every region's configuration carries the whole installation directory with one directory revision, a decimal counter the operator increases on every change. A dynamic region registry does not exist in this version; adding or removing a region is a configuration change rolled out by the upgrade runbook.
+Notary reads the public region directory from configuration. Required fields are directoryRevision, defaultId for a multi-region installation and regions. Each entry supplies regionId and socketAddresses. Additional private service routing and capacity configuration remains outside the public directory.
 
-Exactly one regional Inspector has the central role. Set region.defaultId to the ID of an existing directory entry. With one entry it is implicitly the default. Reject an empty directory, duplicate IDs, missing regional Inspector addresses, an unknown default or a missing default in a multi-region configuration at validation. Every process uses the same default and directory revision. Changing the default increments the revision and changes the discovery entry point for new clients. It leaves existing connections, room homes, guest credentials and placement keys intact.
+Notary owns REGION_DIRECTORY. It must contain at least one entry with a unique regionId and nonempty socketAddresses. Exactly one entry is the default. Set defaultId to an existing regionId. A single entry is implicitly the default. A multi-region list without a default is invalid. Reject duplicate IDs, unknown defaults, invalid public addresses and nonpositive directoryRevision at startup. Notary URL is stable across default changes. Private Inspector URLs are configured per Socket through INSPECTOR_URL. No Engine or room has to start for discovery.
 
-For example, the following routing fields make the US Inspector central. Changing defaultId to eu and increasing directoryRevision makes the EU Inspector central. The example omits display names, protocol ranges, capacity classes and residency declarations.
+For example, the following directory selects the US initially. To change the default to Europe, set defaultId to eu and increase directoryRevision. Existing connections and invitation prefixes stay unchanged.
 
 ```yaml
-region:
+REGION_DIRECTORY:
   defaultId: us
   directoryRevision: 7
-  directory:
+  regions:
     - regionId: us
-      inspectorAddress: https://inspector.us.internal
       socketAddresses: [wss://us.example.com/]
     - regionId: eu
-      inspectorAddress: https://inspector.eu.internal
       socketAddresses: [wss://eu.example.com/]
 ```
 
-The installation bootstrap URL reaches the default regional Inspector. Its public ListRegions query serves the central Inspector's configured directory over HTTPS before authentication. Return defaultId, directoryRevision and the public fields of each configured region, including its available Socket addresses. Omit inspectorAddress, internalSocketAddress, database addresses and credentials. Clients choose an entry by ID. An omitted choice uses the configured default. A request for an unknown ID fails with region-unknown. If the chosen region is unavailable, offer another entry and require a new selection. Discovery never starts an idle Engine or reserves a seat. A regional Inspector remains able to serve its own clients if central discovery fails. Refresh the cached directory from the default Inspector. Changing the central role requires a configuration rollout.
+The installation bootstrap URL reaches Notary. Its public ListRegions query serves the configured directory over HTTPS before authentication. Return defaultId, directoryRevision and the public fields of each configured region, including its available Socket addresses. Omit inspectorAddress, internalSocketAddress, database addresses and credentials. Clients choose an entry by ID. An omitted choice uses the configured default. A request for an unknown ID fails with region-unknown. If the chosen region is unavailable, offer another entry and require a new selection. Discovery never starts an idle Engine or reserves a seat. A regional Inspector remains able to serve its own clients if central discovery fails. Refresh the cached directory from Notary. Change the default in Notary and increment directoryRevision.
 
 ```mermaid
 sequenceDiagram
   participant C as Client
-  participant Central as US Inspector (regional and central)
+  participant Central as Notary
   participant US as US Socket (default region)
   participant S as EU Socket
   participant EU as EU Inspector
   participant E as EU Engine
-  Note over Central,US: Load the same directory revision and defaultId
+  Note over Central: Validate one default and directory revision
   C->>Central: GET /regions (ListRegions)
   Central-->>C: US default, EU available, directory revision
   C->>C: Select EU from the list
@@ -8883,7 +8860,9 @@ sequenceDiagram
     Central-->>C: Temporary token valid in either region
   end
   C->>S: Connect with token
-  S->>EU: Verify token and bind connection
+  S->>Central: VerifyToken
+  Central-->>S: Verified player and expiry
+  S->>EU: ReportPresence connected
   EU-->>S: Accepted in EU
   S->>Central: AdmitConnection
   Central-->>S: Global admission granted
@@ -8896,13 +8875,13 @@ sequenceDiagram
   S-->>C: Session ID and Engine ID
 ```
 
-The default Inspector returns only the public directory, defaultId, revision and public Socket addresses. An idle on-demand region stays selectable while its Engine and Redis are stopped. The client refreshes a cached directory when its revision changes. The response carries no caller information.
+Notary returns only the public directory, defaultId, revision and public Socket addresses. An idle on-demand region stays selectable while its Engine and Redis are stopped. The client refreshes a cached directory when its revision changes. The response carries no caller information.
 
 The residency statement is the operator's claim, not a property this specification enforces beyond keyspace locality. The specification guarantees that placement keys of a region stay in that region's keyspace. It guarantees nothing about where an operator places the stores of optional services, backups or logs. A region whose directory entry is absent is unknown to every process: RegisterEngine answers region-unknown, and a command naming it answers region-unknown.
 
 ### 25.3 Client region choice
 
-The client chooses a region before connecting. The generated binding reads the central Inspector's directory directly, preselects defaultId and lets the user choose any available entry. The user's choice is final for the connection: the Socket a client reaches fixes regionId for every message of that connection. A server-side suggestion, where an operator offers one, uses the client address in process memory only and is a hint, not authority.
+The client chooses a region before connecting. The generated binding reads Notary's directory directly, preselects defaultId and lets the user choose any available entry. The user's choice is final for the connection: the Socket a client reaches fixes regionId for every message of that connection. A server-side suggestion, where an operator offers one, uses the client address in process memory only and is a hint, not authority.
 
 To join an existing room, read the first two digits of the full roomId and select that region from the directory. For example, /01ABCDEFGH opens Europe even when the default is US. Reject malformed IDs, unknown prefixes and conflicting region hints before connecting. Send the entire ID to JoinRoom. A roomId presented to another region answers room-closed without revealing whether the room exists elsewhere.
 
@@ -9043,10 +9022,11 @@ Every process that serves calls binds one call listener on the private network, 
 
 | Service | Call listener | Serves | Addressed by |
 | --- | --- | --- | --- |
-| Inspector | inspector.listenAddress | VerifyToken, IssueGuest, IssueMember, ClaimGuest, Socket relays, the Engine's Inspector operations, projection operations and ReadPresence | the region's internal Inspector address, resolving to every ready process |
-| Socket | socket.deliveryAddress | CloseConnections from Inspector only; with experiments.enabled=true also RecordObservation and ReadVariants from the Engine and the optional services, and DefineExperiment, CloseExperiment and ReadExperiments from the operator credential and Profiles (see "A/B testing tool") | CloseConnections at the address its SocketHeartbeat registered; the experiment operations at the region's internal Socket address, the internalSocketAddress of its region.directory entry, a private address resolving to every ready Socket process |
+| Notary | notary.listenAddress | VerifyToken, AdmitConnection, DeleteAccount | NOTARY_URL shared by every Socket |
+| Inspector | inspector.listenAddress | Room control, presence reports and Engine placement | INSPECTOR_URL for this Socket's region |
+| Socket | socket.deliveryAddress | CloseConnections from Notary only; with experiments.enabled=true also RecordObservation and ReadVariants from the Engine and the optional services, and DefineExperiment, CloseExperiment and ReadExperiments from the operator credential and Profiles (see "A/B testing tool") | CloseConnections at the address its SocketHeartbeat registered; the experiment operations at the region's internal Socket address, the internalSocketAddress of its region.directory entry, a private address resolving to every ready Socket process |
 | Engine | the private service address it registered through RegisterEngine | InventoryChanged from Inventory; CheckTheaterViewer from Theater; EraseRecordings from Profiles when enabled | exact owner for session operations; the regional Engine address for file erasure, as below |
-| Profiles, Statistics, Payment, Inventory | <service>.listenAddress | Socket's routes of its domain; ReadProgression and CommitProgress at the progression owner; ReadHistory, ReadSessionHistory and ReadSessionEvents at the history owner; the item ledger and ApplyPurchase and ApplyRefund at Inventory; ResolveIdentity at Profiles for Inspector, the composition of ReadProfile, ResolveNames and ReadStandings | the service's configured address in the integration group, resolving to every ready process |
+| Profiles, Statistics, Payment, Inventory | <service>.listenAddress | Socket's routes of its domain; ReadProgression and CommitProgress at the progression owner; ReadHistory, ReadSessionHistory and ReadSessionEvents at the history owner; the item ledger and ApplyPurchase and ApplyRefund at Inventory; ResolveIdentity at Profiles for Notary, the composition of ReadProfile, ResolveNames and ReadStandings | the service's configured address in the integration group, resolving to every ready process |
 | Social and Feed | <service>.listenAddress | Socket's routes of its domain; ReadAudience at Social; an append forwarded to its shard's writer | the configured address; a forwarded append goes to the address the shard's lease key names |
 | Engine Theater authority | owning Engine private call listener | CheckTheaterViewer from Theater only | the current owning Engine for the origin stream; never an arbitrary recording worker |
 | Engine recording workers | regional Engine listener | EraseRecordings from Profiles only | bounded cleanup in the recording region |
@@ -9057,7 +9037,7 @@ Inspector processes, Socket processes for the experiment operations and the inst
 
 Each process binds its call listener before it becomes ready and before it registers an address that a caller reads: an Engine before RegisterEngine, a Socket before its first SocketHeartbeat and a Social instance before it acquires a writer lease. A callee that is starting, draining or lacking a dependency answers 503 before dispatch, and its callers retry with the same messageId within their budgets. A draining callee finishes every call it dispatched before it exits, inside its drain budget of "Drain and termination". The in-flight bounds of "Service channel" hold per callee instance, so adding a process raises a service's call capacity. 429 refusals are a scaling signal of "Scaling per service", never a correctness input.
 
-A call crosses a region only where its caller or its callee is an optional service or its caller holds the operator credential. These calls include the EraseRecordings requests that Profiles sends to regional Engine listeners and the projection operations that Profiles and Payment fan out to the Inspector of every region, the DefineExperiment, CloseExperiment and ReadExperiments calls that Profiles and the operator's tooling send to the internal Socket address of every region, Social's ReadPresence, ProjectInvite and RevokeInvite, the ReadAudience calls of Feed and of the history owner to Social in the home region, and the routes that every region's Socket sends to Social and Feed in the home region. No Socket, Inspector or Engine calls a Socket, Inspector or Engine of another region. The private network that carries these cross-region calls reaches the call listeners of Inspector and the optional services, the internal Socket address for those three experiment operations, and regional Engine recording listeners for Profiles' EraseRecordings calls. No recording media crosses a region.
+A call crosses a region when it targets the shared Notary or where its caller or its callee is an optional service or its caller holds the operator credential. These calls include the EraseRecordings requests that Profiles sends to regional Engine listeners and the projection operations that Profiles and Payment fan out to the Inspector of every region, the DefineExperiment, CloseExperiment and ReadExperiments calls that Profiles and the operator's tooling send to the internal Socket address of every region, Social's ReadPresence, ProjectInvite and RevokeInvite, the ReadAudience calls of Feed and of the history owner to Social in the home region, and the routes that every region's Socket sends to Social and Feed in the home region. No Notary, Socket, Inspector or Engine calls a Notary, Socket, Inspector or Engine of another region. The private network that carries these cross-region calls reaches the call listeners of Inspector and the optional services, the internal Socket address for those three experiment operations, and regional Engine recording listeners for Profiles' EraseRecordings calls. No recording media crosses a region.
 
 In the Minimal profile the call listeners are those of Socket, Inspector and the Engine. They carry only the calls of the placement channel and, with experiments.enabled=true, RecordObservation and ReadVariants from the Engine's context worker and DefineExperiment, CloseExperiment and ReadExperiments from the operator credential, all to Socket at the internal Socket address. The Engine's listener receives no call, because no Inventory exists. In traceless mode the adapter keeps no access log, and no reference package writes an access log for a balancer in front of a call listener. A call's log line carries type, peer kind, duration and code only, with sessionId and roomId as keyed digests (see "Anonymous traceless mode"). The Minimal profile needs no balancer for calls, because its internal Socket address is a name that resolves to every ready Socket process. The single-host compose file binds every call listener to loopback or a private host address.
 
@@ -9219,7 +9199,7 @@ A cold restart of Social's home region stops Social and Feed with it. Writer lea
 
 ### 25.19 Optional services and the Minimal profile
 
-In the Minimal profile a region is Socket, Inspector, Engine and the mandatory coordination store; clustering, placement, scaling, drain and every runbook above run on those alone. Their call listeners carry only the placement channel's calls and, with experiments.enabled=true, the experiment calls to Socket of "Service channel endpoints", and no progression call exists. Without Engine recording no relational, document, analytics or object store and no broker exists, so the upgrade runbook skips step 6 and no drain waits on an outbox. pendingSinkBatches is identically zero. In mode=standard, recording.enabled=true adds an encrypted spool and object storage only; openRecordingSegments then counts active capture and drain waits for it. No optional service is needed. In traceless mode the reference deployment writes nothing to local disk, and the store runs in its ephemeral profile. The Inspector work, engine inbox, fleet and Socket topics and their queues are coordination-store streams, no sink topic and no delivery topic exists, and auto-balancing needs only engines and the store. maxTickRate, the send rate and the session weight need no optional service. The Minimal profile therefore places, scales and moves a 128 Hz session on engines of a class declaring 128 as any other session, and in traceless mode it writes nothing new. No history owner exists, so no history read reaches any process beyond Socket. A single-engine installation degrades to capacity-exhausted for new members of a bound session while its existing players continue.
+In the Minimal profile a regional deployment consists of Socket, Inspector, Engine and their coordination storage. The installation also requires one shared Notary authority. The four services support temporary guests without Profiles.
 
 With Profiles, Statistics, Payment or Inventory present, each adds a replicated workload over its own store, a call listener of "Service channel endpoints" and a service credential for its calls and projection operations. The history owner, Statistics or Profiles without Statistics, serves the history reads on that listener and calls ReadAudience on Social in the home region when Social is declared. Each also adds an outbox that fans projections out to every region of the installation directory and its round-robin group in the sink topic of every region. The first declared fact consumer brings the sink topic into existence, and Social or Feed the delivery topic of every region. With Engine recording enabled, engines need a spool directory, which traceless mode refuses, and the capture, upload and file retention workers run inside the Engine process, not as a separate workload. With Social present, it adds a workload in its home region over its repository store and presence tracking in the Inspector of every region. It also adds the versioned journal store with its repository host and, outside development, at least one mirror. With Feed present, it adds a workload in the home region and StandingChanged at Statistics. Social and Feed require Profiles, Feed also requires Statistics, and traceless mode refuses both. A declared optional service that is unreachable never blocks the start, readiness or drain of a mandatory service: it is a degraded dependency, never treated as absent.
 
@@ -9228,7 +9208,7 @@ No optional service publishes to or consumes the Inspector work, engine inbox, f
 ### 25.20 Conformance
 
 1. No process of one region reads or writes another region's placement keyspace in any test scenario.
-2. GET /regions on the default Inspector answers without authentication with the directory and its revision and contains no identifier or caller-derived value.
+2. GET /regions on Notary answers without authentication with the directory and its revision and contains no identifier or caller-derived value.
 3. The only public Socket path is / by default. Overriding it removes the default route. A successful Connect yields one private PlayerConnected event and a rejected Connect yields none. Room links keep their original 00 or 01 prefix after changing the default region.
 4. The public status response carries the configured directory revision. Bindings refresh a cached directory when the revision changes.
 5. A roomId presented to a Socket of another region is never redirected and yields room-closed.
@@ -9280,7 +9260,7 @@ No optional service publishes to or consumes the Inspector work, engine inbox, f
 51. After a restore of Social's repository store and the re-delivery of every ProfileErased published after the backup, no content key of an erased member's slot exists within 24 hours.
 52. A replaced Feed store starts empty, and no friend item deleted before the loss reappears.
 53. The single-host compose file's traceless preset declares neither Social nor Feed and starts no repository host.
-54. The Minimal profile holds the Inspector work, engine inbox, fleet and Socket topics in the regional transport namespace, holds no sink topic and no delivery topic and runs no process beyond Socket, Inspector, Engine and their storage infrastructure.
+54. The Minimal profile holds the Inspector work, engine inbox, fleet and Socket topics in the regional transport namespace, holds no sink topic and no delivery topic and runs no process beyond Notary, Socket, Inspector, Engine and their storage infrastructure.
 55. A broker family selected with no optional service declared is refused by the validate command, and no reference package starts a broker.
 56. With the service topics and the sink topic selected on two different adapter families, every conformance test of "Integration bus" passes in that combination.
 57. An engine declares its inbox and fleet queues before RegisterEngine, a Socket its queue on its Socket topic before its directory entry and an Inspector instance its queues before it serves a request, and a message published after the registration reaches the registered process.
@@ -9293,7 +9273,7 @@ No optional service publishes to or consumes the Inspector work, engine inbox, f
 64. A balancer in front of Inspector or an optional service forwards the Call-Signature and Call-Deadline headers unchanged, never retries, caches or redirects a call, and with auth.mutualTls=true leaves the caller's certificate visible to the callee.
 65. A forwarded Social append reaches the instance whose address the shard's lease key names, is forwarded at most twice more when that instance no longer holds the lease and otherwise answers retryable-unavailable.
 66. Adding an Inspector process or an instance of an optional service at its in-flight bound reduces 429 refusals, and removing one under call load fails no call that its caller's budget could still retry.
-67. In no test scenario does a Socket, Inspector or Engine call a Socket, Inspector or Engine of another region.
+67. A Socket contacts the shared Notary regardless of its region. Placement calls stay within the Socket region. A directory default change never forwards an existing room to another Inspector.
 68. In the Minimal profile in traceless mode the only calls are those of the placement channel between Socket, Inspector and the Engine and, with experiments.enabled=true and privacy.experimentsAllowed=true, ReadVariants and RecordObservation from the Engine's context worker and DefineExperiment, CloseExperiment and ReadExperiments from the operator credential, all to Socket at the internal Socket address, no access log of a call listener is written and the local file-system diff stays empty after a 10-minute session.
 69. The validate command refuses a call listener on a client-reachable address, a peer absent from auth.trustedServices and auth.mutualTls=true without a certificate and key.
 70. The region directory lists every capacity class of the region with its maxTickRate, and a class that declares none is listed with 60.
@@ -9307,9 +9287,9 @@ No optional service publishes to or consumes the Inspector work, engine inbox, f
 
 ## 26. Security and privacy
 
-Security in this design is a set of boundaries, each held by one owner: Socket applies budgets, Inspector signs and verifies profile tokens, signs tickets and enforces quotas and bans, the Engine verifies tickets and holds game authority, and the optional services own their own identities, payments, records, games histories, chats and invites. Privacy is data minimization by default: the Minimal profile holds no personal data, and traceless mode makes that a conformance assertion. This section defines authentication, the token inventory, key handling, service authentication with the mutual authentication of the service channel, rate limits, abuse protection, the security of invites and chat, the security of progression writes, the security of games history reads, encryption per transport, data retention, deletion and the threat model. It restates no procedure that another section defines; it names the owner and the bound.
+Security in this design is a set of boundaries, each held by one owner: Socket applies budgets, Notary signs and verifies profile tokens, Inspector signs tickets and enforces quotas and bans, the Engine verifies tickets and holds game authority, and the optional services own their own identities, payments, records, games histories, chats and invites. Privacy is data minimization by default: the Minimal profile holds no personal data, and traceless mode makes that a conformance assertion. This section defines authentication, the token inventory, key handling, service authentication with the mutual authentication of the service channel, rate limits, abuse protection, the security of invites and chat, the security of progression writes, the security of games history reads, encryption per transport, data retention, deletion and the threat model. It restates no procedure that another section defines; it names the owner and the bound.
 
-Every rule here holds in the Minimal profile, where Inspector is the only signer and every principal is a guest. With Profiles present, members, moderators and admins exist, and the rules that apply only to them are marked. The design claims data minimization by default and authority on the server, not defeat of a hostile operator or a modified client that stays inside its own interest.
+Every rule here holds in the Minimal profile, where Notary is the only credential signer and every principal is a guest. With Profiles present, members, moderators and admins exist, and the rules that apply only to them are marked. The design claims data minimization by default and authority on the server, not defeat of a hostile operator or a modified client that stays inside its own interest.
 
 ### 26.1 Trust boundaries
 
@@ -9320,7 +9300,9 @@ flowchart LR
   Client[Client, untrusted]
   Socket[Socket, delegates authentication]
   Engine[Engine, verifies tickets]
-  Inspector[Inspector, verifies credentials and signs tokens and tickets]
+  Notary[Notary, verifies credentials and controls access]
+  Inspector[Inspector, controls rooms and signs tickets]
+  Client -->|Discovery and registration| Notary
   Store[(Isolated service databases)]
   Queue[(Topics and queues, private)]
   Optional[Optional services, service credentials]
@@ -9328,8 +9310,9 @@ flowchart LR
   Journal[(Versioned journal store, private)]
   Client -->|WebSocket over TLS| Socket
   Client -->|ticket on direct transports| Engine
-  Socket <-->|credential and verified principal| Inspector
-  Inspector -->|ResolveIdentity when needed| Optional
+  Socket <-->|credential and verified principal| Notary
+  Socket <-->|verified room requests| Inspector
+  Notary -->|ResolveIdentity when needed| Optional
   Socket -->|connection registry| Store
   Inspector -->|authenticated procedures| Store
   Engine -->|authenticated procedures| Store
@@ -9347,7 +9330,7 @@ flowchart LR
 | Zone | Members | Trusts | Never trusts |
 | --- | --- | --- | --- |
 | Public | clients, payment providers | nothing | nothing |
-| Edge | Socket, Engine transport and relay listeners, public GraphQL endpoints of Profiles and Inspector | Inspector's authentication replies and purpose-specific ticket keys | any client-supplied identity, address or route |
+| Edge | Socket, Engine transport and relay listeners, public Notary GraphQL endpoint | Notary’s authentication replies and Inspector’s purpose-specific ticket keys | any client-supplied identity, address or route |
 | Coordination | Inspector, the coordination store, the topics and queues and any broker carrying them | service credentials, the epoch check and the player lock fence | a write that fails the holder, epoch or fence check; a queue message the store does not confirm |
 | Optional | Profiles, Statistics, Payment, Inventory, Theater, Social, Feed; the repository host and its mirrors | their own stores, service credentials and verified call signatures | a webhook body without a valid signature; a journal history that Verify reports diverged; a call from a kind outside the operation's caller list; a principal context from any caller but Socket |
 
@@ -9355,9 +9338,9 @@ The coordination store is never reachable by clients and requires authentication
 
 ### 26.2 Principals and authentication
 
-A principal is an authenticated identity: a guest, a member, a subscriber, a moderator or an admin. One operation authenticates every principal: VerifyToken(token) → principal (playerId, role, username, expiresAt, issuer, kid), with the errors expired, revoked, banned, issuer-unknown, feature-unavailable and retryable-unavailable. Socket calls Inspector for it. For a WebSocket connection Socket then sends the connect report, where Inspector assigns the control generation and checks revocation. A valid signature is necessary, not sufficient: the connection becomes authenticated only when Inspector accepts the connect report.
+A principal is a guest or an authenticated member with a stored role. Socket calls Notary to verify every access token. A valid signature alone cannot create a player. Require regional presence and a global Notary admission grant before forwarding protected calls.
 
-Profiles accepts guest and member registration and sign-in proofs directly over TLS. Only Profiles can request registered guest or member credentials from Inspector. Inspector alone signs and verifies tokens. When Profiles is absent or unreachable, Inspector can provide guest access without creating or registering a user. Socket receives only an access token for Connect.
+Notary accepts registration and sign-in proofs over TLS. Only Notary signs and verifies profile credentials. Profiles stores durable account data. When Profiles is absent or unreachable Notary can grant temporary unregistered guest access. A Socket accepts only an access token for Connect.
 
 The Engine never verifies a credential, only tickets that Inspector signed after VerifyToken, the quota checks and the ban checks succeeded. This keeps one signer of authority toward the Engine. A moderator's session control reaches the Engine as a control ticket for the same reason (see "Session, players, teams, groups, observer and session events").
 
@@ -9367,9 +9350,9 @@ Every bearer value in the design appears in the table. Each is bound to the scop
 
 | Token | Issued by; verified by | Lifetime | Bound to |
 | --- | --- | --- | --- |
-| Guest credential | Inspector for both | 7 days default, 1 hour to 30 days | playerId, role guest, kid |
-| Member credential | Inspector for both | 1 hour; renewal re-reads role and ban state | playerId, role, kid |
-| Renewal token | Inspector for both | 30 days by default, rotated on use | member, family, token identifier and purpose renewal |
+| Guest credential | Notary for both | 7 days default, 1 hour to 30 days | playerId, role guest, kid |
+| Member credential | Notary for both | 1 hour; renewal re-reads role and ban state | playerId, role, kid |
+| Renewal token | Notary for both | 30 days by default, rotated on use | member, family, token identifier and purpose renewal |
 | Admission ticket | Inspector at GetSessionTicket or JoinRoom after saga_commit, or at re-ticketing after SessionMoved; the named Engine after verification | 60 seconds, single use per engine | playerId, sessionId, roomId, seat, role, ownerEpoch, engine addresses, nonce; saga messageId and fence, or the move's claimId |
 | Control ticket | Inspector at IssueControlTicket; the named Engine | 60 seconds, single use per engine | principal, sessionId, control grant, ownerEpoch, nonce |
 | Resume token | owning Engine at every accepted Attach; the owning or adopting Engine | resume window, 120 seconds default | one seat of one session; replaced at every Attach |
@@ -9385,11 +9368,11 @@ The TURN credential lifetime is an unverified starting value; its basis is the r
 
 ### 26.4 Keys and rotation
 
-The installation key set lives in {auth}:keys of every region and holds signing keys, the ticket-encryption key and, per region, the relay secret. The ticket-encryption key is a symmetric member of the set. Inspector encrypts every attachment secret under it inside the signed ticket, with an authenticated encryption scheme whose algorithm the protocol integer fixes. The key rotates with the signing keys under overlapping key ids. A ticket whose attachment secret fails decryption is refused like a ticket that fails verification. Socket receives only public ticket verification material. Engines receive ticket verification material and the ticket-encryption key from Inspector, and the region's relay secret when the relay is enabled. No process receives a signing key it does not use to sign.
+Only Notary holds {auth}:keys. Inspector keeps a separate regional ticket-signing and encryption key set. Inspector encrypts every attachment secret under it inside the signed ticket, with an authenticated encryption scheme whose algorithm the protocol integer fixes. The key rotates with the signing keys under overlapping key ids. A ticket whose attachment secret fails decryption is refused like a ticket that fails verification. Socket receives only public ticket verification material. Engines receive ticket verification material and the ticket-encryption key from Inspector, and the region's relay secret when the relay is enabled. No process receives a signing key it does not use to sign.
 
-Keys rotate every 24 hours with overlapping key ids. A retired key stays verifiable for the longest configured credential lifetime plus 1 hour, so no credential outlives its signing key. {auth} carries a lifetime of the longest credential lifetime plus the rotation period plus 1 hour. Each key record names its algorithm from a closed set, and verification uses the algorithm of the key record, never one named by the token itself. The longest lifetime includes renewal tokens when enabled. Each key has one purpose. Only Inspector can use profile token keys.
+Keys rotate every 24 hours with overlapping key ids. A retired key stays verifiable for the longest configured credential lifetime plus 1 hour, so no credential outlives its signing key. {auth} carries a lifetime of the longest credential lifetime plus the rotation period plus 1 hour. Each key record names its algorithm from a closed set, and verification uses the algorithm of the key record, never one named by the token itself. The longest lifetime includes renewal tokens when enabled. Each key has one purpose. Only Notary can use profile token keys.
 
-A single-region installation without AUTH_SIGNING_KEY generates its key at Inspector start, and its loss with an ephemeral dataset ends every guest identity. A multi-region installation always runs with the operator-supplied key set. This version defines no online operation that removes a disclosed key before its retirement span ends. The recovery for a disclosed signing key or ticket-encryption key is the region cold restart of "Clustering, regions and deployment" with a new key set in every region, after which every principal authenticates again.
+Production deployments provide AUTH_SIGNING_KEY only to Notary. The local development build may generate an ephemeral key. Losing that key ends the associated identities. Rotate compromised credentials separately from ticket-encryption keys.
 
 With Social present, chat content has its own key hierarchy outside the installation key set. A content key is a random 256-bit key per conversation, participant slot and UTC month, stored only in ConversationKeyRepository and wrapped under the operator-supplied key-encryption key. Social holds the key-encryption key in memory only, rotates it every 90 days and keeps a retired one while any key it wraps exists; no other service receives it. Destroying a content key is the only erasure of chat content, because no commit is ever rewritten (see "Content keys, retention and erasure"). This version defines no re-wrapping of content keys after a key-encryption key is disclosed.
 
@@ -9421,10 +9404,10 @@ Rate limits bound the cost a single client can impose before any business logic 
 | --- | --- | --- | --- |
 | Control messages | 20 per second, 16 in flight; close after 100 refusals in 1 minute | connection | Socket |
 | Room operations | 5 per minute | principal | Inspector through rate_take; Socket keeps a per-instance pre-filter |
-| Guest registration or temporary token issuance | 60 per minute | address digest | Profiles or Inspector respectively |
+| Guest registration or temporary token issuance | 60 per minute | address digest | Notary |
 | New connections | 120 per minute and 64 concurrent | address digest | Socket |
 | Accept rate | 500 new connections per second | instance | Socket |
-| Concurrent connections | `inspector.connectionsPerPrincipal` (default 2) | principal across all regions | Default Inspector replaces the oldest |
+| Concurrent connections | `notary.connectionsPerPrincipal` (default 2) | principal across all regions | Notary replaces the oldest |
 | Reconnects | 3 per minute | principal, keyed by the resume token's playerId | owning Engine at Attach |
 | Inbound bytes | 4 Mbit/s | connection | Socket |
 | Inputs | 128 queued per player; acceptance window [arrivalTick − 2k, arrivalTick + 8k] with k the rate factor of the tick rate: −2 and +8 ticks up to 64 Hz, −4 and +16 ticks at 128 Hz | seat | Engine |
@@ -9442,7 +9425,7 @@ Size and version checks run before any decoding. WebSocket upgrade and Attach ou
 
 Secure UDP answers nothing to a datagram whose authentication tag fails, so an Engine is not a reflector for spoofed traffic. A forged Attach costs one ticket signature check and one tag verification, and an Attach that fails either is dropped without a reply. The embedded relay accepts allocations only with a credential issued by this installation and only toward the owning engine's own media and data addresses, so it is not an open proxy. An allocation is bound to an attachment and released with it.
 
-In the Minimal profile the sanctions are Kick, SetRoomBlock, in-memory rate limits, credential expiry and the optional volatile Inspector ban list. A client may seek a fresh guest identity. Profiles limits RegisterGuest and Inspector limits IssueGuestToken to 60 per minute per address digest. An optional issuance challenge runs before either operation at the HTTPS layer and adds no GraphQL arguments. Traceless mode permits only a challenge computed in memory inside the deployment.
+In the Minimal profile the sanctions are Kick, SetRoomBlock, in-memory rate limits, credential expiry and the optional volatile Notary ban list. A client may seek a fresh guest identity. Notary limits RegisterGuest and IssueGuestToken to 60 per minute per address digest. An optional issuance challenge runs before either operation at the HTTPS layer and adds no GraphQL arguments. Traceless mode permits only a challenge computed in memory inside the deployment.
 
 With Profiles present, durable bans exist: Profiles projects them into every region through ProjectBan, and each region enforces a ban from its acknowledgement. Socket then closes the principal's connections in that region with banned, and Inspector refuses JoinRoom, GetSessionTicket and IssueControlTicket. Moderation evidence does not exist in traceless mode by design; the operator chooses that mode knowing it.
 
@@ -9493,7 +9476,7 @@ Every client transport is encrypted on the public network, with the exceptions t
 | Transport | Protection | Terminated at | Notes |
 | --- | --- | --- | --- |
 | Control connection | TLS | Socket | carries credentials, GetSessionTicket replies and attachment secrets |
-| Public GraphQL | TLS | Profiles for registration and sign-in, Inspector for temporary access | never expose private signing or verification calls |
+| Public GraphQL | TLS | Notary for registration, sign-in and temporary access | never expose private signing or verification calls |
 | WebSocket game traffic | TLS on the public side | Socket; gateway link to the Engine on the private network, optional mutual TLS | survives an Engine restart because TLS is not in the Engine |
 | TCP with length-prefixed frames | TLS terminated upstream or inside the Engine; plaintext permitted only on a network that provides confidentiality | operator's terminator or Engine | in-Engine TLS is not preserved across a planned restart |
 | Secure UDP | authenticated encryption per datagram; per-direction keys from a 256-bit attachment secret | Engine | 64-bit counter, replay window 128, rekey every 2^30 packets or 1 hour; no forward secrecy |
@@ -9575,7 +9558,7 @@ The tables pair each threat with the mechanism that bounds it and the residual r
 
 | Threat | Mitigation | Residual |
 | --- | --- | --- |
-| Forged credential | Inspector signature check by kid with the key record's algorithm; member role sourced from Profiles | a disclosed signing key forges until a cold restart replaces the key set |
+| Forged credential | Notary signature check by kid with the key record's algorithm; member role sourced from Profiles | a disclosed signing key forges until a cold restart replaces the key set |
 | Stolen credential | short member lifetime; DeleteAccount; bans with Profiles | a stolen guest credential works until expiry, 7 days by default |
 | Ticket replay | single use per engine, 60-second lifetime, bound to engine, seat and epoch | none beyond the 60-second window on the named engine |
 | Resume token theft | digest-only storage; rotation at every Attach; superseded on a newer Attach | seat takeover until the legitimate client attaches again |
@@ -9586,7 +9569,7 @@ The tables pair each threat with the mechanism that bounds it and the residual r
 | Relay used as open proxy | installation-issued credentials; peers limited to the engine's own addresses; caps | bandwidth up to the relay share of egress |
 | State injection by a modified client | server authority; inputs only; acceptance window; ownership as a hint | none on authoritative state |
 | Information leaks to clients | interest filtering, serverOnly stripping, SecretRandom, sealed groups, hidden observers | data inside a client's interest is readable by a modified client |
-| Privilege escalation | role resolved by Inspector; control tickets; control-forbidden counted | none within the signer's key set |
+| Privilege escalation | role resolved by Notary; control tickets; control-forbidden counted | none within the signer's key set |
 | Protocol downgrade or malformed messages | version range before parsing; closed objects; exact dispatch | none at the parser |
 
 Infrastructure and operator threats follow.
@@ -9651,16 +9634,16 @@ The specification defends against network attackers, malicious clients and the c
 
 ### 26.18 Optional services and the Minimal profile
 
-In the Minimal profile the boundaries are Socket, Inspector, the Engine and the coordination store, whose streams carry the Inspector work, engine inbox, fleet and Socket topics and their queues. No personal field, password, payment record, audit record, chat entry, presence field, room grant, Progression, session history record or history entry exists anywhere; recording is absent by default and always absent in traceless mode, while mode=standard may enable Engine recording and object storage, and Socket answers every history read with feature-unavailable without a network call. The sanctions are kick, room block, rate limits, credential expiry and the optional volatile Inspector list. The service channel carries placement calls between Socket, Inspector and the Engine, each signed in both directions, and their idempotency records live under expiring coordination-store keys. In traceless mode the gate of "Anonymous traceless mode" makes every statement of "Data inventory and retention" for the Minimal profile a tested property.
+In the Minimal profile the boundaries are Socket, Inspector, the Engine and the coordination store, whose streams carry the Inspector work, engine inbox, fleet and Socket topics and their queues. No personal field, password, payment record, audit record, chat entry, presence field, room grant, Progression, session history record or history entry exists anywhere; recording is absent by default and always absent in traceless mode, while mode=standard may enable Engine recording and object storage, and Socket answers every history read with feature-unavailable without a network call. The sanctions are kick, room block, rate limits, credential expiry and the optional volatile Notary list. The service channel carries placement calls between Socket, Inspector and the Engine, each signed in both directions, and their idempotency records live under expiring coordination-store keys. In traceless mode the gate of "Anonymous traceless mode" makes every statement of "Data inventory and retention" for the Minimal profile a tested property.
 
-With Profiles present, members, roles, durable bans, audited moderator reads and member erasure exist. Inspector remains the sole credential signer, and member credentials last 1 hour. With Statistics present, the event trace exists under privacy.retentionDays and session history records with their index rows under history.retentionDays, with pseudonymous identifiers and tombstoning on erasure, readable only under "Games history read authority". With Profiles and without Statistics, history summary lists exist under the same read rules. With Statistics, or Profiles without Statistics, Progressions exist under "Progression write authority". With Payment present, webhook verification and the inbox apply, and Payment holds provider references, not payment card data, which stays with the provider. When enabled at startup, Engine uploads encrypted media and event files to object storage. Traceless mode refuses recording.enabled=true. With Social present, friendships, blocks, presence per region, chats sealed in the versioned journal store and grants of private rooms exist, for members only. With Feed present, feed items derived from Statistics facts exist under feed.retentionDays, with friend items only under the subject's feedVisibility. Both require Profiles, and traceless mode refuses both.
+With Profiles present, members, roles, durable bans, audited moderator reads and member erasure exist. Notary remains the sole credential signer, and member credentials last 1 hour. With Statistics present, the event trace exists under privacy.retentionDays and session history records with their index rows under history.retentionDays, with pseudonymous identifiers and tombstoning on erasure, readable only under "Games history read authority". With Profiles and without Statistics, history summary lists exist under the same read rules. With Statistics, or Profiles without Statistics, Progressions exist under "Progression write authority". With Payment present, webhook verification and the inbox apply, and Payment holds provider references, not payment card data, which stays with the provider. When enabled at startup, Engine uploads encrypted media and event files to object storage. Traceless mode refuses recording.enabled=true. With Social present, friendships, blocks, presence per region, chats sealed in the versioned journal store and grants of private rooms exist, for members only. With Feed present, feed items derived from Statistics facts exist under feed.retentionDays, with friend items only under the subject's feedVisibility. Both require Profiles, and traceless mode refuses both.
 
 Theater accepts origin media and game events only from the current owning Engine, over authenticated WebRTC connections scoped by streamId and ownerEpoch. The Engine filters each scope before publication; a viewer grant never widens it. Theater calls CheckTheaterViewer(streamId, subjectId, scope, ownerEpoch) on the owning Engine for admission and authorization-lease renewal at most every 30 seconds. It authenticates with its Theater service credential and carries no forwarded principalContext. The Engine returns allowedScopes and audienceRevision or forbidden/retryable-unavailable; Theater restricts its grant to that response and closes the view if renewal fails. Theater viewers receive no input or control capability and create no SessionPlayer, Engine attachment or history tenure. RevokeTheaterView and a scope change invalidate the affected grants, stop forwarding and discard queued output that is no longer permitted. A failed authorization, owner fence or unavailable origin fails viewing closed. Theater stores no recording and accepts no playback authorization; Engine capture and Statistics playback remain independent.
 
 ### 26.19 Conformance
 
 1. A valid credential signature without an accepted connect report never yields an authenticated connection.
-2. A WebSocket Connect with a token from any signer other than Inspector fails with issuer-unknown.
+2. A WebSocket Connect with a token from any signer other than Notary fails with issuer-unknown.
 3. A credential whose token names an algorithm other than its key record's algorithm is refused.
 4. A refresh credential carrying another playerId than the connection's principal is refused with forbidden.
 5. An admission ticket is accepted once by the engine it names and refused by every other engine and on its second use.
@@ -9737,7 +9720,7 @@ Theater accepts origin media and game events only from the current owning Engine
 
 Every service emits three signals: structured log lines, metrics and spans. All three pass through one telemetry interface in the kernel library, and that interface accepts typed fields only. Redaction is therefore a property of the interface, not of code review. Logs, metrics and spans serve operators; they are not the event trace. No consumer derives statistics, results, points, entitlements or billing from a log line, a metric or a span (see "Integration bus").
 
-Every rule in this section holds in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only, no optional service. There, log lines go to standard output, metrics are served on a private endpoint and no span is built, because no trace exporter is configured. The subsections "Anonymous traceless mode rules", "Optional services", "Social and Feed signals", "Queue and topic signals", "Service channel and player context signals" and "Simulation encoding and games history signals" state each change that traceless mode or an optional service makes, and "A/B testing tool" states what the experiments feature adds once an operator enables it. No other subsection depends on one.
+Every rule in this section holds in the Minimal profile: Notary, Socket, Inspector and Engine with their own databases, guests only, no optional service. There, log lines go to standard output, metrics are served on a private endpoint and no span is built, because no trace exporter is configured. The subsections "Anonymous traceless mode rules", "Optional services", "Social and Feed signals", "Queue and topic signals", "Service channel and player context signals" and "Simulation encoding and games history signals" state each change that traceless mode or an optional service makes, and "A/B testing tool" states what the experiments feature adds once an operator enables it. No other subsection depends on one.
 
 ### 27.1 Signals and destinations
 
@@ -9888,7 +9871,7 @@ In traceless mode the flag requires privacy.debugAllowed=true, and no replay fil
 
 ### 27.7 Correlation in logs and spans
 
-correlationId joins every line and span of one unit of work across Socket, Inspector and Engine. Its minting rules belong to "Identifiers, time, counters and envelopes": random bits only, reused by retries, minted per run for reconciler, drain and reconciler-driven placement. This section adds only how telemetry carries it.
+correlationId joins every line and span of one unit of work across Notary, Socket, Inspector and Engine. Its minting rules belong to "Identifiers, time, counters and envelopes": random bits only, reused by retries, minted per run for reconciler, drain and reconciler-driven placement. This section adds only how telemetry carries it.
 
 Every line and span of work started by a client message carries that message's correlationId. Every line and span of work no client started carries the correlationId its originator minted. A session-scoped line from the tick loop, the offload worker or the fan-out workers carries the correlationId of the PlaceSession that gave the current owner the session. Lines of a session after an adoption therefore carry the adopting placement's correlationId, and the adoption's own lines connect both. A service channel request and its reply carry the caller's correlationId in their envelopes, and every attempt of one call reuses it, so the callee's lines and spans join the caller's unit of work. A player context fetch and a progression write carry the correlationId of the admission or of the session that issued them.
 
@@ -9981,7 +9964,7 @@ The cause field takes the retry causes of the Retries row, side takes caller and
 
 No line carries a request or reply body, a principal context, a Call-Signature value, a credential or an address; a principal context is a payload under "Typed fields and redaction". playerId is replaced by the seat, and a call's messageId and requestId are identifier fields at debug only, as keyed digests in traceless mode. In traceless mode the adapter keeps no access log, and its lines carry type, peer kind, duration and code with sessionId and roomId as keyed digests, as "Anonymous traceless mode rules" requires. No progression owner and no Inventory exist there, so every progression and inventory part is session-only or absent. The Player context row then reports only part states, and the Progression writes row only session-only outcomes.
 
-In the Minimal profile the adapter carries only the placement channel's calls between Socket, Inspector and Engine and, with experiments enabled, the Engine's ReadVariants and RecordObservation calls to Socket and the operator's definition calls. Capture creates no service calls in this profile. The call series therefore exist with the peers socket, inspector and engine only, and operator with experiments enabled. No context call other than the experiments part's ReadVariants and no progression write leaves the Engine there. The Player context row reports only part states and the Progression writes row only session-only outcomes; context-budget-lapsed is emitted only for a pending experiments part and progression-lost cannot occur.
+In the Minimal profile the adapter carries only the placement channel's calls between Notary, Socket, Inspector and Engine and, with experiments enabled, the Engine's ReadVariants and RecordObservation calls to Socket and the operator's definition calls. Capture creates no service calls in this profile. The call series therefore exist with the peers socket, inspector and engine only, and operator with experiments enabled. No context call other than the experiments part's ReadVariants and no progression write leaves the Engine there. The Player context row reports only part states and the Progression writes row only session-only outcomes; context-budget-lapsed is emitted only for a pending experiments part and progression-lost cannot occur.
 
 Reference service channel and player context alerts, as starting values: signature refusals above zero; idempotency-conflict answers above zero; a call p99 above 80% of its budget for 5 minutes; 429 refusals above 1% of a callee's requests for 5 minutes; context budget lapses above 5% of admissions for 5 minutes; progression-lost above zero; progression-busy above zero for 10 minutes.
 
@@ -10091,7 +10074,7 @@ Socket counts the rate limits in memory, never in a store. A refused call costs 
 | --- | --- | --- |
 | RecordObservation per connection | 60 per minute with a burst of 10, inside the 20 control messages per second of "Per-session and per-player limits" | rate-limited with a retry hint |
 | ReadVariants per connection | 6 per minute | rate-limited with a retry hint |
-| Client observations per principal | 60 per minute times `inspector.connectionsPerPrincipal` (120 by default) | follows from the per-connection limit |
+| Client observations per principal | 60 per minute times `notary.connectionsPerPrincipal` (120 by default) | follows from the per-connection limit |
 | Service channel calls | 1000 per second per Socket instance and caller service kind, inside the in-flight bounds of "Service channel and player context budgets" | rate-limited with a retry hint; 429 at the in-flight bound |
 | Module Observe | 10 submissions per second per session; 64 queued in the context worker | dropped and counted |
 | Object; line | 2 KiB encoded; 4 KiB per experiment-observation line | object-too-large; never truncated |
@@ -10240,7 +10223,7 @@ Reference alerts with Social declared, as starting values: journal-history-diver
 1. No log line at any level contains a credential, ticket, resume token, attachment secret, relay credential, username, email or payload byte in a scripted session that exercises every message kind.
 2. Constructing a log field of a refused type emits no line and increments log_fields_refused_total.
 3. Every emitted line holds time, level, event, class, service, regionId, instance and component, and its event appears in the "Log event catalog" with that level.
-4. A line emitted for work started by a client message carries that message's correlationId in Socket, Inspector and Engine.
+4. A line emitted for work started by a client message carries that message's correlationId in Notary, Socket, Inspector and Engine.
 5. A session-scoped line from the tick loop carries the correlationId of the PlaceSession that gave the current owner the session.
 6. A client refusal with ticket-invalid, rate-limited, message-invalid or outside-window produces no warn or error line.
 7. With logging.level=info, a 600-tick session with 16 players emits no debug line and a number of info lines independent of the tick count, experiment-observation lines of accepted observations aside.
@@ -10312,13 +10295,13 @@ Reference alerts with Social declared, as starting values: journal-history-diver
 73. No experiment series carries a subject, observationId, playerId, sessionId or client-supplied label, experiment and variant take only values of the definitions in effect, and the reference alert rules fire on rejections above 20% of an experiment's submissions for 10 minutes, refused records above zero for 5 minutes, registry age above 60 seconds and module drops above 1% of Observe calls for 10 minutes.
 74. A 60 Hz session of 16 players calling Observe on every tick keeps its p99 tick below 80% of the period while Socket is unreachable, drops beyond 10 per second and 64 queued under experiment_module_observations_total with outcome dropped, and records no experiment signal on the simulation worker.
 75. With experiments.enabled=false every experiment operation answers feature-unavailable, no registry key, experiment line or experiment series exists and no context bundle calls ReadVariants.
-76. In traceless mode start with experiments.enabled=true fails without privacy.experimentsAllowed=true, and with it no line carries a subject field, a digest of a subject, a playerId, an address or a token and sessionId appears only as the keyed digest of "Anonymous traceless mode rules"; the Minimal profile passes items 61 to 71 and 73 to 75 with no process beyond Socket, Inspector, Engine and their storage infrastructure.
+76. In traceless mode start with experiments.enabled=true fails without privacy.experimentsAllowed=true, and with it no line carries a subject field, a digest of a subject, a playerId, an address or a token and sessionId appears only as the keyed digest of "Anonymous traceless mode rules"; the Minimal profile passes items 61 to 71 and 73 to 75 with no process beyond Notary, Socket, Inspector, Engine and their storage infrastructure.
 
 ## 28. Performance and memory budgets
 
 This section fixes the time, memory and queue budgets of the Engine and the allocation and collector rules that keep those budgets. It also fixes the capacity model per engine node and the benchmark gates that test them. Every figure is a starting budget for load tests, not an advertised capacity or a fairness guarantee, unless it is a protocol constant. Operators publish no capacity figure before their own load test.
 
-Every budget holds in the Minimal profile, where Socket, Inspector and Engine use their own databases and serve guests only and no optional service runs. In that profile the tap is a no-op costing one branch, no ledger request and no context or progression call exists, pendingSinkBatches stays zero. With recording.enabled=false no recording buffer is allocated and openRecordingSegments stays zero; mode=standard may enable the bounded Engine recording workers. "Optional services and the Minimal profile", "Service channel and player context budgets" and "Social and Feed rate limits and queues" state each change an optional service makes.
+Every budget holds in the Minimal profile, where Notary, Socket, Inspector and Engine use their own databases and serve guests only and no optional service runs. In that profile the tap is a no-op costing one branch, no ledger request and no context or progression call exists, pendingSinkBatches stays zero. With recording.enabled=false no recording buffer is allocated and openRecordingSegments stays zero; mode=standard may enable the bounded Engine recording workers. "Optional services and the Minimal profile", "Service channel and player context budgets" and "Social and Feed rate limits and queues" state each change an optional service makes.
 
 ### 28.1 Per-period tick budget
 
@@ -10482,7 +10465,7 @@ Every limit has a counter and a refusal code, and none is enforced by truncation
 | Send queue | reliable 256 KiB; unreliable 64 frames | slow-consumer close after 5 seconds above the reliable cap |
 | Published tracks | 3 | refused beyond it |
 | Subscriptions | 64 | refused beyond it |
-| Concurrent connections | `inspector.connectionsPerPrincipal` per user across all regions (default 2) | replace the oldest connection |
+| Concurrent connections | `notary.connectionsPerPrincipal` per user across all regions (default 2) | replace the oldest connection |
 | Control messages | 20 per second per connection | rate-limited beyond it |
 | Reconnects | 3 per minute per principal | refused at Attach beyond it |
 
@@ -10659,7 +10642,7 @@ Every Social and Feed table in process memory loses its entry at its push, at it
 
 ## 29. Distribution and developer experience
 
-The engine is distributed as libraries in one repository, reference container images built from them and generated contract packages. A game developer implements a session, registers it with Engine, builds the game image and runs every other service from a stock image. This section fixes the library layout, the developer surface, the reference images, the configuration surface, packaging and versioning, and the license and its consequences. Every statement holds in the Minimal profile: Socket, Inspector and Engine with their own databases, guests only, no optional service. The module operations themselves are specified in "Engine runtime" and "Portable session object, client prediction and state synchronization"; the contracts and their generator belong to "Contracts and code generation".
+The engine is distributed as libraries in one repository, reference container images built from them and generated contract packages. A game developer implements a session, registers it with Engine, builds the game image and runs every other service from a stock image. This section fixes the library layout, the developer surface, the reference images, the configuration surface, packaging and versioning, and the license and its consequences. Every statement holds in the Minimal profile: Notary, Socket, Inspector and Engine with their own databases, guests only, no optional service. The module operations themselves are specified in "Engine runtime" and "Portable session object, client prediction and state synchronization"; the contracts and their generator belong to "Contracts and code generation".
 
 ### 29.1 Library layout
 
@@ -10685,11 +10668,11 @@ A library is the unit of source, tests, version, tag and license. Fifteen librar
 
 The dependency graph is acyclic and has two hard rules. No mandatory library (kernel, socket, inspector, engine, session, contracts) depends on an optional one; optional libraries attach through the five extension roles whose interfaces and null adapters live in kernel. social and feed fill no extension role: they attach only through the optional service route of "Socket", the operations Inspector exposes to declared services and the delivery topic of "Delivery to principals". No mandatory library therefore carries a social or feed path. The versioned journal store role lives in the social library, because Social is its only user in this version (see "Versioned journal store"). The statistics wrapper is the only library that composes two service libraries, so Statistics runs as one service or as two without a third code path. testkit is a test dependency only: no image links it. A Minimal profile image therefore links contracts, session, kernel and its own service library and nothing else.
 
-session depends on contracts alone, so a session object builds and compiles to the portable target without any engine code. WebAssembly is the reference portable target. Services depend on the repository contracts of "Persistence abstraction". Only repository adapters hold database clients. The topic role and the queue role live in kernel as well. Socket, Inspector, Engine and every optional service therefore publish to topics and consume from queues only through the operations of "Integration bus", never through a broker client of their own. The coordination-store stream adapter that kernel carries is the only adapter of both roles in the Minimal profile and in traceless mode. The Engine library includes its WebRTC media recording integration and storage workers. recording.enabled activates them; no separate recording library, service or image is deployed. Theater attaches independently through the Theater stream role.
+session depends on contracts alone, so a session object builds and compiles to the portable target without any engine code. WebAssembly is the reference portable target. Services depend on the repository contracts of "Persistence abstraction". Only repository adapters hold database clients. The topic role and the queue role live in kernel as well. Notary, Socket, Inspector, Engine and every optional service therefore publish to topics and consume from queues only through the operations of "Integration bus", never through a broker client of their own. The coordination-store stream adapter that kernel carries is the only adapter of both roles in the Minimal profile and in traceless mode. The Engine library includes its WebRTC media recording integration and storage workers. recording.enabled activates them; no separate recording library, service or image is deployed. Theater attaches independently through the Theater stream role.
 
 The A/B testing tool is the experiments feature of kernel. It is no library, service, image, store, extension role or topic of its own, so the optional services stay seven and both dependency rules above hold unchanged. The feature has the three parts of "A/B testing tool": experiment definitions checked by the definition validator, AssignVariant and the experiment endpoint. The kernel also ships the experiments report command. The definition validator checks an ExperimentDefinition and the experiment schema vocabulary it carries, and Validate runs it on the definitions of the configuration. AssignVariant(definition, subjectKey) → variant and overridden, or not-enrolled, is a pure function whose keyed hash the conformance vectors fix, so every process in every region computes the same variant and no assignment is ever stored. The experiment endpoint verifies a submitted JSON object against its experiment's definition and on success emits exactly one structured log line through the logging interface of "Observability and logging". The experiments report command of the operator tooling reads experiment lines as JSON lines from a file or standard input and contacts no store and no service.
 
-Socket is the only process that serves the endpoint. It answers RecordObservation and ReadVariants on the control connection and on the service channel at the region's internal Socket address, serves DefineExperiment, CloseExperiment and ReadExperiments on its call listener and reads the registry its own coordination store holds (see "Socket"). The Engine reaches the endpoint only through those calls from its context worker and keeps no copy of a definition. The check of an observation is the kernel's fixed validator over the experiment schema vocabulary, never a general schema engine. Every reference image links kernel, so every image ships the experiments report command. The feature is off by default with experiments.enabled=false and, once an operator enables it, runs in every profile, the Minimal profile included, with no process beyond Socket, Inspector, Engine and the coordination store. In traceless mode the start-time gate refuses experiments.enabled=true unless privacy.experimentsAllowed=true is also set (see "Anonymous traceless mode").
+Socket is the only process that serves the endpoint. It answers RecordObservation and ReadVariants on the control connection and on the service channel at the region's internal Socket address, serves DefineExperiment, CloseExperiment and ReadExperiments on its call listener and reads the registry its own coordination store holds (see "Socket"). The Engine reaches the endpoint only through those calls from its context worker and keeps no copy of a definition. The check of an observation is the kernel's fixed validator over the experiment schema vocabulary, never a general schema engine. Every reference image links kernel, so every image ships the experiments report command. The feature is off by default with experiments.enabled=false and, once an operator enables it, runs in every profile, the Minimal profile included, with no process beyond Notary, Socket, Inspector, Engine and the coordination store. In traceless mode the start-time gate refuses experiments.enabled=true unless privacy.experimentsAllowed=true is also set (see "Anonymous traceless mode").
 
 Each service library exposes one entry operation that its reference image calls. The entry is the only way to start a service, so a developer who builds a custom image calls the same checks the stock image calls.
 
@@ -10747,7 +10730,7 @@ A developer reaches a running game in seven steps. Each step ends with the condi
 4. Run the testkit: the snapshot round-trip test, the Commit isolation test, the budget test at the profile's tickRate, the determinism harness and the latency and loss simulator. The step is complete when every test passes, including Tick within the simulate share of the period at p99: 3.75 ms at 128 Hz and 8 ms at 60 Hz.
 5. Build the native server build and the portable artifact from the same source. The step is complete when the determinism harness reports identical digests for the pairs "Portable session object, client prediction and state synchronization" requires.
 6. Build the game image from engine-base plus the module and the extension libraries the installation enables. The step is complete when Validate accepts the image with the installation's configuration.
-7. Deploy the game image with the stock Inspector and Socket images. The build supplies the profile metadata from the same registration to Inspector. The step is complete when each Engine reports ready for the registered build and both stock images run without any game implementation.
+7. Deploy the game image with the stock Notary, Inspector and Socket images. The build supplies the profile metadata from the same registration to Inspector. The step is complete when each Engine reports ready for the registered build and both stock images run without any game implementation.
 
 The testkit is the engine's own harness handed to the developer. It holds scripted players, a deterministic clock, in-memory adapters including the null item ledger and a scripted one, and fault injection at the adapter boundary. It also holds the portable artifact loaded beside the native build and a determinism harness that runs a replay file on two runners and names the first diverging tick and entity. The budget test runs at the game profile's tickRate and fails when Tick exceeds the simulate share, 48% of the period, at p99: 3.75 ms at 128 Hz, 8 ms at 60 Hz and 24 ms at 20 Hz. Testkit results are developer evidence, not a capacity claim for any instance type.
 
@@ -10774,7 +10757,7 @@ Reference images are built from the libraries and carry no game module, except t
 | feed | feed library | Feed declared; its home region only |
 | dev | every service library and an embedded coordination store | development and test environments only |
 
-Engine, Inspector and Socket each have an independent Dockerfile in their respective service directories. Each game owns a Dockerfile that links its registered session with Engine, plus a Compose file that builds only that game image. Regional workers reuse the same image. Compose pulls versioned Inspector and Socket images by default and can select local candidates for testing.
+Engine, Notary, Inspector and Socket each have an independent Dockerfile in their respective service directories. Each game owns a Dockerfile that links its registered session with Engine, plus a Compose file that builds only that game image. Regional workers reuse the same image. Compose pulls versioned Notary, Inspector and Socket images by default and can select local candidates for testing.
 
 Only Engine instantiates a game session. Inspector uses the registered game ID, build, rates and seat limit when requesting placement. Socket relays client traffic. Neither stock image depends on a game source tree or needs rebuilding when the session changes. A deployment may supply the exported profile as read-only configuration. The profile contains data only. It cannot load code or select a runtime plugin.
 
@@ -10796,10 +10779,10 @@ Every setting is an environment variable under one installation-wide prefix, fix
 
 | Group | Holds | Read by |
 | --- | --- | --- |
-| mode | The installation mode of "Anonymous traceless mode"; no default | Socket, Inspector, Engine |
+| mode | The installation mode of "Anonymous traceless mode"; no default | Notary, Socket, Inspector, Engine |
 | region | regionId, clusterId and the region directory | every service |
-| store | Coordination store address, credentials and topology | Socket, Inspector, Engine |
-| auth | Installation key set (AUTH_SIGNING_KEY), credential lifetimes | Inspector |
+| store | Coordination store address, credentials and topology | Notary, Socket, Inspector, Engine |
+| auth | Installation key set (AUTH_SIGNING_KEY), credential lifetimes | Notary |
 | placement | placement.strategy, lease lifetime, capacity declarations | Inspector, Engine |
 | transports | One subgroup per adapter: enabled flag, listen address, port | Socket, Engine |
 | relay | The embedded relay: turn.enabled, turn.tls, turn.dtls, caps | Engine |
@@ -10818,7 +10801,7 @@ The configuration reference documents every key with its default, unit, the depl
 
 Defaults are starting values, not capacity guarantees. Default drain: drain.mode=wait with a **600-second** budget. turn.enabled=false; transports.secureUdp.enabled=false until the security review of "Transports and wire codec" passes; the optional QUIC-based adapter is disabled by default. placement.strategy=packed. The quotas configuration group defaults to guest 1 and 2; member, moderator and admin 3 and 3; subscriber 10 and 4. mode has no default: an unset mode fails start naming both values, so adding an optional service later never changes the mode silently.
 
-Presence of an optional service is declared in the integration group, never probed. A declared but unreachable service is a degraded dependency with the failure behavior of its own section. It is never treated as absent and never blocks the start of Socket, Inspector or Engine. An undeclared service is absent: its client-facing messages are answered with feature-unavailable and its role uses the null adapter. An unknown variable under the prefix fails Validate naming it, so a misspelled key never falls back to a default.
+Presence of an optional service is declared in the integration group, never probed. A declared but unreachable service is a degraded dependency with the failure behavior of its own section. It is never treated as absent and never blocks the start of Notary, Socket, Inspector or Engine. An undeclared service is absent: its client-facing messages are answered with feature-unavailable and its role uses the null adapter. An unknown variable under the prefix fails Validate naming it, so a misspelled key never falls back to a default.
 
 The traceless preset is a named value set that the single-host compose file applies. It sets mode=traceless, declares no optional service, configures no local-disk path for a spool, journal or forensic snapshot, keeps logging at info with keyed digests and leaves debug off. The preset never overrides an explicit value: a contradicting explicit value is refused by the start-time gate, which names the key.
 
@@ -10904,7 +10887,7 @@ A client written independently against this specification and the published repr
 11. An unknown variable under the prefix fails Validate, and the message names it.
 12. The configuration reference generator refuses two keys that map to one environment name.
 13. PrintEffective and every log line at every level contain no secret value.
-14. A declared but unreachable optional service never delays the readiness of Socket, Inspector or Engine.
+14. A declared but unreachable optional service never delays the readiness of Notary, Socket, Inspector or Engine.
 15. An undeclared optional service's client-facing message is answered with feature-unavailable.
 16. The single-host compose file starts the Minimal profile in traceless mode and passes the traceless file-system diff of "Anonymous traceless mode".
 17. An explicit value contradicting the traceless preset is refused at start, and the refusal names the key.
@@ -10926,7 +10909,7 @@ A client written independently against this specification and the published repr
 33. Validate refuses with definition-invalid and the matching reason a configuration definition with a field named playerId, userName or deviceToken, a format, pattern or $ref keyword, a nested object, an array, a string field without an enum, weights summing to 9999 or a window above 90 days.
 34. A 60 Hz session of 16 players calling Observe on every tick keeps its p99 tick below 80% of the period while Socket is unreachable and drops submissions beyond 10 per second and 64 queued with a counter, and with Socket reachable each accepted call yields one record carrying gameId, sessionId, ownerEpoch and tick.
 35. Variant answers the same variant on the server runner and on the client runner, a game that lists no experiment makes no ReadVariants call, and with experiments.enabled=false no context bundle calls ReadVariants and every experiment operation answers feature-unavailable.
-36. The Minimal profile with experiments.enabled=true serves the experiment endpoint with no process beyond Socket, Inspector, Engine and the coordination store, and a traceless start with experiments.enabled=true fails without privacy.experimentsAllowed=true.
+36. The Minimal profile with experiments.enabled=true serves the experiment endpoint with no process beyond Notary, Socket, Inspector, Engine and the coordination store, and a traceless start with experiments.enabled=true fails without privacy.experimentsAllowed=true.
 37. Register three handlers for one hook. The second sees the first handler's context and returns an error. The caller receives that error and the third handler never runs.
 38. Trigger startup on one instance. Late registration on that static pool fails, its previously registered shutdown hooks still fire, and another instance can register and start independently.
 39. Failed startup releases partial resources. Graceful shutdown drains accepted work. A forced stop before or during a drain cancels outstanding work and repeated requests close each resource only once.
@@ -10934,7 +10917,7 @@ A client written independently against this specification and the published repr
 
 ## 30. Contracts and code generation
 
-The contracts are one catalog of messages, entities, channels and topology, authored once and generated into every binding, catalog page, standalone schema and conformance vector. Socket, Inspector and Engine dispatch generated types only, and a client binding implements nothing by hand. The catalog replaces the draft in place under catalog label 1.0.0 and protocol integer 1, carrying over only the conventions this section names. Every statement holds in the Minimal profile: the core domain is complete without any optional domain. Scalars, hashes and envelopes are defined in "Identifiers, time, counters and envelopes"; this section defines how the catalog holds them and how the generator emits them.
+The contracts are one catalog of messages, entities, channels and topology, authored once and generated into every binding, catalog page, standalone schema and conformance vector. Notary, Socket, Inspector and Engine dispatch generated types only, and a client binding implements nothing by hand. The catalog replaces the draft in place under catalog label 1.0.0 and protocol integer 1, carrying over only the conventions this section names. Every statement holds in the Minimal profile: the core domain is complete without any optional domain. Scalars, hashes and envelopes are defined in "Identifiers, time, counters and envelopes"; this section defines how the catalog holds them and how the generator emits them.
 
 ### 30.1 Catalog shape
 
@@ -10942,7 +10925,7 @@ The catalog has one mandatory domain, eight optional domains and one extension d
 
 | Domain | Services | Optional | Holds |
 | --- | --- | --- | --- |
-| core | Socket, Inspector, Engine | no | Control, placement, queue, session and simulation messages, ReadBoard included; core facts; Engine capture facts and Profiles-only file erasure; CheckTheaterViewer as an Engine-executed query; projection operations; the experiment messages RecordObservation, ReadVariants, DefineExperiment, CloseExperiment and ReadExperiments with ExperimentDefinition and ExperimentObject |
+| core | Notary, Socket, Inspector, Engine | no | Control, placement, queue, session and simulation messages, ReadBoard included; core facts; Engine capture facts and Profiles-only file erasure; CheckTheaterViewer as an Engine-executed query; projection operations; the experiment messages RecordObservation, ReadVariants, DefineExperiment, CloseExperiment and ReadExperiments with ExperimentDefinition and ExperimentObject |
 | profiles | Profiles | yes | Registration, claim, moderation and erasure; member facts |
 | statistics | Statistics | yes | Session history (SessionHistory with its HistoryEntry rows, ReadHistory, ReadSessionHistory and ReadSessionEvents), recording metadata, AuthorizePlayback, IssueRecordingToken, DeleteRecording, seasons, achievements, ReadStandings and StandingChanged; ingestion contracts |
 | progression | the progression owner: Statistics, or Profiles without Statistics | yes | Progression, ReadProgression, CommitProgress and ReadOwnProgression |
@@ -10973,12 +10956,15 @@ ExperimentDefinition is a closed definition of at most 16 KiB encoded. It carrie
 
 | Channel | Endpoints | Lane and encoding | Holds |
 | --- | --- | --- | --- |
-| discovery | client → default Inspector | HTTPS GET /regions | ListRegions |
+| discovery | client → Notary | HTTPS GET /regions | ListRegions |
 | control | client ↔ Socket | JSON text tuples over WebSocket | Connect, PlayerConnected, Disconnect, room commands, SetPresenceStatus, projections fanned out, principal projections, ProjectionsDropped, and RecordObservation and ReadVariants, which Socket answers itself |
-| GraphQL | client ↔ Profiles or Inspector on separate public listeners | HTTPS POST /graphql, named GraphQL document and variables | Profiles owns registration, sign-in and renewal. Inspector offers only unregistered guest access when Profiles is unavailable. |
-| placement | Socket ↔ Inspector, Engine → Inspector, optional services → Inspector | request and reply on the adapter of the service channel; control envelope, JSON | VerifyToken, IssueMember, placement calls, projection operations, ReadPresence, ProjectInvite, RevokeInvite and the Engine's calls to Inspector |
+| GraphQL | client ↔ Notary | HTTPS POST /graphql | IssueGuestToken and the optional Profiles-backed registration, sign-in and renewal operations |
+| TokenVerification | Socket → Notary | private HTTPS POST /verify | VerifyToken |
+| PlayerConnects and PlayerDisconnects | Socket ↔ Notary | authenticated HTTPS POST /connections with a private response stream | AdmitConnection and ConnectionSuperseded |
+| AccountAccess | Socket ↔ Notary | private service request and reply | DeleteAccount and CloseConnections |
+| placement | Socket ↔ Inspector, Engine → Inspector, optional services → Inspector | private service request and reply | room and placement calls, projection operations, ReadPresence, ProjectInvite, RevokeInvite and Engine reports |
 | queue | Inspector ↔ Engine, Engine ↔ Engine, Inspector → Socket, Social and Feed → Inspector | topic role and queue role: at-least-once, order optional, binding mode fan-out or round-robin; service envelope, JSON | Saga, placement and move messages, capacity notices, DeliverToPrincipals on the delivery topic and DeliverProjection on the Socket topic |
-| service | Inspector → Profiles, Socket → optional services, Engine ↔ Inventory, Engine → Theater, Theater → the owning Engine for CheckTheaterViewer, Engine → the progression owner, Payment → Inventory, Profiles → Statistics, Payment, Inventory and the progression owner, Social → Social, Social and Feed → Profiles, Feed → Social and Statistics, Statistics and Profiles as history owner → Social, the Engine and optional services → Socket for experiment observations and variants, the operator's tooling and Profiles → Socket for experiment definitions | request and reply; reference adapter command-style RPC over HTTP, one POST per call carrying one generated request envelope and answered by one reply envelope; control envelope, JSON | Client-facing optional-service calls routed by Socket, Theater origin/viewer control and CheckTheaterViewer without forwarded principalContext, Statistics playback and recording management and Profiles-only EraseRecordings, the item ledger and InventoryChanged, ReadProgression and CommitProgress, ApplyPurchase and ApplyRefund, ReadHistory, ReadSessionHistory and ReadSessionEvents, ResolveIdentity, ReadPoints, ApplyGuestClaim, the composition of ReadProfile, an append forwarded to its shard's writer, ResolveNames, ReadAudience, Feed's ReadStandings, RecordObservation and ReadVariants at the region's internal Socket address, and DefineExperiment, CloseExperiment and ReadExperiments on Socket's call listener |
+| service | Notary → Profiles, Socket → optional services, Engine ↔ Inventory, Engine → Theater, Theater → the owning Engine for CheckTheaterViewer, Engine → the progression owner, Payment → Inventory, Profiles → Statistics, Payment, Inventory and the progression owner, Social → Social, Social and Feed → Profiles, Feed → Social and Statistics, Statistics and Profiles as history owner → Social, the Engine and optional services → Socket for experiment observations and variants, the operator's tooling and Profiles → Socket for experiment definitions | request and reply; reference adapter command-style RPC over HTTP, one POST per call carrying one generated request envelope and answered by one reply envelope; control envelope, JSON | Client-facing optional-service calls routed by Socket, Theater origin/viewer control and CheckTheaterViewer without forwarded principalContext, Statistics playback and recording management and Profiles-only EraseRecordings, the item ledger and InventoryChanged, ReadProgression and CommitProgress, ApplyPurchase and ApplyRefund, ReadHistory, ReadSessionHistory and ReadSessionEvents, ResolveIdentity, ReadPoints, ApplyGuestClaim, the composition of ReadProfile, an append forwarded to its shard's writer, ResolveNames, ReadAudience, Feed's ReadStandings, RecordObservation and ReadVariants at the region's internal Socket address, and DefineExperiment, CloseExperiment and ReadExperiments on Socket's call listener |
 | session | client ↔ Engine | reliable-ordered attachment with public WebSocket tuples and internal JSON envelopes | Attach, AttachAck, HostEvents, Desync and session controls |
 | simulation | client ↔ Engine | compact binary by default with schema-defined channels, including reliable-ordered state and unordered input. The standard envelope supports unreliable-sequenced, reliable-unordered and reliable-ordered lanes. JSON requires explicit selection. Media stays binary | InputFrame, StateUpdate, Fragment, TickFrame, DigestReport, media frame kinds and extension tick messages |
 | theater | owning Engine → Theater → authorized read-only viewers | WebRTC RTP media and reliable-ordered data-channel TheaterEvent records using the control envelope and control delivery class, JSON; no topic or sink fact | Selected audio/video tracks and audience-filtered game events with streamId, ownerEpoch and seq; no simulation input or game authority |
@@ -10988,7 +10974,7 @@ The adapter of the service channel carries every request-and-reply call of the p
 
 The queue and facts channels carry no lane. Both run on the topic role and the queue role of "Integration bus", and their messages travel only on the topics that section names. The facts channel is the event sink as a use of those roles. An optional service publishes its facts through its outbox relay unless its own section names a direct publish. StandingChanged is the one such fact: Statistics' board writer publishes it directly after board_apply, as "Statistics service" states.
 
-In EventCatalog a query describes one HTTP request and its response. This includes Inspector discovery, GraphQL operations and private placement and service calls. A relay keeps the same name when the public hop uses WebSocket. A write query requires write access and follows the applicable idempotency rules. Use POST for state changes. GraphQL mutations keep their mutation documents. A command instructs an attachment or queue consumer to act. An event reports a change, signal or frame. Replies are part of the requesting operation except where a separate asynchronous message is defined.
+In EventCatalog a query describes one HTTP request and its response. This includes Notary discovery, GraphQL operations and private placement and service calls. A relay keeps the same name when the public hop uses WebSocket. A write query requires write access and follows the applicable idempotency rules. Use POST for state changes. GraphQL mutations keep their mutation documents. A command instructs an attachment or queue consumer to act. An event reports a change, signal or frame. Replies are part of the requesting operation except where a separate asynchronous message is defined.
 
 Message kinds are command, event, query and reply. Six delivery classes exist: control (reliable-ordered, JSON), tick (unreliable; simulation encoding for contract records, binary frame envelope for AudioFrame under both encodings), bulk (reliable-unordered; simulation encoding for contract records, binary frame envelope for VideoChunk under both encodings), lockstep (reliable-ordered, simulation encoding), queue (topic role and queue role on a service topic, at-least-once with order optional, JSON), and sink (topic role and queue role on the sink topic, at-least-once with order optional, JSON). TheaterEvent uses the control delivery class and control envelope on the reliable-ordered WebRTC data channel; its body carries streamId, ownerEpoch and seq. Media on the theater channel uses WebRTC RTP and has no catalog envelope. The binding mode, fan-out or round-robin, belongs to a queue's binding, never to a message, so no message declares one. Every message declares one kind, one delivery class and one channel, and the validator refuses a delivery class the channel's lanes or roles cannot carry. StateUpdate is the one exception: it declares tick for deltas and bulk for a full-class update, which baselineAge 0 selects on the reliable-unordered lane. The validator accepts exactly this pair for StateUpdate. TickFrame and DigestReport declare the lockstep class, because they carry every lockstep input at the tick rate, up to 128 per second. The tick, bulk and lockstep classes travel in the session's simulation encoding, which GameProfile.simulationEncoding fixes, except frame-envelope audio frames and video chunks, which are binary under both encodings. Every other class is JSON in every deployment, and no control, placement, queue, service, session, theater event or facts message is ever binary. The catalog holds the positional layout of every tick message as data, not as prose.
 
@@ -11200,7 +11186,7 @@ Adding or removing an optional domain changes no core definition and neither has
 
 ## 31. Testing strategy and acceptance gates
 
-This section defines the test levels, the harness, the conformance suites, the performance and chaos tests and the production acceptance gates of every library in this specification. These are required runtime tests, **not tests already performed by this specification**. Every gate holds in the Minimal profile: Socket, Inspector, Engine and their ephemeral databases, guests only and no optional service. Each subsection states what the presence of an optional service adds. A passing contract or vector test is evidence about bindings and schemas, never evidence that a deployed service survived a restart.
+This section defines the test levels, the harness, the conformance suites, the performance and chaos tests and the production acceptance gates of every library in this specification. These are required runtime tests, **not tests already performed by this specification**. Every gate holds in the Minimal profile: Notary, Socket, Inspector, Engine and their ephemeral databases, guests only and no optional service. Each subsection states what the presence of an optional service adds. A passing contract or vector test is evidence about bindings and schemas, never evidence that a deployed service survived a restart.
 
 ### 31.1 Test levels
 
@@ -11215,18 +11201,18 @@ Tests are organized in levels that differ by what they run against, not by the l
 | Queue and topic contract | Every operation of the topic role and the queue role of "Integration bus", binding mode fan-out and round-robin, redelivery, Nack delay, dead-letter, horizon, idle expiry and Lag | The in-memory adapter, the coordination-store stream adapter in every real-store topology and every broker adapter shipped, each behind the shuffling adapter | The fifteen queue and topic contract tests; an adapter conforms only when it passes the whole suite |
 | Call contract | Every rule of "Service channel": one POST per operation, path and envelope agreement, signatures in both directions, caller lists, principal context, idempotency records, deadlines, retries, status mapping and in-flight bounds | The RPC adapter with mutual TLS on and off and the in-memory adapter, each behind the fault-injecting call adapter | Statements 54 to 64 of "Integration bus" and the twelve call contract tests; an adapter conforms only when it passes the whole suite |
 | Component integration | One library with its testkit adapters and fault injection | In-memory adapters, controlled clock | Counts toward coverage |
-| System integration | Socket, Inspector and Engine together, with optional services where declared | Real adapters in containers | Counts toward coverage; every invariant test passes |
+| System integration | Notary, Socket, Inspector and Engine together, with optional services where declared | Real adapters in containers | Counts toward coverage; every invariant test passes |
 | Transport conformance | One scripted session per transport adapter, at 60 Hz, at 128 Hz and under the JSON simulation encoding | Real Engine and Socket, simulated network | Every per-transport row of the restart table holds |
 | Client binding conformance | Vectors plus a loopback session per binding in each simulation encoding | Real Engine, one binding | Identical digests, corrections and counters |
 | Encoding conformance | Both simulation encodings: the binary codec in its positional and map forms, the JSON frame, negotiation, limits, the reflection-free JSON codecs and the binary tools | Every binding for the vectors; real Engine and Socket for the sessions | The sixteen encoding conformance tests |
 | Performance | Tick, allocation, heap, queue and egress budgets of every performance profile: 128 Hz at 128 Hz and 64 Hz send rates, 60 Hz, 20 Hz and the 10 Hz JSON profile | Real Engine on a reference instance type | Budgets of "Performance and memory budgets" at each profile's tick and send rate |
 | Chaos | Process kills and network partitions under load | System integration topology | Production acceptance matrix |
-| Saga and move conformance | The join saga, its compensation and the session move | Socket, Inspector and Engine with the shuffling adapter and a real coordination store | The fifteen join saga tests and the fifteen session move tests |
+| Saga and move conformance | The join saga, its compensation and the session move | Notary, Socket, Inspector and Engine with the shuffling adapter and a real coordination store | The fifteen join saga tests and the fifteen session move tests |
 | Social and Feed conformance | Friends, presence, chat persistence on the journal store, invite acceptance, erasure, feed idempotency and fan-out bounds | Declared Social or Feed with a real repository host, one mirror, a real coordination store and the shuffling adapter on the event sink | Every Conformance statement of "Social service" and "Feed service" and the thirty-nine Social and Feed tests |
 | Engine recording and Theater conformance | Independent optional WebRTC recording and live viewer fanout | Minimal standard profile with recording, then Theater with recording disabled; real WebRTC transport and regional recording storage | Recording and Theater conformance of "Recording", plus the production acceptance cases below |
 | Progression and session history conformance | Progression carried across sessions, the tenure rule, conflicts, erasure and claims, and the recording entry of the session history | Declared Statistics or Profiles, and Engine recording enabled where a test names it, with real stores, the shuffling adapter on every topic and the fault-injecting call adapter | The thirty-three progression and session history tests |
 | Games history conformance | Construction, pagination, visibility and erasure of the games history of user profiles and room profiles | A declared history owner, Statistics or Profiles without Statistics, and Social or Engine recording enabled where a test names it, with real stores, the shuffling adapter on the event sink and every topic and the fault-injecting call adapter | The twenty-five games history tests |
-| Experiments conformance | Definitions and the restricted schema, deterministic assignment, the experiment endpoint, rate limits, the experiment-observation line and its identifier policy, the module path and the experiments report command | Socket, Inspector and Engine with experiments.enabled=true, a real coordination store, the shuffling adapter on every topic and the fault-injecting call adapter, with Profiles or Statistics where a test names them | The twenty-nine experiments tests |
+| Experiments conformance | Definitions and the restricted schema, deterministic assignment, the experiment endpoint, rate limits, the experiment-observation line and its identifier policy, the module path and the experiments report command | Notary, Socket, Inspector and Engine with experiments.enabled=true, a real coordination store, the shuffling adapter on every topic and the fault-injecting call adapter, with Profiles or Statistics where a test names them | The twenty-nine experiments tests |
 | Anonymous-mode conformance | The traceless definition of "Anonymous traceless mode" | Minimal profile with mode=traceless | The anonymous-mode suite |
 
 Every system integration test has an in-memory variant where the semantics permit it. Lease, fencing and expiry tests are the exception: they run against a real coordination store, because fencing cannot be proven against a fake. The player lock, its fence and the session move claim are fencing tests in this sense. A pass against the in-memory adapter alone never satisfies a test that names the store.
@@ -11245,7 +11231,7 @@ Test names are lowercase sentences that state the invariant as a fact: "two engi
 
 ### 31.3 Harness
 
-The testkit is one library that every suite uses and that game developers receive unchanged. It holds scripted players, a controlled clock, in-memory adapters for every role, a fault injector and a latency and loss simulator. In-memory adapters include the coordination store with identical procedure, expiry and error semantics and every repository with identical revision and cursor semantics. They also include the null and a scripted item ledger, the null and an in-memory event sink, an in-memory object store and an in-memory adapter of the topic role and the queue role. That adapter has identical binding mode fan-out and round-robin, visibility timeout, Nack delay, redelivery, dead-letter, horizon, idle expiry and Lag semantics. The shuffling adapter wraps any adapter of the two roles: the in-memory, coordination-store stream or broker adapter. It reorders every Consume batch and duplicates 10% of messages as separate deliveries, handing a duplicate to another member when a round-robin group has one. It holds back 5% for up to the visibility timeout and repeats 1% of acknowledged messages once, as an adapter that lost an acknowledgement in a failover would. Within the horizon it drops nothing. Its seed is part of the scenario file, so a reordering reproduces from the file. Whenever Social or Feed is declared, the same shuffling adapter sits in front of the event sink adapter, with its own seed in the scenario file. With Social declared the in-memory adapters include a versioned journal store with identical head, position and error semantics. It never stands in for the repository host in a test of the writer fence, the fast-forward refusal or a restore. The in-memory adapters also include an adapter of the service channel with identical dispatch, signature, idempotency record, deadline and error semantics. The fault-injecting call adapter wraps it or the RPC adapter. It delays, drops and duplicates requests and replies, kills callees between commit and reply, answers with a chosen status before dispatch and stretches a callee past the caller's budget. Its seed is part of the scenario file. The in-memory call adapter never stands in for the RPC adapter in a test of status mapping, signatures, body caps or in-flight bounds, because those rules belong to HTTP. The harness never replaces Socket, Inspector or Engine with a stub in a system test. It never replaces a declared progression owner with a stub in a test of "Progression and session history conformance" either, nor a declared history owner in a test of "Games history conformance". The testkit also holds the frame inspector, the dump tool, the replay reader and the schema diff of "Simulation encoding and binary tools" in "Engine runtime", and its scripted players and latency and loss simulator run a session at any tick rate from 1 to 128 Hz and in either simulation encoding. A test of "Experiments conformance" reads the experiment-observation and experiment-definition lines from each Socket instance's standard output, never from a store, because those lines are the only record the tool keeps.
+The testkit is one library that every suite uses and that game developers receive unchanged. It holds scripted players, a controlled clock, in-memory adapters for every role, a fault injector and a latency and loss simulator. In-memory adapters include the coordination store with identical procedure, expiry and error semantics and every repository with identical revision and cursor semantics. They also include the null and a scripted item ledger, the null and an in-memory event sink, an in-memory object store and an in-memory adapter of the topic role and the queue role. That adapter has identical binding mode fan-out and round-robin, visibility timeout, Nack delay, redelivery, dead-letter, horizon, idle expiry and Lag semantics. The shuffling adapter wraps any adapter of the two roles: the in-memory, coordination-store stream or broker adapter. It reorders every Consume batch and duplicates 10% of messages as separate deliveries, handing a duplicate to another member when a round-robin group has one. It holds back 5% for up to the visibility timeout and repeats 1% of acknowledged messages once, as an adapter that lost an acknowledgement in a failover would. Within the horizon it drops nothing. Its seed is part of the scenario file, so a reordering reproduces from the file. Whenever Social or Feed is declared, the same shuffling adapter sits in front of the event sink adapter, with its own seed in the scenario file. With Social declared the in-memory adapters include a versioned journal store with identical head, position and error semantics. It never stands in for the repository host in a test of the writer fence, the fast-forward refusal or a restore. The in-memory adapters also include an adapter of the service channel with identical dispatch, signature, idempotency record, deadline and error semantics. The fault-injecting call adapter wraps it or the RPC adapter. It delays, drops and duplicates requests and replies, kills callees between commit and reply, answers with a chosen status before dispatch and stretches a callee past the caller's budget. Its seed is part of the scenario file. The in-memory call adapter never stands in for the RPC adapter in a test of status mapping, signatures, body caps or in-flight bounds, because those rules belong to HTTP. The harness never replaces Notary, Socket, Inspector or Engine with a stub in a system test. It never replaces a declared progression owner with a stub in a test of "Progression and session history conformance" either, nor a declared history owner in a test of "Games history conformance". The testkit also holds the frame inspector, the dump tool, the replay reader and the schema diff of "Simulation encoding and binary tools" in "Engine runtime", and its scripted players and latency and loss simulator run a session at any tick rate from 1 to 128 Hz and in either simulation encoding. A test of "Experiments conformance" reads the experiment-observation and experiment-definition lines from each Socket instance's standard output, never from a store, because those lines are the only record the tool keeps.
 
 ```mermaid
 flowchart LR
@@ -11341,7 +11327,7 @@ Social and Feed faults are injected the same way, only when the service they tar
 | Fan-out worker crash | Feed worker holding a FanoutJob lease | Killed between two friend units of work |
 | Feed unavailability | Feed's round-robin group feed | Beyond the 10-minute sink horizon |
 
-Call faults are injected through the fault-injecting call adapter in every profile, the Minimal profile included, where the placement channel's calls between Socket, Inspector and Engine are the calls under test.
+Call faults are injected through the fault-injecting call adapter in every profile, the Minimal profile included, where the placement channel's calls between Notary, Socket, Inspector and Engine are the calls under test.
 
 | Fault | Injection point | Default parameter |
 | --- | --- | --- |
@@ -11466,7 +11452,7 @@ The client-runner pairs are comparable only under full visibility: interest all,
 
 One scripted session is run by a driver per transport adapter against a real Engine, and against Socket for the gateway adapter. The script is the same for every adapter, so a difference in outcome is a property of the adapter, not of the test.
 
-1. Obtain a token through Profiles registration, or explicitly request IssueGuestToken in the Minimal profile. Upgrade WebSocket and send Connect(token). Socket verifies it through Inspector before binding presence.
+1. Obtain a token through Notary registration, or explicitly request IssueGuestToken in the Minimal profile. Upgrade WebSocket and send Connect(token). Socket verifies it through Notary before binding presence.
 2. JoinRoom and GetSessionTicket, then Attach with the ticket once the Engine's saga verification passed, and AttachAck with the lane map and snapshotSchemaHash.
 3. 600 ticks at 60 Hz with 16 players under a simulated 150 ms round trip with 5% loss.
 4. A regroup and a mute applied at a tick boundary and observed by every receiver.
@@ -11533,7 +11519,7 @@ The queue and topic contract suite asserts the topic role and the queue role of 
 11. Under the shuffling adapter every test of "Join saga conformance", "Session move conformance" and, with Social or Feed declared, "Social and Feed conformance" passes, and the store state and engine rosters at quiescence equal those of the same scripted run under an adapter that preserves order and never duplicates.
 12. A coordination-store failover injected during 1000 joins may lose or repeat messages, and with the scripted clients retrying as the reference bindings do, every engine roster equals the store's committed state at quiescence.
 13. Lag reports zero ready and zero in-flight messages within 60 seconds of quiescence.
-14. The Minimal profile runs tests 1 to 13 with no process beyond Socket, Inspector, Engine and their storage infrastructure.
+14. The Minimal profile runs tests 1 to 13 with no process beyond Notary, Socket, Inspector, Engine and their storage infrastructure.
 15. In traceless mode start with an adapter of any broker family declared fails naming the family, every topic, queue and dead-letter key carries a positive expiry, and the file-system diff of test 1 of "Anonymous-mode conformance" shows no change.
 
 The suite runs in the Minimal profile, where the coordination-store stream adapter carries both roles and no delivery topic or sink topic exists. In the Standard profile and the Full profile the suite runs against each adapter declared for the service topics and for the sink topic, and an adapter that fails any test is refused at acceptance. With Social or Feed declared, test 3 runs once more on the delivery topic with the round-robin group inspector. A pass with the in-memory adapter alone never satisfies tests 4, 7, 8 and 12, because visibility lapses, horizons and idle expiry run on the real adapter's clock. Lag is an observation in every test and never a correctness input, so test 13 tolerates a family whose counters arrive late within its 60 seconds.
@@ -11554,7 +11540,7 @@ The call contract suite asserts "Service channel" in "Integration bus": command-
 8. A request with a method other than POST, a query string or a path outside /rpc/<type>/<version> executes nothing, and every response of the call listener carries no-store.
 9. A page that Socket relays to a client stays within the 64 KiB control cap, because the callee bounds it by bytes as well as by rows, and no reply between services exceeds 1 MiB.
 10. Every cross-service interaction observed in a scripted Full-profile run matches a row of the three tables of the interaction catalog with its pattern and path, and an observed call that no row names fails the test.
-11. The Minimal profile passes tests 1 to 9 on the placement channel's calls between Socket, Inspector and Engine, with no process beyond them and the store.
+11. The Minimal profile passes tests 1 to 9 on the placement channel's calls between Notary, Socket, Inspector and Engine, with no process beyond them and the store.
 12. In traceless mode the adapter writes no access log and no file, every call log line carries type, peer kind, duration and code only, and the file-system diff of test 1 of "Anonymous-mode conformance" shows no change.
 
 A pass with the in-memory call adapter alone never satisfies tests 2, 3, 7, 8 and 9 or statements 54 to 57, 60 and 61, because signatures, statuses, methods and body caps belong to the HTTP adapter. Budgets in this suite are starting values to measure, not latency guarantees. A test fails on a budget only where the rule makes the budget an outcome, as statement 59 does.
@@ -11756,7 +11742,7 @@ The experiments suite asserts the A/B testing tool: the experiments feature of t
 26. With Statistics declared and statistics.experimentIngest=true, experiment-summary over the same lines delivered twice answers the figures of the experiments report command.
 27. With experiments.enabled=false every experiment operation answers feature-unavailable, no registry key exists and no player context bundle calls ReadVariants.
 28. In traceless mode start with experiments.enabled=true fails without privacy.experimentsAllowed=true, the traceless preset keeps experiments.enabled=false, and with both set no line carries a subject field or a digest of a subject, a playerId, an address or a token, sessionId appears only as the keyed digest of "Anonymous traceless mode", the experiments report command counts records instead of subjects and the file-system diff of test 1 of "Anonymous-mode conformance" stays empty.
-29. The Minimal profile passes tests 1 to 21, 23 to 25 and 27 with no process beyond Socket, Inspector, Engine and their storage infrastructure.
+29. The Minimal profile passes tests 1 to 21, 23 to 25 and 27 with no process beyond Notary, Socket, Inspector, Engine and their storage infrastructure.
 
 A pass with the in-memory coordination store alone never satisfies tests 6, 10, 21 and 23, because the registry's field lifetimes, its refresh and experiment_restore run on the real store's clock. A pass with the in-memory call adapter alone never satisfies test 16, because statuses and retry hints belong to the HTTP adapter. The 10-second refresh, the 2-second context budget and the rate limits are starting values to measure, not latency guarantees. A test fails on them only where the rule makes the bound an outcome, as tests 15, 21 and 23 do. In traceless mode tests 27 and 28 run, test 28 replaces test 24, and every other test runs there only under privacy.experimentsAllowed=true.
 
@@ -11892,7 +11878,7 @@ The third table applies only when the named optional service is declared. Withou
 | Event sink unavailable for 90 seconds | Ticks unaffected; Gap event when the sink returns; Statistics marks the trace partial |
 | SessionResult delivered 100 times | One settlement; duplicates acknowledged without effect |
 | Profiles outage beyond the 10-minute sink horizon | Profiles logs its gap. Statistics keeps settling balances. Pending claims resume after recovery. |
-| Inspector unavailable during WebSocket authentication | No new principal or refresh, no local verification and no successful fallback |
+| Notary unavailable during WebSocket authentication | No new principal or refresh, no local verification and no successful fallback |
 | Statistics absent or Profiles absent | No ReadPoints result, points field, points board or balance update for any caller |
 | Guest claim races a result and duplicate deliveries from two regions | One combined balance at Statistics, identical through either Socket |
 | Item ledger timeout | unavailable delivered at a tick boundary; no tick delayed |
@@ -12037,7 +12023,7 @@ Every test level of this section gates a library release, and the real-store mat
 70. No history read returns a row, a record, a tenure or an event outside the visibility of "History reads and visibility", a URL or an object key, and a friend's read while Social is unreachable answers retryable-unavailable.
 71. Within 24 hours of ProfileErased no index row of the member exists, and every session history record names the tombstone id in place of the member or, under history.erasure=remove, holds none of its tenures.
 72. In the Minimal profile and in traceless mode every indexed history route answers feature-unavailable without a call and no history database is created, while 128 Hz sessions and both simulation encodings run with no optional service.
-73. The twenty-nine experiments tests pass with experiments.enabled=true against a real coordination store, with the shuffling adapter on every topic and the fault-injecting call adapter on every call, and the Minimal profile passes tests 1 to 21, 23 to 25 and 27 with no process beyond Socket, Inspector, Engine and their storage infrastructure.
+73. The twenty-nine experiments tests pass with experiments.enabled=true against a real coordination store, with the shuffling adapter on every topic and the fault-injecting call adapter on every call, and the Minimal profile passes tests 1 to 21, 23 to 25 and 27 with no process beyond Notary, Socket, Inspector, Engine and their storage infrastructure.
 74. No definition with an identifier field, an unsupported keyword or type or a string field without an enum enters effect, whether it arrives through configuration or through DefineExperiment.
 75. Every accepted RecordObservation emits exactly one experiment-observation line whose variant is the one AssignVariant computes, every refused one emits none, and an unknown, scheduled or closed experiment answers experiment-unknown, experiment-scheduled or experiment-closed.
 76. A subject keeps its variant for the experiment's life across restarts, store loss and every revision a running experiment admits, and no assignment is stored.
@@ -12068,7 +12054,7 @@ No other draft rule survives. A draft message, schema, preset, example or valida
 
 ### 32.2 Reversed decisions
 
-Seven draft decisions are reversed, each because a requirement of this specification contradicts it. The draft fixed exactly three application services. This specification has three mandatory services and seven optional ones, declared by configuration and carried in the catalog topology as data. The draft recorded every session. Engine now saves audio, video and gameplay events as match history only when enabled at startup. Theater can distribute live media and events independently. The draft made Core the single authority. Inspector now holds coordination, the owning Engine holds session authority and Profiles holds durable identity when it is declared.
+Seven draft decisions are reversed, each because a requirement of this specification contradicts it. The draft fixed exactly three application services. This specification has four mandatory services and seven optional ones, declared by configuration and carried in the catalog topology as data. The draft recorded every session. Engine now saves audio, video and gameplay events as match history only when enabled at startup. Theater can distribute live media and events independently. The draft made Core the single authority. Inspector now holds coordination, the owning Engine holds session authority and Profiles holds durable identity when it is declared.
 
 The draft made a relational store the only authority. The mandatory databases now implement the coordination store role, and optional services reach their own stores through repositories. The draft required a durable broker. The integration bus now has a null adapter and a coordination-store default, the service queue runs on coordination-store streams and a broker is optional. The draft's client envelope carried tenantId, regionId, clusterId, aggregateId, aggregateRevision and causationId. tenantId, aggregateId, aggregateRevision and causationId now exist nowhere. regionId belongs to the connection context, the service envelope and the sink-fact envelope, and clusterId appears only in engine registration, metrics and logs. The draft held matchmaking presets as a core contract. Matching beyond a public room list is game-module territory.
 
@@ -12080,7 +12066,7 @@ The protocol file holds both constants, the loader reads them once and a check r
 
 ### 32.4 Catalog tooling changes
 
-The catalog tooling moves content from hard-coded scripts into authored data. A topology file and a delivery-classes file hold the service list, entity list, domain, team and delivery prose, and one protocol file holds the protocol integer and the catalog label. The validator replaces its three-service assertions with topology-driven checks for pages, domains, declared producers and consumers, the optional property and named definitions. The draft's assertions on mandatory recording, presets and three services become content tests against the new message set, and the example builder uses authored overrides instead of content-specific patches. The generator gains a loader, a representation stage with a fully recursive vocabulary gate, a positional layout input, conformance vector output and the published representation artifact. Each binding language has its own package with its own version.
+The catalog tooling moves content from hard-coded scripts into authored data. A topology file and a delivery-classes file hold the service list, entity list, domain, team and delivery prose, and one protocol file holds the protocol integer and the catalog label. The validator replaces its four-service assertions with topology-driven checks for pages, domains, declared producers and consumers, the optional property and named definitions. The draft's assertions on mandatory recording, presets and four services become content tests against the new message set, and the example builder uses authored overrides instead of content-specific patches. The generator gains a loader, a representation stage with a fully recursive vocabulary gate, a positional layout input, conformance vector output and the published representation artifact. Each binding language has its own package with its own version.
 
 ### 32.5 Conformance
 
@@ -12217,9 +12203,9 @@ Every term holds in the Minimal profile unless its definition names an optional 
 | Installation | An installation is one single-tenant deployment of the mandatory core under one configuration and one installation key set. | "Clustering, regions and deployment" |
 | Region | A region is an operator-declared placement domain with its own coordination keyspace, service queue topics, Socket pool, Inspector pool and engine fleet, chosen by the client. | "Clustering, regions and deployment" |
 | Cluster | A cluster is a failure domain inside a region, such as a zone, rack or host group, that an engine declares as clusterId at registration. | "Clustering, regions and deployment" |
-| Region directory | The region directory is the static configuration that selects one default regional Inspector for central discovery and lists every region with its private Inspector endpoint, Socket addresses, protocol range, capacity classes and residency statement under one directory revision. | "Clustering, regions and deployment" |
+| Region directory | Notary owns the configured list of public Socket endpoints, exactly one default and a directory revision. | "Region directory and discovery" |
 | Home region | The home region of a room is the region whose Inspector accepted CreateRoom, and it never changes, a session move included. | "Room" |
-| Mandatory core | The mandatory core is Socket, Inspector and Engine with a database per service, the services every deployment profile runs. | "Distribution and developer experience" |
+| Mandatory core | The mandatory core is Notary, Socket, Inspector and Engine with a database per service, the services every deployment profile runs. | "Distribution and developer experience" |
 | Optional service | An optional service is one of Profiles, Statistics, Payment, Inventory, Theater, Social and Feed, present only when configuration declares it. | "Distribution and developer experience" |
 | Deployment profile | A deployment profile is the set of services an installation declares: the Minimal profile, the Standard profile or the Full profile. | "Goals, non-goals and deployment profiles" |
 | Minimal profile | The Minimal profile is the mandatory core with a database per service, guests only and no optional service declared. | "Goals, non-goals and deployment profiles" |
@@ -12258,8 +12244,9 @@ Every term holds in the Minimal profile unless its definition names an optional 
 
 | Term | Definition | Section |
 | --- | --- | --- |
-| Socket | Socket is the mandatory public gateway of one region that terminates TLS, delegates authentication to Inspector, applies budgets and routes each accepted message to exactly one destination while owning no business state beyond the experiment registry of the A/B testing tool it hosts, publishing to no topic and consuming only the queue of its own Socket topic. | "Socket" |
-| Inspector | Inspector owns profile token issuance and verification, expiring guest play state and installation-wide quotas. It coordinates local rooms, membership, presence, engine registration, placement, leases, epochs, tickets, player locks and saga records. | "Inspector" |
+| Notary | Notary controls the region directory and its single default, signs and verifies credentials, mediates registration and sign-in with Profiles, and grants global connection admission. | "Profile, roles, permissions and quotas" |
+| Socket | Socket is the token-required WebSocket gateway in each region. It verifies access through Notary and routes authorized requests and replies between clients and the owning services. | "Socket" |
+| Inspector | Inspector coordinates regional rooms, membership, room quotas, presence, engine placement, leases, tickets and session moves as rooms grow. | "Inspector" |
 | Engine | The Engine is the mandatory runtime that hosts sessions in RAM, runs their tick loops, verifies sagas before attachment, terminates game transports, routes media, offloads snapshots to the coordination store and moves sessions under pressure. | "Engine runtime" |
 | Profiles | Profiles handles all guest and member registration. It owns members, roles, personal fields, bans, audit records, guest claims and durable room profiles. It also owns member progression and games history summaries when Statistics is absent. | "Profiles service" |
 | Statistics | Statistics is the optional service that owns the event trace, analytics, the session history with the games history of every user and room profile, the settlement ledger, points with Profiles configured, achievements, seasons, leaderboards and, when declared, every Progression. | "Statistics service" |
@@ -12269,7 +12256,7 @@ Every term holds in the Minimal profile unless its definition names an optional 
 | Theater | Theater is the optional live viewer service that fans out an Engine's authorized WebRTC audio/video and selected game events without adding session players, simulation authority or recordings. | "Theater service" |
 | Social | Social is the optional service that owns friend requests, friendships, blocks, social settings, last seen, direct conversations and room invites, serves member principals only and requires Profiles. | "Social service" |
 | Feed | Feed is the optional service that turns the achievement and standing facts of Statistics into feed items for members and, with Social declared, for their friends, and requires Statistics and Profiles. | "Feed service" |
-| Member identity lookup | Profiles supplies stored identity and sanction state to Inspector. Without Profiles only guest token access is available. | "Profiles service" |
+| Member identity lookup | Profiles supplies stored identity and sanction state to Notary. Without Profiles only guest token access is available. | "Profiles service" |
 | Event sink | The event sink is the extension role for one-way delivery of session events, results and membership facts, and its null adapter allocates nothing. | "Integration bus" |
 | Entitlement source | The entitlement source is the extension role that answers per-principal limits and features from a projection, and its null adapter answers the role defaults. | "Payment service" |
 | Theater stream | The Theater stream is the extension role that carries authorized live media and selected game events from the Engine to Theater, and its null adapter allocates no stream or queue. | "Theater service" |
@@ -12285,7 +12272,7 @@ Every term holds in the Minimal profile unless its definition names an optional 
 | Profile | A profile is the one entity that represents both a user and a room, identified by profileId with a kind of user or room that never changes. | "Profile, roles, permissions and quotas" |
 | User profile | A user profile is a profile of kind user whose profileId is the playerId that admission, tickets, rosters, player locks and events use. | "Profile, roles, permissions and quotas" |
 | Room profile | A room profile is a profile of kind room that names its required owner in ownerProfileId together with its game, home region, visibility, limits and settings. | "Profile, roles, permissions and quotas" |
-| Guest | A guest is a principal with a server-assigned playerId and a credential lifetime. Profiles registers named guests. Inspector can issue temporary tokens without registration. | "Profile, roles, permissions and quotas" |
+| Guest | A guest is a principal with a server-assigned playerId and a credential lifetime. Notary registers named guests through Profiles. Notary can issue temporary tokens without registration. | "Profile, roles, permissions and quotas" |
 | Guest record | Expiring operational state keyed by guest playerId for play, quota and claim checks. Signing a temporary token creates no such record. | "Profile, roles, permissions and quotas" |
 | Member | A member is a durable principal with an email and operator-configured personal fields that exists only when Profiles is present. | "Profile, roles, permissions and quotas" |
 | Member with subscription | A member with subscription, configuration value subscriber, is a member whose regional entitlement projection holds an unexpired subscription entitlement, and it is never a stored role. | "Profile, roles, permissions and quotas" |
@@ -12300,10 +12287,10 @@ Every term holds in the Minimal profile unless its definition names an optional 
 
 | Term | Definition | Section |
 | --- | --- | --- |
-| Credential | A credential is the signed bearer value holding playerId, username, role, issuer, kid, issuedAt and expiresAt that Inspector verifies through VerifyToken. | "Profile, roles, permissions and quotas" |
-| Guest credential | A guest credential is a credential with role guest signed by Inspector, lasting 7 days by default. | "Profile, roles, permissions and quotas" |
-| Member credential | A member credential is a credential that Inspector signs for a member, moderator or admin, lasting 1 hour and renewed against the stored role and ban state. | "Profiles service" |
-| Installation key set | The installation key set is {auth}:keys in every region, holding the signing keys, the ticket-encryption key and the region's relay secret. | "Inspector" |
+| Credential | A credential is the signed bearer value holding playerId, username, role, issuer, kid, issuedAt and expiresAt that Notary verifies through VerifyToken. | "Profile, roles, permissions and quotas" |
+| Guest credential | A guest credential is a credential with role guest signed by Notary, lasting 7 days by default. | "Profile, roles, permissions and quotas" |
+| Member credential | A member credential is a credential that Notary signs for a member, moderator or admin, lasting 1 hour and renewed against the stored role and ban state. | "Profiles service" |
+| Installation key set | Notary holds profile credential keys. Regional Inspector ticket keys and relay secrets have independent purposes and lifetimes. | "Credentials, tickets and tokens" |
 | Admission ticket | An admission ticket is Inspector's signed 60-second grant, single use per engine and minted only after its saga committed, that binds a playerId to one seat or viewer role of one session at one ownerEpoch and to one bound id. | "Transports and wire codec" |
 | Bound id | The bound id is the saga messageId and fence, or the claimId of a session move, that an admission ticket binds and that the Engine verifies before it admits the ticket. | "Transports and wire codec" |
 | Control ticket | A control ticket is Inspector's signed 60-second grant, single use per engine, that names one session and the controls its holder may issue there, without a seat. | "Session, players, teams, groups, observer and session events" |
@@ -12325,7 +12312,7 @@ Every term holds in the Minimal profile unless its definition names an optional 
 | Quota reservation | A quota reservation is a 30-second claim written by quota_reserve that quota_confirm turns into a confirmed field and that otherwise expires. | "Inspector" |
 | Entitlement | An entitlement is a {feature, value, until, source} entry that grants a principal a feature or overrides a role quota until its until. | "Payment service" |
 | Entitlement projection | The entitlement projection is the regional {profile:P}:entitlements hash that Inspector writes only through ProjectEntitlement and reads for quotas and ticket features. | "Inspector" |
-| Ban | A durable ban is a Profiles fact with scope installation or room, an optional until and a revision, projected into each region through ProjectBan. Without Profiles only an explicitly enabled in-memory Inspector list can ban guest ids until restart or expiry. | "Profile, roles, permissions and quotas" |
+| Ban | A durable ban is a Profiles fact with scope installation or room, an optional until and a revision, projected into each region through ProjectBan. Without Profiles only an explicitly enabled in-memory Notary list can ban guest ids until restart or expiry. | "Profile, roles, permissions and quotas" |
 | Suspension | A suspension is a ban with an until. | "Profile, roles, permissions and quotas" |
 | Block | A block is a room fact written by SetRoomBlock(blocked=true) that refuses one playerId's JoinRoom for the room's lifetime without removing a running seat. | "Room" |
 | Kick | A kick is a session control that moves a SessionPlayer to left with reason kicked and closes its attachment without blocking re-admission. | "Session, players, teams, groups, observer and session events" |
@@ -12849,7 +12836,7 @@ Every term holds in the Minimal profile unless its definition names an optional 
 | Data class | A data class is one category of protected bytes with its permitted locations in traceless mode. | "Anonymous traceless mode" |
 | Keyed digest | A keyed digest is a digest under a per-process key held only in memory and rotated every 24 hours, the only form in which sessionId, roomId, a saga messageId, a fence, a connectionId or an address may appear where traceless mode restricts them. | "Anonymous traceless mode" |
 | Pool scrub | The pool scrub is the zero-filling of every buffer a session held before it returns to a pool, counted once per session that leaves the process, dropped move copies and refused restores included. | "Anonymous traceless mode" |
-| Residual trace | A residual trace is a trace that arises outside Socket, Inspector and Engine and that the core cannot prevent. | "Anonymous traceless mode" |
+| Residual trace | A residual trace is a trace that arises outside Notary, Socket, Inspector and Engine and that the core cannot prevent. | "Anonymous traceless mode" |
 | Declared service | A declared service is an optional service named in configuration, never discovered by probing, and degraded rather than absent when unreachable. | "Anonymous traceless mode" |
 | privacy.debugAllowed | privacy.debugAllowed is the setting without which a traceless-mode start that configures debug logging or a per-session debug flag is refused. | "Anonymous traceless mode" |
 | Trust boundary | A trust boundary is the point where a less trusted party hands data to a more trusted one and which validates before it acts. | "Security and privacy" |
@@ -13133,7 +13120,7 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 20. Every room profile names exactly one owner in ownerProfileId, a user profile taken from the authenticated principal at CreateRoom and never from a client-supplied field (see "Profile, roles, permissions and quotas").
 21. A profile's kind never changes after creation, and a user profile's playerId equals its profileId (see "Profile, roles, permissions and quotas").
 22. No credential, ticket, coordination-store key, service queue message, sink fact or log line carries an email or a personal field (see "Profile, roles, permissions and quotas").
-23. Inspector alone signs and verifies every profile token. Only Profiles may request member issuance after proof validation (see "Credential issuance").
+23. Notary alone signs and verifies every profile token. Only Profiles may request member issuance after proof validation (see "Credential issuance").
 24. With Profiles present, every moderator and admin operation is checked against the stored role at the time of the call, never against the role inside a credential (see "Profile, roles, permissions and quotas").
 25. With Profiles present, an installation that holds an admin always holds at least one admin, because SetRole refuses to demote the last one (see "Profile, roles, permissions and quotas").
 26. With Profiles present, a ban, suspension or unban takes effect only when the actor's stored role outranks the target's (see "Profile, roles, permissions and quotas").
@@ -13151,9 +13138,9 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 
 ### B.3 Client connections and presence
 
-38. A connection never changes principal, so an VerifyToken on an authenticated connection succeeds only for the same playerId (see "Client connection and presence").
+38. A connection never changes principal, so a VerifyToken on an authenticated connection succeeds only for the same playerId (see "Client connection and presence").
 39. A connection becomes authenticated only after a valid credential signature and Inspector's acceptance of its connect report (see "Security and privacy").
-40. A WebSocket starts with Connect(token). Inspector verifies the token and accepts presence before Socket grants access. No client can register through Socket.
+40. A WebSocket starts with Connect(token). Notary verifies the token and grants admission, and Inspector accepts regional presence before Socket grants access. No client can register through Socket.
 41. Control generations issued to one principal in one region strictly increase (see "Client connection and presence").
 42. A membership renewal takes effect only when both the stored connectionId and the stored control generation match, and a rebind only with a strictly higher control generation (see "Inspector").
 43. A presence renewal and a rebind never change the membership revision, and a rebind leaves the member field's sagaMessageId unchanged (see "Client connection and presence").
@@ -13161,7 +13148,7 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 45. A seated member's membership field lives at least the resume window beyond its presence, so a seat the Engine holds never belongs to a non-member (see "Client connection and presence").
 46. A resume token verifies at most once, and the token in the next AttachAck replaces it (see "Client connection and presence").
 47. A resume-token re-attach of an admitted SessionPlayer runs no saga, takes no player lock and grants no new seat or right (see "Client connection and presence").
-48. A principal holds at most `inspector.connectionsPerPrincipal` concurrent connections across all regions combined and at most its roomsJoined memberships in total across all of them (see "Client connection and presence").
+48. A principal holds at most `notary.connectionsPerPrincipal` concurrent connections across all regions combined and at most its roomsJoined memberships in total across all of them (see "Client connection and presence").
 49. A connection holds at most one attachment per active session, a player holds at most one attachment per session, and a direct transport connection carries exactly one attachment (see "Client connection and presence").
 50. A re-attach through AttachRedirect after a session move never counts toward the reconnect limit of 3 per minute per principal (see "Client connection and presence").
 51. A session move changes no room membership, no control connection and no projection slot of a member (see "Client connection and presence").
@@ -13229,7 +13216,7 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 ### B.7 Inspector and the coordination store
 
 103. Every store-side procedure touches keys of exactly one routing tag, and no procedure spans aggregates (see "Inspector").
-104. Every key written by Socket, Inspector or Engine carries a positive expiry, {auth}:keys, every {region:G} key, every {player:P} key and every service queue stream included (see "Inspector").
+104. Every key written by Notary, Socket, Inspector or Engine carries a positive expiry, {auth}:keys, every {region:G} key, every {player:P} key and every service queue stream included (see "Inspector").
 105. Every expiry and deadline Inspector enforces is computed from store time, never from the clock of an Inspector process (see "Inspector").
 106. No admission, placement, adoption, claim or fencing decision is taken from a replica read (see "Inspector").
 107. No missing procedure is ever bypassed by a client-side read-modify-write (see "Inspector").
@@ -13407,7 +13394,7 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 249. With Profiles present, Profiles never writes a coordination-store key (see "Profiles service").
 250. With Profiles present, SignIn answers the same code for an unknown email and for a wrong password (see "Profiles service").
 251. With Profiles present, a member credential carries the role stored at its issuance, never the role of a previous credential (see "Profiles service").
-252. Profiles supplies current member identity to Inspector through ResolveIdentity and holds no profile token keys (see "Profiles service").
+252. Profiles supplies current member identity to Notary through ResolveIdentity and holds no profile token keys (see "Profiles service").
 253. With Statistics present, a fact is acknowledged to the sink only after the batch holding it is durable in the analytics store (see "Statistics service").
 254. With Statistics present, each sessionId settles at most once, and a SessionResult with a different payload for a settled sessionId changes no total (see "Statistics service").
 255. With points enabled, a ledger entry and its calculated balance changes commit together or not at all, and a correction appends a new entry without changing the original (see "Statistics service").
@@ -13449,7 +13436,7 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 
 ### B.19 Anonymous traceless mode
 
-287. The mode setting has no default, and Socket, Inspector and Engine of one installation carry the same value (see "Anonymous traceless mode").
+287. The mode setting has no default, and Notary, Socket, Inspector and Engine of one installation carry the same value (see "Anonymous traceless mode").
 288. In traceless mode no optional service and no message broker is declared, every extension role runs its null adapter and the service queue runs on coordination-store streams only (see "Anonymous traceless mode").
 289. In traceless mode no core process writes a file under any writable path at run time, a session move included, and the coordination store keeps no snapshot or append log (see "Anonymous traceless mode").
 290. Every key and hash field the core writes carries a positive expiry set in the same atomic step that creates it, and no operation of the core removes an expiry (see "Anonymous traceless mode").
@@ -13604,7 +13591,7 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 409. Every consumer declares its topics, queues and bindings before it registers anywhere a producer reads, and a consumer answered queue-unknown declares them again before it consumes further (see "Integration bus").
 410. Lag never decides an outcome and serves only metrics, alerts and autoscaling (see "Integration bus").
 411. No outcome depends on one delivery surviving a coordination-store failover, because every saga, move, placement, outbox and sink outcome is held in a store and recovered by verification, republication, client retry or gap detection (see "Integration bus").
-412. The Minimal profile and traceless mode run the topic role and the queue role on the coordination-store stream adapter only, with no service process beyond Socket, Inspector, Engine and the store; a recording-enabled Minimal deployment additionally uses its configured recording storage, and in traceless mode every topic, queue and dead-letter key carries a positive expiry (see "Integration bus").
+412. The Minimal profile and traceless mode run the topic role and the queue role on the coordination-store stream adapter only, with no service process beyond Notary, Socket, Inspector, Engine and the store; a recording-enabled Minimal deployment additionally uses its configured recording storage, and in traceless mode every topic, queue and dead-letter key carries a positive expiry (see "Integration bus").
 413. In traceless mode a dead-lettered message is logged with its type, a keyed digest of its messageId and its reason only, never with its payload or an identifier (see "Integration bus").
 
 ### B.30 Service channel and calls
@@ -13620,7 +13607,7 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 422. No simulation worker issues a call or waits for one, so an answer a session object needs reaches it only as a host event at a tick boundary and a lapsed budget only as a pending or unavailable outcome, never as a late tick (see "Integration bus").
 423. The call listener accepts POST only and serves no resource path, query string, cookie, cache, conditional or range request, content negotiation or redirect, and a caller never follows a redirect status (see "Integration bus").
 424. A callee holds at most 256 calls in flight per caller service kind and a caller process at most 64 per callee instance, and a callee at its bound answers 429 and never queues without limit (see "Integration bus").
-425. In the Minimal profile the adapter of the service channel carries placement-channel calls between Socket, Inspector and Engine and, with experiments enabled, the Engine's ReadVariants and RecordObservation calls and the operator credential's DefineExperiment, CloseExperiment and ReadExperiments calls on Socket, and in traceless mode no call writes an access log and no call log line carries a body, a principal context, a playerId or an address (see "Integration bus").
+425. In the Minimal profile the adapter of the service channel carries placement-channel calls between Notary, Socket, Inspector and Engine and, with experiments enabled, the Engine's ReadVariants and RecordObservation calls and the operator credential's DefineExperiment, CloseExperiment and ReadExperiments calls on Socket, and in traceless mode no call writes an access log and no call log line carries a body, a principal context, a playerId or an address (see "Integration bus").
 426. Every Engine call runs on its lifecycle worker or on its context worker, the ownership loop never waits for a call, and the context worker holds at most 64 requests in flight per session (see "Engine runtime").
 
 ### B.31 Progression and player context
@@ -13720,7 +13707,7 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 504. No experiment line carries a playerId, a profileId, a username, an address, a connectionId, a credential, a salt or a free-text string in any mode, and in traceless mode none carries subjectKind, subjectDigest or any other digest of a subject (see "Observability and logging").
 505. RecordObservation writes no idempotency record and nothing per observation to a store, and every analysis counts distinct observationIds, keeping for a module record the one with the highest ownerEpoch (see "Observability and logging").
 506. A module observation's observationId is deterministic over sessionId + experimentId + playerId + tick + the index of its Observe call, so an adopter that re-simulates a tick re-issues the same identity (see "Engine runtime").
-507. Socket counts the experiment rate limits in process memory, never in a store, admitting per connection 60 RecordObservation calls per minute with a burst of 10 and 6 ReadVariants calls per minute, so a principal submits at most 60 times `inspector.connectionsPerPrincipal` client observations per minute globally (120 by default) (see "Observability and logging").
+507. Socket counts the experiment rate limits in process memory, never in a store, admitting per connection 60 RecordObservation calls per minute with a burst of 10 and 6 ReadVariants calls per minute, so a principal submits at most 60 times `notary.connectionsPerPrincipal` client observations per minute globally (120 by default) (see "Observability and logging").
 508. No simulation worker calls or waits for ReadVariants or RecordObservation, no outcome of an Observe reaches the module, and the context worker submits at most 10 observations per second per session with at most 64 queued, dropping and counting the rest (see "Engine runtime").
 509. Variant answers only from the experiments part of the player's last OnPlayerContext, fixed for the tenure, and answers the same variant on the server runner and on the client runner (see "Engine runtime").
 510. No component of the core stores, ships, indexes or aggregates an experiment line, writes it to a file, a repository or the analytics store, or publishes it to a topic or the event sink, so the operator's log pipeline is its only collector (see "Observability and logging").
@@ -13729,7 +13716,7 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 513. No reply of ReadVariants or ReadExperiments reveals a salt, and no ReadVariants reply reveals a weight or another subject's variant (see "Observability and logging").
 514. No experiment metric label names a subject, an observationId or a client-supplied string, and the experiment and variant labels take values only from the definitions in effect, at most 64 and 8 (see "Observability and logging").
 515. In traceless mode experiments.enabled=true starts only with privacy.experimentsAllowed=true, and an experiment line then carries sessionId only as a keyed digest (see "Anonymous traceless mode").
-516. The Minimal profile with experiments enabled runs the whole A/B testing tool with no process beyond Socket, Inspector, Engine and the coordination store, and no store, file or event sink receives an observation (see "Observability and logging").
+516. The Minimal profile with experiments enabled runs the whole A/B testing tool with no process beyond Notary, Socket, Inspector, Engine and the coordination store, and no store, file or event sink receives an observation (see "Observability and logging").
 
 ### B.37 Conformance
 
@@ -13760,26 +13747,26 @@ Public GraphQL uses control delivery over HTTPS with a named document, its varia
 
 Every non-GraphQL request-response exchange receives exactly one reply, whose data carries requestId equal to the request's messageId (see "Identifiers, time, counters and envelopes"). A reply has no row of its own, except AttachAck and PlacementReply, which the sections name. Error replies carry a code from "Error codes", never a message type of their own.
 
-The Minimal profile uses the core rows only: Socket, Inspector and Engine messages on the GraphQL, discovery, control, placement, queue, session and simulation channels, the queue channel on coordination-store streams, the handoff socket and the operator endpoints. Once an operator enables experiments, the rows of "Experiment messages" join them on the control and service channels, with Socket as their only executor and no process beyond Socket, Inspector, Engine and the coordination store. With recording.enabled=true in standard mode, Engine uploads files without adding a client message or service route. No facts-channel message is built there, because the event sink is the null adapter, and Socket answers requests for optional routes with feature-unavailable without a network call. The Profiles registration endpoint is absent. Declaring an optional service adds the rows of its subsection and gives a caller to the core rows that name it; it changes no core message. In traceless mode a declared optional service and a declared broker fail start, so a traceless installation exchanges core messages only. Both simulation encodings and every tick rate up to 128 Hz run in the Minimal profile and in traceless mode with the core rows alone.
+The Minimal profile uses the core rows only: Notary, Socket, Inspector and Engine messages on the GraphQL, discovery, control, placement, queue, session and simulation channels, the queue channel on coordination-store streams, the handoff socket and the operator endpoints. Once an operator enables experiments, the rows of "Experiment messages" join them on the control and service channels, with Socket as their only executor and no process beyond Notary, Socket, Inspector, Engine and the coordination store. With recording.enabled=true in standard mode, Engine uploads files without adding a client message or service route. No facts-channel message is built there, because the event sink is the null adapter, and Socket answers requests for optional routes with feature-unavailable without a network call. The Notary registration endpoint is absent. Declaring an optional service adds the rows of its subsection and gives a caller to the core rows that name it; it changes no core message. In traceless mode a declared optional service and a declared broker fail start, so a traceless installation exchanges core messages only. Both simulation encodings and every tick rate up to 128 Hz run in the Minimal profile and in traceless mode with the core rows alone.
 
 ### C.2 Socket messages
 
-Socket accepts Connect(token) and Disconnect on the control channel. Socket asks Inspector to verify the token through a private VerifyToken call. The connection binds only after ReportPresence succeeds. Socket executes region discovery, CloseConnections and DeliverProjection. Socket sends SocketDraining, CredentialExpiring, ProjectionsDropped and ordinary replies. Socket also executes the experiment messages below. Clients supply simulationEncodings in JoinRoom and GetSessionTicket.
+Socket accepts Connect(token) and Disconnect on the control channel. Socket asks Notary to verify the token through a private VerifyToken call. The connection binds only after regional ReportPresence and global AdmitConnection succeed. Notary executes region discovery. Socket executes CloseConnections and DeliverProjection. Socket sends SocketDraining, CredentialExpiring, ProjectionsDropped and ordinary replies. Socket also executes the experiment messages below. Clients supply simulationEncodings in JoinRoom and GetSessionTicket.
 
 | Message | Kind | Producer | Consumers | Channel | Delivery | Owner | Defined in |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Connect | command | client with an access token | Socket | control | control | Socket | "Client connection and presence" |
 | Disconnect | event | client | Socket | control | control | Socket | "Client connection and presence" |
 | PlayerConnected | event | Socket | newly admitted connection only | control | control | Socket | "Client connection and presence" |
-| ListRegions | query | public client | default Inspector | discovery | discovery | Inspector | "Clustering, regions and deployment" |
+| ListRegions | query | public client | Notary | discovery | discovery | Notary | "Clustering, regions and deployment" |
 | SocketDraining | event | Socket | client | control | control | Socket | "Socket" |
 | CredentialExpiring | event | Socket | client whose credential nears expiresAt | control | control | Socket | "Socket" |
 | ProjectionsDropped | event | Socket, when a 65th principal slot is needed | the connection whose oldest undelivered principal slot was dropped | control | control | Socket | "Delivery to principals" |
 | DeliverProjection | event | Inspector | the queue of the addressed Socket instance on its Socket topic {bus:G:socket:S}, fan-out | queue | queue | Socket | "Socket topic and queue" |
-| CloseConnections | query | Inspector | Socket instance at its deliveryAddress | placement | control | Socket | "Socket" |
+| CloseConnections | query | Notary | Socket instance at its deliveryAddress | placement | control | Socket | "Socket" |
 | Drain (Socket) | command | pre-stop hook or operator | Socket | local operator endpoint | local | Socket | "Socket" |
 
-Socket accepts CloseConnections only under Inspector's service credential and DeliverProjection only with producer kind Inspector. Before authentication the only WebSocket application operation is Connect. Transport ping and pong keep the connection alive. ProjectionsDropped carries the count of dropped slots and has a cause only when Social or Feed is declared, because only their deliveries fill principal slots. In the Minimal profile and in traceless mode it is never sent. Socket consumes only DeliverProjection, from the queue of its own Socket topic, publishes no queue-channel row of this appendix, and declaring a broker changes no Socket message.
+Socket accepts CloseConnections only under Notary's service credential and DeliverProjection only with producer kind Inspector. Before authentication the only WebSocket application operation is Connect. Transport ping and pong keep the connection alive. ProjectionsDropped carries the count of dropped slots and has a cause only when Social or Feed is declared, because only their deliveries fill principal slots. In the Minimal profile and in traceless mode it is never sent. Socket consumes only DeliverProjection, from the queue of its own Socket topic, publishes no queue-channel row of this appendix, and declaring a broker changes no Socket message.
 
 ### C.3 Experiment messages
 
@@ -13801,7 +13788,7 @@ The Engine issues RecordObservation and ReadVariants only from its context worke
 
 ### C.4 Inspector client operations
 
-Socket forwards protected queries to Inspector with verified connection context. The same query name and one correlated result or error cover both hops. IssueGuestToken and ListRegions go directly to Inspector over HTTPS.
+Socket forwards protected room requests to Inspector and account requests to Notary. The client supplies neither an upstream address nor a caller identity. IssueGuestToken and ListRegions go directly to Notary over HTTPS.
 
 | Message | Kind | Producer | Consumers | Channel | Delivery | Owner | Defined in |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -13821,9 +13808,9 @@ JoinRoom, LeaveRoom, SetRoomRole, GetSessionTicket and SetRoomBlock(blocked=true
 
 | Message | Kind | Producer | Consumers | Channel | Delivery | Owner | Defined in |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| IssueGuestToken | query | client when Profiles is absent or unreachable | Inspector public endpoint | GraphQL | control | Inspector | "Credential issuance" |
+| IssueGuestToken | query | client when Profiles is absent or unreachable | Notary public endpoint | GraphQL | control | Notary | "Credential issuance" |
 | GetQuota | query | authenticated client on itself | Inspector, through Socket | control, then placement | control | Inspector | "Profile, roles, permissions and quotas" |
-| DeleteAccount | query | guest client | Inspector, through Socket | control, then placement | control | Inspector | "Profile, roles, permissions and quotas" |
+| DeleteAccount | query | guest client | Notary, through Socket | control, then AccountAccess | control | Notary | "Profile, roles, permissions and quotas" |
 | IssueControlTicket | query | moderator or admin client | Inspector, through Socket | control, then placement | control | Inspector | "Inspector" |
 | ReadBoard | query | authenticated client | Inspector, through Socket | control, then placement | control | Inspector | "Statistics service" |
 | SetPresenceStatus | query | authenticated client, for the calling connection only | Inspector of the connection's region, through Socket | control, then placement | control | Inspector | "Presence tracking in Inspector" |
@@ -13836,21 +13823,21 @@ These are the request-and-reply calls that services make to Inspector on the pla
 
 | Message | Kind | Producer | Consumers | Channel | Delivery | Owner | Defined in |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| VerifyToken | query | Socket, Profiles and other authorized services | Inspector | placement | control | Inspector | "Credential issuance" |
+| VerifyToken | query | Socket, Profiles and other authorized services | Notary | TokenVerification | control | Notary | "Credential issuance" |
+| AdmitConnection | query | Socket | Notary | PlayerConnects | control | Notary | "Client connection and presence" |
+| ConnectionSuperseded | event | Notary | Socket | PlayerDisconnects | control | Notary | "Client connection and presence" |
 | ReportPresence | query | Socket; the first call of a connection is its connect report | Inspector | placement | control | Inspector | "Client connection and presence" |
 | SocketHeartbeat | query | Socket, every 20 seconds | Inspector | placement | control | Inspector | "Socket" |
 | DrainEngine | query | operator with a service credential | Inspector | placement | control | Inspector | "Engine node, lease, epoch, placement and capacity" |
 | MigrateSession | query | draining or retiring Engine holding the session | Inspector | placement | control | Inspector | "Engine node, lease, epoch, placement and capacity" |
 | ReportSessionResult | query | Engine holding the session | Inspector | placement | control | Inspector | "Engine runtime" |
-| IssueGuest | query | Profiles only, after guest registration checks | Inspector | placement | control | Inspector | "Credential issuance" |
 | ClaimGuest | query | Profiles outbox | Inspector for the installation | placement | control | Inspector | "Profile, roles, permissions and quotas" |
 | ProjectBan | query | Profiles outbox | Inspector of every region | placement | control | Inspector | "Inspector" |
 | RevokeBan | query | Profiles outbox | Inspector of every region | placement | control | Inspector | "Inspector" |
 | ProjectEntitlement | query | Payment outbox | Inspector of every region | placement | control | Inspector | "Inspector" |
 | ReadGuest | query | Profiles, for an audited ReadProfile | Inspector for the installation | placement | control | Inspector | "Profiles service" |
-| IssueMember | query | Profiles | Inspector | placement | control | Inspector | "Credential issuance" |
 
-ReportPresence, SocketHeartbeat, MigrateSession and ReportSessionResult run in every deployment. In the Minimal profile no projection operation, no IssueGuest, no IssueMember, no ClaimGuest and no ReadGuest has a caller, so those rows exist as types only. Each projection operation is idempotent by revision, and the caller retries each required target until it acknowledges. ClaimGuest is keyed by claimId and goes to the shared principal namespace once.
+ReportPresence, SocketHeartbeat, MigrateSession and ReportSessionResult run in every deployment. In the Minimal profile no projection operation, no ClaimGuest and no ReadGuest has a caller, so those rows exist as types only. Each projection operation is idempotent by revision, and the caller retries each required target until it acknowledges. ClaimGuest is keyed by claimId and goes to the shared principal namespace once.
 
 Presence tracking and invite grants add three service operations, which serve only Social.
 
@@ -14049,12 +14036,12 @@ Clients call the Profiles GraphQL listener directly for registration, sign-in an
 
 | Message | Kind | Producer | Consumers | Channel | Delivery | Owner | Defined in |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RegisterGuest | query | public client | Profiles | GraphQL | control | Profiles (optional) | "Credential issuance" |
-| RegisterMember | query | public client, optionally with guest proof | Profiles | GraphQL | control | Profiles (optional) | "Guest-to-member migration" |
-| ResolveIdentity | query | Inspector | Profiles | service | control | Profiles (optional) | "Sign-in and member credentials" |
+| RegisterGuest | query | public client | Notary | GraphQL | control | Notary with Profiles | "Credential issuance" |
+| RegisterMember | query | public client, optionally with guest proof | Notary | GraphQL | control | Notary with Profiles | "Guest-to-member migration" |
+| ResolveIdentity | query | Notary | Profiles | service | control | Profiles (optional) | "Sign-in and member credentials" |
 | CompleteClaim | query | member client | Profiles, through Socket | control, then service | control | Profiles (optional) | "Profiles service" |
-| SignIn | query | public client | Profiles | GraphQL | control | Profiles (optional) | "Profiles service" |
-| RenewCredential | query | public client | Profiles | GraphQL | control | Profiles (optional) | "Profiles service" |
+| SignIn | query | public client | Notary | GraphQL | control | Notary with Profiles | "Profiles service" |
+| RenewCredential | query | public client | Notary | GraphQL | control | Notary with Profiles | "Profiles service" |
 | SignOut | query | member client | Profiles, through Socket | control, then service | control | Profiles (optional) | "Profiles service" |
 | ReadProfile | query | member client on itself; moderator client on others | Profiles, through Socket | control, then service | control | Profiles (optional) | "Profiles service" |
 | UpdateProfile | query | member client on itself | Profiles, through Socket | control, then service | control | Profiles (optional) | "Profiles service" |
@@ -14341,14 +14328,14 @@ Theater binds no sink group, Engine consumes no sink fact, and EraseRecordings u
 39. Socket accepts DefineExperiment, CloseExperiment and ReadExperiments only on its call listener under the operator credential or Profiles' service credential, every other caller receives forbidden, and a definition is in effect in a region only from that region's acknowledgement.
 40. An accepted RecordObservation yields exactly one experiment-observation line and no message, fact, topic publish, sink append, idempotency record or store write, a refused one yields no line, and no experiment message appears on the placement, queue, session, simulation or facts channel.
 41. The Engine issues RecordObservation and ReadVariants only from its context worker, never from a simulation worker, no tick waits for either, and a game whose GameProfile.experiments lists no experiment issues neither.
-42. With experiments.enabled=false every row of "Experiment messages" answers feature-unavailable without any network call; with experiments enabled in the Minimal profile every row runs with no process beyond Socket, Inspector, Engine and the coordination store; in traceless mode the rows answer only with privacy.experimentsAllowed=true, and no experiment-observation line then carries a subject field or a digest of one.
+42. With experiments.enabled=false every row of "Experiment messages" answers feature-unavailable without any network call; with experiments enabled in the Minimal profile every row runs with no process beyond Notary, Socket, Inspector, Engine and the coordination store; in traceless mode the rows answer only with privacy.experimentsAllowed=true, and no experiment-observation line then carries a subject field or a digest of one.
 43. Enabling capture in the Minimal profile adds no query or response. When declared, Statistics serves playback and recording management through Socket. A history query never reaches Engine.
 44. EraseRecordings is accepted only from Profiles, is idempotent by erasureId, acknowledges only a durable shared job and produces no Engine sink subscription.
 45. Theater exchanges its control calls on the service channel and its audience stream over WebRTC; it adds no sink subscriber, recording or SessionPlayer, and stale source epochs and revoked viewers fail closed.
 
 ## Appendix D. Configuration reference
 
-This appendix lists every configuration key of Socket, Inspector, Engine and the optional services, grouped by the service that reads it. Each row gives the type with its unit, the default, the key's status in the minimal anonymous deployment and the rule that Validate and the start-time gate apply. The environment mapping, the validate command and the effective configuration listing are specified in "Clustering, regions and deployment" and "Distribution and developer experience"; this appendix fixes the names and values they use. Defaults are starting values for load tests, not capacity, latency or fairness guarantees.
+This appendix lists every configuration key of Notary, Socket, Inspector, Engine and the optional services, grouped by the service that reads it. Each row gives the type with its unit, the default, the key's status in the minimal anonymous deployment and the rule that Validate and the start-time gate apply. The environment mapping, the validate command and the effective configuration listing are specified in "Clustering, regions and deployment" and "Distribution and developer experience"; this appendix fixes the names and values they use. Defaults are starting values for load tests, not capacity, latency or fairness guarantees.
 
 ### D.1 Environment names and value forms
 
@@ -14385,15 +14372,15 @@ restricted means the key is read, and traceless mode refuses some of its values,
 
 ### D.3 Identity, region and store keys
 
-Socket, Inspector and Engine read the common keys and the database settings applicable to their roles. Optional services read the region and store keys they need for projection calls and their own listeners.
+Notary, Socket, Inspector and Engine read the common keys and the database settings applicable to their roles. Optional services read the region and store keys they need for projection calls and their own listeners.
 
 | Key | Type | Default | Minimal anonymous deployment | Rule |
 | --- | --- | --- | --- | --- |
-| mode | enum: traceless, standard | none | required | equal on Socket, Inspector and Engine; unset fails start naming both values |
+| mode | enum: traceless, standard | none | required | equal on Notary, Socket, Inspector and Engine; unset fails start naming both values |
 | region.id | string, ID | none | required | names an entry of region.directory |
 | region.clusterId | string, ID | none | required on the Engine; read elsewhere | names a cluster of the region's directory entry |
-| region.defaultId | string, ID | sole region when only one exists | required with multiple regions | selects exactly one regional Inspector as central for discovery and sets the initial client choice |
-| region.directory | structured | none | required | every region of the installation: regionId, displayName, inspectorAddress (private), socketAddresses, internalSocketAddress, protocol range, capacity classes with the maxTickRate each declares, residency statement; a maxTickRate is 1 to 128 Hz, and a class that declares none is listed with 60; internalSocketAddress is the region's internal Socket address, a private address that resolves to the call listener of every ready Socket instance of the region, required in every entry when experiments.enabled=true, and the only target of every experiment call of the Engine's context worker, an optional service, the operator's tooling and Profiles' outbox |
+| region.defaultId | string, ID | sole region when only one exists | required with multiple regions | Notary selects one initial region for new clients |
+| region.directory | structured | none | required | Notary supplies the configured public regionId and socketAddresses list. Regional private endpoints are separate. |
 | region.directoryRevision | integer, counter | none | required | 1 to 2147483647; increased by the operator on every directory change; returned by the public ListRegions query |
 | store.addresses | list of address | none | required for external databases | discovery addresses for the calling service’s database, including every shard in the configured topology |
 | store.coordinationAddresses | list of address | store.addresses on shared infrastructure | Inspector and Engine only | restricted procedure endpoint for the peer database in this region. Use the peer endpoint when hosted separately |
@@ -14477,7 +14464,7 @@ The integration group declares optional services and selects the adapters of the
 | integration.sinkFlushMs | integer, ms | 250 | absent | 50 to 5000; flusher period; a batch also flushes at 256 entries |
 | integration.brokerAddresses | list of address | none | unset | required when integration.sinkAdapter=broker; the brokers or service endpoints of the region that carry the sink topic; any entry refused in traceless mode |
 
-The queue keys of the integration group follow. Socket, Inspector and Engine read them, because each declares and consumes queues on the service topics. Social and Feed read queue.adapter and queue.brokerAddresses only, because they publish to the delivery topic, which lives on the adapter of the service topics. No other optional service reads them.
+The queue keys of the integration group follow. Notary, Socket, Inspector and Engine read them, because each declares and consumes queues on the service topics. Social and Feed read queue.adapter and queue.brokerAddresses only, because they publish to the delivery topic, which lives on the adapter of the service topics. No other optional service reads them.
 
 | Key | Type | Default | Minimal anonymous deployment | Rule |
 | --- | --- | --- | --- | --- |
@@ -14522,7 +14509,10 @@ The instance budgets follow; every figure is declared from a load test that incl
 | socket.addressConnections | integer | 64 | read | 1 to 10000 concurrent connections per address digest |
 | socket.addressConnectionsPerMinute | integer | 120 | read | 1 to 10000 new connections per minute per address digest |
 | profiles.guestRegistrationsPerMinute | integer | 60 | read | 1 to 1000 RegisterGuest requests per minute per address digest |
-| inspector.guestIssuancePerMinute | integer | 60 | read | 1 to 1000 IssueGuestToken requests per minute per address digest |
+| notary.guestIssuancePerMinute | integer | 60 | read | 1 to 1000 IssueGuestToken requests per minute per address digest |
+| notary.directory | REGION_DIRECTORY | required | restart | One configured default and a positive revision. Public entries contain regionId and socketAddresses. |
+| socket.notaryURL | NOTARY_URL | required | restart | Private Notary endpoint for verification and global admission |
+| socket.inspectorURL | INSPECTOR_URL | required | restart | Private room placement endpoint for the Socket region |
 
 The per-connection budgets complete the Socket keys.
 
@@ -14557,17 +14547,17 @@ Inspector reads the auth, quotas, placement and liveEvents groups and its own gr
 
 | Key | Type | Default | Minimal anonymous deployment | Rule |
 | --- | --- | --- | --- | --- |
-| auth.signingKey | secret | none | read | AUTH_SIGNING_KEY; required with more than one region; without it a single-region Inspector generates its key at start |
+| auth.signingKey | secret | none | required in production | Notary alone reads AUTH_SIGNING_KEY. Embedded development may generate an ephemeral key. |
 | auth.guestCredentialSeconds | integer, seconds | 604800 (7 days) | read | 3600 to 2592000 |
 | auth.memberCredentialSeconds | integer, seconds | 3600 | read | 900 to 86400; Inspector issues member credentials and includes this lifetime in key retention |
 | auth.rotationSeconds | integer, seconds | 86400 | read | 3600 to 2592000; signing key rotation period; the {auth} lifetime is the longest credential lifetime + this value + 1 hour |
 | inspector.listenAddress | address | none | required | private call listener of the placement channel for Socket relays, Engine calls of Inspector operations, projection operations and ReadPresence |
-| inspector.banListEnabled | boolean | false | read | explicit opt-in without Profiles only, operator-managed in memory and empty on restart |
-| inspector.banListLimit | integer | 4096 | read | positive maximum entries per Inspector when enabled |
+| notary.banListEnabled | boolean | false | read | explicit opt-in without Profiles only, operator-managed in memory and empty on restart |
+| notary.banListLimit | integer | 4096 | read | positive maximum entries per Inspector when enabled |
 | inspector.roomIdleSeconds | integer, seconds | 86400 | restricted | 60 to 2592000; traceless mode applies at most 3600 whatever the value |
 | inspector.idempotencySeconds | integer, seconds | 600 | read | 60 to 3600 and above inspector.redriveSeconds; idempotency record lifetime after completion |
 | inspector.redriveSeconds | integer, seconds | 30 | read | 15 to 300; age at which a pending idempotency record is re-driven; the lower bound exceeds the 11-second saga route deadline |
-| inspector.connectionsPerPrincipal | integer | 2 | read | 1 to 16 active connections per principal across all regions. Newest replaces oldest |
+| notary.connectionsPerPrincipal | integer | 2 | read | 1 to 16 active connections per principal across all regions. Newest replaces oldest |
 | inspector.roomOperationsPerMinute | integer | 5 | read | 1 to 600; Inspector and Socket; room operations per principal |
 | liveEvents.entries | structured | empty | read | scheduled live events: per gameId at most 32 entries of eventKey, startsAt, endsAt and at most 8 string parameters; Inspector resolves the entries whose window contains its clock once at StartSession into the session settings of PlaceSession, so an entry added later reaches later sessions only |
 
@@ -14683,7 +14673,7 @@ The keys of the five required adapters follow. A key written transports.<adapter
 
 An adapter disabled by its key stays implemented: Engine conformance requires all five adapters whatever the deployment enables. A disabled listener is absent from Capabilities, from the engine's registration and from every ticket.
 
-Only Engine reads the recording group. recording.enabled defaults to false and cannot be reloaded. Change it by restarting Engine after draining active matches. Enabled Engines require compatible shared storage and keys. Traceless mode refuses enabled recording. The separate theater.enabled deployment flag must agree across Socket, Inspector and Engine.
+Only Engine reads the recording group. recording.enabled defaults to false and cannot be reloaded. Change it by restarting Engine after draining active matches. Enabled Engines require compatible shared storage and keys. Traceless mode refuses enabled recording. The separate theater.enabled deployment flag must agree across Notary, Socket, Inspector and Engine.
 
 | Key | Type | Default | Minimal anonymous deployment | Rule |
 | --- | --- | --- | --- | --- |
@@ -14760,7 +14750,7 @@ Profiles keys follow. auth.memberCredentialSeconds is listed in "Inspector keys"
 | profiles.signInMethods | list of enum: password, external | password | the external method requires profiles.identityProviders |
 | profiles.identityProviders | structured, secret | empty | issuer, audience and verification material per provider |
 | profiles.passwordHashCost | structured | none | required with the password method; cost parameters of the memory-hard password hash |
-| profiles.renewalTokenSeconds | integer, seconds | 2592000 (30 days) | 86400 to 31536000; shared with Inspector for renewal issuance and key retention, rotated on every use |
+| profiles.renewalTokenSeconds | integer, seconds | 2592000 (30 days) | 86400 to 31536000; shared with Notary for renewal issuance and key retention, rotated on every use |
 | profiles.signInFailures | integer | 5 | 1 to 100 failed sign-ins per email digest or address digest before lockout |
 | profiles.signInWindowSeconds | integer, seconds | 900 | 60 to 86400; failure window and lockout length |
 | profiles.historyTimeoutSeconds | integer, seconds | 2 | 1 to 10; budget of each composed read inside an audited ReadProfile: ReadHistory, ReadProgression, ReadBilling and ReadInventory; a lapsed read sets its unavailable flag in the view |
@@ -14931,7 +14921,7 @@ Game profile fields are not configuration. tickRate, sendRate, simulationEncodin
 51. A variable under the prefix naming an experiment constant of "Values that are not configuration" or GameProfile.experiments fails Validate as an unknown variable, and Validate refuses a game profile whose GameProfile.experiments lists 9 experimentIds with configuration-invalid naming the profile.
 52. With experiments.enabled=true Validate and the start of Socket, Engine and every optional service refuse, with configuration-invalid naming the key, a region.directory entry without internalSocketAddress, and every experiment call of the Engine's context worker, an optional service, the operator's tooling and Profiles' outbox goes to the internalSocketAddress of the target region's entry, never to a socket.deliveryAddress.
 53. With experiments.enabled=true and logging.level=warn or error, each accepted observation still produces exactly one experiment-observation line and each definition in effect its experiment-definition lines, and no other info line is emitted.
-54. Validate refuses inconsistent theater.enabled flags between Socket, Inspector and Engine, and incompatible recording storage or keys among Engines. Socket and Inspector require no recording configuration.
+54. Validate refuses inconsistent theater.enabled flags between Notary, Socket, Inspector and Engine, and incompatible recording storage or keys among Engines. Socket and Inspector require no recording configuration.
 55. Validate refuses recording.enabled=true and theater.enabled=true in traceless mode, and with both false no recording or Theater worker allocates buffers or opens storage or stream connections.
 56. Theater refuses one viewer or ingress stream above its configured limit and never exceeds theater.maxQueueBytes; its defaults are 10000 viewers, 256 ingress streams and 67108864 aggregate queued bytes.
 
@@ -14951,7 +14941,7 @@ A code reaches its receiver on one of six surfaces. The Mapping column of every 
 | --- | --- | --- |
 | reply | the error object of a reply on the control channel, on the session channel over the reliable-ordered lane of an attachment, or in the reply envelope of a call on the placement channel or the service channel | one code per reply; the request's correlationId and requestId; a call's reply travels with status 200 |
 | close | a Socket or Engine close of a connection or stream | WebSocket reason text equals the code exactly; on other adapters Detach carries it |
-| HTTP | the pre-upgrade refusal of Socket, Inspector discovery, the Payment webhook listener, the playback object endpoint and a call listener's refusal before dispatch | the status from the HTTP table; a JSON body holds code and retryAfterMs where one applies; a call's caller turns the status into the outcome the table names |
+| HTTP | the pre-upgrade refusal of Socket, Notary discovery, the Payment webhook listener, the playback object endpoint and a call listener's refusal before dispatch | the status from the HTTP table; a JSON body holds code and retryAfterMs where one applies; a call's caller turns the status into the outcome the table names |
 | notice | MediaNotice | informs a participant and refuses nothing |
 | outcome | a result inside a role or a session object: OnInventoryResult, OnProgressionResult, a part state of OnPlayerContext, runner Call, adapter Send, ApplyDelta, an operation of the topic role or the queue role, Call of the service channel | the caller acts on it under its own section |
 | internal | store procedures, messages on the service topics, repositories and adapters between services | never sent on a client connection; the owning section names the code a client sees instead |
@@ -14972,7 +14962,7 @@ HTTP answers occur on five surfaces only; every other code travels over WSS, an 
 
 | HTTP status | Codes | Surface |
 | --- | --- | --- |
-| 200 | none; every code of an operation's closed error set on a call listener | webhook listener after the inbox insert committed; Inspector discovery; call listener for every reply envelope |
+| 200 | none; every code of an operation's closed error set on a call listener | webhook listener after the inbox insert committed; Notary discovery; call listener for every reply envelope |
 | 400 | payload-invalid; message-invalid | webhook listener; call listener, a content type other than application/json, a body that is not one closed envelope or a path that disagrees with it |
 | 401 | signature-invalid; forbidden | webhook listener, where nothing is written; call listener, a request signature that fails, is stale or names another audience, or a failed mutual TLS identity |
 | 403 | forbidden, expired; forbidden | playback object endpoint; call listener, a caller service kind outside the operation's caller list or a principal context from a kind other than Socket |
@@ -15027,8 +15017,8 @@ retryable-unavailable is the caller's view of a service operation; unavailable i
 | --- | --- | --- | --- |
 | expired | a credential, ticket or playback link reached its expiry by the verifier's clock, or AcceptInvite, DeclineInvite or CancelInvite met an invite whose expiresAt passed without a terminal entry | reply; close 1008 when a live credential expires; HTTP 403 | after change: renew or obtain a credential, or a new invite |
 | revoked | the credential was forgotten or a rotated renewal token was presented again; a ban answers banned | reply; close 1008 without a retry hint | no |
-| banned | a projected ban or an enabled volatile Inspector list entry applies | reply; close 1008 without a retry hint | no |
-| issuer-unknown | the kid is unknown, the key is retired past its span, or Inspector rejects the signature, issuer or token purpose | reply | no |
+| banned | a projected ban or an enabled volatile Notary list entry applies | reply; close 1008 without a retry hint | no |
+| issuer-unknown | the kid is unknown, the key is retired past its span, or Notary rejects the signature, issuer or token purpose | reply | no |
 | username-invalid | a guest username above 32 code points after NFC normalization or outside the permitted characters of "Profile, roles, permissions and quotas" | reply | after change |
 | quota-exceeded | a roomsOwned or roomsJoined quota is reached | reply | after change |
 
@@ -15433,7 +15423,7 @@ Every debug event in traceless mode also requires privacy.debugAllowed=true; the
 
 ### F.2 Process events
 
-Socket, Inspector, Engine and every optional service emit these events.
+Notary, Socket, Inspector, Engine and every optional service emit these events.
 
 | Level | Event | Fields | When emitted | Traceless mode |
 | --- | --- | --- | --- | --- |
@@ -15453,7 +15443,7 @@ Socket, Inspector, Engine and every optional service emit these events.
 
 ### F.3 Store events
 
-Socket, Inspector and Engine emit these events.
+Notary, Socket, Inspector and Engine emit these events.
 
 | Level | Event | Fields | When emitted | Traceless mode |
 | --- | --- | --- | --- | --- |
@@ -15466,7 +15456,7 @@ Socket, Inspector and Engine emit these events.
 
 ### F.4 Queue and topic events
 
-Socket, Inspector and Engine emit these events for the service topics and their queues, Social and Feed queue-batch-published for the delivery topic, and the declared optional services queue-lag-high, queue-redelivery-high and queue-declaration-refused for their round-robin groups of the sink topic. The sink's own batch, dead-letter and gap events are those of "Integration bus, item ledger and persistence events". No row carries a deliveryId or the data of a message.
+Notary, Socket, Inspector and Engine emit these events for the service topics and their queues, Social and Feed queue-batch-published for the delivery topic, and the declared optional services queue-lag-high, queue-redelivery-high and queue-declaration-refused for their round-robin groups of the sink topic. The sink's own batch, dead-letter and gap events are those of "Integration bus, item ledger and persistence events". No row carries a deliveryId or the data of a message.
 
 | Level | Event | Fields | When emitted | Traceless mode |
 | --- | --- | --- | --- | --- |
@@ -15780,7 +15770,7 @@ Every event of this table and the next has class security and follows the securi
 | info | guest-forgotten | playerId | DeleteAccount deleted a shared guest record | principal digest |
 | info | session-kicked | seat, controller | Kick moved a player to left with reason kicked | digests; no playerId field |
 | info | room-blocked | playerId, revision | SetRoomBlock(blocked=true) or a room-scope ban wrote a block entry | digests; principal digest |
-| info | signing-key-rotated | kid, issuer | Inspector added or retired a generated or seeded key at rotation | unchanged |
+| info | signing-key-rotated | kid, issuer | Notary added or retired a generated or seeded key at rotation | unchanged |
 | info | experiment-defined | callerKind, experimentId, experimentRevision | Socket wrote {experiments:G} through DefineExperiment, CloseExperiment or experiment_restore | unchanged; emitted only with privacy.experimentsAllowed=true |
 
 ### F.21 Security events with Profiles present

@@ -11,6 +11,7 @@ import (
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/services/engine"
 	"github.com/yohimik/millsmess/services/inspector"
+	"github.com/yohimik/millsmess/services/notary"
 	"github.com/yohimik/millsmess/services/socket"
 )
 
@@ -40,7 +41,10 @@ func TestAllCatalogHops(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer e.Stop()
-	receivers := map[string]*bus.Receiver{"Socket": s.Receiver, "Inspector": i.Receiver, "Engine": e.Receiver}
+	n, err := notary.New(ctx, nil)
+	check(t, err)
+	defer n.Stop()
+	receivers := map[string]*bus.Receiver{"Notary": n.Receiver, "Socket": s.Receiver, "Inspector": i.Receiver, "Engine": e.Receiver}
 	var routes []struct {
 		ID   string
 		Hops [][3]string
@@ -145,7 +149,7 @@ func TestCancelledLifecycle(t *testing.T) {
 
 func TestMissingReply(t *testing.T) {
 	ctx := t.Context()
-	s, err := inspector.New(ctx, nil)
+	s, err := notary.New(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +160,7 @@ func TestMissingReply(t *testing.T) {
 	if _, err := s.IssueGuestToken.Call(ctx, &c.IssueGuestToken{}); err != bus.ErrReply {
 		t.Fatal(err)
 	}
-	if inspector.ReplyIssueGuestToken(ctx, c.GuestAccess{}) != bus.ErrReply || inspector.ReplyVerifyToken(ctx, inspector.Principal{}) != bus.ErrReply {
+	if notary.ReplyIssueGuestToken(ctx, c.GuestAccess{}) != bus.ErrReply || notary.ReplyVerifyToken(ctx, notary.Principal{}) != bus.ErrReply {
 		t.Fatal("unbound reply")
 	}
 }

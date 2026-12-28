@@ -1,0 +1,45 @@
+---
+{
+  "id": "NotaryDatabase",
+  "name": "Notary access and credentials",
+  "container_type": "database",
+  "summary": "Notary owns credentials, registration requests and installation-wide admission. Optional Profiles retains durable account data.",
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Notary owns credentials, registration requests and installation-wide admission. Optional Profiles retains durable account data.
+
+## Access
+
+| Owner | Read | Write |
+| --- | --- | --- |
+| Notary | [Notary](/docs/services/Notary/1.0.0) | [Notary](/docs/services/Notary/1.0.0) |
+
+## Database options
+
+In-memory admission streams in the sample. Valkey or Redis for expiring identity and revocation data in a replicated deployment.
+
+Notary accesses this store through `connectionRepository`.
+
+## Replication and failover
+
+Use one authority for every region. Each identity shard needs a primary and at least one standby in a separate failure domain. Read revocations from the primary. Losing the authority closes its streams.
+
+## Entities and keys
+
+| Entity | Key | Fields and lookups | Lifetime and updates |
+| --- | --- | --- | --- |
+| Guest | `{profile:P}:meta` | P is the temporary playerId. Store username, role and issue time on first successful connection. Token issuance creates no account. | Guest credential lifetime, normally 7 days. |
+| Active connections | `In memory by verified playerId` | Notary orders each user’s live streams by admission time across all regions. Each entry holds connectionId, generation and the targeted disconnect stream. | Remove on close, expiry or replacement. Authority restart closes the streams. |
+| Revocation | `{profile:P}:revoked` | DeleteAccount leaves a marker for P so the deleted guest cannot reuse a signed credential. | Until the original credential expires. |
+| Key ring | `{auth}:keys` | Key ID maps to issuer, protected key material and validity times. Only Notary holds profile signing keys. | Longest credential lifetime plus rotation period and one hour. Refresh on rotation. |
+
+## Consistency and retention
+
+Guest token issuance creates no account. A volatile ban list is off by default and clears on restart. Never store raw tokens.
+
+<NodeGraph />

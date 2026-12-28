@@ -4,13 +4,11 @@ go 1.27.5
 
 require (
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.0
-	github.com/yohimik/millsmess/pkg/adapters/guestapi v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/queue v1.0.0-rc.0
-	github.com/yohimik/millsmess/pkg/regions v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/session v1.0.0-rc.0
 )
@@ -30,7 +28,6 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/googleapis/enterprise-certificate-proxy v0.3.26 // indirect
 	github.com/googleapis/gax-go/v2 v2.27.1 // indirect
-	github.com/graphql-go/graphql v0.8.1 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect

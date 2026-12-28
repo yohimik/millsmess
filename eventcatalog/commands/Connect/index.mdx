@@ -3,7 +3,7 @@
   "id": "Connect",
   "name": "v1:socket.connect",
   "version": "1.0.0",
-  "summary": "Open a Socket connection with a guest token issued by Inspector.",
+  "summary": "Open a Socket connection with a guest token issued by Notary.",
   "schemaPath": "schema.json",
   "owners": [
     "platform"
@@ -11,7 +11,7 @@
 }
 ---
 
-Open a Socket connection with a guest token issued by Inspector.
+Open a Socket connection with a guest token issued by Notary.
 
 Wire name `v1:socket.connect`
 
@@ -23,7 +23,7 @@ Wire name `v1:socket.connect`
 
 ## Handling
 
-Forward the token to Inspector through VerifyToken. Require accepted regional presence and global admission after successful verification. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity.
+Forward the token to Notary through VerifyToken. Require accepted regional presence and global admission after successful verification. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
@@ -62,7 +62,7 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 ### Guest access
 
 - [Connect and disconnect](/docs/flows/GuestConnection/1.0.0) — The client supplies a guest token to Connect and ends the connection with Disconnect.
-- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
+- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Notary before binding any principal.
 - [Replace the oldest connection across regions](/docs/flows/GlobalConnectionLimit/1.0.0) — A new verified connection displaces only the oldest when the global user limit is full.
 - [Refuse an invalid token](/docs/flows/ConnectionRefused/1.0.0) — Socket closes the connection before creating presence.
 - [Expire a connection](/docs/flows/TokenExpiry/1.0.0) — Socket warns the client, then closes the connection at expiry.

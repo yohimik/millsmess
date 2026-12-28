@@ -22,5 +22,6 @@ use (
 	./pkg/sessionengine
 	./services/engine
 	./services/inspector
+	./services/notary
 	./services/socket
 )

@@ -9,7 +9,7 @@ import (
 )
 
 func TestImageHealthcheck(t *testing.T) {
-	app, err := socket.NewServer(t.Context(), socket.Config{Region: "us", InspectorURL: "http://inspector", EngineURL: "ws://engine"})
+	app, err := socket.NewServer(t.Context(), socket.Config{Region: "us", NotaryURL: "http://notary", InspectorURL: "http://inspector", EngineURL: "ws://engine"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,11 @@
+**
+!go.mod
+!go.sum
+!go.work
+!go.work.sum
+!pkg/**
+!services/*/go.mod
+!services/*/go.sum
+!services/notary/**
+**/*_test.go
+**/node_modules

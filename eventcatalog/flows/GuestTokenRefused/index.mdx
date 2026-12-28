@@ -2,7 +2,7 @@
 {
   "id": "GuestTokenRefused",
   "name": "Refuse temporary access",
-  "summary": "Inspector checks the issuance limit before signing a guest token.",
+  "summary": "Notary checks the issuance limit before signing a guest token.",
   "steps": [
     {
       "id": "1",
@@ -19,7 +19,7 @@
       "id": "2",
       "title": "Issuance limit reached",
       "service": {
-        "id": "Inspector",
+        "id": "Notary",
         "version": "1.0.0"
       },
       "next_step": {
@@ -41,16 +41,16 @@
 }
 ---
 
-Inspector checks the issuance limit before signing a guest token.
+Notary checks the issuance limit before signing a guest token.
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant client as Client
-    participant Inspector as Inspector
-    client->>Inspector: v1:guest.issueToken
-    Inspector-->>Inspector: Issuance limit reached
-    Inspector-->>client: rate-limited, no token
+    participant Notary as Notary
+    client->>Notary: v1:guest.issueToken
+    Notary-->>Notary: Issuance limit reached
+    Notary-->>client: rate-limited, no token
 ```
 
 Wait before retrying after rate-limited. No token, account, connection or seat exists as a result of a refused request. A failed Connect never requests a replacement token automatically.

@@ -22,6 +22,17 @@ export interface Admission {
 }
 /** Route an invitation by the stable two-digit prefix, independently of directory order. */
 export declare function roomRegion(roomId: string): 'us' | 'eu';
+export interface RegionDirectory {
+    defaultId: 'us' | 'eu';
+    directoryRevision: number;
+    regions: {
+        regionId: string;
+        socketAddresses: string[];
+    }[];
+}
+/** Fetch Notary's public directory before opening a regional gateway. */
+export declare function listRegions(options?: Options): Promise<RegionDirectory>;
+export declare function regionSocket(directory: RegionDirectory, region?: string): string;
 export declare function issueGuestToken(options?: Options): Promise<GuestAccess>;
 interface OfferPeer {
     localDescription: {

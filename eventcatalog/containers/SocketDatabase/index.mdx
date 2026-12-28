@@ -27,7 +27,7 @@ Socket accesses this store through `roomRepository`.
 
 ## Replication and failover
 
-In the three-service game deployment, Socket tracks connections in memory and has no Redis client. For high availability, use a primary and at least one replica per shard in separate failure domains in the Socket region. After failover, refresh from live connections. A replica cannot restore a closed transport.
+In the four-service game deployment, Socket tracks connections in memory and has no Redis client. For high availability, use a primary and at least one replica per shard in separate failure domains in the Socket region. After failover, refresh from live connections. A replica cannot restore a closed transport.
 
 ## Entities and keys
 

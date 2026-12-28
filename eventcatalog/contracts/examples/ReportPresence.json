@@ -8,6 +8,8 @@
     "connectionId": "connectionId-example",
     "socketId": "socketId-example",
     "roomIds": [],
-    "state": "connected"
+    "state": "connected",
+    "playerId": "player-example",
+    "expiresAt": "2026-09-15T12:00:00.000Z"
   }
 }

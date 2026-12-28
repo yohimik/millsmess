@@ -20,7 +20,7 @@ dispat run stare-smoke --package staring-contest --since all
 dispat run play --package staring-contest --since all
 ```
 
-Open [the Vite app](http://127.0.0.1:5174/) in two windows. Vite proxies regional WebSockets to ports 8180 and 8181 and Inspector to port 8182. The local Engines each need one distinct port on the same machine, 42000 and 42001, over TCP and UDP. Each Engine has its own private Redis container. Each region runs its own Inspector. The two regions share a signing key and Kafka. In Google Cloud, Redis starts and stops with its regional Engine VM. Stop Vite and run `dispat run stare-down --package staring-contest --since all` when done.
+Open [the Vite app](http://127.0.0.1:5174/) in two windows. Vite proxies regional WebSockets to ports 8180 and 8181 and Notary to port 8182. The local Engines each need one distinct port on the same machine, 42000 and 42001, over TCP and UDP. Each Engine has its own private Redis container. Each region runs its own Inspector. The two regions share a signing key and Kafka. In Google Cloud, Redis starts and stops with its regional Engine VM. Stop Vite and run `dispat run stare-down --package staring-contest --since all` when done.
 
 The first build downloads a checksum-pinned MediaPipe Face Landmarker model. [assets.ts](assets.ts) copies it and the packaged vision runtime to the game's origin. Rebuild the checked-in prediction module after changing [vision.go](vision.go) with `dispat run blink --package staring-contest --since all`.
 

@@ -114,7 +114,7 @@ sequenceDiagram
     participant client as Client
     participant Socket as Socket
     participant Inspector as Inspector
-    participant InspectorDatabase as Inspector guests and rooms
+    participant InspectorDatabase as Inspector rooms and membership
     client->>Socket: v1:quota.get
     Socket->>Inspector: v1:quota.get
     Inspector-->>Socket: Current counts and limits

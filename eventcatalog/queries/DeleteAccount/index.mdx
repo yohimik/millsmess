@@ -20,7 +20,7 @@ Wire name `v1:account.delete`
 | Sender | Receiver | Channel |
 | --- | --- | --- |
 | client | Socket | Control |
-| Socket | Inspector | Placement |
+| Socket | Notary | AccountAccess |
 
 ## Query result
 
@@ -28,7 +28,7 @@ Deletion confirmed and token revoked. Return a result or error in the same excha
 
 ## Handling
 
-Send on the verified control connection. Inspector uses the verified caller only. Remove expiring guest data and quota, preserve existing claim redirects and revoke the token across regions until expiry. Return the deletion result before closing bound connections. A temporary guest has no registered profile. This operation never deletes a member profile.
+Send on the verified control connection. Notary uses the verified caller only. Remove expiring guest data, preserve existing claim redirects and revoke the token across regions until expiry. Return the deletion result before closing bound connections. A temporary guest has no registered profile. This operation never deletes a member profile.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 
@@ -67,4 +67,4 @@ Reject unknown fields or versions before dispatch. Correlate replies with the re
 
 ### Guest access
 
-- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Inspector removes the connected guest’s data and revokes the token across regions.
+- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Notary removes the connected guest’s data and revokes the token across regions.

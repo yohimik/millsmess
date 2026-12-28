@@ -1,0 +1,144 @@
+package notary
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/yohimik/millsmess/pkg/adapters/gce"
+	"github.com/yohimik/millsmess/pkg/adapters/guestapi"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/regions"
+	"github.com/yohimik/millsmess/pkg/server"
+)
+
+type fault string
+
+func (f fault) Error() string { return string(f) }
+
+const denied fault = "forbidden"
+
+func id() c.ID         { return c.ID(rand.Text()) }
+func now() c.Timestamp { return c.Timestamp(time.Now().UTC().Format("2006-01-02T15:04:05.000Z")) }
+
+// Authority is shared by every Socket region in this installation.
+type Authority struct {
+	*Guests
+	repositories
+	service        *Service
+	maxConnections int
+	hooks          []RegisterHooks
+}
+
+type Option func(*Authority)
+
+func WithConnectionsPerPrincipal(limit int) Option {
+	return func(a *Authority) { a.maxConnections = limit }
+}
+func WithHooks(register ...RegisterHooks) Option {
+	return func(a *Authority) { a.hooks = append(a.hooks, register...) }
+}
+
+func NewAuthority(ctx context.Context, key [32]byte, options ...Option) (*Authority, error) {
+	a := &Authority{Guests: NewGuests(key), maxConnections: 2}
+	if raw, set := os.LookupEnv("MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL"); set {
+		a.maxConnections, _ = strconv.Atoi(raw)
+	}
+	for _, option := range options {
+		option(a)
+	}
+	if a.maxConnections < 1 || a.maxConnections > 16 {
+		return nil, errors.New("notary.connectionsPerPrincipal must be an integer from 1 to 16")
+	}
+	a.connections = &connectionLimit{max: a.maxConnections, users: make(map[c.ID][]*connection), forgotten: make(map[c.ID]bool)}
+	a.access = a.connections
+	svc, err := New(ctx, a, a.hooks...)
+	if err != nil {
+		return nil, err
+	}
+	a.service = svc
+	return a, nil
+}
+
+func (a *Authority) Service() *Service { return a.service }
+func (a *Authority) GraphQL() http.HandlerFunc {
+	return a.PublicAPI(guestapi.GraphQL{Accounts: a.Guests, Allow: a.allow}, a.service)
+}
+
+// LocalDirectory advertises the single shard in an embedded development game.
+func (a *Authority) LocalDirectory(socketPath string) http.HandlerFunc {
+	return (regions.Directory{Default: "us", Revision: 1, Regions: []regions.Entry{{ID: "us", Sockets: []string{socketPath}}}}).Public()
+}
+
+func (a *Authority) Verify(ctx context.Context, m *c.VerifyToken) (Principal, error) {
+	if m == nil || m.Type != c.MessageTypeVerifyToken || m.Version != c.ProtocolVersion {
+		return Principal{}, denied
+	}
+	return a.service.VerifyToken.Call(ctx, m)
+}
+
+func (a *Authority) verify(w http.ResponseWriter, r *http.Request) {
+	var m c.VerifyToken
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536)).Decode(&m) != nil {
+		http.Error(w, "invalid request", 400)
+		return
+	}
+	p, err := a.Verify(r.Context(), &m)
+	if err != nil {
+		http.Error(w, "denied", 403)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(p)
+}
+
+func Main() { server.Main(run) }
+func run(ctx context.Context, args []string) error {
+	return server.Run(ctx, args, flag.NewFlagSet("notary", flag.ContinueOnError), func() (*server.Server, error) { return NewServer(context.WithoutCancel(ctx)) })
+}
+
+func NewServer(ctx context.Context, options ...Option) (*server.Server, error) {
+	directory, err := regions.ParseDirectory(os.Getenv("REGION_DIRECTORY"))
+	if err != nil {
+		return nil, err
+	}
+	key, err := hex.DecodeString(os.Getenv("AUTH_SIGNING_KEY"))
+	if err != nil || len(key) != 32 || [32]byte(key) == [32]byte{} {
+		return nil, errors.New("AUTH_SIGNING_KEY must be 32 nonzero random bytes in hex")
+	}
+	private := func(h http.Handler) http.Handler { return h }
+	bucket, caller, audience := os.Getenv("SITE_BUCKET"), os.Getenv("SOCKET_SERVICE_ACCOUNT"), os.Getenv("NOTARY_AUDIENCE")
+	if bucket != "" || caller != "" || audience != "" {
+		if caller == "" || !strings.HasPrefix(audience, "https://") {
+			return nil, errors.New("public Notary requires its own audience and a Socket service account")
+		}
+		private = gce.RequireServiceAccount(audience, caller)
+	}
+	s := server.New(ctx)
+	a, err := NewAuthority(s.Context, [32]byte(key), options...)
+	if err != nil {
+		s.Close()
+		return nil, err
+	}
+	s.Manage(a.Service())
+	s.Handle("GET /regions", directory.Public())
+	s.Handle("POST /graphql", a.GraphQL())
+	s.Handle("POST /account", private(http.HandlerFunc(a.account)))
+	s.Handle("POST /verify", private(http.HandlerFunc(a.verify)))
+	s.Handle("POST /connections", private(http.HandlerFunc(a.watch)))
+	if bucket != "" {
+		s.Handle("GET /", site(&url.URL{Scheme: "https", Host: "storage.googleapis.com", Path: "/" + bucket}))
+	}
+	s.Health(func(context.Context) bool { return true })
+	return s, nil
+}

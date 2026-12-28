@@ -2,28 +2,8 @@
 {
   "id": "Inspector",
   "name": "Inspector",
-  "summary": "Issues temporary guest tokens, verifies access, controls room access and coordinates placement.",
+  "summary": "Controls room membership, roles, quotas, session placement and growing-room moves.",
   "sends": [
-    {
-      "id": "ConnectionSuperseded",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "PlayerDisconnects",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "CloseConnections",
-      "version": "1.0.0",
-      "to": [
-        {
-          "id": "Placement",
-          "version": "1.0.0"
-        }
-      ]
-    },
     {
       "id": "SyncRoomMember",
       "version": "1.0.0",
@@ -87,46 +67,6 @@
   ],
   "receives": [
     {
-      "id": "IssueGuestToken",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "GraphQL",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "ListRegions",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "Discovery",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "VerifyToken",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "Placement",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "AdmitConnection",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "PlayerConnects",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
       "id": "ReportPresence",
       "version": "1.0.0",
       "from": [
@@ -138,16 +78,6 @@
     },
     {
       "id": "SocketHeartbeat",
-      "version": "1.0.0",
-      "from": [
-        {
-          "id": "Placement",
-          "version": "1.0.0"
-        }
-      ]
-    },
-    {
-      "id": "DeleteAccount",
       "version": "1.0.0",
       "from": [
         {
@@ -382,37 +312,7 @@
 }
 ---
 
-Inspector alone signs and verifies guest tokens. This three-service deployment supports temporary play without registration. The token works across regions.
-
-## Global connection admission
-
-The default Inspector orders active connections by verified player ID across all regions. Each connection counts as one player. Set `MILLSMESS_INSPECTOR_CONNECTIONS_PER_PRINCIPAL` from 1 to 16. The default is 2. At the limit the newest connection replaces the oldest.
-
-The private `PlayerConnects` channel accepts `AdmitConnection`. Inspector verifies the token before changing the active list. The private `PlayerDisconnects` channel carries `ConnectionSuperseded` to the displaced connection’s Socket replica. Its generation prevents an old close from removing the replacement. Restarting the authority ends its streams. Clients must reconnect.
-
-## Temporary guest access
-
-When the registration service is absent or unreachable, a client can request temporary access at **`POST /graphql` over HTTPS**. Inspector checks the rate limit in memory and chooses a fresh player ID. Issuance creates no account, profile, presence or room membership.
-
-```graphql
-mutation IssueGuestToken {
-  issueGuestToken {
-    playerId
-    token
-    expiresAt
-  }
-}
-```
-
-The mutation takes no arguments. Copy `data.issueGuestToken.token` into `Connect.data.token`. Keep tokens out of URLs and logs. A new token request creates a different temporary identity. Use the existing token for reconnection until it expires. A failed registration or connection never triggers issuance automatically.
-
-## Verify a guest
-
-Socket calls Inspector’s private `VerifyToken` endpoint for each connection and reconnect. Inspector checks the guest token’s signature, purpose, expiry, revocation and applicable bans. A rejected token grants no access. Socket binds a verified guest after regional presence and global admission succeed. Connection and quota state expires with the guest token. This state supports play and does not register a user.
-
-## Delete a guest account
-
-`DeleteAccount` is a protected write query. Socket passes verified caller context and an idempotency key. Inspector deletes the caller’s guest data, preserves any claim redirect, revokes the token until expiry and returns confirmation. It closes the guest’s connections across regions. The request accepts no target ID. For an unregistered guest, only temporary state and access can be removed.
+Inspector controls regional rooms and coordinates Engine placement and migration. Socket reports a verified player ID and expiry on its private placement channel. Inspector returns the regional generation. It never receives the bearer token.
 
 ## Room identifiers
 
@@ -424,7 +324,7 @@ A read observes an authorized view. A write requires a separate grant. The room 
 
 Reserve quota against the verified guest across regions. Publish player work under a lock, write room membership, commit the saga and only then return a ticket. If publishing fails, create no membership. Retry with the same message ID and idempotency key.
 
-The optional Inspector ban list is off by default. Each enabled instance keeps it in memory only and starts empty after restart. A room block ends with the room.
+A room block ends with the room.
 
 ## Ownership
 
@@ -435,41 +335,18 @@ Choose a compatible Engine in the room’s region. Skip targets whose live and r
 
 | Store | Owner | Read | Write |
 | --- | --- | --- | --- |
-| [Inspector guests and rooms](/docs/containers/InspectorDatabase/1.0.0) | Inspector | [Inspector](/docs/services/Inspector/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0) |
+| [Inspector rooms and membership](/docs/containers/InspectorDatabase/1.0.0) | Inspector | [Inspector](/docs/services/Inspector/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0) |
 | [Placement and fencing](/docs/containers/CoordinationStore/1.0.0) | Shared | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) |
 | [Service queues](/docs/containers/ServiceStreams/1.0.0) | Shared | [Socket](/docs/services/Socket/1.0.0), [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) | [Inspector](/docs/services/Inspector/1.0.0), [Engine](/docs/services/Engine/1.0.0) |
-
-## Temporary access schema
-
-```graphql
-"""Configured validity of a newly issued guest token, in seconds."""
-type Query {
-  guestTokenLifetimeSeconds: Int!
-}
-
-type Mutation {
-  """Temporary access when registration is unavailable. No account is created."""
-  issueGuestToken: GuestAccess!
-}
-
-type GuestAccess {
-  playerId: ID!
-  token: String!
-  expiresAt: String!
-}
-```
 
 ## Sequence diagrams
 
 ### Guest access
 
-- [Get a temporary guest token](/docs/flows/GuestToken/1.0.0) — When registration is unavailable, Inspector signs a guest token without creating an account.
-- [Refuse temporary access](/docs/flows/GuestTokenRefused/1.0.0) — Inspector checks the issuance limit before signing a guest token.
-- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Inspector before binding any principal.
+- [Verify a guest and maintain presence](/docs/flows/VerifyConnection/1.0.0) — Socket checks the token with Notary before binding any principal.
 - [Replace the oldest connection across regions](/docs/flows/GlobalConnectionLimit/1.0.0) — A new verified connection displaces only the oldest when the global user limit is full.
-- [Refuse an invalid token](/docs/flows/ConnectionRefused/1.0.0) — Socket closes the connection before creating presence.
 - [Expire a connection](/docs/flows/TokenExpiry/1.0.0) — Socket warns the client, then closes the connection at expiry.
-- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Inspector removes the connected guest’s data and revokes the token across regions.
+- [Delete a guest account](/docs/flows/AccountDeletion/1.0.0) — Notary removes the connected guest’s data and revokes the token across regions.
 
 ### Rooms and admission
 

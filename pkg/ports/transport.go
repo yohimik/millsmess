@@ -41,7 +41,7 @@ type Placement interface {
 }
 
 // Admission holds a verified connection open until its context ends or the
-// default Inspector closes the returned channel to revoke it.
+// Notary closes the returned channel to revoke it.
 type Admission interface {
 	Watch(ctx context.Context, request []byte) (<-chan []byte, error)
 }
@@ -74,9 +74,24 @@ type Publication interface {
 	Subscribe(context.Context, string) (MediaPeer, string, error)
 }
 
-// Principal is the guest identity verified by Inspector.
+// Binding identifies one verified connection. Socket supplies all fields.
+type Binding struct {
+	Player     c.ID
+	Connection c.ID
+	Generation c.Counter
+}
+
+// Notary authenticates a connection and owns its global admission stream.
+type Notary interface {
+	Delete(context.Context, Binding, *c.DeleteAccount) error
+	Admission
+	Verify(context.Context, *c.VerifyToken) (Principal, error)
+}
+
+// Principal contains only the verified data needed to bind a connection.
 type Principal struct {
 	Player c.ID
+	Member bool
 	Expiry time.Time
 }
 
@@ -84,6 +99,5 @@ type Principal struct {
 type PlacementResponse struct {
 	Error      string
 	Result     map[string]any
-	Principal  Principal
 	Generation c.Counter
 }

@@ -120,10 +120,10 @@ const flowLinks = (selected: typeof flows) => {
     ),
   ].join('\n\n');
 };
-const graphqlSchema = await readFile(join(root, 'contracts/inspector.graphql'), 'utf8');
+const graphqlSchema = await readFile(join(root, 'contracts/notary.graphql'), 'utf8');
 const policies = {
   graphql:
-    'Send the named operation to Inspector over HTTPS at `POST /graphql`. This mutation takes no arguments. Never log tokens.',
+    'Send the named operation to Notary over HTTPS at `POST /graphql`. This mutation takes no arguments. Never log tokens.',
   control:
     'Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.',
   queue:
@@ -135,6 +135,7 @@ for (const message of messages) {
   const { id, kind, version, summary, delivery, semantics, result, hops } = message;
   const sample = example(schema.$defs[id]);
   const socket = Object.hasOwn(schema.definitions, id);
+  if (id === 'ReportPresence') Object.assign((sample as {data: object}).data, {playerId: 'player-example', expiresAt: '2026-09-15T12:00:00.000Z'});
   const {data, kind: _kind, ...frame} = sample as Record<string, any>;
   const socketFields = { ...(delivery==='frame' ? frame : {}), ...data };
   if (socket && ['Session','Simulation'].includes(hops[0][2])) socketFields.stream = id.startsWith('Media') || id==='StopMedia' ? 2 : 1;
@@ -213,8 +214,8 @@ for (const id of services) {
   };
   const related = flows.filter((f) => f.steps.some(([a, b]) => [component(a), component(b)].includes(id)));
   const body = [await source(id), '## Data stores', storeTable(storage)];
-  if (id === 'Inspector')
-    body.push('## Temporary access schema\n\n```graphql\n' + graphqlSchema.trim() + '\n```');
+  if (id === 'Notary')
+    body.push('## Notary GraphQL schema\n\n```graphql\n' + graphqlSchema.trim() + '\n```');
   body.push(flowLinks(related), '<NodeGraph />');
   add('services/' + id + '/index.mdx', mdx(metadata, body.join('\n\n')));
 }
@@ -225,7 +226,7 @@ add(
       id: 'MME',
       name: 'Mills Mess Engine',
       summary:
-        'Temporary guest access, token verification, room coordination and authoritative sessions across Socket, Inspector and Engine.',
+        'Temporary guest access, token verification, room coordination and authoritative sessions across Notary, Socket, Inspector and Engine.',
       services: services.map(pointer),
       entities: Object.keys(entities).map(pointer),
       flows: flows.map((f) => pointer(f.id)),
