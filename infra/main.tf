@@ -2,8 +2,8 @@ variable "game" {
   type    = string
   default = "stare"
   validation {
-    condition     = contains(["stare", "arena"], var.game)
-    error_message = "Use stare or arena."
+    condition     = contains(["stare", "arena", "classroom"], var.game)
+    error_message = "Use stare, arena or classroom."
   }
 }
 variable "engine_nodes" {
@@ -27,8 +27,8 @@ locals {
   }]...)
   engines  = { for id, r in local.regions : id => [for n in range(1, var.engine_nodes + 1) : "${cidrhost(r.cidr, 10 + n)}:8080"] }
   arena    = var.game == "arena"
-  domain   = local.arena ? "arena.millsmess.dev" : "staring-contest.millsmess.dev"
-  game_dir = local.arena ? "arena" : "staring-contest"
+  domain   = "${local.game_dir}.millsmess.dev"
+  game_dir = var.game == "stare" ? "staring-contest" : var.game
 }
 resource "google_compute_network" "game" {
   name                    = var.game
@@ -53,7 +53,7 @@ resource "google_service_account" "runtime" {
 }
 resource "google_pubsub_topic" "engine" {
   for_each = local.slots
-  name     = "${local.arena ? "arena." : ""}mme.${each.value.id}.engine.node-${each.value.node}"
+  name     = "${var.game == "stare" ? "" : "${var.game}."}mme.${each.value.id}.engine.node-${each.value.node}"
 }
 resource "google_pubsub_subscription" "engine" {
   for_each                   = google_pubsub_topic.engine

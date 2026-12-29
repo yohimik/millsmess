@@ -87,7 +87,7 @@ resource "google_compute_instance_template" "engine" {
              --no-resolve-image --secret redis-auth --mount type=bind,src=/run/engine-node.json,dst=/node.json,readonly \
              -e MILLSMESS_FLEET_FILE=/node.json -e REGION=${each.value.id} -e REDIS_ADDR=${each.value.manager}:6379 -e REDIS_PASSWORD_FILE=/run/secrets/redis-auth \
              -e QUEUE_DRIVER=pubsub -e GOOGLE_CLOUD_PROJECT=${var.project_id} -e MILLSMESS_ICE_ADDR=:42000 \
-             ${local.arena ? "-e MILLSMESS_GAME_ADDR=:42001 -e MILLSMESS_NAMESPACE=arena" : ""} \
+             ${local.arena ? "-e MILLSMESS_GAME_ADDR=:42001 -e MILLSMESS_NAMESPACE=arena" : var.game == "stare" ? "" : "-e MILLSMESS_NAMESPACE=${var.game}"} \
              -e ENGINE_ZONE=${each.value.zone} -e MILLSMESS_ENGINE_MAX_SESSIONS=32 "$image"
            docker swarm join-token -q worker | curl -fsS -H "Authorization: Bearer $auth" -X PUT -H "Content-Type: text/plain" --data-binary @- "$object"
          else
@@ -114,7 +114,7 @@ resource "google_compute_instance_group_manager" "engine" {
 }
 resource "google_project_iam_custom_role" "power" {
   role_id     = "${var.game}EnginePower"
-  title       = local.arena ? "Resize regional Arena Engine groups" : "Resize regional Stare Engine groups"
+  title       = "Resize regional ${title(var.game)} Engine groups"
   permissions = ["compute.instanceGroupManagers.get", "compute.instanceGroupManagers.update"]
 }
 resource "google_project_iam_member" "power" {
@@ -183,7 +183,7 @@ resource "google_cloud_run_v2_service" "notary" {
         value_source {
           secret_key_ref {
             secret  = "${var.game}-guest"
-            version = local.arena ? "1" : "2"
+            version = var.game == "stare" ? "2" : "1"
           }
         }
       }
@@ -233,7 +233,7 @@ resource "google_cloud_run_v2_service" "inspector" {
         limits   = { cpu = "1", memory = "512Mi" }
       }
       dynamic "env" {
-        for_each = merge(local.shared, local.arena ? { MILLSMESS_NAMESPACE = "arena", MILLSMESS_AUDIO = "1" } : {}, {
+        for_each = merge(local.shared, var.game == "stare" ? {} : { MILLSMESS_NAMESPACE = var.game, MILLSMESS_AUDIO = "1" }, {
           MILLSMESS_PROFILE = file("${path.module}/../examples/${local.game_dir}/profile.json")
           REGION            = each.key
           ENGINE_ZONE       = each.value.zone

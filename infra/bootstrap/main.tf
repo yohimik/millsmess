@@ -247,9 +247,9 @@ output "provider_name" { value = google_iam_workload_identity_pool_provider.gith
 output "account" { value = google_service_account.release.email }
 
 # Runtime-only enrollment objects. No Swarm token is stored in Terraform,
-# VM metadata, release artifacts or either game's public website bucket.
+# VM metadata, release artifacts or any game's public website bucket.
 resource "google_storage_bucket" "swarm" {
-  for_each                    = toset(["arena", "stare"])
+  for_each                    = toset(["arena", "stare", "classroom"])
   project                     = "millsmess"
   name                        = "millsmess-${each.key}-swarm"
   location                    = "US"
