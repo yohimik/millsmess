@@ -127,6 +127,8 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 	p.attached = true
 	p.lastInput = time.Now()
 	r.game.Join(p.player.member())
+	w.startRecording(r)
+	r.record("join", p.Player)
 	var roster []c.SessionPlayer
 	for _, pl := range r.players {
 		// An open session supplies a paged roster over its own channel.

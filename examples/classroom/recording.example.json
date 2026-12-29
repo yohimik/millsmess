@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "driver": "filesystem",
+  "root": "/recordings",
+  "wrapKey": "/config/public.pem",
+  "path": "/{roomid}/{sessionid}/{userid}/{playerid}-{startTime}.{container}",
+  "audio": { "codec": "opus", "container": "ogg" },
+  "video": { "codec": "vp8", "container": "ivf" },
+  "segmentSeconds": 60,
+  "packetQueue": 1024,
+  "uploadQueue": 16,
+  "workers": 2
+}

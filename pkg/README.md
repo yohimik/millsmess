@@ -26,7 +26,8 @@ The [four services](../services) supply concrete implementations of the [interfa
 | `placement` | Notary verification, admission and account calls, placement confirmations and regional capacity lookup | [Private HTTP](adapters/placement) |
 | `guestapi` | Notary GraphQL and registration | [YarQL on fasthttp](adapters/guestapi) |
 | `gce` | Inspector power controller | [Regional Compute Engine start and stop](adapters/gce) |
-| `pion` | Media, Publication | [Pion WebRTC](adapters/pion) |
+| `objectstore` | Store | [Google Cloud Storage and confined filesystem](adapters/objectstore) for encrypted recordings |
+| `pion` | Media, Publication | [Pion WebRTC](adapters/pion), codec negotiation and native recording writers |
 
 See the [game setup](../examples/arena/README.md#google-cloud-pubsub) for queue selection and subscription names.
 

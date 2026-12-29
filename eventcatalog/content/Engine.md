@@ -19,6 +19,8 @@ Enforce the mute matrix and visibility before forwarding media. WebRTC uses RTP.
 
 Engine reads `recording.enabled` at startup. It defaults to `false`. Changing it requires an Engine restart. Traceless mode rejects enabled recording. A room, game profile or placement call cannot change it.
 
-A background worker uploads encrypted audio, video and permitted gameplay event batches to `/roomid/sessionid/userid/index.format`. One metadata object per session preserves upload indexes and checksums across moves. Storage delays never block simulation. Capture adds no client notification or gameplay event.
+Each session queues authorized RTP packets for Pion capture. Classroom records active, unlocked main-room sources. Breakouts, display names and board contents stay private. Native output defaults to VP8 in IVF and Opus in Ogg. The optional FFmpeg pipe combines one publisher’s tracks, changes codecs or scales video on a bounded worker pool.
+
+The upload queue sends encrypted parts to Google Cloud Storage or a private directory. The default template produces `/roomid/sessionid/userid/playerid-startTime.container`. Engine uses UTC Unix nanoseconds for startTime. Retries reuse the same ciphertext. The encrypted `/roomid/sessionid/history.json` lists successful parts and a bounded join, leave and move timeline. Lost packets or failed uploads mark the session partial. Neither queue crosses a service boundary.
 
 Engine has no history database. The recovery database expires with the session. The four-service deployment offers no match listing, playback grants or recording management API.

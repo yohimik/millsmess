@@ -861,7 +861,7 @@ Each non-goal is outside this version. The table states what exists instead, so 
 | Cross-region failover and cross-region membership | one fixed home region per room; a region whose store is down answers region-unavailable, and nothing re-homes silently |
 | Multi-tenancy | one single-tenant installation; no tenantId exists in any envelope, key or identifier |
 | Runtime-loaded game modules | modules and extension libraries linked at build time; a new game build is a new game image |
-| Server-side media mixing | selective forwarding per down-track; neither Engine recording nor Theater mixes or transcodes media |
+| Server-side media mixing | selective forwarding per down-track; live forwarding never transcodes. A recording worker can transcode a single publisher’s tracks |
 | A session spanning several engines | one owning Engine per session; a session that outgrows its node moves whole or refuses new members |
 | Migration of WebRTC transport state across a restart | server-initiated ICE restart; media and relay-allocation migration stay behind a gating test |
 | Lockstep without a server runner | server-paced lockstep with a stall deadline |
@@ -883,7 +883,7 @@ Notary is required. It owns the region directory and its single default, registr
 
 The play region selects Socket and Engine. User data spans regions, while Payment binds prices and subscriptions to a billing market and currency. With Profiles configured, Statistics calculates points for guests and members and transfers a guest's balance on claim.
 
-Engine moves a growing session as a whole when capacity permits. Otherwise it preserves existing seats and limits new admissions. When recording.enabled is true at Engine startup, Engine uploads encrypted audio, video and gameplay event files to object storage at `/roomid/sessionid/userid/index.format`, independently of Theater. Statistics owns the cross-region match history database. ClickHouse is a candidate for its history tables.
+Engine moves a growing session as a whole when capacity permits. Otherwise it preserves existing seats and limits new admissions. When recording.enabled is true at Engine startup, Engine uploads encrypted audio, video and gameplay event files to object storage by default at `/roomid/sessionid/userid/playerid-startTime.container`, independently of Theater. Statistics owns the cross-region match history database. ClickHouse is a candidate for its history tables.
 
 A deployment profile is the set of services an installation declares, and presence of an optional service is declared in configuration, never probed. The mode setting is separate from the profile. It has no default, takes traceless or standard and must be equal on Notary, Socket, Inspector and Engine (see "Anonymous traceless mode").
 
@@ -5845,7 +5845,7 @@ The profile names codecs; this specification fixes their properties. One mandato
 
 Each attachment declares the codecs it decodes in its first signaling or media message: the first `v1:media.description` message on the RTP path, MediaCapabilities on the frame-envelope path. At each video SetTrackPublication(publish) the router computes the session codec set. It holds the baseline codec plus each additional codec the profile lists that every attachment then publishing or receiving video decodes. A publisher encodes only in that set, and SetTrackPublication(publish) with no codec in common fails with codec-unsupported. A later subscriber that cannot decode a track gets no video for that pair and MediaNotice with code codec-unsupported; the publisher is not asked to change.
 
-The Engine and Theater never transcode. The Engine WebRTC recorder muxes supported encoded tracks into playable containers without mixing or transcoding. A codec unsupported by the recorder leaves a gap in match history without interrupting live media. videoEnabled=false removes video tracks, down-tracks and their charge, and audioEnabled=false does the same for audio.
+Live Engine and Theater streams never transcode. Engine can optionally pipe recorded tracks to FFmpeg after capture. A codec unsupported by the recorder leaves a gap in match history without interrupting live media. videoEnabled=false removes video tracks, down-tracks and their charge, and audioEnabled=false does the same for audio.
 
 Media is encrypted per hop, not end to end. On the RTP path every leg is SRTP keyed by DTLS, and the router re-encrypts per leg to rewrite headers. On the frame-envelope path a frame is as protected as its transport: authenticated encryption on secure UDP, TLS where the operator terminates it. End-to-end media encryption is outside this version, because the router reads payload descriptors to find frame boundaries, keyframes and layers.
 
@@ -7554,7 +7554,7 @@ The capture worker copies authorized gameplay events from the session ring in (o
 
 ### 21.4 Capture, segments and the spool
 
-The integration muxes each publisher's selected audio and video into playable media without decoding or transcoding. Per-publisher and per-scope output preserves separate publishers so scope authorization and erasure do not require a mixed composite to be reconstructed. The declared playback container must support the negotiated codecs. Audio and video share a recording origin derived from RTP sender reports, Engine receive time and UTC; session tick alignment is metadata only.
+Native capture keeps separate encoded audio and video parts for each publisher. Optional FFmpeg output combines the available tracks from one publisher into one playable container. It may change codecs and scale video only when configured. Per-publisher and per-scope output preserves separate publishers so scope authorization and erasure do not require a mixed composite to be reconstructed. The declared playback container must support the negotiated codecs. Audio and video share a recording origin derived from RTP sender reports, Engine receive time and UTC; session tick alignment is metadata only.
 
 Segments target 60 seconds. A video segment starts at a decodable keyframe, and a codec or incompatible layout change seals the current playable part and starts a new part with its own initialization metadata. The worker waits only within its bounded keyframe and byte budgets; missing decodable video becomes an explicit gap, never a reason to buffer without bound or invoke a transcoder. A part's container initialization and media references are published together after upload so playback never discovers half an output.
 
@@ -7566,17 +7566,21 @@ A segment moves open → sealed → uploaded → listed. It seals at its media b
 
 ### 21.5 Object store driver
 
-Every enabled Engine recording persists its encrypted media and event files in object storage. The spool holds pending uploads only. The path for each media segment or event batch under the configured storage root is `/roomid/sessionid/userid/index.format`.
+Every enabled Engine recording persists its encrypted media and event files in object storage. The spool holds pending uploads only. The default media path under the configured storage root is `/roomid/sessionid/userid/playerid-startTime.container`.
 
 | Component | Source |
 | --- | --- |
 | roomid | Live roomId, independent of the durable room profile |
 | sessionid | sessionId of this run, unchanged across moves |
-| userid | Publishing playerId for media or visible actor ID for gameplay events. Use the room owner ID for match-wide events. |
-| index | Zero-based decimal counter per roomId, sessionId and playerId, shared by all scopes, tracks and parts of that user |
-| format | Lowercase format extension, for example webm for media or json for encrypted gameplay event data |
+| userid | Authenticated user or guest ID |
+| playerid | Publishing player ID. The core credential currently supplies the same identifier for both roles. |
+| startTime | UTC Unix nanoseconds at the start of this part |
+| container | Lowercase extension of the stored output before encryption |
+| kind | Optional template field. Native audio, native video and FFmpeg output use audio, video and media respectively. |
 
-Use the original opaque ID bytes and case. A claim never renames stored objects. Group event batches by actor before assigning indexes. Event batches use the same index allocator as media. The manifest retains recordingId, scope, track, epoch, timestamps and checksums outside the path. Allocate each index once by a revision-checked manifest update before upload. Adoption and handoff continue above every reserved index, including unlisted segments. A retry uses the same path and ciphertext. Reject conflicting bytes without overwriting the first object. An unused index may remain a gap. Playlist order follows manifest timing. Neither knowledge of the path nor a history read grants object access.
+The startup template defaults to `/{roomid}/{sessionid}/{userid}/{playerid}-{startTime}.{container}`. Resolve only the listed placeholders. Require startTime and container, preserve opaque ID case and reject unknown fields, parent traversal, empty components and separators in IDs. A leading slash denotes the configured root. A retried upload uses the original path and ciphertext. A conflicting object cannot be overwritten. Manifest sequence indexes order parts independently of the path. No knowledge of a key grants access.
+
+The Classroom sample writes an encrypted final manifest at `/roomid/sessionid/history.json` with the session identity, bounded join, leave and move timeline, timestamps, epochs, checksums, stored paths, gaps and sealed or partial state. Only active, unlocked main-room sources can contribute media. Breakout rooms, names, board contents and private messages are excluded. A session without media still has a manifest. A bounded per-session packet queue feeds native writers. A bounded Engine queue assigns completed parts to upload workers. Overflow counts as a gap. Finalization waits for accepted uploads outside the room lock. The sample uses volatile staging and create-only storage. Durable spool recovery and multi-host manifest adoption require the full deployment described below.
 
 | Operation | Inputs | Outputs | Errors | Pre- and postconditions |
 | --- | --- | --- | --- | --- |
@@ -7618,7 +7622,19 @@ openRecordingSegments counts open and sealed-but-unlisted media segments and eve
 
 ### 21.8 Playable media output
 
-The Engine integration produces codec-preserving playable media at capture time. Playback receives the container initialization and ordered parts for each permitted publisher and scope, with their shared recording origin, timestamps and gap map. It needs no normalizer, compositor, target-profile renderer or background transcoding service.
+The Engine integration preserves the negotiated codecs by default. The Pion relay selects the configured codec from the publisher offer and uses the same codec for forwarding. Enabling capture alone never changes negotiation. Clients offer all supported codecs. Incompatible codec and output configuration fails startup.
+
+| Source codec | Native recording container or elementary stream |
+| --- | --- |
+| Opus | ogg |
+| PCMU, PCMA, G.722 | mulaw, alaw, g722 respectively |
+| VP8, VP9, AV1 | ivf |
+| H.264, H.265 | h264, h265 respectively |
+| Any of these | rtpdump for packet archives only |
+
+With recording.ffmpeg configured, an upload worker passes native parts through anonymous pipes to FFmpeg. It selects the target audio and video codecs, container and optional even width and height. It accepts a single available track. Packet dumps cannot feed the transcoder. A failed process produces a gap. Output is bounded and encrypted before storage. Live forwarding and simulation never wait for this pipe.
+
+Playback receives the container initialization and ordered parts for each permitted publisher and scope, with their shared recording origin, timestamps and gap map. It needs no normalizer, compositor, target-profile renderer or background transcoding service.
 
 Clients negotiate codecs for live play independently of recording. If a codec changes, the worker starts another compatible part or marks a gap without changing the live stream.
 
@@ -7725,7 +7741,9 @@ Info events report sealed and removed matches, with recordingId, track count, du
 29. Without Statistics or Theater, recording still uploads files and expires them on schedule. Without recording, Theater can still distribute live output.
 30. No configured or running component exposes a recording-normalizer, rendition job, simulation recorder or standalone Recording service.
 31. Two guest publishers sharing a session each start at index 0 under their own playerId. Multiple scopes, a codec change and a move allocate distinct paths under the same publisher. Replaying an upload creates no second object and no existing object changes.
-32. With Profiles, Statistics and Theater all absent, a standard-mode recording still lands in object storage at `/roomid/sessionid/userid/index.format`. Deletion removes the listed media objects.
+32. With Profiles, Statistics and Theater all absent, a standard-mode recording still lands in object storage by default at `/roomid/sessionid/userid/playerid-startTime.container`. Deletion removes the listed media objects.
+33. Native IVF and Ogg outputs preserve VP8 and Opus. Configuring FFmpeg for H.264 and AAC in MP4 produces a decodable file at the requested dimensions. Failure leaves a gap and other sessions continue.
+34. Both storage adapters accept identical retries and reject conflicting bytes. A custom template stays under the configured root. Saturating either queue leaves the simulation responsive.
 
 ### 21.17 Theater service
 
@@ -13034,7 +13052,7 @@ Every term holds in the Minimal profile unless its definition names an optional 
 | --- | --- | --- |
 | Recording scope | A recording scope is the group a recorder is bound to, with the allow-list semantics of an observer of that group. | "Recording" |
 | Recorder | Engine worker that records permitted audio, video and gameplay events under one manifest per match. | "Recording" |
-| Segment | A segment is a bounded, playable muxed media track segment, closed at the configured duration or a move freeze and stored at `/roomid/sessionid/userid/index.format`. | "Recording" |
+| Segment | A segment is a bounded, playable muxed media track segment, closed at the configured duration or a move freeze and stored by default at `/roomid/sessionid/userid/playerid-startTime.container`. | "Recording" |
 | Spool | The spool is an Engine node's bounded local store of encrypted playable segments awaiting upload. | "Recording" |
 | Upload worker | The upload worker is the Engine background component that uploads sealed segments through the object store driver and updates shared manifests. | "Recording" |
 | Manifest | A per-session metadata object that references encrypted media segments and gameplay event batches, epochs, gaps, state and retention deadlines. | "Recording" |
@@ -13449,7 +13467,7 @@ Every invariant holds in the Minimal profile, including the minimal anonymous de
 ### B.18 Recording and Theater
 
 269. With recording.enabled=true, a recording scope holds no packet that a member of its group could not receive (see "Recording").
-270. With recording.enabled=true, each media or event object uses `/roomid/sessionid/userid/index.format`. Capture adds no attachment message (see "Recording").
+270. With recording.enabled=true, each media object uses the configured template, defaulting to `/roomid/sessionid/userid/playerid-startTime.container`. Capture adds no attachment message (see "Recording").
 271. With recording.enabled=true, a segment appears in a manifest only after its Put succeeded, with a checksum that matches its stored bytes (see "Recording").
 272. With recording.enabled=true, a manifest write with an epoch below the manifest's epoch is refused, except a stranded sealed segment that fills a declared gap (see "Recording").
 273. With recording.enabled=true, a manifest with at least one gap ends partial, never sealed, so no recording over lost bytes is presented as complete (see "Recording").
@@ -14712,12 +14730,18 @@ Only Engine reads the recording group. recording.enabled defaults to false and c
 | Key | Type | Default | Minimal anonymous deployment | Rule |
 | --- | --- | --- | --- | --- |
 | recording.enabled | boolean | false | unset | Engine startup only. Restart to change. Saves permitted media and gameplay events as match history in standard mode. |
-| recording.spoolPath | path | none | unset | required with recording.enabled=true; writable bounded local encrypted segment spool |
+| recording.path | template | see §21.5 | unset | Media key relative to the storage root |
+| recording.audio, recording.video | codec and container | opus/ogg, vp8/ivf | unset | Select supported Pion formats in §21.8 |
+| recording.ffmpeg | structured | absent | unset | Optional binary, audioCodec, videoCodec, container (mp4, webm, mkv), width and height |
+| recording.packetQueue | packets | 1024 | unset | 1 to 65536 per session |
+| recording.uploadQueue | segments | 16 | unset | 1 to 256 per Engine |
+| recording.workers | workers | 2 | unset | 1 to 16 per Engine |
+| recording.spoolPath | path | none | unset | required for crash recovery. Writable bounded local encrypted segment spool |
 | recording.spoolBytes | integer, bytes | 536870912 (512 MiB) | unset | 67108864 to 1099511627776; aggregate spool cap per Engine node |
 | recording.segmentSeconds | integer, seconds | 60 | unset | 10 to 600; target duration of playable muxed media segments |
 | recording.wrapKey | file | none | unset | required with recording.enabled=true; public half of installation recording key |
 | recording.unwrapKey | file, secret | none | unset | Engine redaction worker only when the configured erasure policy requires decryption |
-| recording.driver | enum: s3, cloud, filesystem | none | unset | required with recording.enabled=true; filesystem requires one host or a shared mount visible to every regional recording handler |
+| recording.driver | enum: s3, cloud, gcs, filesystem | none | unset | Classroom uses gcs with bucket or filesystem with root. The filesystem requires one host or a shared mount visible to every regional recording handler |
 | recording.buckets | structured | none | unset | required with recording.enabled=true; shared bucket or root directory per region |
 | recording.pathStyle | boolean | false | unset | path-style addressing for the s3 driver |
 | recording.uploadRetryMaxSeconds | integer, seconds | 30 | unset | 5 to 600; background upload backoff ceiling from 1 second with full jitter |

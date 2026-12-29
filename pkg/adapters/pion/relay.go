@@ -19,8 +19,9 @@ import (
 )
 
 type Relay struct {
-	Config webrtc.Configuration
-	api    *webrtc.API
+	Audio, Video Format
+	Config       webrtc.Configuration
+	api          *webrtc.API
 }
 
 // Listen shares one port for UDP and passive ICE-TCP across every publisher and feed.
@@ -86,6 +87,7 @@ type publication struct {
 	tracks   []*webrtc.TrackLocalStaticRTP
 	state    atomic.Pointer[webrtc.DataChannel]
 	revision atomic.Uint64
+	tap      atomic.Pointer[Tap]
 }
 
 func (r Relay) remote(sdp string) (*webrtc.PeerConnection, error) {
@@ -132,19 +134,30 @@ func (r Relay) Publish(ctx context.Context, sdp string, receive func([]byte)) (p
 			})
 		})
 	}
-	video, _ := webrtc.NewTrackLocalStaticRTP(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP8, ClockRate: 90000}, "video", "camera")
-	audio, _ := webrtc.NewTrackLocalStaticRTP(webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeOpus, ClockRate: 48000, Channels: 2}, "audio", "camera")
-	tracks := []*webrtc.TrackLocalStaticRTP{video, audio}
+	tracks, err := r.tracks(pc)
+	if err != nil {
+		pc.Close()
+		return nil, "", err
+	}
 	pc.OnTrack(func(t *webrtc.TrackRemote, _ *webrtc.RTPReceiver) {
-		target := audio
-		if t.Kind() == webrtc.RTPCodecTypeVideo {
-			target = video
+		var target *webrtc.TrackLocalStaticRTP
+		for _, track := range tracks {
+			if track.Kind() == t.Kind() {
+				target = track
+				break
+			}
+		}
+		video := t.Kind() == webrtc.RTPCodecTypeVideo
+		if video {
 			go keyframes(pc, t.SSRC())
 		}
 		for {
 			pkt, _, err := t.ReadRTP()
 			if err != nil {
 				return
+			}
+			if tap := pub.tap.Load(); tap != nil {
+				(*tap)(video, pkt)
 			}
 			target.WriteRTP(pkt)
 		}

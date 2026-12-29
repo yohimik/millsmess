@@ -21,7 +21,7 @@ Engine workers write encrypted audio, video and gameplay events only when record
 
 ## Database options
 
-Amazon S3, an S3-compatible object store or a shared filesystem accessible to the recording workers. Use conditional updates for file metadata and keep the bucket private.
+Google Cloud Storage or a private filesystem. Both accept identical retries and reject conflicting creates.
 
 ## Replication and failover
 
@@ -31,11 +31,11 @@ Keep files and their metadata in the source region. Use redundant object storage
 
 | Entity | Key | Fields and lookups | Lifetime and updates |
 | --- | --- | --- | --- |
-| Encrypted part or event batch | `/roomid/sessionid/userid/index.format` | Preserve opaque ID bytes and case. Use the publisher for media, the visible actor for events and the room owner for match-wide events. Use lowercase extensions such as webm or json. | Default media retention is 7 days. Gameplay events normally last 30 days. |
-| File manifest | `roomId, sessionId` | One metadata object alongside the files. It tracks the owner epoch, revision, reserved indexes, object keys, checksums, timestamps, wrapped key and gaps for this capture only. | Update conditionally. Delete at metadata expiry, normally 30 days. |
+| Encrypted media part | `/roomid/sessionid/userid/playerid-startTime.container` | Default template. Preserve the authenticated IDs and use UTC Unix nanoseconds with the output extension. Each key is relative to the configured bucket or directory. | Set a private media lifecycle policy. |
+| Encrypted session history | `/roomid/sessionid/history.json` | Engine records the timeline, epochs, timestamps, checksums, keys and gaps. It lists successful uploads only and seals even if no media was published. | Configure metadata expiry alongside media retention. |
 
 ## Consistency and retention
 
-Allocate a zero-based decimal index in the manifest for each room, session and user across all scopes, tracks and formats. Moves continue the same allocation. Retry with the same bytes and path. Validate checksums. Engine has no history database or user lookup. The three services expose no history or playback queries.
+Recording is opt-in. A bounded packet queue and an upload queue isolate Pion capture, optional FFmpeg processing and storage. Queue overflow or a failed part marks history partial. The four core services expose no history or playback queries.
 
 <NodeGraph />

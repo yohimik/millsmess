@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 
+	"github.com/pion/rtp"
+	"github.com/yohimik/millsmess/pkg/adapters/pion"
 	"golang.org/x/time/rate"
 
 	c "github.com/yohimik/millsmess/pkg/contracts"
@@ -156,6 +158,13 @@ func (w *worker) MediaDescription(ctx context.Context, msg *c.MediaDescription) 
 		m.publisher = pub
 		m.publishStream = p.signalStream
 		p.player.Camera = camera
+		if p.room.capture != nil {
+			if tapped, ok := pub.(interface{ Tap(pion.Tap) }); ok {
+				tapped.Tap(func(video bool, pkt *rtp.Packet) { p.recordPacket(camera, video, pkt) })
+			} else {
+				p.room.capture.gaps.Add(1)
+			}
+		}
 		if receive != nil {
 			if p.outputState != nil {
 				p.outputState.stop()

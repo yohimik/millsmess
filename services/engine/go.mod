@@ -3,9 +3,11 @@ module github.com/yohimik/millsmess/services/engine
 go 1.27.5
 
 require (
+	github.com/pion/rtp v1.10.6
 	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.4
 	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/adapters/objectstore v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.2
 	github.com/yohimik/millsmess/pkg/adapters/redisstore v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/adapters/tcpserver v1.0.0-rc.2
@@ -64,7 +66,6 @@ require (
 	github.com/pion/mdns/v2 v2.2.2 // indirect
 	github.com/pion/randutil v0.1.0 // indirect
 	github.com/pion/rtcp v1.2.21 // indirect
-	github.com/pion/rtp v1.10.6 // indirect
 	github.com/pion/sctp v1.12.3 // indirect
 	github.com/pion/sdp/v3 v3.0.20 // indirect
 	github.com/pion/srtp/v3 v3.1.3 // indirect

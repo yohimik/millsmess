@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "driver": "gcs",
+  "bucket": "replace-with-private-regional-bucket",
+  "wrapKey": "/config/public.pem",
+  "path": "/{roomid}/{sessionid}/{userid}/{playerid}-{startTime}.{container}",
+  "audio": { "codec": "opus", "container": "ogg" },
+  "video": { "codec": "vp8", "container": "ivf" },
+  "ffmpeg": {
+    "binary": "ffmpeg",
+    "videoCodec": "libx264",
+    "audioCodec": "aac",
+    "container": "mp4",
+    "width": 640,
+    "height": 480
+  }
+}

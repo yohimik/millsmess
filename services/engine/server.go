@@ -50,6 +50,8 @@ func run(ctx context.Context, args []string, module sessionengine.Module) error 
 }
 
 type Config struct {
+	Mode, RecordingFile             string
+	Recording                       RecordingConfig
 	Fleet                           FleetConfig
 	Power                           Power
 	Hooks                           []RegisterHooks
@@ -63,7 +65,7 @@ type Config struct {
 }
 
 func FromEnv() Config {
-	cfg := Config{NativeAddr: os.Getenv("MILLSMESS_GAME_ADDR"), NativePublic: os.Getenv("MILLSMESS_GAME_PUBLIC"), Zone: os.Getenv("ENGINE_ZONE"), ICEAddr: os.Getenv("MILLSMESS_ICE_ADDR"), ICEIP: os.Getenv("MILLSMESS_ICE_IP"), Region: os.Getenv("REGION"), WSDriver: os.Getenv("WS_DRIVER"), CapacityClass: os.Getenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS"), Backends: backendsFromEnv()}
+	cfg := Config{Mode: os.Getenv("MILLSMESS_MODE"), RecordingFile: os.Getenv("MILLSMESS_RECORDING_CONFIG"), NativeAddr: os.Getenv("MILLSMESS_GAME_ADDR"), NativePublic: os.Getenv("MILLSMESS_GAME_PUBLIC"), Zone: os.Getenv("ENGINE_ZONE"), ICEAddr: os.Getenv("MILLSMESS_ICE_ADDR"), ICEIP: os.Getenv("MILLSMESS_ICE_IP"), Region: os.Getenv("REGION"), WSDriver: os.Getenv("WS_DRIVER"), CapacityClass: os.Getenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS"), Backends: backendsFromEnv()}
 	if raw, set := os.LookupEnv("MILLSMESS_ENGINE_MAX_SESSIONS"); set {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n < 1 {
@@ -106,11 +108,15 @@ func (cfg Config) openMedia(s *server.Server) (ports.Media, error) {
 		return nil, err
 	}
 	s.OnClose(func() { _ = closer.Close() })
+	relay.Audio, relay.Video = cfg.Recording.Audio, cfg.Recording.Video
 	return relay, nil
 }
 
 func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*server.Server, error) {
 	if err := module.Describe().Validate(); err != nil {
+		return nil, err
+	}
+	if err := cfg.readRecording(); err != nil {
 		return nil, err
 	}
 	region := cfg.Region
@@ -134,6 +140,9 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 	n := newPool(module, nil).newWorker(c.EngineID(region+"-"+strconv.Itoa(slot)), limit)
 	n.region = c.RegionID(region)
 	n.open = func(ctx context.Context) error {
+		if err := cfg.openRecording(ctx, s, n.pool); err != nil {
+			return err
+		}
 		var err error
 		if group == nil && cfg.Zone != "" {
 			group, err = gce.New(ctx, cfg.Backends.QueueConfig.Project, cfg.Zone, cfg.Backends.QueueConfig.Group(region))

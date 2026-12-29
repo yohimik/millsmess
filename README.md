@@ -63,7 +63,7 @@ For opt-in video chat, run `dispat run video --since all` from the repository ro
 
 ## Run an online classroom
 
-[Open the live classroom](https://classroom.millsmess.dev/) or run `dispat run play --package classroom --since all` and open [Chalkroom](http://127.0.0.1:8092/). Enter a name, choose US or Europe, create the room and open the copied invitation in another tab to join as a student. The [Classroom example](examples/classroom/README.md) shows how to send private events to one player or a whole team, page video and enforce teacher controls.
+[Open the live classroom](https://classroom.millsmess.dev/) or run `dispat run play --package classroom --since all` and open [Chalkroom](http://127.0.0.1:8092/). Enter a name, choose US or Europe, create the room and open the copied invitation in another tab to join as a student. The [Classroom example](examples/classroom/README.md) shows how to send private events to one player or a whole team, page video and enforce teacher controls. [Record a lesson](examples/classroom/README.md#record-a-lesson) with encrypted media and session history on disk or in Google Cloud Storage.
 
 ## Play the staring contest
 
@@ -126,7 +126,7 @@ Each package writes its changelog and pushes its own tagged commit before depend
 | `bus` | Build and test the generated [in-process Kit dispatcher](pkg/bus) |
 | `ports` | Compile the [service and adapter interfaces](pkg/ports) |
 | `queue`, `regions`, `server` | Select queue adapters, resolve regional endpoints and run HTTP listeners |
-| `--space adapters` | Build and test each of the ten [adapter modules](pkg/README.md#go-adapters) independently |
+| `--space adapters` | Build and test each of the eleven [adapter modules](pkg/README.md#go-adapters) independently |
 | `specs` | Validate and version the [specification](specs/mme) |
 | `engine`, `notary`, `inspector`, `socket` | Build and test the four [service packages](services) |
 | `session` | Define the [session interface and game profile](pkg/session) |

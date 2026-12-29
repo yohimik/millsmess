@@ -271,3 +271,25 @@ func TestMarkerProjection(t *testing.T) {
 		t.Fatal("zero width")
 	}
 }
+
+func TestRecordingScope(t *testing.T) {
+	c := &classroom{members: map[int]*member{1: {person: person{Name: "teacher", Video: true, Mic: true}}}}
+	m := c.members[1]
+	if !c.AllowRecording(1, true) || !c.AllowRecording(1, false) || c.AllowRecording(2, false) {
+		t.Fatal("active source")
+	}
+	m.VideoLock, m.MicLock = true, true
+	if c.AllowRecording(1, true) || c.AllowRecording(1, false) {
+		t.Fatal("locked source")
+	}
+	m.VideoLock, m.MicLock = false, false
+	m.Room = 1
+	if c.AllowRecording(1, false) {
+		t.Fatal("breakout")
+	}
+	m.Room = 0
+	c.ended = true
+	if c.AllowRecording(1, true) {
+		t.Fatal("ended")
+	}
+}

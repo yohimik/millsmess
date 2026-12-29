@@ -54,9 +54,7 @@ export class Media {
     for (const device of ['mic','video'] as const) {
       const kind = device === 'video' ? 'video' : 'audio';
       const tr = pc.addTransceiver(kind,{direction:'sendonly'});
-      const mime = kind === 'video' ? 'video/vp8' : 'audio/opus';
-      const codecs = RTCRtpSender.getCapabilities(kind)?.codecs.filter(c => c.mimeType.toLowerCase() === mime);
-      if (codecs?.length) tr.setCodecPreferences(codecs);
+      // Offer browser codecs so Engine can select its configured format.
       this.senders.set(device,tr.sender);
     }
     await this.offer(2,pc);

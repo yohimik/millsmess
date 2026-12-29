@@ -14,5 +14,6 @@ dependencies:
   - session
   - sessionengine
   - pion
+  - objectstore
   - native
   - tcpserver

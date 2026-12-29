@@ -8,6 +8,7 @@ use (
 	./pkg/adapters/guestapi
 	./pkg/adapters/kafka
 	./pkg/adapters/native
+	./pkg/adapters/objectstore
 	./pkg/adapters/pion
 	./pkg/adapters/placement
 	./pkg/adapters/redisstore

@@ -3,10 +3,22 @@
 package integration_test
 
 import (
-	c "github.com/yohimik/millsmess/pkg/contracts"
+	"bytes"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/yohimik/millsmess/pkg/adapters/objectstore"
+	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/services/engine"
+	"github.com/yohimik/millsmess/services/socket"
 
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
@@ -57,7 +69,18 @@ func (p *videoClient) camera() string {
 }
 
 func TestWebRTCRelay(t *testing.T) {
-	srv := httptest.NewServer(local(t))
+	dir := t.TempDir()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	check(t, err)
+	der, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	check(t, err)
+	path := filepath.Join(dir, "key.pem")
+	check(t, os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}), 0600))
+	cfg := engine.Config{Recording: engine.RecordingConfig{Enabled: true, Driver: "filesystem", Root: dir, WrapKey: path}}
+	app, err := engine.Local(t.Context(), testGame(), 2, true, cfg, socket.FromEnv())
+	check(t, err)
+	t.Cleanup(app.Close)
+	srv := httptest.NewServer(app)
 	defer srv.Close()
 	host := &videoClient{client: guest(t, srv.URL)}
 	code := host.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": "local", "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 2, "maxSpectators": 0}})["roomId"]
@@ -189,5 +212,26 @@ func TestWebRTCRelay(t *testing.T) {
 	}
 
 	for host.state("0", 2).Players[0].Camera != "" {
+	}
+
+	host.conn.Close()
+	other.conn.Close()
+	app.Close()
+	for ext, magic := range map[string]string{"ogg": "OggS", "ivf": "DKIF", "json": "{"} {
+		files, err := filepath.Glob(filepath.Join(dir, "*", "*", "*", "*."+ext))
+		if ext == "json" {
+			files, err = filepath.Glob(filepath.Join(dir, "*", "*", "history.json"))
+		}
+		check(t, err)
+		if len(files) != 1 {
+			t.Fatalf("expected one %s recording, got %v", ext, files)
+		}
+		b, err := os.ReadFile(files[0])
+		check(t, err)
+		plain, err := objectstore.Open(key, filepath.ToSlash(strings.TrimPrefix(files[0], dir)), b)
+		check(t, err)
+		if !bytes.HasPrefix(plain, []byte(magic)) {
+			t.Fatal("wrong format", ext)
+		}
 	}
 }

@@ -26,6 +26,7 @@ func now() c.Timestamp { return stamp(time.Now()) }
 // pool holds live games that can move between workers in one process.
 // Operations acquire the pool lock before a room lock. Ticks only lock the room.
 type pool struct {
+	recorder   *recorder
 	pressure   atomic.Int32
 	scaling    *scaler
 	paths      gamePaths
@@ -101,6 +102,7 @@ type peerKey struct{}
 func current(ctx context.Context) *peer { return ctx.Value(peerKey{}).(*peer) }
 
 type room struct {
+	capture      *capture
 	pendingUntil time.Time
 	closing      bool
 	ticking      atomic.Bool
@@ -171,6 +173,7 @@ func (w *worker) Move(m *c.SyncRoomMember) error {
 	}
 	old.drop(r)
 	r.epoch++
+	r.record("move", "")
 	w.take(r)
 	return nil
 }
@@ -200,6 +203,7 @@ func (a *pool) release(p *peer) {
 	defer r.mu.Unlock()
 	p.player.Camera = ""
 	if p.attached {
+		r.record("leave", p.Player)
 		r.game.Leave(p.player.Seat)
 	}
 	r.players = slices.DeleteFunc(r.players, func(x *participant) bool { return x == p.player })
@@ -217,6 +221,7 @@ func (a *pool) release(p *peer) {
 
 func (a *pool) remove(r *room) {
 	delete(a.rooms, r.code)
+	r.finishRecording()
 	r.game.End()
 	r.game = nil
 	r.node.Swap(nil).drop(r)

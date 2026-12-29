@@ -306,7 +306,8 @@ test('recording is local to Engine startup and leaves the session protocol uncha
   const files = owned.find((s) => s.id === 'RecordingObjects');
   assert(files);
   assert.equal(files.container_type, 'objectStore');
-  assert(files.records.some(([, key]) => key === '/roomid/sessionid/userid/index.format'));
+  assert(files.records.some(([, key]) => key === '/roomid/sessionid/userid/playerid-startTime.container'));
+  assert(files.records.some(([, key]) => key === '/roomid/sessionid/history.json'));
   const finish = flows.find((f) => f.id === 'FinishSession');
   assert(finish);
   assert(!finish.steps.some(([, , type]) => /recording|playback/i.test(type ?? '')));

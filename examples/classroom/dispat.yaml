@@ -3,6 +3,7 @@ tagFormat: classroom/v{version}
 dependencies:
   - {provider: infra, keep: true}
   - {provider: pion, keep: true}
+  - {provider: objectstore, keep: true}
   - {provider: engine, keep: true}
   - {provider: inspector, keep: true}
   - {provider: socket, keep: true}
@@ -20,7 +21,7 @@ scripts:
   play: [pnpm build, env WEB_DIR=dist go run -tags mme_dev . -listen 127.0.0.1:8092 -video -regional]
   start: docker compose up --no-build -d --wait --wait-timeout 180
   stop: docker compose down
-  tests: &tests [go test -race ., pnpm typecheck]
+  tests: &tests [go test -race ./..., pnpm typecheck]
   test:unit: *tests
   test:integration:
     - dispat for config build start smoke --do 'dispat exec "$DISPAT_ITEM" --for cwd --fallback'

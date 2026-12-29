@@ -239,6 +239,19 @@ func (c *classroom) Packet(seat int, ordered bool, data []byte) {
 	c.changed(changedRoom)
 }
 
+// The recorder observes the main room only. A move or moderation change
+// takes effect on the next packet, independently of the teacher’s video page.
+func (c *classroom) AllowRecording(source int, video bool) bool {
+	m := c.members[source]
+	if c.ended || m == nil || m.Room != 0 || m.Name == "" {
+		return false
+	}
+	if video {
+		return m.Video && !m.VideoLock
+	}
+	return m.Mic && !m.MicLock
+}
+
 // Check every outgoing RTP packet, even for an already negotiated receiver.
 // A student cannot lift a lock by publishing again or requesting another page.
 func (c *classroom) AllowMedia(receiver, source int, video bool) bool {

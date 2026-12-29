@@ -14,6 +14,9 @@ type Power interface {
 
 // Admission and departure change the player lists under the pool lock.
 func (p *pool) occupied() bool {
+	if p.recorder != nil && p.recorder.pending.Load() > 0 {
+		return true
+	}
 	for _, r := range p.rooms {
 		if len(r.players) > 0 {
 			return true

@@ -91,6 +91,9 @@ func localGame(ctx context.Context, module sessionengine.Module, n int, video bo
 	if err != nil {
 		return nil, err
 	}
+	if err := cfg.readRecording(); err != nil {
+		return nil, err
+	}
 	s := server.New(ctx)
 	video = video || module.Describe().Encoding() == "binary"
 	pool := newPool(module, nil)
@@ -99,8 +102,11 @@ func localGame(ctx context.Context, module sessionengine.Module, n int, video bo
 	for i := range n {
 		id := c.EngineID(fmt.Sprintf("node-%d", i+1))
 		runner := pool.newWorker(id, limit)
-		if i == 0 && video {
-			runner.open = func(context.Context) error {
+		if i == 0 {
+			runner.open = func(ctx context.Context) error {
+				if err := cfg.openRecording(ctx, s, pool); err != nil || !video {
+					return err
+				}
 				if cfg.ICEAddr == "" {
 					cfg.ICEAddr = ":0"
 				}

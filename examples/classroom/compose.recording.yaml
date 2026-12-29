@@ -1,0 +1,16 @@
+# Opt-in overlay. Keep the private key outside both bind mounts.
+services:
+  engine-us:
+    environment:
+      MILLSMESS_MODE: standard
+      MILLSMESS_RECORDING_CONFIG: /config/us.json
+    volumes:
+      - ${RECORDING_DIR:?Set RECORDING_DIR}/config:/config:ro
+      - ${RECORDING_DIR}/us:/recordings
+  engine-eu:
+    environment:
+      MILLSMESS_MODE: standard
+      MILLSMESS_RECORDING_CONFIG: /config/eu.json
+    volumes:
+      - ${RECORDING_DIR:?Set RECORDING_DIR}/config:/config:ro
+      - ${RECORDING_DIR}/eu:/recordings
