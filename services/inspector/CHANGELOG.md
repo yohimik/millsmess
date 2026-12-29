@@ -1,5 +1,21 @@
 # Changelog
 
+## services/inspector/v1.0.0-rc.4 (2026-12-29)
+
+### Features
+
+- account for open rooms as players join and leave
+
+### Dependencies
+
+- ports: 1.0.0-rc.1 -> 1.0.0-rc.2
+- session: 1.0.0-rc.2 -> 1.0.0-rc.3
+- contracts: 1.0.0-rc.1 -> 1.0.0-rc.2
+- bus: 1.0.0-rc.1 -> 1.0.0-rc.2
+- queue: 1.0.0-rc.1 -> 1.0.0-rc.2
+- placement: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## services/inspector/v1.0.0-rc.3 (2026-12-29)
 
 ### Fixes
