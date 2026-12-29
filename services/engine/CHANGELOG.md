@@ -1,5 +1,25 @@
 # Changelog
 
+## services/engine/v1.0.0-rc.4 (2026-12-29)
+
+### Fixes
+
+- expire inactive seats independently of pings and input retries
+
+- scale adjacent Swarm nodes on sustained CPU or memory pressure
+
+### Dependencies
+
+- gce: 1.0.0-rc.3 -> 1.0.0-rc.4
+- inspector: 1.0.0-rc.2 -> 1.0.0-rc.3
+- queue: 1.0.0-rc.0 -> 1.0.0-rc.1
+- redisstore: 1.0.0-rc.1 -> 1.0.0-rc.2
+- session: 1.0.0-rc.1 -> 1.0.0-rc.2
+- socket: 1.0.0-rc.3 -> 1.0.0-rc.4
+- notary: 1.0.0-rc.2 -> 1.0.0-rc.3
+- sessionengine: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## services/engine/v1.0.0-rc.3 (2026-12-29)
 
 ### Fixes
