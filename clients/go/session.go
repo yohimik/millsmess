@@ -196,12 +196,12 @@ func (s *Session) read() (string, json.RawMessage, error) {
 }
 
 type response struct {
-	Region                      string
-	Player                      c.ConnectedPlayer
-	CreatedRoom                 struct{ RoomID string }
-	JoinedRoom                  struct{ Ticket, SchemaHash string }
-	Error                       struct{ Code string }
-	TransportKey, NativeAddress string
+	Region                               string
+	Player                               c.ConnectedPlayer
+	CreatedRoom                          struct{ RoomID string }
+	JoinedRoom                           struct{ Ticket, SchemaHash string }
+	Error                                struct{ Code string }
+	TransportKey, NativeAddress, Options string
 }
 
 func (s *Session) call(name string, data object) (response, error) {
@@ -356,6 +356,21 @@ func (s *Session) openNative(ack response, mode Protocol) error {
 		return errors.New("native transport unavailable")
 	}
 	codec := native.NewRecords(secret, string(mode), true)
+	if mode == UDP && ack.Options == native.KCPOptions {
+		send, err := native.DialGame(s.ctx, ack.NativeAddress, codec.ID, func(data []byte) {
+			s.packet(UDP, codec.Open(data))
+		})
+		if err != nil {
+			return err
+		}
+		var mu sync.Mutex
+		s.bind(mode, func(data []byte) error {
+			mu.Lock()
+			defer mu.Unlock()
+			return send(codec.Seal(data))
+		})
+		return nil
+	}
 	conn, err := (&net.Dialer{Timeout: 4 * time.Second}).DialContext(s.ctx, string(mode), ack.NativeAddress)
 	if err != nil {
 		return err

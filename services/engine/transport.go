@@ -18,6 +18,7 @@ import (
 // The control stream owns the seat. A direct path never creates an admission.
 type gamePaths struct {
 	address string
+	kcp     bool
 	seats   sync.Map
 }
 type gamePath struct {
@@ -42,7 +43,11 @@ func (w *worker) listenGame(ctx context.Context, cfg Config) error {
 		tcp = tcpserver.Native{}
 	}
 	if udp == nil {
-		udp = native.Native{}
+		w.paths.kcp = true
+		udp = native.UDP{Active: func(id [8]byte) bool {
+			_, ok := w.paths.seats.Load(id)
+			return ok
+		}}
 	}
 	addr, err := tcp.ListenGame(ctx, cfg.NativeAddr, w.paths.receive("tcp"))
 	if err != nil {
@@ -98,6 +103,9 @@ func (g *gamePaths) bind(ctx context.Context, p *peer, ack *c.AttachAckData) {
 	rand.Read(secret[:])
 	key := c.Bytes(base64.StdEncoding.EncodeToString(secret[:]))
 	ack.TransportKey, ack.NativeAddress = &key, &g.address
+	if g.kcp {
+		ack.Options = native.KCPOptions
+	}
 	b := &binding{ctx: ctx, p: p, records: map[c.SessionTransport]*native.Records{}, remotes: map[c.SessionTransport]string{}}
 	for _, network := range []c.SessionTransport{"tcp", "udp"} {
 		b.records[network] = native.NewRecords(secret[:], string(network), false)
