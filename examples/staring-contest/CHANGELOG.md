@@ -1,5 +1,12 @@
 # Changelog
 
+## staring-contest/v1.0.0-rc.6 (2026-12-29)
+
+### Dependencies
+
+- infra: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## staring-contest/v1.0.0-rc.5 (2026-12-29)
 
 ### Dependencies
