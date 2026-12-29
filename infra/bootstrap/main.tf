@@ -111,6 +111,36 @@ resource "google_project_iam_member" "create_game_vm" {
   }
 }
 
+# Compute validates both a prospective VM and its boot disk during a rollout.
+# Only the two Arena groups may use these additional permissions.
+resource "google_project_iam_custom_role" "arena_boot" {
+  role_id = "millsmessArenaBoot"
+  title   = "Configure regional Arena VMs and create their boot disks"
+  permissions = [
+    "compute.disks.create",
+    "compute.instances.setLabels",
+    "compute.instances.setMetadata",
+    "compute.instances.setTags",
+  ]
+}
+
+resource "google_project_iam_member" "arena_boot" {
+  project = "millsmess"
+  role    = google_project_iam_custom_role.arena_boot.name
+  member  = local.member
+  condition {
+    title = "arena-regional-boot-resources"
+    expression = join(" || ", [
+      for prefix in [
+        "us-central1-a/instances/arena-us-",
+        "us-central1-a/disks/arena-us-",
+        "europe-west1-b/instances/arena-eu-",
+        "europe-west1-b/disks/arena-eu-",
+      ] : "resource.name.startsWith('projects/millsmess/zones/${prefix}')"
+    ])
+  }
+}
+
 resource "google_project_iam_member" "engine" {
   project = "millsmess"
   role    = google_project_iam_custom_role.rollout.name
