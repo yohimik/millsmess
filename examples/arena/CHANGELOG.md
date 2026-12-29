@@ -1,5 +1,23 @@
 # Changelog
 
+## star-skiff/v1.0.0-rc.8 (2026-12-29)
+
+### Dependencies
+
+- engine: 1.0.0-rc.4 -> 1.0.0-rc.5
+- infra: 1.0.0-rc.3 -> 1.0.0-rc.4
+- inspector: 1.0.0-rc.3 -> 1.0.0-rc.4
+- notary: 1.0.0-rc.3 -> 1.0.0-rc.4
+- pion: 1.0.0-rc.1 -> 1.0.0-rc.2
+- session: 1.0.0-rc.2 -> 1.0.0-rc.3
+- socket: 1.0.0-rc.4 -> 1.0.0-rc.5
+- wasm: 1.0.0-rc.2 -> 1.0.0-rc.3
+- tcpserver: 1.0.0-rc.1 -> 1.0.0-rc.2
+- native: 1.0.0-rc.2 -> 1.0.0-rc.3
+- dgrrws: 1.0.0-rc.1 -> 1.0.0-rc.2
+- typescript: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## star-skiff/v1.0.0-rc.7 (2026-12-29)
 
 ### Dependencies

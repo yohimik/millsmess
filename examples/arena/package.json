@@ -1,6 +1,6 @@
 {
   "name": "@millsmess/star-skiff",
-  "version": "1.0.0-rc.7",
+  "version": "1.0.0-rc.8",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "build": "tsc -p tsconfig.json && vite build"
   },
   "dependencies": {
-    "@millsmess/client": "1.0.0-rc.2"
+    "@millsmess/client": "1.0.0-rc.3"
   },
   "devDependencies": {
     "@types/node": "26.5.0",
