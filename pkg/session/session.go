@@ -9,7 +9,10 @@ import (
 // Profile binds the game build to its wire layout. Games default to binary.
 type Profile struct {
 	// SessionTransport negotiates a gameplay path independently of media.
-	SessionTransport   bool   `json:"sessionTransport,omitempty"`
+	SessionTransport bool `json:"sessionTransport,omitempty"`
+	// InputIdleSeconds opts into disconnecting a seat without new game inputs.
+	// Zero disables the cutoff for games where waiting is part of play.
+	InputIdleSeconds   uint32 `json:"inputIdleSeconds,omitempty"`
 	MatchPairs         bool   `json:"matchPairs,omitempty"`
 	SimulationEncoding string `json:"simulationEncoding,omitempty"`
 	GameID             string `json:"gameId"`
