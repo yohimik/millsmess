@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/adapters/gce/v1.0.0-rc.4 (2026-12-29)
+
+### Fixes
+
+- expose group size with the deletion fence for worker shutdown
+
+
 ## pkg/adapters/gce/v1.0.0-rc.3 (2026-12-29)
 
 ### Fixes
