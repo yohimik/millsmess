@@ -1,5 +1,16 @@
 # Changelog
 
+## pkg/sessionengine/v1.0.0-rc.3 (2026-12-29)
+
+### Features
+
+- expose the active game channel callbacks
+
+### Dependencies
+
+- session: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## pkg/sessionengine/v1.0.0-rc.2 (2026-12-29)
 
 ### Dependencies
