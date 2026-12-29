@@ -1,4 +1,4 @@
-Socket exposes one exact WebSocket upgrade path over TLS. Configure `WS_PATH` to replace the default `/`. Probe that upgrade directly. Socket serves no HTTP API or assets. A guest presents an existing token. When registration is unavailable, the client can request a temporary token from Notary before connecting. Socket never registers an identity, signs a token or verifies a signature locally.
+Socket exposes one exact WebSocket upgrade path over TLS. Configure `WS_PATH` to replace the default `/`. Probe the upgrade directly for readiness. Browsers can measure regional RTT with `HEAD` on the same path. It returns an uncached 204 without a player, room, or session. Only the configured game origin receives cross-origin timing access. Socket serves no assets. A guest presents an existing token. When registration is unavailable, the client can request a temporary token from Notary before connecting. Socket never registers an identity, signs a token or verifies a signature locally.
 
 ## Connection lifecycle
 
