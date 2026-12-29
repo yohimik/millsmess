@@ -1,5 +1,16 @@
 # Changelog
 
+## services/inspector/v1.0.0-rc.2 (2026-12-29)
+
+### Fixes
+
+- refuse placement on an idle VM marked for deletion
+
+### Dependencies
+
+- gce: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## services/inspector/v1.0.0-rc.1 (2026-12-29)
 
 ### Fixes
