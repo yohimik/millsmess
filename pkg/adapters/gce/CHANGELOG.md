@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/adapters/gce/v1.0.0-rc.3 (2026-12-29)
+
+### Fixes
+
+- wait for a canceled VM to leave the group before requesting its replacement
+
+
 ## pkg/adapters/gce/v1.0.0-rc.2 (2026-12-29)
 
 ### Fixes
