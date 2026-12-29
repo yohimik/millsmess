@@ -1,5 +1,17 @@
 # Changelog
 
+## pkg/adapters/pion/v1.0.0-rc.3 (2026-12-29)
+
+### Features
+
+- negotiate publisher codecs and capture native media parts
+
+### Dependencies
+
+- ports: 1.0.0-rc.2 -> 1.0.0-rc.3
+- contracts: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## pkg/adapters/pion/v1.0.0-rc.2 (2026-12-29)
 
 ### Features
