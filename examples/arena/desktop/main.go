@@ -70,6 +70,30 @@ func (l *lobby) selectKey(k rune) {
 		l.protocol = protocols()[k-'1']
 	}
 }
+
+// A terminal cell has two by four Braille dots. Position a diamond on that
+// finer grid so vertical movement stays visible even in a 24-row window.
+func drawShip(s tcell.Screen, w, h, x, y int, color tcell.Color) {
+	if !s.CanDisplay('⣿', false) || w < 40 || h < 15 {
+		printAt(s, x*(w-1)/960, 5+y*(h-9)/540, color, "◆")
+		return
+	}
+	dots := [2][4]rune{{1, 2, 4, 64}, {8, 16, 32, 128}}
+	left, top := x*(2*w-4)/960, y*(4*(h-8)-5)/540
+	var shape [2][2]rune
+	for _, d := range [][2]int{{1, 0}, {0, 1}, {1, 1}, {2, 1}, {0, 2}, {1, 2}, {2, 2}, {0, 3}, {1, 3}, {2, 3}, {1, 4}} {
+		u, v := left%2+d[0], top%4+d[1]
+		shape[v/4][u/2] |= dots[u%2][v%4]
+	}
+	for j, row := range shape {
+		for i, mask := range row {
+			if mask != 0 {
+				s.SetContent(left/2+i, 5+top/4+j, 0x2800+mask, nil, tcell.StyleDefault.Foreground(color))
+			}
+		}
+	}
+}
+
 func (b *board) draw(s tcell.Screen, room, me string, mode client.Protocol, ping func(client.Protocol) time.Duration) {
 	w, h := s.Size()
 	s.Clear()
@@ -94,8 +118,10 @@ func (b *board) draw(s tcell.Screen, room, me string, mode client.Protocol, ping
 		color, ship := tcell.ColorLightSkyBlue, "▲"
 		if p.ID == me {
 			color, ship = tcell.ColorAquaMarine, "◆"
+			drawShip(s, w, h, p.X, p.Y, color)
+		} else {
+			at(p.X, p.Y, color, ship)
 		}
-		at(p.X, p.Y, color, ship)
 		printAt(s, p.Seat*12, h-2, color, fmt.Sprintf("%s P%d · %d", ship, p.Seat+1, p.Score))
 	}
 	printAt(s, 0, h-1, tcell.ColorSilver, "Arrows / WASD  Steer    Click  Set course    Esc  Quit")
@@ -232,7 +258,10 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 	var local prediction
 	var screen display
 	var retry time.Time
-	draw := time.NewTicker(time.Second / 30)
+	var keys keyboard
+	var presented board
+	var nextStep time.Time
+	draw := time.NewTicker(time.Second / 60)
 	defer draw.Stop()
 	send := func(x, y int) error {
 		local.steer(x, y)
@@ -253,25 +282,30 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 					return nil
 				}
 				if local.tick != 0 {
-					x, y := local.x, local.y
+					var dx, dy int
 					switch {
 					case e.Key() == tcell.KeyLeft || e.Rune() == 'a':
-						x -= 55
+						dx = -1
 					case e.Key() == tcell.KeyRight || e.Rune() == 'd':
-						x += 55
+						dx = 1
 					case e.Key() == tcell.KeyUp || e.Rune() == 'w':
-						y -= 55
+						dy = -1
 					case e.Key() == tcell.KeyDown || e.Rune() == 's':
-						y += 55
+						dy = 1
 					default:
 						continue
 					}
-					if err := send(x, y); err != nil {
+					// Drop key repeats that queued up during a slow terminal redraw.
+					if time.Since(e.When()) > 150*time.Millisecond {
+						continue
+					}
+					if err := send(keys.aim(e.When(), &local, dx, dy)); err != nil {
 						return err
 					}
 				}
 			case *tcell.EventMouse:
 				if local.tick != 0 && e.Buttons() == tcell.Button1 {
+					keys = keyboard{}
 					x, y := e.Position()
 					w, h := s.Size()
 					if err := send(x*960/max(1, w-1), (y-5)*540/max(1, h-9)); err != nil {
@@ -310,8 +344,23 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 				_ = link.Input(local.seq, game.Point(local.tx, local.ty))
 			}
 			if s != nil && local.tick != 0 {
-				local.advance()
-				frame := screen.frame(b, link.Player, &local)
+				frame := presented
+				// Round to the closest display interval. Timer jitter around
+				// a step boundary would otherwise alternate short and long frames.
+				const step = time.Second / 30
+				cutoff := now.Add(step / 4)
+				if !cutoff.Before(nextStep) {
+					if cutoff.Sub(nextStep) > 2*step {
+						nextStep = now
+					}
+					for !cutoff.Before(nextStep) {
+						local.advance()
+						nextStep = nextStep.Add(step)
+					}
+					next := screen.frame(b, link.Player, &local)
+					frame = halfway(presented, next)
+					presented = next
+				}
 				frame.draw(s, link.Room, link.Player, cfg.Protocol, link.Latency)
 			}
 		}

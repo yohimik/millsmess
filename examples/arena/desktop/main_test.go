@@ -242,7 +242,7 @@ func TestTurnAndCorrection(t *testing.T) {
 	for range 200 {
 		p.advance()
 	}
-	if p.x != 940 || p.y != 20 || len(p.history) != 32 {
+	if p.x != 940 || p.y != 20 || len(p.history) != 96 {
 		t.Fatal(p)
 	}
 }
@@ -269,5 +269,68 @@ func TestPredictLocalOnly(t *testing.T) {
 	f = screen.frame(b, "me", &p)
 	if f.Players[0].X != 100 {
 		t.Fatal(f)
+	}
+}
+
+func TestTwoSecondDelayAndTurn(t *testing.T) {
+	var p prediction
+	var k keyboard
+	now := time.Now()
+	p.reconcile(1, 0, 100, 100)
+	for i := range 75 {
+		if i == 0 || i >= 12 {
+			p.steer(k.aim(now.Add(time.Duration(i)*time.Second/30), &p, 1, 0))
+		}
+		p.advance()
+		if i >= 60 {
+			p.reconcile(uint32(i-58), uint32(max(1, i-70)), 100+(i-59)*8, 100)
+		}
+		if p.x != 108+i*8 {
+			t.Fatalf("tick %d, x %d", i, p.x)
+		}
+	}
+	p.steer(k.aim(now.Add(2500*time.Millisecond), &p, -1, 0))
+	p.advance()
+	if p.x != 692 {
+		t.Fatal(p.x)
+	}
+}
+
+func TestTerminalMotion(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(80, 24)
+	drawShip(s, 30, 12, 100, 100, tcell.ColorBlue)
+	s.Clear()
+	drawShip(s, 80, 24, 360, 200, tcell.ColorBlue)
+	s.Show()
+	pixels, _, _ := s.GetContents()
+	first := fmt.Sprint(pixels)
+	s.Clear()
+	drawShip(s, 80, 24, 360, 212, tcell.ColorBlue)
+	s.Show()
+	pixels, _, _ = s.GetContents()
+	if first == fmt.Sprint(pixels) {
+		t.Fatal("vertical motion lost")
+	}
+}
+
+func TestNoRewindAtStop(t *testing.T) {
+	var p prediction
+	p.reconcile(1, 0, 100, 100)
+	p.steer(116, 100)
+	p.advance()
+	p.advance()
+	p.reconcile(2, 0, 100, 100)
+	p.reconcile(3, 1, 108, 100)
+	if p.x != 116 {
+		t.Fatal("rewound at stop", p)
+	}
+	p.reconcile(6, 1, 110, 100)
+	if p.x != 110 {
+		t.Fatal("missed correction", p)
 	}
 }

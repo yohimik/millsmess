@@ -22,7 +22,9 @@ scripts:
   wasm: &skiff-wasm node ../../clients/wasm/build.ts ./game/wasm public/skiff.wasm step hit star
   build: [*skiff-wasm, pnpm build, go run . -export-profile profile.json, docker compose build engine-us]
   tests: [pnpm --dir ../.. typecheck, pnpm build, go test -race ../../clients/go, dispat exec coverage --in root]
-  test:unit: go test -race ./... ../../clients/go
+  test:unit:
+    - go test -race ./... ../../clients/go
+    - node --test steering.test.ts
   start: docker compose up --no-build -d --wait --wait-timeout 180
   stop: docker compose down
   video: [pnpm build, env WEB_DIR=dist go run -tags mme_dev . -listen 127.0.0.1:8090 -engines 2 -video]

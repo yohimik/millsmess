@@ -1,3 +1,4 @@
+import { LocalShip, Steering } from './steering.ts';
 import { BinaryView, SessionLink, type WebTransport, MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken, WasmSessionRunner } from '@millsmess/client/browser';
 import { destination, unpack, type Snapshot } from './wire.ts';
 const baseline = new BinaryView();
@@ -11,15 +12,14 @@ const canvas = document.querySelector('canvas')!,
   ctx = canvas.getContext('2d')!;
 const palette = ['#93ffbf', '#ff89b9', '#8bb1ff', '#eb9dff', '#ff9e74', '#8ff3ff'];
 const labels = ['Lime', 'Rose', 'Cobalt', 'Iris', 'Ember', 'Ice'];
-let ws: MillsClient, runner: WasmSessionRunner, me: string, room: string, state: Snapshot;
+let ws: MillsClient, ship: LocalShip, me: string, room: string, state: Snapshot;
 let attached = false,
   ticket: string,
-  seq = 0,
   updated = 0,
   target: [number, number] | null = null,
   lastBoard: string;
 const ids = () => crypto.randomUUID();
-const keys = new Set<string>();
+const keys = new Steering();
 const positions = new Map<string, { x: number; y: number; a: number }>();
 const answers = new Map<number, RTCPeerConnection>();
 const setup = $('setup') as HTMLFormElement;
@@ -50,21 +50,33 @@ function monitor(id: string, sample: () => Promise<number>) {
   const interval = setInterval(refresh, 1000);
   window.addEventListener('pagehide', () => clearInterval(interval), {once:true});
 }
-function socketSetup(url: URL): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const before = performance.now();
-    const probe = new WebSocket(url, 'mme.v1');
-    const timeout = setTimeout(() => { reject(); probe.close(); }, 5000);
-    probe.onopen = () => { clearTimeout(timeout); resolve(performance.now()-before); probe.close(); };
-    probe.onerror = () => { clearTimeout(timeout); reject(); };
-  });
+// Resource Timing starts at request transmission even on a cold connection.
+// Warm once for browsers without detailed resource timings.
+function roundTrip(url: URL, method: 'HEAD' | 'GET') {
+  let warm = false;
+  return async () => {
+    const request = async () => {
+      const before = performance.now();
+      const response = await fetch(url, {method, credentials:'omit', cache:'no-store',
+        redirect:'error', signal:AbortSignal.timeout(5000)});
+      if (response.status !== 204) throw Error('Probe unavailable');
+      const elapsed = performance.now() - before;
+      const timing = performance.getEntriesByName(url.href).at(-1) as PerformanceResourceTiming | undefined;
+      if (timing && timing.startTime >= before && timing.requestStart && timing.responseStart > timing.requestStart)
+        return timing.responseStart - timing.requestStart;
+      return elapsed;
+    };
+    try {
+      if (!warm) { await request(); warm = true; }
+      return await request();
+    } catch (error) {
+      warm = false;
+      throw error;
+    }
+  };
 }
 async function choose() {
-  monitor('notary', async () => {
-    const started = performance.now();
-    const response = await fetch('/ping', {cache:'no-store',signal:AbortSignal.timeout(5000)});
-    return response.ok ? performance.now()-started : NaN;
-  });
+  monitor('notary', roundTrip(new URL('/ping', location.href), 'GET'));
   const directory = await listRegions();
   const region = invite ? roomRegion(invite) : params.get('region') || directory.defaultId;
   for (const { regionId: id } of directory.regions) {
@@ -77,8 +89,8 @@ async function choose() {
     row.querySelector('output')!.id = 'ping-' + id;
     $('servers').append(row);
     const url = new URL(regionSocket(directory, id), location.href);
-    url.protocol = url.protocol.replace('http','ws');
-    monitor('ping-'+id, () => socketSetup(url));
+    url.protocol = url.protocol.replace('ws','http');
+    monitor('ping-'+id, roundTrip(url, 'HEAD'));
   }
   $('region').textContent = invite || 'US + EU';
   if (params.get('mode')) {
@@ -106,7 +118,7 @@ function snapshot(tick:number,ack:number,next:Snapshot) {
   updated=tick; state=next;
   if (pending && ack >= pending.sequence) pending = undefined;
   const self = state.Players.find(p=>p.ID===me);
-  if(self)runner.reconcile(updated,ack,[self.X,self.Y]);
+  if (self) ship.reconcile(tick, ack, [self.X, self.Y]);
   updateBoard();
 }
 async function wake<T>(call:()=>Promise<T>) {
@@ -126,7 +138,7 @@ async function start() {
     WasmSessionRunner.load('/skiff.wasm'),
     listRegions(),
   ]);
-  runner = session;
+  ship = new LocalShip(session);
   room = params.get('room') ?? '';
   me = guest.playerId;
   ws = await MillsClient.connect(guest.token, {
@@ -179,21 +191,27 @@ async function start() {
     ticket,
   });
   link = new SessionLink(mode,ws,(tick,ack,payload)=>snapshot(tick,ack,unpack(payload)),display,true);
-  let probing = false;
+  const pc=new RTCPeerConnection({iceServers:[]});
   const probe = async () => {
-    if (probing || !ws.connected) return;
-    probing = true;
+    if (!ws.connected) return;
+    void pc.getStats().then(stats => {
+      stats.forEach(report => {
+        if (report.type !== 'transport') return;
+        const pair = stats.get(report.selectedCandidatePairId);
+        if (pair?.currentRoundTripTime == null) return;
+        const protocol = stats.get(pair.remoteCandidateId)?.protocol?.toUpperCase();
+        $('ice').textContent = 'ICE · ' + protocol + ' ' + Math.round(pair.currentRoundTripTime * 1000) + ' ms';
+      });
+    }).catch(() => { $('ice').textContent = ''; });
     try { await link.ping(); }
     catch { display('websocket',NaN); }
-    finally { probing = false; }
   };
-  const pc=new RTCPeerConnection({iceServers:[]});
   answers.set(65535,pc);
   for (const kind of ['webrtc-ordered','webrtc-unordered'] as const) {
     const dc=pc.createDataChannel(kind,kind==='webrtc-ordered'?{ordered:true}:{ordered:false,maxRetransmits:0});
     dc.binaryType='arraybuffer';
     link.bind(kind,dc);
-    dc.onopen=probe;
+    if (kind === mode) dc.onopen=probe;
     dc.onclose=()=>display(kind,NaN);
   }
   await pc.setLocalDescription(await pc.createOffer());
@@ -265,6 +283,7 @@ function move(e: PointerEvent) {
 }
 canvas.onpointerdown = e => {
   if (!e.isPrimary || !attached) return;
+  keys.clear();
   canvas.setPointerCapture(e.pointerId);
   move(e);
 };
@@ -274,37 +293,21 @@ canvas.onpointermove = e => {
 window.onkeydown = (e) => {
   if (!attached || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
   if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.matches('input, select, textarea'))) return;
-  const key = e.key.toLowerCase();
-  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key)) {
-    e.preventDefault();
-  } else if (!['w', 'a', 's', 'd'].includes(key)) {
-    return;
-  }
-  keys.add(key);
+  if (keys.press(e.key.toLowerCase(), e.repeat)) e.preventDefault();
 };
-window.onkeyup = (e) => keys.delete(e.key.toLowerCase());
+window.onkeyup = e => keys.release(e.key.toLowerCase());
 window.onblur = () => keys.clear();
-setInterval(() => {
+document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear(); });
+function simulate() {
   if (!attached || !state || !ws.connected) return;
-  const self = state.Players.find((p) => p.ID === me);
-  if (!self) return;
-  const axis = (a: string, b: string) => Number(keys.has(a)) - Number(keys.has(b));
-  const x = axis('d', 'a') || axis('arrowright', 'arrowleft'),
-    y = axis('s', 'w') || axis('arrowdown', 'arrowup');
-  const [px, py] = runner.position || [self.X, self.Y];
-  if (x || y) target = [px + x * 24, py + y * 24];
-  if (target) {
-    runner.predict(++seq, target);
-    pending = {sequence: seq, bytes: destination(...target), sent: -Infinity};
-    target = null;
-  } else {
-    runner.predict(seq);
-  }
+  const input = ship.advance(keys.sample(), target ?? undefined);
+  target = null;
+  if (input) pending = {sequence: ship.sequence, bytes: destination(...input), sent: -Infinity};
   // An isolated tap must still reach the server if one datagram is lost.
   if (!pending || performance.now() - pending.sent < 150) return;
   pending.sent = performance.now();
   try { link.input(pending.sequence, updated, pending.bytes); } catch { failed('Game channel closed'); }
-}, 1000 / 30);
+}
 const sky = document.createElement('canvas');
 sky.width = 1440;
 sky.height = 810;
@@ -350,8 +353,18 @@ planet(128, 70, 53, '#796acc', '#393561');
 planet(810, 524, 105, '#407992', '#202943');
 planet(875, 90, 17, '#724d97', '#32264d');
 ctx.scale(1.5, 1.5);
+const tickMs = 1000 / 30;
+let last = performance.now(), budget = 0;
 function draw(t: number) {
   requestAnimationFrame(draw);
+  const elapsed = Math.max(0, Math.min(100, t - last));
+  last = t;
+  budget += elapsed;
+  while (budget >= tickMs) {
+    budget -= tickMs;
+    simulate();
+  }
+  const blend = 1 - Math.exp(-elapsed / 30);
   ctx.drawImage(sky, 0, 0, 960, 540);
   if (!state) return;
   for (const [x, y] of state.Stars) {
@@ -375,12 +388,12 @@ function draw(t: number) {
   }
   for (const p of state.Players) {
     const pos = positions.get(p.ID) || { x: p.X, y: p.Y, a: -0.7 };
-    const [x, y] = p.ID === me && runner.position ? runner.position : [p.X, p.Y];
-    const dx = x - pos.x,
-      dy = y - pos.y;
+    const local = p.ID === me ? ship.sample(budget / tickMs) : undefined;
+    const dx = local ? local.dx : p.X - pos.x;
+    const dy = local ? local.dy : p.Y - pos.y;
     if (Math.hypot(dx, dy) > 1) pos.a = Math.atan2(dy, dx);
-    pos.x += dx * 0.36;
-    pos.y += dy * 0.36;
+    pos.x = local ? local.x : pos.x + dx * blend;
+    pos.y = local ? local.y : pos.y + dy * blend;
     positions.set(p.ID, pos);
     ctx.save();
     ctx.translate(pos.x, pos.y);

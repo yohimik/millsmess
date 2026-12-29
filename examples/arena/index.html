@@ -10,7 +10,7 @@
 <section class="top"><div><p>ORBITAL ARENA &nbsp; / &nbsp; <span id="region">01</span></p><h1>Star rush</h1></div>
 <div class="actions"><button id="network" type="button" aria-controls="setup" aria-expanded="false">Ping</button><button id="mic" aria-pressed="false" hidden>Unmute</button><button id="camera" hidden>Camera</button><button id="invite" disabled><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2m2 5a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>Copy invite</button></div></section>
 <form id="setup">
-  <fieldset id="servers"><legend>Server · WS setup</legend></fieldset>
+  <fieldset id="servers"><legend>Server · RTT</legend></fieldset>
   <fieldset id="protocols"><legend>Game transport</legend>
     <label><input type="radio" name="mode" value="websocket"><span>WebSocket<small>Ordered</small></span><output id="websocket">—</output></label>
     <label><input type="radio" name="mode" value="webrtc-ordered"><span>WebRTC<small>Ordered</small></span><output id="webrtc-ordered">—</output></label>
@@ -18,7 +18,7 @@
   </fieldset>
   <button id="play" disabled>Play →</button>
 </form>
-<div class="metrics"><span>Notary HTTP <output id="notary">—</output></span><span id="hint">Refreshes every second · Live transport pings appear in the room</span></div>
+<div class="metrics"><span>Notary HTTP <output id="notary">—</output></span><span id="ice"></span><span id="hint">Refreshes every second · Live transport pings appear in the room</span></div>
 <div class="layout"><div class="field"><canvas width="1440" height="810" aria-label="Multiplayer star collection arena"></canvas><div class="overlay" id="overlay">Choose a server and press Play</div></div>
 <aside><h2>Pilots <span id="count">0 / 6</span></h2><ol id="pilots"></ol><div class="goal"><b>✦ &nbsp; Collect stars</b><div>Race your friends to the gold stars. Each one adds a point.</div></div></aside></div>
 <footer><span class="touch">Tap or drag to steer</span><span class="keyboard"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> &nbsp; Move or tap to steer</span><span id="node"></span></footer>

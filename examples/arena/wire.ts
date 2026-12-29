@@ -14,9 +14,12 @@ export interface Snapshot {
   Node: string;
 }
 
+export function targetPoint(x: number, y: number): [number, number] {
+  return [Math.min(940, Math.max(20, x)), Math.min(520, Math.max(20, y))];
+}
+
 export function destination(x: number, y: number) {
-  x = Math.min(940, Math.max(20, x));
-  y = Math.min(520, Math.max(20, y));
+  [x, y] = targetPoint(x, y);
   return Uint8Array.of(x, y, (x >>> 8) | ((y >>> 8) << 2));
 }
 

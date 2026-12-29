@@ -2,7 +2,7 @@
 
 # Mills Mess Engine
 
-[![Combined coverage](https://img.shields.io/badge/coverage-97.05%25-brightgreen)](services/README.md#test-and-measure-coverage)
+[![Combined coverage](https://img.shields.io/badge/coverage-96.95%25-brightgreen)](services/README.md#test-and-measure-coverage)
 
 This repository contains the [draft specification](specs/mme/README.md), [EventCatalog documentation](eventcatalog/domains/MME/index.mdx) and generated wire types. The catalog covers guest play with Notary, Socket, Inspector and Engine. The [Go service packages](services/README.md) use Kit and generated subscribers. [Star Skiff](examples/arena/README.md) runs all four services in Docker or in one local process.
 

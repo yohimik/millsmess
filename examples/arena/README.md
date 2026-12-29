@@ -6,7 +6,7 @@ Collect stars in a six-player room. Steer with the arrow keys, WASD, or by dragg
 
 On a phone, tap or drag to steer. Rotate to landscape for a wider field with controls beside the arena. Tap the latency button to show or hide server and protocol choices. Browsers start with unordered WebRTC and desktop terminals start with UDP.
 
-The lobby measures Notary HTTP and regional Socket handshake times. Once attached, the client displays round trips over each available gameplay transport. A dash means no reply yet. Only the selected transport carries gameplay. Socket stays open for authentication and room control.
+The lobby measures round trips to Notary and each regional Socket. Once attached, the client displays round trips over each available gameplay transport. A dash means no reply yet. Only the selected transport carries gameplay. Socket stays open for authentication and room control.
 
 | Client | Ordered default | Unordered default | Other choices |
 | --- | --- | --- | --- |
@@ -26,9 +26,11 @@ dispat run desktop --since all --package arena
 
 Choose U or E and keys 1–5, then Enter. Steer with WASD, arrows or a click. Esc quits. Pass `-room ID` to join a friend. Use `-smoke` to exit after a confirmed input and RTT. For local Compose, add `-server http://127.0.0.1:5173` with Vite running. Room voice and video are browser features.
 
-The terminal advances the local ship at 30 Hz with the same Go movement rules as Engine and the browser Wasm build. It keeps up to 32 predicted steps. When a snapshot arrives, the client matches the acknowledged destination and position, then replays the remaining steps. Scores and membership always come from Engine. Rendering runs on the simulation clock so delayed packets do not trigger extra draws.
+The browser and terminal advance the ship at 30 Hz using the same game rules. They retain up to 96 predicted steps and match each acknowledged destination to the confirmed position. A late snapshot can confirm part of a course without restarting it. Scores and membership always come from Engine. The terminal draws at 60 Hz and uses Braille dots for finer motion when the font supports them. Terminals usually report presses and repeats without release events, so the first press travels farther than subsequent repeats.
 
-Ping displays refresh every second. The desktop lobby times Notary HTTP responses and Socket control frames after connection setup. The browser labels regional WebSocket setup time separately because its WebSocket API does not expose control frames. In a room, the transport figures show round trips to the game session. TCP and UDP follow the operating system's route. WebRTC can select a different local address through ICE, so its latency can differ even when all paths reach the same Engine.
+Ping displays refresh every second. The browser times an uncached HEAD on each regional Socket path after warmup. The desktop lobby times WebSocket control frames after connection setup. Neither probe creates a player. In a room the transport figures show round trips to the game session. The browser also shows the selected ICE protocol and network RTT when available. Chrome and native Pion can select different routes to the same Engine.
+
+On compatible engines the native UDP client uses [kcp-go](https://github.com/xtaci/kcp-go). Only the opening probe travels on its reliable stream. Game updates and later pings use unordered out-of-band datagrams. Older clients and engines can still use raw UDP.
 
 ## One-file backend
 
@@ -103,7 +105,7 @@ Run `dispat run generate --package arena --since all` to type-check the frontend
 
 ## Client prediction
 
-The compiled [game module](public/skiff.wasm), [Wasm session runner](../../clients/wasm/README.md) and [TypeScript client](../../clients/typescript/README.md) ship with the example. The native server and TinyGo module compile the same [movement, bounds, star and pickup rules](game/game.go). The browser runs the compiled Wasm module at 30 Hz. The desktop client links the same step function directly. Each snapshot replaces the predicted position and the runner replays up to 32 unacknowledged movement steps. The server owns pickups and scores.
+The compiled [game module](public/skiff.wasm), [Wasm session runner](../../clients/wasm/README.md) and [TypeScript client](../../clients/typescript/README.md) ship with the example. The native server and TinyGo module compile the same [movement, bounds, star and pickup rules](game/game.go). The browser runs the compiled Wasm module at 30 Hz. The desktop client links the same step function directly. The web client interpolates between consecutive Wasm steps using the fraction of a tick elapsed at draw time. A delayed packet cannot move a frame already being drawn. Acknowledgements for superseded destinations still update the board, while the local ship follows the latest course. During movement, the client applies up to one world unit of position correction per tick and stops at the requested target. The server owns pickups and scores.
 
 From the repository root, `dispat run generate --package typescript --since all` rebuilds the browser client. `dispat run wasm --package arena --since all` compiles the game with a pinned TinyGo Docker image on linux/amd64. Override `TINYGO_IMAGE` to choose another compatible image. Run `dispat run test:unit --package arena --since all` with Node installed to compare 600 native and Wasm ticks. Regenerate Star Skiff after changing either dependency to refresh the Vite bundle.
 
