@@ -15,7 +15,11 @@ import (
 type Repositories struct{ client *redis.Client }
 
 func Open(addr string) *Repositories {
-	return &Repositories{redis.NewClient(&redis.Options{Addr: addr, ContextTimeoutEnabled: true})}
+	return OpenAuthenticated(addr, "")
+}
+
+func OpenAuthenticated(addr, password string) *Repositories {
+	return &Repositories{redis.NewClient(&redis.Options{Addr: addr, Password: password, ContextTimeoutEnabled: true})}
 }
 func (s *Repositories) Close()                         { s.client.Close() }
 func (s *Repositories) Ping(ctx context.Context) error { return s.client.Ping(ctx).Err() }
