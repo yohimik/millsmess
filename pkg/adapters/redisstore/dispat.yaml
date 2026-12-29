@@ -1,0 +1,3 @@
+# Store regional placement and single-use admissions in Redis.
+dependencies:
+  - contracts

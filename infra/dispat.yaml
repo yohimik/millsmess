@@ -1,5 +1,6 @@
+# Validate infrastructure here. Each game deploys with its own Terraform state.
+versionGroup: millsmess
 tagFormat: infra/v{version}
-changelog: {enabled: false}
 scripts:
   tf-check:
     - terraform fmt -check -recursive
@@ -57,3 +58,4 @@ scripts:
 
 flow:
   build: tf-check
+  publish: [changelog, commit]

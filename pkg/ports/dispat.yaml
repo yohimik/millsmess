@@ -1,0 +1,3 @@
+# Transport and repository interfaces use generated contract types.
+dependencies:
+  - contracts

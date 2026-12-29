@@ -1,0 +1,25 @@
+# Validate and publish the catalog site and its release archive.
+versionGroup: millsmess
+tagFormat: eventcatalog/v{version}
+
+ignore: [node_modules/**, dist/**, .eventcatalog-core/**, .astro/**, .cache/**]
+scripts:
+  deps:
+    - dispat exec workspace --in root
+    - pnpm --dir .. install --frozen-lockfile
+  dev: pnpm dev
+  preview: pnpm preview
+  brand: pnpm brand
+  fixture: node scripts/test-dispat.ts
+  generate: node scripts/generate.ts
+  build: [node scripts/generate.ts, pnpm build]
+  check: &catalog-check [node scripts/validate.ts, node scripts/generate.ts --check]
+  tests: *catalog-check
+  test:unit: *catalog-check
+  archive: |
+    set -eu
+    mkdir -p ../.dispat/assets
+    archive="$PWD/../.dispat/assets/catalog-$DISPAT_NEW_VERSION.tgz"
+    tar -czf "$archive" -C dist .
+    echo "DISPAT_EXPORT_GITHUB=$archive" >> "$DISPAT_OUTPUT"
+flow: {build: build, test: tests, publish: [archive, changelog, commit]}

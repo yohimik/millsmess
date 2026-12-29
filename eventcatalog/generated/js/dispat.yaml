@@ -1,0 +1,17 @@
+# Package the generated schema, runtime and TypeScript wire types.
+versionGroup: millsmess
+tagFormat: contracts-js/v{version}
+dependencies:
+  - {provider: javascript, keep: true}
+
+scripts:
+  check: pnpm --dir ../.. test:types
+  build: pnpm --dir ../.. test:types
+  tests: &contracts-unit [pnpm --dir ../.. test:contracts, pnpm --dir ../.. test:types]
+  test:unit: *contracts-unit
+  archive: |
+    set -eu
+    dir="$(mktemp -d)"
+    pnpm pack --pack-destination "$dir"
+    echo "DISPAT_EXPORT_GITHUB=$(echo "$dir"/*.tgz)" >> "$DISPAT_OUTPUT"
+flow: {build: build, test: tests, publish: [archive, changelog, commit]}

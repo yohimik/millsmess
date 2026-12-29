@@ -1,0 +1,9 @@
+# Check Node declarations and browser bindings against the published contracts.
+tagFormat: typescript-client/v{version}
+dependencies:
+  - contracts-js
+  - wasm
+
+scripts:
+  tests: &unit [dispat exec check --for cwd --fallback, pnpm test:node-types, pnpm test]
+  test:unit: *unit

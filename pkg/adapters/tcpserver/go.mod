@@ -9,5 +9,5 @@ require (
 
 require (
 	github.com/maurice2k/ultrapool v1.1.1 // indirect
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.0 // indirect
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.1 // indirect
 )

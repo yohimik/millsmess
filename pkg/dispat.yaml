@@ -1,0 +1,21 @@
+# The tag prefix must match the Go module's path below the repository root.
+tagFormat: pkg/{name}/v{version}
+versionGroup: millsmess
+autoVersion:
+  enabled: true
+  range: exact
+  syncLock: [go-mod-tidy]
+
+scripts:
+  # Verify the just-pushed dependency tags without the workspace overlay.
+  tests:release: env GOWORK=off GOFLAGS= GONOPROXY=github.com/yohimik/millsmess go test -mod=readonly ./...
+  check: go vet -mod=readonly ./...
+  build: go build -mod=readonly ./...
+  tests: &unit go test -mod=readonly -race ./...
+  test:unit: *unit
+
+flow:
+  beforeBuild: [tests:release]
+  build: build
+  test: tests
+  publish: [changelog, commit]

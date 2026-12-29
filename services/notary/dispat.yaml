@@ -1,0 +1,14 @@
+# Sign tokens, authorize connections and serve the regional directory.
+dependencies:
+  - server
+  - regions
+  - gce
+  - contracts
+  - bus
+  - ports
+  - guestapi
+
+scripts:
+  build:
+    - go build -mod=readonly ./...
+    - docker build --file Dockerfile --tag millsmess/notary:local ../..

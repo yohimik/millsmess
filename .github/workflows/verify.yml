@@ -18,13 +18,13 @@ jobs:
         include:
           - { name: Checks, task: check }
           - { name: Unit, task: 'test:unit' }
-          - { name: Service integration, task: integration, package: 'star-skiff,staring-contest' }
-          - { name: Coverage, task: 'test:coverage', package: 'star-skiff,staring-contest' }
-          - { name: Star Skiff integration, task: 'test:integration', package: star-skiff }
+          - { name: Service integration, task: integration, package: 'arena,staring-contest' }
+          - { name: Coverage, task: 'test:coverage', package: 'arena,staring-contest' }
+          - { name: Star Skiff integration, task: 'test:integration', package: arena }
           - { name: Staring contest integration, task: 'test:integration', package: staring-contest }
           - { name: Terraform, task: tf-check, package: infra }
           - { name: Build, task: build }
-          - { name: Arena desktop, task: desktop, package: star-skiff }
+          - { name: Arena desktop, task: desktop, package: arena }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

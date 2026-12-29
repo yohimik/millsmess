@@ -185,6 +185,7 @@ async function start() {
 }
 function failed(reason: string) {
   attached = false;
+  keys.clear();
   document.body.classList.remove('playing');
   clearInterval(timer);
   $('status').textContent = 'Offline';
@@ -241,7 +242,17 @@ canvas.onpointerdown = e => {
 canvas.onpointermove = e => {
   if (e.isPrimary && canvas.hasPointerCapture(e.pointerId)) move(e);
 };
-window.onkeydown = (e) => keys.add(e.key.toLowerCase());
+window.onkeydown = (e) => {
+  if (!attached || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+  if (e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.matches('input, select, textarea'))) return;
+  const key = e.key.toLowerCase();
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key)) {
+    e.preventDefault();
+  } else if (!['w', 'a', 's', 'd'].includes(key)) {
+    return;
+  }
+  keys.add(key);
+};
 window.onkeyup = (e) => keys.delete(e.key.toLowerCase());
 window.onblur = () => keys.clear();
 setInterval(() => {

@@ -1,21 +1,22 @@
 runtime: {type: os}
 logFormat: pretty
 concurrency: [3, 1]
+# A consumer's version and build wait for its providers' pushed tags.
+isBuildWaitingPublish: true
 autoVersion: {enabled: true, range: exact}
 # Consumers of a changed module must pick up its exact new version.
 parser:
   propagation: {depth: all}
-tagFormat: "{name}/v{version}"
 commit:
   enabled: true
   push: true
   force: false
-  include: [go.mod, package.json, pnpm-lock.yaml, README.md]
+  include: [go.mod, go.sum, package.json, pnpm-lock.yaml, README.md]
   name: "github-actions[bot]"
   email: "41898282+github-actions[bot]@users.noreply.github.com"
 github: {enabled: true, allPackages: true}
-# Legacy docs(catalog) and chore(catalog) scopes predate the package rename.
-nonPackageScopes: [release, catalog]
+# Earlier commits used these scopes before folder-based discovery.
+nonPackageScopes: [release, catalog, star-skiff]
 
 # The initial major change starts the group at 1.0.0. The RC channel and
 # counter come from the release-intent commit and subsequent package tags.
@@ -25,42 +26,28 @@ versionGroups:
       semver: fixedMajorMinor
       counter: independent
 
-initials:
-  specs: 0.0.0
-  eventcatalog: 0.0.0
-  generator-go: 0.0.0
-  generator-js: 0.0.0
-  generator-services: 0.0.0
-  contracts-js: 0.0.0
-  typescript-client: 0.0.0
-  wasm-engine: 0.0.0
-  contracts-go: 0.0.0
-  go-bus: 0.0.0
-  go-ports: 0.0.0
-  go-queue: 0.0.0
-  go-regions: 0.0.0
-  go-server: 0.0.0
-  go-session: 0.0.0
-  go-sessionengine: 0.0.0
-  adapter-dgrrws: 0.0.0
-  adapter-gce: 0.0.0
-  adapter-gcpubsub: 0.0.0
-  adapter-guestapi: 0.0.0
-  adapter-kafka: 0.0.0
-  adapter-native: 0.0.0
-  adapter-pion: 0.0.0
-  adapter-placement: 0.0.0
-  adapter-redisstore: 0.0.0
-  adapter-tcpserver: 0.0.0
-  engine: 0.0.0
-  notary: 0.0.0
-  inspector: 0.0.0
-  socket: 0.0.0
-  star-skiff: 0.0.0
-  staring-contest: 0.0.0
-  infra: 0.0.0
+# Dispat discovers packages in the immediate subfolders of each space.
+spaces:
+  pkg: {path: pkg}
+  adapters: {path: pkg/adapters}
+  services: {path: services}
+  generators: {path: eventcatalog/generators}
+  clients: {path: clients}
+  examples: {path: examples}
+
+# Standalone packages keep their configuration in their own folders.
+packages:
+  specs: {path: specs/mme}
+  infra: {path: infra}
+  eventcatalog: {path: eventcatalog}
+  contracts-js: {path: eventcatalog/generated/js}
 
 scripts:
+  # Go releases resolve the upstream tags that this run already pushed.
+  # Local builds keep using the workspace overlay.
+  go-mod-tidy: env GOWORK=off GOFLAGS= GONOPROXY=github.com/yohimik/millsmess go mod tidy
+  changelog: dispat changelog --ignore-errors=false
+  commit: dispat commit --tag --push
   release-guard: >-
     dispat if MILLSMESS_DEPLOY=millsmess --then true
     --else 'echo "Set MILLSMESS_DEPLOY=millsmess for the approved cloud release" >&2; exit 1'
@@ -68,21 +55,12 @@ scripts:
   # A successful tag push alone does not guarantee a GitHub release page.
   verify-releases: |
     set -eu
-    tags=$(git tag --points-at HEAD --list 'v[0-9]*' '*/v[0-9]*')
+    tags=$(git tag --merged HEAD --no-merged "${GITHUB_SHA:-HEAD^}" --list '*/v[0-9]*')
     published=$(gh api --paginate 'repos/{owner}/{repo}/releases?per_page=100' --jq '.[] | select(.draft == false) | .tag_name')
     export published
     dispat for $tags --require-items --keep-going --do '
       printf "%s\n" "$published" | grep -Fxq -- "$DISPAT_ITEM" ||
         { echo "Missing GitHub release for $DISPAT_ITEM" >&2; exit 1; }
-    '
-
-  verify-arena: |
-    set -eu
-    tag=$(git tag --points-at HEAD --list 'star-skiff/v*')
-    if [ -z "$tag" ]; then exit 0; fi
-    export assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
-    dispat for arena-windows-amd64.exe arena-linux-amd64 arena-macos-universal --do '
-      printf "%s\n" "$assets" | grep -Fxq -- "$DISPAT_ITEM"
     '
 
   # go.work provides local modules even before their initial tags exist.
@@ -161,429 +139,16 @@ scripts:
   release-pins:
     - if [ -s .dispat/coverage/percent ]; then dispat exec coverage-badge; fi
     - |
-      dispat for -p 'go-*,adapter-*,contracts-go,engine,inspector,notary,socket' --do '
+      dispat for $(go work edit -json | jq -r '.Use[].DiskPath | select(. != ".")') --do '
         set -eu
-        key=$(echo "$DISPAT_ITEM" | tr "a-z-" "A-Z_")
+        key=$(basename "$DISPAT_ITEM" | tr "a-z-" "A-Z_")
         version=$(printenv "DISPAT_WORKSPACE_${key}_VERSION")
-        GOFLAGS="" go mod edit -require="github.com/yohimik/millsmess/${DISPAT_DIR#"$PWD/"}@v$version"
+        GOFLAGS="" go mod edit -require="github.com/yohimik/millsmess/${DISPAT_ITEM#./}@v$version"
       '
+    - dispat exec go-mod-tidy --in root
     - pnpm pkg set version="$DISPAT_WORKSPACE_STARING_CONTEST_VERSION"
     - pnpm install --lockfile-only --no-frozen-lockfile
 run:
   allowBranch: main
   beforeAll: release-guard
   beforeCommit: release-pins
-
-# Keep the code generation and Go build dependencies that have no package manifest.
-dependencies:
-  generator-go: [{provider: eventcatalog, keep: true}]
-  generator-js: [{provider: eventcatalog, keep: true}]
-  generator-services: [{provider: generator-go, keep: true}]
-  contracts-js: [{provider: generator-js, keep: true}]
-  typescript-client: [contracts-js, wasm-engine]
-  contracts-go: [{provider: generator-go, keep: true}]
-  go-bus: [contracts-go, {provider: generator-services, keep: true}]
-  go-ports: [contracts-go]
-  go-sessionengine: [go-session]
-  go-queue: [adapter-kafka, adapter-gcpubsub, go-ports]
-  engine:
-    - notary
-    - inspector
-    - socket
-    - go-server
-    - adapter-gce
-    - contracts-go
-    - go-bus
-    - go-ports
-    - go-queue
-    - adapter-redisstore
-    - adapter-dgrrws
-    - go-session
-    - go-sessionengine
-    - adapter-pion
-    - adapter-native
-    - adapter-tcpserver
-  inspector: [go-server, adapter-gce, contracts-go, go-bus, go-ports, go-queue, adapter-placement, go-session]
-  notary: [go-server, go-regions, adapter-gce, contracts-go, go-bus, go-ports, adapter-guestapi]
-  adapter-placement: [contracts-go, go-ports]
-  socket: [adapter-gce, go-server, contracts-go, go-bus, go-ports, adapter-dgrrws, adapter-placement]
-  adapter-dgrrws: [go-bus, go-ports]
-  adapter-guestapi: [contracts-go, go-ports, go-server]
-  adapter-native: [go-ports]
-  adapter-pion: [go-ports, contracts-go]
-  adapter-redisstore: [contracts-go]
-  adapter-tcpserver: [go-ports]
-  star-skiff:
-    - {provider: infra, keep: true}
-    - {provider: adapter-tcpserver, keep: true}
-    - {provider: adapter-native, keep: true}
-    - {provider: adapter-dgrrws, keep: true}
-    - {provider: engine, keep: true}
-    - {provider: notary, keep: true}
-    - {provider: inspector, keep: true}
-    - {provider: socket, keep: true}
-    - {provider: go-session, keep: true}
-    - {provider: adapter-pion, keep: true}
-    - {provider: typescript-client, keep: true}
-    - {provider: wasm-engine, keep: true}
-
-  staring-contest:
-    - {provider: infra, keep: true}
-    - {provider: engine, keep: true}
-    - {provider: notary, keep: true}
-    - {provider: inspector, keep: true}
-    - {provider: socket, keep: true}
-    - {provider: go-session, keep: true}
-    - {provider: adapter-pion, keep: true}
-    - {provider: typescript-client, keep: true}
-    - {provider: wasm-engine, keep: true}
-
-packages:
-  specs:
-    path: specs/mme
-    versionGroup: millsmess
-  infra:
-    path: infra
-    versionGroup: millsmess
-  staring-contest:
-    path: examples/staring-contest
-    tagFormat: "v{version}"
-    versionGroup: millsmess
-    ignore: [node_modules/**, dist/**, public/vision/**]
-    scripts:
-      release-game:
-        - echo "DISPAT_EXPORT_GITHUB=$PWD/public/blink.wasm" >> "$DISPAT_OUTPUT"
-        - TF_VAR_image_version="v$DISPAT_NEW_VERSION" dispat exec release-deploy --for pkg:infra --in pkg:infra
-      sync-deps: pnpm --dir ../.. install --no-frozen-lockfile
-      play: [node assets.ts, pnpm dev]
-      blink: &blink-wasm node ../../clients/wasm/build.ts . public/blink.wasm classify predict
-      wasm: *blink-wasm
-      check: [go test ., pnpm typecheck]
-      tests: &stare-unit [go test -race ., node --test vision.test.ts]
-      test:unit: *stare-unit
-      test:integration:
-        - dispat for config build stare-up stare-smoke --do 'dispat exec "$DISPAT_ITEM" --for cwd'
-      test:cleanup: docker compose down
-      generate: [go run . -export-profile profile.json, pnpm build]
-      build: [*blink-wasm, go run . -export-profile profile.json, pnpm build, docker compose build engine-us]
-      config: docker compose config --quiet
-      stare-up: docker compose up --no-build -d --wait --wait-timeout 180
-      stare-down: docker compose down
-      stare-smoke: go test -tags mme_dev,stare -count=1 -run ^TestStaringContest$ ../../tests/integration
-    flow: {build: build, test: tests, publish: release-game}
-
-  eventcatalog:
-    path: eventcatalog
-    versionGroup: millsmess
-    ignore: [node_modules/**, dist/**, .eventcatalog-core/**, .astro/**, .cache/**]
-    scripts:
-      deps:
-        - dispat exec workspace --in root
-        - pnpm --dir .. install --frozen-lockfile
-      dev: pnpm dev
-      preview: pnpm preview
-      brand: pnpm brand
-      fixture: node scripts/test-dispat.ts
-      generate: node scripts/generate.ts
-      build: [node scripts/generate.ts, pnpm build]
-      check: &catalog-check [node scripts/validate.ts, node scripts/generate.ts --check]
-      tests: *catalog-check
-      test:unit: *catalog-check
-      archive: |
-        set -eu
-        mkdir -p ../.dispat/assets
-        archive="$PWD/../.dispat/assets/catalog-$DISPAT_NEW_VERSION.tgz"
-        tar -czf "$archive" -C dist .
-        echo "DISPAT_EXPORT_GITHUB=$archive" >> "$DISPAT_OUTPUT"
-    flow: {build: build, test: tests, publish: archive}
-
-  generator-go:
-    path: eventcatalog/generators/go
-    versionGroup: millsmess
-    scripts: &generator
-      generate: node index.ts
-      build: node index.ts
-      check: node index.ts --check
-      tests: &generator-unit node index.ts --check
-      test:unit: *generator-unit
-    flow: &verify {build: build, test: tests}
-
-  generator-js:
-    path: eventcatalog/generators/javascript
-    versionGroup: millsmess
-    scripts: *generator
-    flow: *verify
-
-  generator-services:
-    path: eventcatalog/generators/services
-    versionGroup: millsmess
-    scripts:
-      generate: node index.ts
-      build: node index.ts
-      check: node index.ts --check
-      tests: &service-generator-unit pnpm --dir ../.. test:generator
-      test:unit: *service-generator-unit
-    flow: *verify
-
-  contracts-js:
-    path: eventcatalog/generated/js
-    versionGroup: millsmess
-    scripts:
-      check: pnpm --dir ../.. test:types
-      build: pnpm --dir ../.. test:types
-      tests: &contracts-unit [pnpm --dir ../.. test:contracts, pnpm --dir ../.. test:types]
-      test:unit: *contracts-unit
-      archive: &js-archive |
-        set -eu
-        dir="$(mktemp -d)"
-        pnpm pack --pack-destination "$dir"
-        echo "DISPAT_EXPORT_GITHUB=$(echo "$dir"/*.tgz)" >> "$DISPAT_OUTPUT"
-    flow: &js-release {build: build, test: tests, publish: archive}
-
-  typescript-client:
-    path: clients/typescript
-    versionGroup: millsmess
-    scripts:
-      generate: pnpm build
-      build: pnpm build
-      check: &check-client |
-        set -eu
-        output=$(mktemp -d)
-        trap 'rm -rf "$output"' EXIT
-        pnpm build --outDir "$output"
-        diff -ru dist "$output"
-      tests: &client-unit [*check-client, pnpm test:node-types, pnpm test]
-      test:unit: *client-unit
-      archive: *js-archive
-    flow: *js-release
-
-  wasm-engine:
-    path: clients/wasm
-    versionGroup: millsmess
-    scripts:
-      generate: pnpm build
-      check: *check-client
-      build: pnpm build
-      tests: &wasm-unit [*check-client, pnpm test]
-      test:unit: *wasm-unit
-      archive: *js-archive
-    flow: *js-release
-
-  contracts-go:
-    path: pkg/contracts
-    tagFormat: "pkg/contracts/v{version}"
-    versionGroup: millsmess
-    scripts: &module
-      build: go build -mod=readonly ./...
-      tests: &go-unit go test -mod=readonly -race ./...
-      test:unit: *go-unit
-      check: go vet ./...
-    flow: *verify
-  go-bus:
-    path: pkg/bus
-    tagFormat: "pkg/bus/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-  go-ports:
-    path: pkg/ports
-    tagFormat: "pkg/ports/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-
-  go-queue:
-    path: pkg/queue
-    tagFormat: "pkg/queue/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-
-  go-regions:
-    path: pkg/regions
-    tagFormat: "pkg/regions/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-
-  go-server:
-    path: pkg/server
-    tagFormat: "pkg/server/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-
-  go-session:
-    path: pkg/session
-    tagFormat: "pkg/session/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-
-  go-sessionengine:
-    path: pkg/sessionengine
-    tagFormat: "pkg/sessionengine/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-
-  adapter-dgrrws:
-    path: pkg/adapters/dgrrws
-    tagFormat: "pkg/adapters/dgrrws/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-  adapter-gce:
-    path: pkg/adapters/gce
-    tagFormat: "pkg/adapters/gce/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-  adapter-gcpubsub:
-    path: pkg/adapters/gcpubsub
-    tagFormat: "pkg/adapters/gcpubsub/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-  adapter-guestapi:
-    path: pkg/adapters/guestapi
-    tagFormat: "pkg/adapters/guestapi/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-  adapter-kafka:
-    path: pkg/adapters/kafka
-    tagFormat: "pkg/adapters/kafka/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-  adapter-native:
-    path: pkg/adapters/native
-    tagFormat: "pkg/adapters/native/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-  adapter-pion:
-    path: pkg/adapters/pion
-    tagFormat: "pkg/adapters/pion/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-  adapter-placement:
-    path: pkg/adapters/placement
-    tagFormat: "pkg/adapters/placement/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-  adapter-redisstore:
-    path: pkg/adapters/redisstore
-    tagFormat: "pkg/adapters/redisstore/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-  adapter-tcpserver:
-    path: pkg/adapters/tcpserver
-    tagFormat: "pkg/adapters/tcpserver/v{version}"
-    versionGroup: millsmess
-    scripts: *module
-    flow: *verify
-
-  engine:
-    path: services/engine
-    tagFormat: "services/engine/v{version}"
-    versionGroup: millsmess
-    scripts:
-      check: go vet -mod=readonly ./...
-      build:
-        - go build -mod=readonly ./...
-      tests: &engine-unit go test -race ./...
-      test:unit: *engine-unit
-    flow: *verify
-  notary:
-    path: services/notary
-    tagFormat: "services/notary/v{version}"
-    versionGroup: millsmess
-    scripts:
-      check: go vet -mod=readonly ./...
-      build:
-        - go build -mod=readonly ./...
-        - docker build --file Dockerfile --tag millsmess/notary:local ../..
-      tests: &notary-unit go test -race ./...
-      test:unit: *notary-unit
-    flow: *verify
-  inspector:
-    path: services/inspector
-    tagFormat: "services/inspector/v{version}"
-    versionGroup: millsmess
-    scripts:
-      check: go vet -mod=readonly ./...
-      build:
-        - go build -mod=readonly ./...
-        - docker build --file Dockerfile --tag millsmess/inspector:local ../..
-      tests: &inspector-unit go test -race ./...
-      test:unit: *inspector-unit
-    flow: *verify
-  socket:
-    path: services/socket
-    tagFormat: "services/socket/v{version}"
-    versionGroup: millsmess
-    scripts:
-      check: go vet -mod=readonly ./...
-      build:
-        - go build -mod=readonly ./...
-        - docker build --file Dockerfile --tag millsmess/socket:local ../..
-      tests: &socket-unit go test -race ./...
-      test:unit: *socket-unit
-    flow: *verify
-
-  star-skiff:
-    path: examples/arena
-    ignore: [node_modules/**, dist/**]
-    versionGroup: millsmess
-    scripts:
-      frontend: pnpm dev
-      typecheck: [pnpm --dir ../.. typecheck, pnpm typecheck]
-      check: [go vet ./..., go test -run ^TestProfile$ ., pnpm --dir ../.. typecheck, pnpm typecheck]
-      generate: [pnpm build, go run . -export-profile profile.json]
-      wasm: &skiff-wasm node ../../clients/wasm/build.ts ./game/wasm public/skiff.wasm step hit star
-      build: [*skiff-wasm, pnpm build, go run . -export-profile profile.json, docker compose build engine-us]
-      tests: [pnpm --dir ../.. typecheck, pnpm build, dispat exec coverage --in root]
-      test:unit: go test -race ./...
-      config: docker compose config --quiet
-      start: docker compose up --no-build -d --wait --wait-timeout 180
-      stop: docker compose down
-      video: [pnpm build, env WEB_DIR=dist go run -tags mme_dev . -listen 127.0.0.1:8090 -engines 2 -video]
-      integration: go test -race -count=1 -tags mme_dev ../../tests/integration/...
-      test:integration:
-        - dispat for config build start smoke --do 'dispat exec "$DISPAT_ITEM" --for cwd'
-      test:cleanup: docker compose down
-      test:coverage:
-        - dispat exec coverage --in root
-        - dispat exec coverage-badge --in root
-      smoke: node ../../tests/integration/smoke.ts
-      desktop: |
-        set -eu
-        export CGO_ENABLED=0
-        export OUT="$PWD/../../.dispat/arena"
-        mkdir -p "$OUT"
-        dispat for windows-amd64 linux-amd64 darwin-amd64 darwin-arm64 --do '
-          set -eu
-          export GOOS="${DISPAT_ITEM%-*}" GOARCH="${DISPAT_ITEM#*-}"
-          file="$OUT/arena-$DISPAT_ITEM"
-          if [ "$GOOS" = windows ]; then file="$file.exe"; fi
-          go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$file" ./desktop
-        '
-        lipo=$(command -v lipo || command -v llvm-lipo || find /usr/bin -name 'llvm-lipo-*' | sort -V | tail -1)
-        test -n "$lipo"
-        "$lipo" -create "$OUT/arena-darwin-amd64" "$OUT/arena-darwin-arm64" -output "$OUT/arena-macos-universal"
-        arches=$("$lipo" -archs "$OUT/arena-macos-universal")
-        echo "$arches" | grep -w arm64
-        echo "$arches" | grep -w x86_64
-        chmod +x "$OUT/arena-macos-universal"
-      archive:
-        - dispat exec desktop --for cwd
-        - |
-          out="$PWD/../../.dispat/arena"
-          echo "DISPAT_EXPORT_GITHUB=$out/arena-windows-amd64.exe $out/arena-linux-amd64 $out/arena-macos-universal $PWD/public/skiff.wasm" >> "$DISPAT_OUTPUT"
-        - GAME_DIR=arena TF_VAR_game=arena TF_VAR_image_version="v$DISPAT_NEW_VERSION" dispat exec release-deploy --for pkg:infra --in pkg:infra
-    flow: {build: build, test: tests, publish: archive}

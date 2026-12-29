@@ -1,0 +1,5 @@
+# Select the Kafka or Google Pub/Sub implementation at startup.
+dependencies:
+  - kafka
+  - gcpubsub
+  - ports

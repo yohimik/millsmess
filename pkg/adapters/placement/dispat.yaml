@@ -1,0 +1,4 @@
+# Private HTTP clients for admission and placement.
+dependencies:
+  - contracts
+  - ports

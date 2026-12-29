@@ -1,0 +1,4 @@
+# Emit the JavaScript runtime and TypeScript declarations.
+tagFormat: generator-js/v{version}
+dependencies:
+  - {provider: eventcatalog, keep: true}

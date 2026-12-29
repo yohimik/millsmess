@@ -22,7 +22,7 @@ func TestProfile(t *testing.T) {
 	}
 	want, err := os.ReadFile("profile.json")
 	if err != nil || !bytes.Equal(got, want) {
-		t.Fatal("refresh profile.json with dispat run generate --package star-skiff --since all")
+		t.Fatal("refresh profile.json with dispat run generate --package arena --since all")
 	}
 }
 

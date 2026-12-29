@@ -1,0 +1,4 @@
+# Relay room media and gameplay over single-port WebRTC.
+dependencies:
+  - ports
+  - contracts

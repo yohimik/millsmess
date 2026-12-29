@@ -68,9 +68,9 @@ The four catalog generation commands own separate outputs. Each can run from the
 | Command | Source | Outputs |
 | --- | --- | --- |
 | `dispat run generate --package eventcatalog --since all` | [Catalog generator](scripts/generate.ts) | [Site config](eventcatalog.config.ts), MDX, examples, schemas, registry, routes and [catalog inventory](generated/files.json) |
-| `dispat run generate --package generator-go --since all` | [Go generator](generators/go/index.ts) | [Go contracts](../pkg/contracts), embedded schema and round-trip fixtures |
-| `dispat run generate --package generator-js --since all` | [JS generator](generators/javascript/index.ts) | [ESM validators, schema and types](generated/js) |
-| `dispat run generate --package generator-services --since all` | [Service generator](generators/services/index.ts) | [Kit bus](../pkg/bus), typed inbound subscriptions, outbound event publishers and per-service message clients |
+| `dispat run generate --package go --since all` | [Go generator](generators/go/index.ts) | [Go contracts](../pkg/contracts), embedded schema and round-trip fixtures |
+| `dispat run generate --package javascript --since all` | [JS generator](generators/javascript/index.ts) | [ESM validators, schema and types](generated/js) |
+| `dispat run generate --package services --since all` | [Service generator](generators/services/index.ts) | [Kit bus](../pkg/bus), typed inbound subscriptions, outbound event publishers and per-service message clients |
 
 The binding generators read the [shared model](scripts/model.ts). Only the catalog generator removes obsolete inventory entries. The service generator preserves handwritten handlers. See [the Go service guide](../services/README.md) for examples.
 

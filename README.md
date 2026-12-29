@@ -2,7 +2,7 @@
 
 # Mills Mess Engine
 
-[![Combined coverage](https://img.shields.io/badge/coverage-97.01%25-brightgreen)](services/README.md#test-and-measure-coverage)
+[![Combined coverage](https://img.shields.io/badge/coverage-97.03%25-brightgreen)](services/README.md#test-and-measure-coverage)
 
 This repository contains the [draft specification](specs/mme/README.md), [EventCatalog documentation](eventcatalog/domains/MME/index.mdx) and generated wire types. The catalog covers guest play with Notary, Socket, Inspector and Engine. The [Go service packages](services/README.md) use Kit and generated subscribers. [Star Skiff](examples/arena/README.md) runs all four services in Docker or in one local process.
 
@@ -31,7 +31,7 @@ Implement [session.Session](pkg/session/session.go) and register a profile and f
 
 ## Play Star Skiff
 
-[Open Arena](https://arena.millsmess.dev/) or [build the native terminal client](examples/arena/README.md#desktop). Choose the US or Europe and compare transport ping in your room. Browser voice starts muted.
+[Open Arena](https://arena.millsmess.dev/), [download the desktop clients](https://github.com/yohimik/millsmess/releases/tag/star-skiff/v1.0.0-rc.1) or [build the native terminal client](examples/arena/README.md#desktop). Choose the US or Europe and compare transport ping in your room. Browser voice starts muted.
 
 Each game has an independent Dockerfile and Compose project. Compose builds just the game and pulls the stock Notary, Inspector and Socket images from Artifact Registry. Authenticate Docker for `us-central1-docker.pkg.dev` with access to the millsmess project.
 
@@ -49,10 +49,10 @@ export MME_SOCKET_IMAGE=millsmess/socket:local
 To launch the [Star Skiff stack](examples/arena/compose.yaml) with a Socket, Inspector, Engine and Redis in each region and one shared Notary and Kafka broker, run
 
 ```sh
-dispat run build --package star-skiff --since all
+dispat run build --package arena --since all
 dispat run start --since all
 dispat run smoke --since all
-dispat run frontend --package star-skiff --since all
+dispat run frontend --package arena --since all
 ```
 
 Open [US](http://127.0.0.1:5173/) or [EU](http://127.0.0.1:5173/?region=eu). Both shards run locally. [The small web demo](http://127.0.0.1:5173/demo.html) uses the same [TypeScript client](clients/typescript/README.md) as the game. Stop this stack with `dispat run stop --since all` from the same directory.
@@ -81,7 +81,7 @@ Open the address printed by EventCatalog and select **Mills Mess Engine** under 
 
 ## TypeScript scripts
 
-Node 26 runs the TypeScript scripts directly. Run `dispat run typecheck --since all` to check the generators, build tools, browser examples and tests in strict mode. [Star Skiff](examples/arena) is one Vite project with TypeScript entries for [the game](examples/arena/game.ts) and [the guest demo](examples/arena/demo.ts). With the stack running, use `dispat run frontend --package star-skiff --since all` for [local development](examples/arena/README.md#vite-frontend). Build both pages with `dispat run generate --package star-skiff --since all`. Run `dispat run check --since all` to detect stale generated files.
+Node 26 runs the TypeScript scripts directly. Run `dispat run typecheck --since all` to check the generators, build tools, browser examples and tests in strict mode. [Star Skiff](examples/arena) is one Vite project with TypeScript entries for [the game](examples/arena/game.ts) and [the guest demo](examples/arena/demo.ts). With the stack running, use `dispat run frontend --package arena --since all` for [local development](examples/arena/README.md#vite-frontend). Build both pages with `dispat run generate --package arena --since all`. Run `dispat run check --since all` to detect stale generated files.
 
 Edit the TypeScript sources for scripts and the [EventCatalog configuration](eventcatalog/eventcatalog.config.ts). The JavaScript files are generated for browsers, EventCatalog and package consumers.
 
@@ -90,6 +90,8 @@ Edit the TypeScript sources for scripts and the [EventCatalog configuration](eve
 See [Contributing](CONTRIBUTING.md) for module isolation and test conventions. Run `dispat run integration --since all` for the [cross-service suite](tests/integration).
 
 [dispat.yaml](dispat.yaml) puts all packages, including the specification and infrastructure, in one `fixedMajorMinor` group. Major and minor releases move the group together. Packages have independent RC counters and can ship independent patches and each gets a GitHub release under its own tag. The catalog wire version stays `1.0.0`. The `0.0.0` initials describe the state before any releases. Dispat reads the RC channel from the `chore(*)%rc` intent in Git history. Changing initials alone does not select a channel.
+
+The [root config](dispat.yaml) registers six spaces and four standalone packages. Each space keeps its shared scripts and release rules in its own `dispat.yaml`. Each package documents its dependencies and any overrides in the same file beside its code. Use `--space services` for the four services and `--package services` for their generator. Folder names select packages. Staring Contest uses `staring-contest/v{version}` from the 1.0.0-rc.1 baseline. Existing bare tags still point to the earlier releases.
 
 Run these commands from the repository root. The preparation step uses jq to create a local Go overlay so the workspace can build against modules whose release tags do not exist yet. Regenerate it after changing module dependencies.
 
@@ -106,24 +108,27 @@ Run `dispat run test:coverage --since all` to refresh the [combined coverage bad
 
 Local commands use pretty logs. The [CI workflow](.github/workflows/catalog.yml) runs [parallel checks](.github/workflows/verify.yml) for packages selected by `HEAD~1` and their consumers with JSON logs. Unit, integration, coverage, both games, build and Terraform checks run on separate workers. Docker builds the game images and TinyGo modules.
 
-The manual [Release workflow](.github/workflows/release.yml) checks the Dispat plan on main. An empty plan skips every later job. Otherwise the same checks run with `--since all`. One job releases the tested revision with `dispat release`, tags the Go modules under their import paths, publishes separate GitHub prereleases and deploys the [cloud game](infra/README.md). The job runs `dispat exec verify-releases` and fails if any package tag on the release commit lacks a published GitHub release. The JavaScript packages use exact versions and ship as release archives. They remain private on npm.
+The manual [Release workflow](.github/workflows/release.yml) checks the Dispat plan on main. An empty plan skips every later job. Otherwise the same checks run with `--since all`. One job releases the tested revision with `dispat release`, tags the Go modules under their import paths, publishes separate GitHub prereleases and deploys [both games](infra/README.md). The job runs `dispat exec verify-releases` and fails if any package tag created since the tested commit lacks a published GitHub release. The JavaScript packages use exact versions and ship as release archives. They remain private on npm.
+
+Each package writes its changelog and pushes its own tagged commit before dependents build. Go modules run `go mod tidy` during `syncLock` and test with the workspace disabled so missing tags fail the release. The final commit updates shared files such as the root Go pins and pnpm lockfile.
 
 | Dispat packages | Responsibility |
 | --- | --- |
 | `eventcatalog` | Validate the model and build the documentation site |
-| `generator-go`, `generator-js`, `generator-services` | Generate [Go contracts](pkg/contracts), [JS contracts](eventcatalog/generated/js) and [concrete service bindings](eventcatalog/generators/services) |
-| `contracts-js`, `typescript-client` | Validate the JS wire package and build the [Node and browser SDK](clients/typescript) |
-| `wasm-engine` | Build the [client WebAssembly wrapper](clients/wasm) for browser and Node prediction |
-| `contracts-go` | Build and test the [Go wire types and schema](pkg/contracts) |
-| `go-bus` | Build and test the generated [in-process Kit dispatcher](pkg/bus) |
-| `go-ports` | Compile the [service and adapter interfaces](pkg/ports) |
-| `adapter-*` | Build and test each of the eleven [adapter modules](pkg/README.md#go-adapters) independently |
+| `go`, `javascript`, `services` | Generate [Go contracts](pkg/contracts), [JS contracts](eventcatalog/generated/js) and [concrete service bindings](eventcatalog/generators/services) |
+| `contracts-js`, `typescript` | Validate the JS wire package and build the [Node and browser SDK](clients/typescript) |
+| `wasm` | Build the [client WebAssembly wrapper](clients/wasm) for browser and Node prediction |
+| `contracts` | Build and test the [Go wire types and schema](pkg/contracts) |
+| `bus` | Build and test the generated [in-process Kit dispatcher](pkg/bus) |
+| `ports` | Compile the [service and adapter interfaces](pkg/ports) |
+| `queue`, `regions`, `server` | Select queue adapters, resolve regional endpoints and run HTTP listeners |
+| `--space adapters` | Build and test each of the ten [adapter modules](pkg/README.md#go-adapters) independently |
 | `specs` | Validate and version the [specification](specs/mme) |
 | `engine`, `notary`, `inspector`, `socket` | Build and test the four [service packages](services) |
-| `go-session` | Define the [session interface and game profile](pkg/session) |
-| `go-sessionengine` | Drive [one game session](pkg/sessionengine/runner.go) through its callbacks and return each committed snapshot |
+| `session` | Define the [session interface and game profile](pkg/session) |
+| `sessionengine` | Drive [one game session](pkg/sessionengine/runner.go) through its callbacks and return each committed snapshot |
 | `staring-contest` | Build and test the [staring contest](examples/staring-contest) and blink predictor |
 | `infra` | Plan and deploy the [Google Cloud sample](infra) |
-| `star-skiff` | Test the integrated game, export the profile and build the game Engine image |
+| `arena` | Test the integrated game, export the profile and build the game Engine image |
 
-To refresh the catalog and its three generators, use `dispat run generate --since all`. Add `--package generator-services` to refresh only the bus, message clients and service bindings. Full generation also rebuilds the TypeScript artifacts. `dispat run check --since all` verifies generated outputs without changing them. See the [contributor guide](eventcatalog/README.md) for individual generator commands.
+To refresh the catalog and its three generators, use `dispat run generate --since all`. Add `--package services` to refresh only the bus, message clients and service bindings. Full generation also rebuilds the TypeScript artifacts. `dispat run check --since all` verifies generated outputs without changing them. See the [contributor guide](eventcatalog/README.md) for individual generator commands.

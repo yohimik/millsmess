@@ -1,0 +1,14 @@
+# Authenticate and forward WebSocket traffic to the selected service.
+dependencies:
+  - gce
+  - server
+  - contracts
+  - bus
+  - ports
+  - dgrrws
+  - placement
+
+scripts:
+  build:
+    - go build -mod=readonly ./...
+    - docker build --file Dockerfile --tag millsmess/socket:local ../..

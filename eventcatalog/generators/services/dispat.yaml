@@ -1,0 +1,8 @@
+# Generate typed service APIs and test their handlers.
+tagFormat: generator-services/v{version}
+dependencies:
+  - {provider: go, keep: true}
+
+scripts:
+  tests: &unit pnpm --dir ../.. test:generator
+  test:unit: *unit

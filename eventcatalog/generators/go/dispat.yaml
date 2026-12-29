@@ -1,0 +1,4 @@
+# Generate the Go contracts and embedded schemas.
+tagFormat: generator-go/v{version}
+dependencies:
+  - {provider: eventcatalog, keep: true}

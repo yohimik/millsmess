@@ -50,7 +50,7 @@ Set `engine.Config.MaxSessions` in an embedding application or `MILLSMESS_ENGINE
 
 ## Generate and extend a service
 
-Use Node 26.15.1 LTS, pnpm 11.15 and Go 1.27.5. From the repository root run `dispat run deps --since all` and `dispat run generate --since all`. The [service generator](../eventcatalog/generators/services/index.ts) reads the inbound and outbound hops in the [catalog model](../eventcatalog/contracts/core.ts). It writes `services/<name>/service_gen.go`, `services/<name>/messages_gen.go` and [pkg/bus/bus_gen.go](../pkg/bus/bus_gen.go). Edit the [bus template](../eventcatalog/generators/services/bus.go.tmpl) to change shared dispatch behavior. Use `dispat run generate --package generator-services --since all` to refresh those files alone. Run `dispat run check --since all` to detect drift.
+Use Node 26.15.1 LTS, pnpm 11.15 and Go 1.27.5. From the repository root run `dispat run deps --since all` and `dispat run generate --since all`. The [service generator](../eventcatalog/generators/services/index.ts) reads the inbound and outbound hops in the [catalog model](../eventcatalog/contracts/core.ts). It writes `services/<name>/service_gen.go`, `services/<name>/messages_gen.go` and [pkg/bus/bus_gen.go](../pkg/bus/bus_gen.go). Edit the [bus template](../eventcatalog/generators/services/bus.go.tmpl) to change shared dispatch behavior. Use `dispat run generate --package services --since all` to refresh those files alone. Run `dispat run check --since all` to detect drift.
 
 ### Publish and subscribe
 

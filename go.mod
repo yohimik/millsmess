@@ -23,6 +23,7 @@ require (
 	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.1
 	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.1
 	github.com/yohimik/millsmess/pkg/queue v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/regions v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/session v1.0.0-rc.1
 	github.com/yohimik/millsmess/pkg/sessionengine v1.0.0-rc.1
@@ -95,7 +96,6 @@ require (
 	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/service v1.0.0-rc.3 // indirect
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.1 // indirect
-	github.com/yohimik/millsmess/pkg/regions v1.0.0-rc.0 // indirect
 	github.com/yuin/gopher-lua v1.1.1 // indirect
 	go.opencensus.io v0.24.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
@@ -113,7 +113,7 @@ require (
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
-	golang.org/x/term v0.37.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/api v0.319.0 // indirect

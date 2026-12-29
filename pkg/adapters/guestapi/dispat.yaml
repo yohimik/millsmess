@@ -1,0 +1,5 @@
+# Serve guest GraphQL operations through YarQL.
+dependencies:
+  - contracts
+  - ports
+  - server

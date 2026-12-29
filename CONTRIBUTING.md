@@ -48,6 +48,12 @@ Send a public Socket event as one JSON text array of exactly two items. The firs
 
 Descriptions are objects for both offers and answers. Candidates are a batch of objects. Use `stream` for multiplexing and `messageId` / `requestId` for correlation alongside the named fields. The first media offer also supplies a ticket. Keep compact binary gameplay on the negotiated WebRTC data channels. Test the exact wire shape and rejection of malformed input with both bindings.
 
+## Release order
+
+Keep `isBuildWaitingPublish: true` on providers. Each publish flow writes the package changelog and runs `dispat commit --tag --push` before dependent packages start. Keep archive creation and any deployment before those two steps. The GitHub release pages are verified against every new tag since the workflow's starting commit.
+
+Go modules use `autoVersion.syncLock: [go-mod-tidy]` and run their release tests with `GOWORK=off` and an empty `GOFLAGS`. This checks the published dependency graph independently of the local workspace. Include the resulting `go.mod` and `go.sum` in the package commit. Use `dispat run tests:release --package engine --since all` to check a module against its pinned versions.
+
 ## Verification
 
 Run `dispat run tests --since all` from the repository root. Keep unit tests beside their packages and place cross-service integration and end-to-end tests in [tests/integration](tests/integration).

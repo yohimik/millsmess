@@ -1,0 +1,15 @@
+# Control rooms, admission and session placement.
+dependencies:
+  - server
+  - gce
+  - contracts
+  - bus
+  - ports
+  - queue
+  - placement
+  - session
+
+scripts:
+  build:
+    - go build -mod=readonly ./...
+    - docker build --file Dockerfile --tag millsmess/inspector:local ../..

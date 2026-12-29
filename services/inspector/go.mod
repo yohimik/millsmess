@@ -47,8 +47,8 @@ require (
 	github.com/yohimik/kit/pkg/logger v1.0.0-rc.2 // indirect
 	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/service v1.0.0-rc.3 // indirect
-	github.com/yohimik/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.0 // indirect
-	github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.0 // indirect
+	github.com/yohimik/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.1 // indirect
+	github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.1 // indirect
 	go.opencensus.io v0.24.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.72.0 // indirect

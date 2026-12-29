@@ -1,0 +1,11 @@
+# Each game builds its own Engine image and deploys to its own state prefix.
+versionGroup: millsmess
+ignore: [node_modules/**, dist/**]
+scripts:
+  config: docker compose config --quiet
+  test:cleanup: docker compose down
+
+flow:
+  build: build
+  test: tests
+  publish: [archive, changelog, commit]

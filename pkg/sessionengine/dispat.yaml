@@ -1,0 +1,3 @@
+# Run a game session with the published callback interface.
+dependencies:
+  - session

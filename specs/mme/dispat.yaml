@@ -1,3 +1,5 @@
+# Keep the normative version markers in sync with the specification tag.
+versionGroup: millsmess
 tagFormat: specs/mme/v{version}
 
 scripts:
@@ -25,3 +27,4 @@ flow:
   beforeVersion: [verify-spec]
   build: verify-spec
   test: tests
+  publish: [changelog, commit]

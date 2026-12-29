@@ -1,0 +1,4 @@
+# The service generator produces the typed publishers and subscribers.
+dependencies:
+  - contracts
+  - {provider: services, keep: true}

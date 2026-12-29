@@ -82,6 +82,12 @@ github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 h1:lHP+0xzG4UVOrtlfVqeEOE1xBm+7qOY
 github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1/go.mod h1:cggCQU22SdJqgJeZsxHO8RJFmjWxzcgkwmqIs4XkXOA=
 github.com/yohimik/kit/pkg/service v1.0.0-rc.3 h1:qBK0tXFkAslRo/HgaMJNyD4DbtVvYAg+ittt1np0ook=
 github.com/yohimik/kit/pkg/service v1.0.0-rc.3/go.mod h1:O+gMLQAqtXmRicWVHU97p+jXapx/SIjNR1hwwMgdLtU=
+github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.1 h1:nrCaH0hJ/A4yxMib1cLiXsKL4AIoGIKRnJsxGIFL43s=
+github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.1/go.mod h1:li1bBT5JMezGKagurv9f7h1TL0y5FiXFFaPuKD9o/bg=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.1 h1:yk/qMflFAnI9OmcsNZtm33HTzZhCp5Jv+iIqYZHPDY8=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.1/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.1 h1:m9VciWPmZvLY1p6XArsJOcq9eqf6SMfDPKb5D8MjR18=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.1/go.mod h1:5pk4gMW1n9XKDzmSzpZLFFMF+FflLCD/HvUbJHOcXX8=
 golang.org/x/crypto v0.0.0-20210513164829-c07d793c2f9a/go.mod h1:P+XmwS30IXTQdn5tA2iutPOUgjI07+tq3H3K9MVA1s8=
 golang.org/x/net v0.0.0-20210226172049-e18ecbb05110/go.mod h1:m0MpNAwzfU5UDzcl9v0D8zg8gWTRqZa9RBIspLL5mdg=
 golang.org/x/net v0.0.0-20210510120150-4163338589ed/go.mod h1:9nx3DQGgdP8bBQD5qxJ1jj9UTztislL4KSBs9R2vV5Y=

@@ -1,0 +1,6 @@
+# Build the WebAssembly session runner shared by both games.
+tagFormat: wasm-engine/v{version}
+
+scripts:
+  tests: &unit [dispat exec check --for cwd --fallback, pnpm test]
+  test:unit: *unit

@@ -1,0 +1,18 @@
+# Games link Engine into their own images. The default build compiles the service.
+dependencies:
+  - notary
+  - inspector
+  - socket
+  - server
+  - gce
+  - contracts
+  - bus
+  - ports
+  - queue
+  - redisstore
+  - dgrrws
+  - session
+  - sessionengine
+  - pion
+  - native
+  - tcpserver

@@ -7,8 +7,8 @@ Each game ships one portable prediction module. Each client SDK supplies its own
 Run these commands from the repository root with Docker available.
 
 ```sh
-dispat run wasm --package star-skiff,staring-contest --since all
-dispat run tests --package wasm-engine,typescript-client,star-skiff,staring-contest --since all
+dispat run wasm --package arena,staring-contest --since all
+dispat run tests --package wasm,typescript,arena,staring-contest --since all
 ```
 
 The [build script](build.ts) accepts a Go package, output path and required export names from each game's Dispat entry. The pinned TinyGo image runs without network access. TinyGo uses `-target=wasm-unknown -opt=z -panic=trap -no-debug -scheduler=none`. Its bundled `wasm-opt` runs size optimization to convergence and strips metadata. The script checks imports, required functions and initialization before replacing the output. A custom `TINYGO_IMAGE` must include `/tinygo/bin/wasm-opt`.

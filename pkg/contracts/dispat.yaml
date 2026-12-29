@@ -1,0 +1,3 @@
+# Generate the Go wire types from EventCatalog before compiling this module.
+dependencies:
+  - {provider: go, keep: true}

@@ -1,0 +1,9 @@
+# All three generators support writing output and checking committed files.
+versionGroup: millsmess
+scripts:
+  generate: node index.ts
+  build: node index.ts
+  check: node index.ts --check
+  tests: &generator-unit node index.ts --check
+  test:unit: *generator-unit
+flow: {build: build, test: tests, publish: [changelog, commit]}

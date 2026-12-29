@@ -1,0 +1,64 @@
+# Star Skiff ships Wasm and four desktop clients for Windows, Linux and both Mac architectures.
+tagFormat: star-skiff/v{version}
+dependencies:
+  - {provider: infra, keep: true}
+  - {provider: tcpserver, keep: true}
+  - {provider: native, keep: true}
+  - {provider: dgrrws, keep: true}
+  - {provider: engine, keep: true}
+  - {provider: notary, keep: true}
+  - {provider: inspector, keep: true}
+  - {provider: socket, keep: true}
+  - {provider: session, keep: true}
+  - {provider: pion, keep: true}
+  - {provider: typescript, keep: true}
+  - {provider: wasm, keep: true}
+
+scripts:
+  frontend: pnpm dev
+  typecheck: [pnpm --dir ../.. typecheck, pnpm typecheck]
+  check: [go vet ./..., go test -run ^TestProfile$ ., pnpm --dir ../.. typecheck, pnpm typecheck]
+  generate: [pnpm build, go run . -export-profile profile.json]
+  wasm: &skiff-wasm node ../../clients/wasm/build.ts ./game/wasm public/skiff.wasm step hit star
+  build: [*skiff-wasm, pnpm build, go run . -export-profile profile.json, docker compose build engine-us]
+  tests: [pnpm --dir ../.. typecheck, pnpm build, dispat exec coverage --in root]
+  test:unit: go test -race ./...
+  start: docker compose up --no-build -d --wait --wait-timeout 180
+  stop: docker compose down
+  video: [pnpm build, env WEB_DIR=dist go run -tags mme_dev . -listen 127.0.0.1:8090 -engines 2 -video]
+  integration: go test -race -count=1 -tags mme_dev ../../tests/integration/...
+  test:integration:
+    - dispat for config build start smoke --do 'dispat exec "$DISPAT_ITEM" --for cwd --fallback'
+  test:coverage:
+    - dispat exec coverage --in root
+    - dispat exec coverage-badge --in root
+  smoke: node ../../tests/integration/smoke.ts
+  desktop: |
+    set -eu
+    export CGO_ENABLED=0
+    export OUT="$PWD/../../.dispat/arena"
+    mkdir -p "$OUT"
+    dispat for windows-amd64 linux-amd64 darwin-amd64 darwin-arm64 --do '
+      set -eu
+      export GOOS="${DISPAT_ITEM%-*}" GOARCH="${DISPAT_ITEM#*-}"
+      file="$OUT/arena-$DISPAT_ITEM"
+      if [ "$GOOS" = windows ]; then file="$file.exe"; fi
+      go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$file" ./desktop
+    '
+  # Public releases exist before GitHub finishes accepting their assets.
+  verify-arena: |
+    set -eu
+    tag=$(git tag --merged HEAD --no-merged "${GITHUB_SHA:-HEAD^}" --list 'star-skiff/v*')
+    if [ -z "$tag" ]; then exit 0; fi
+    assets=$(gh release view "$tag" --json assets --jq '.assets[] | select(.state == "uploaded" and .size > 0) | .name')
+    export assets
+    dispat for arena-windows-amd64.exe arena-linux-amd64 arena-darwin-amd64 arena-darwin-arm64 skiff.wasm --keep-going --do '
+      printf "%s\n" "$assets" | grep -Fxq -- "$DISPAT_ITEM" ||
+        { echo "Missing Arena asset $DISPAT_ITEM" >&2; exit 1; }
+    '
+  archive:
+    - dispat exec desktop --for cwd
+    - |
+      out="$PWD/../../.dispat/arena"
+      echo "DISPAT_EXPORT_GITHUB=$out/arena-windows-amd64.exe $out/arena-linux-amd64 $out/arena-darwin-amd64 $out/arena-darwin-arm64 $PWD/public/skiff.wasm" >> "$DISPAT_OUTPUT"
+    - GAME_DIR=arena TF_VAR_game=arena TF_VAR_image_version="v$DISPAT_NEW_VERSION" dispat exec release-deploy --for pkg:infra --in pkg:infra

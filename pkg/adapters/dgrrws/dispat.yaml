@@ -1,0 +1,4 @@
+# WebSocket transport for the public gateway and private Engine streams.
+dependencies:
+  - bus
+  - ports

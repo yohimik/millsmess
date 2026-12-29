@@ -86,8 +86,30 @@ resource "google_project_iam_custom_role" "rollout" {
   title       = "Deploy game images"
   permissions = ["run.services.update", "compute.instanceGroupManagers.update", "compute.instanceTemplates.delete"]
 }
+# Compute checks the proposed VM name even when a group has zero instances.
+# Keep creation separate from permissions on templates and Cloud Run services.
+resource "google_project_iam_custom_role" "create_game_vm" {
+  role_id     = "millsmessGameVMCreate"
+  title       = "Create regional game VMs"
+  permissions = ["compute.instances.create"]
+}
 
-
+resource "google_project_iam_member" "create_game_vm" {
+  project = "millsmess"
+  role    = google_project_iam_custom_role.create_game_vm.name
+  member  = local.member
+  condition {
+    title = "regional-game-vm-names"
+    expression = join(" || ", [
+      for prefix in [
+        "us-central1-a/instances/arena-us-",
+        "us-central1-a/instances/stare-us-",
+        "europe-west1-b/instances/arena-eu-",
+        "europe-west1-b/instances/stare-eu-",
+      ] : "resource.name.startsWith('projects/millsmess/zones/${prefix}')"
+    ])
+  }
+}
 
 resource "google_project_iam_member" "engine" {
   project = "millsmess"

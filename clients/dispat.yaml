@@ -1,0 +1,21 @@
+# Keep compiled output in Git and publish private SDKs as GitHub archives.
+versionGroup: millsmess
+scripts:
+  generate: pnpm build
+  build: pnpm build
+  check: |
+    set -eu
+    output=$(mktemp -d)
+    trap 'rm -rf "$output"' EXIT
+    pnpm build --outDir "$output"
+    diff -ru dist "$output"
+  archive: |
+    set -eu
+    dir="$(mktemp -d)"
+    pnpm pack --pack-destination "$dir"
+    echo "DISPAT_EXPORT_GITHUB=$(echo "$dir"/*.tgz)" >> "$DISPAT_OUTPUT"
+
+flow:
+  build: build
+  test: tests
+  publish: [archive, changelog, commit]

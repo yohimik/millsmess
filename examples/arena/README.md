@@ -17,11 +17,11 @@ Use `sessionTransport(platform, ordered)` in [TypeScript](../../clients/typescri
 
 ## Desktop
 
-The [terminal client](desktop/main.go) requires no JavaScript. From the repository root, build the Windows x64, Linux x64 and universal macOS executables with Go and either lipo or LLVM lipo.
+The [terminal client](desktop/main.go) requires no JavaScript. From the repository root, build the Windows x64, Linux x64, macOS Intel (`darwin-amd64`) and macOS Apple Silicon (`darwin-arm64`) executables with Go.
 
 ```sh
-dispat run desktop --since all --package star-skiff
-.dispat/arena/arena-macos-universal -region eu -protocol udp
+dispat run desktop --since all --package arena
+.dispat/arena/arena-darwin-arm64 -region eu -protocol udp
 ```
 
 Choose U or E and keys 1–5, then Enter. Steer with WASD, arrows or a click. Esc quits. Pass `-room ID` to join a friend. Use `-smoke` to exit after a confirmed input and RTT. For local Compose, add `-server http://127.0.0.1:5173` with Vite running. Room voice and video are browser features.
@@ -30,7 +30,7 @@ Choose U or E and keys 1–5, then Enter. Steer with WASD, arrows or a click. Es
 
 [main.go](main.go) implements the [session interface](../../pkg/session/session.go) and registers a new session factory with [Engine](../../services/engine/server.go). Each room has its own ships and stars. [game/game.go](game/game.go) contains the deterministic rules shared with the Wasm prediction build.
 
-1. Set the ID, build, schema hash, player limit and tick rate in the registration. The build exports [profile.json](profile.json) from that registration for Inspector. Regenerate it with `dispat run generate --package star-skiff --since all` after changing those values.
+1. Set the ID, build, schema hash, player limit and tick rate in the registration. The build exports [profile.json](profile.json) from that registration for Inspector. Regenerate it with `dispat run generate --package arena --since all` after changing those values.
 2. Initialize the session in `Init`, create a ship on `OnJoin` and release its seat on `OnLeave`. Engine calls `End` when the room closes.
 3. Decode the latest input for each seat in `OnInput`. Advance the game in `Tick`. Return a snapshot in `Commit`. Engine supplies the roster, camera IDs, worker ID and owner epoch to the [session runner](../../pkg/sessionengine/runner.go). The runner calls the game callbacks in order.
 4. Build the game image. Reuse the stock Notary, Inspector and Socket images across games. The [Compose file](compose.yaml) selects the game package through `GAME_DIR` and mounts the exported profile and browser files read-only.
@@ -42,10 +42,10 @@ This example uses binary simulation with an explicitly negotiated gameplay path.
 After [setting up the workspace](../../README.md#setup) and [selecting published or local service images](../../README.md#play-star-skiff), run from the root
 
 ```sh
-dispat run build --package star-skiff --since all
+dispat run build --package arena --since all
 dispat run start --since all
 dispat run smoke --since all
-dispat run frontend --package star-skiff --since all
+dispat run frontend --package arena --since all
 ```
 
 The [game Dockerfile](Dockerfile) builds only Star Skiff with Engine. The [Compose project](compose.yaml) pulls Notary, Inspector and Socket independently. Vite serves both pages and proxies the regional WebSockets on loopback ports 8080 and 8081 and Notary on 8082. Set `MME_US_PORT`, `MME_EU_PORT` and `MME_NOTARY_PORT` to change those ports.
@@ -90,18 +90,18 @@ Inspector uses the session ID as the Kafka record key or Pub/Sub ordering key. E
 The [game](index.html) and [guest demo](demo.html) share this [Vite project](vite.config.ts). Each imports the workspace client in TypeScript. With Compose running, start the development server from the repository root in another terminal.
 
 ```sh
-dispat run frontend --package star-skiff --since all
+dispat run frontend --package arena --since all
 ```
 
 Open [the game](http://127.0.0.1:5173/) or [the demo](http://127.0.0.1:5173/demo.html). Edit [game.ts](game.ts), [demo.ts](demo.ts) or [style.css](style.css) for live updates. Vite sends `/graphql` and `/regions` to Notary. It strips the `/us` or `/eu` routing prefix when forwarding upgrades to the Socket root `/`.
 
-Run `dispat run generate --package star-skiff --since all` to type-check the frontend, bundle both pages into `dist/` and export the game profile. Vite serves both pages. The build copies [the compiled prediction module](public/skiff.wasm) to `/skiff.wasm`.
+Run `dispat run generate --package arena --since all` to type-check the frontend, bundle both pages into `dist/` and export the game profile. Vite serves both pages. The build copies [the compiled prediction module](public/skiff.wasm) to `/skiff.wasm`.
 
 ## Client prediction
 
 The compiled [game module](public/skiff.wasm), [Wasm session runner](../../clients/wasm/README.md) and [TypeScript client](../../clients/typescript/README.md) ship with the example. The native server and TinyGo module compile the same [movement, bounds, star and pickup rules](game/game.go). The browser runs the compiled Wasm module at 30 Hz. The desktop client links the same step function directly. Each snapshot replaces the predicted position and the runner replays up to 32 unacknowledged movement steps. The server owns pickups and scores.
 
-From the repository root, `dispat run generate --package typescript-client --since all` rebuilds the browser client. `dispat run wasm --package star-skiff --since all` compiles the game with a pinned TinyGo Docker image on linux/amd64. Override `TINYGO_IMAGE` to choose another compatible image. Run `dispat run test:unit --package star-skiff --since all` with Node installed to compare 600 native and Wasm ticks. Regenerate Star Skiff after changing either dependency to refresh the Vite bundle.
+From the repository root, `dispat run generate --package typescript --since all` rebuilds the browser client. `dispat run wasm --package arena --since all` compiles the game with a pinned TinyGo Docker image on linux/amd64. Override `TINYGO_IMAGE` to choose another compatible image. Run `dispat run test:unit --package arena --since all` with Node installed to compare 600 native and Wasm ticks. Regenerate Star Skiff after changing either dependency to refresh the Vite bundle.
 
 ## Local game with optional video
 

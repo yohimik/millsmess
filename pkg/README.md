@@ -1,32 +1,32 @@
 # Shared Go libraries
 
-Every Go package under `pkg/` has its own `go.mod` and Dispat package. The [workspace](../go.work) links them for development. Each module pins internal dependencies by version. CI uses the checked-out modules through `go.work`. A generated Go overlay omits only local module requirements during candidate tests so the first RC can build before its tags exist. The published manifests retain the exact requirements. From the repository root, run `dispat run tests --package go-bus --since all` to test a single module.
+Every Go package under `pkg/` has its own `go.mod` and Dispat package. The [workspace](../go.work) links them for development. Each module pins internal dependencies by version. CI uses the checked-out modules through `go.work`. A generated Go overlay omits only local module requirements during candidate tests so the first RC can build before its tags exist. The published manifests retain the exact requirements. From the repository root, run `dispat run tests --package bus --since all` to test a single module.
 
-- [`contracts-go`](contracts/go.mod) contains generated wire structs, constants, an embedded JSON Schema and round-trip tests. Refresh it with `dispat run generate --package generator-go --since all`.
-- [`go-bus`](bus/go.mod) contains the Kit dispatcher generated from the [service generator template](../eventcatalog/generators/services/bus.go.tmpl). Refresh it and all four services with `dispat run generate --package generator-services --since all`. The bus runs inside each service process.
-- [`go-ports`](ports/go.mod) defines the interfaces used by the services and the game. It depends only on the Go contracts and the standard library.
-- [`go-server`](server) owns the HTTP lifecycle, probes and graceful shutdown.
-- [`go-regions`](regions) validates the directory and produces its public projection.
-- [`go-queue`](queue) selects a Kafka or Pub/Sub adapter and builds regional inbox names.
-- [`go-session`](session/session.go) defines the game session callbacks and profile. It uses only the standard library. The [Star Skiff backend](../examples/arena/main.go) shows how to implement it.
-- [`go-sessionengine`](sessionengine/runner.go) drives a single `session.Session` from initialization through shutdown. The caller supplies the roster and advances one tick with `Step`. Its only module dependency is `go-session`.
+- [`contracts`](contracts/go.mod) contains generated wire structs, constants, an embedded JSON Schema and round-trip tests. Refresh it with `dispat run generate --package go --since all`.
+- [`bus`](bus/go.mod) contains the Kit dispatcher generated from the [service generator template](../eventcatalog/generators/services/bus.go.tmpl). Refresh it and all four services with `dispat run generate --package services --since all`. The bus runs inside each service process.
+- [`ports`](ports/go.mod) defines the interfaces used by the services and the game. It depends only on the Go contracts and the standard library.
+- [`server`](server) owns the HTTP lifecycle, probes and graceful shutdown.
+- [`regions`](regions) validates the directory and produces its public projection.
+- [`queue`](queue) selects a Kafka or Pub/Sub adapter and builds regional inbox names.
+- [`session`](session/session.go) defines the game session callbacks and profile. It uses only the standard library. The [Star Skiff backend](../examples/arena/main.go) shows how to implement it.
+- [`sessionengine`](sessionengine/runner.go) drives a single `session.Session` from initialization through shutdown. The caller supplies the roster and advances one tick with `Step`. Its only module dependency is `session`.
 
 ## Go adapters
 
-The [four services](../services) supply concrete implementations of the [interfaces](ports). To test one adapter, run `dispat run tests --package adapter-gcpubsub --since all` from the repository root.
+The [four services](../services) supply concrete implementations of the [interfaces](ports). To test one adapter, run `dispat run tests --package gcpubsub --since all` from the repository root.
 
 | Dispat package | Interface | Implementation |
 | --- | --- | --- |
-| `adapter-kafka` | Publisher, Subscriber | [Kafka with franz-go](adapters/kafka) |
-| `adapter-gcpubsub` | Publisher, Subscriber | [Google Cloud Pub/Sub v2](adapters/gcpubsub) |
-| `adapter-redisstore` | PlacementRepository, AdmissionRepository, Confirmations | [Regional Redis repositories](adapters/redisstore) |
-| `adapter-dgrrws` | Acceptor, Dialer, Stream | [dgrr WebSocket](adapters/dgrrws) |
-| `adapter-native` | Native | [gnet TCP and UDP](adapters/native) |
-| `adapter-tcpserver` | Native | [maurice2k TCP](adapters/tcpserver) |
-| `adapter-placement` | Notary verification, admission and account calls, placement confirmations and regional capacity lookup | [Private HTTP](adapters/placement) |
-| `adapter-guestapi` | Notary GraphQL and registration | [YarQL on fasthttp](adapters/guestapi) |
-| `adapter-gce` | Inspector power controller | [Regional Compute Engine start and stop](adapters/gce) |
-| `adapter-pion` | Media, Publication | [Pion WebRTC](adapters/pion) |
+| `kafka` | Publisher, Subscriber | [Kafka with franz-go](adapters/kafka) |
+| `gcpubsub` | Publisher, Subscriber | [Google Cloud Pub/Sub v2](adapters/gcpubsub) |
+| `redisstore` | PlacementRepository, AdmissionRepository, Confirmations | [Regional Redis repositories](adapters/redisstore) |
+| `dgrrws` | Acceptor, Dialer, Stream | [dgrr WebSocket](adapters/dgrrws) |
+| `native` | Native | [gnet TCP and UDP](adapters/native) |
+| `tcpserver` | Native | [maurice2k TCP](adapters/tcpserver) |
+| `placement` | Notary verification, admission and account calls, placement confirmations and regional capacity lookup | [Private HTTP](adapters/placement) |
+| `guestapi` | Notary GraphQL and registration | [YarQL on fasthttp](adapters/guestapi) |
+| `gce` | Inspector power controller | [Regional Compute Engine start and stop](adapters/gce) |
+| `pion` | Media, Publication | [Pion WebRTC](adapters/pion) |
 
 See the [game setup](../examples/arena/README.md#google-cloud-pubsub) for queue selection and subscription names.
 

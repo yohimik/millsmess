@@ -18,7 +18,6 @@ require (
 	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
 	github.com/rs/zerolog v1.35.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.0 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.84.0 // indirect
 	github.com/yohimik/kit/pkg/clock v1.0.0-rc.2 // indirect
@@ -28,6 +27,7 @@ require (
 	github.com/yohimik/kit/pkg/logger v1.0.0-rc.2 // indirect
 	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/service v1.0.0-rc.3 // indirect
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.1 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect

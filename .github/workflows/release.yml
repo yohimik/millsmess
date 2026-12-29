@@ -72,4 +72,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           dispat exec verify-releases --log-format json
-          dispat exec verify-arena --log-format json
+          dispat exec verify-arena --for pkg:arena --log-format json
