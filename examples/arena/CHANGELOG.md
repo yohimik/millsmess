@@ -1,5 +1,19 @@
 # Changelog
 
+## star-skiff/v1.0.0-rc.4 (2026-12-29)
+
+### Fixes
+
+- allow web and desktop players to cancel a pending connection
+
+### Dependencies
+
+- inspector: 1.0.0-rc.0 -> 1.0.0-rc.1
+- engine: 1.0.0-rc.1 -> 1.0.0-rc.2
+- notary: 1.0.0-rc.0 -> 1.0.0-rc.1
+- socket: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## star-skiff/v1.0.0-rc.3 (2026-12-29)
 
 ### Fixes
