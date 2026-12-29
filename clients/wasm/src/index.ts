@@ -52,6 +52,12 @@ export class WasmSessionRunner {
     return new WasmSessionRunner(step);
   }
 
+  /** Create a predicted state for a collection of fixed-size game records. */
+  static collection(size: number, step: (input: DataView, record: DataView) => boolean,
+    render: (committed: DataView[], predicted: DataView[], reset: boolean) => void) {
+    return new PredictedCollection(size, step, render);
+  }
+
   get position() { return this.current; }
 
   private advance(target: Position) {
@@ -90,5 +96,86 @@ export class WasmSessionRunner {
       this.advance(input.target);
       input.position = this.current;
     }
+  }
+}
+
+/** Ordered deltas confirm a prefix. A team delta can arrive first on the
+ * unordered lane. The renderer receives only new confirmed records and the
+ * remaining provisional tail, so a replay never doubles a confirmed input.
+ */
+class PredictedCollection {
+  private epoch = 0;
+  private first = 1;
+  private cursor = 0;
+  private pending: {input: Uint8Array; record: DataView}[] = [];
+  private early = new Map<number,DataView>();
+
+  constructor(private readonly size: number,
+    private readonly step: (input: DataView, record: DataView) => boolean,
+    private readonly render: (committed: DataView[], predicted: DataView[], reset: boolean) => void) {
+    if (!Number.isInteger(size) || size < 1 || size > 1120) throw Error('Invalid record size');
+  }
+
+  reset(epoch: number) {
+    this.epoch = epoch;
+    this.first = 1;
+    this.cursor = 0;
+    this.pending = [];
+    this.early.clear();
+    this.render([],[],true);
+  }
+
+  predict(input: Uint8Array) {
+    if (!this.epoch || input.length !== this.size || this.pending.length >= 1024) return false;
+    const record = new DataView(new ArrayBuffer(this.size));
+    if (!this.step(new DataView(input.buffer,input.byteOffset,input.byteLength),record)) return false;
+    this.pending.push({input:input.slice(),record});
+    this.display([]);
+    return true;
+  }
+
+  /** Resend the oldest unacknowledged window until the server advances it. */
+  inputFrame() {
+    if (!this.pending.length) return;
+    const count = Math.min(this.pending.length,Math.floor(1120/this.size));
+    const data = new Uint8Array(9+count*this.size);
+    const header = new DataView(data.buffer);
+    data[0] = 4;
+    header.setUint32(1,this.epoch);
+    header.setUint32(5,this.first);
+    for(let i=0;i<count;i++) data.set(this.pending[i].input,9+i*this.size);
+    return data;
+  }
+
+  reconcile(frame: DataView, ordered: boolean) {
+    if (frame.byteLength < 13 || (frame.byteLength-13)%this.size ||
+        frame.getUint8(0)!==3 || frame.getUint32(1)!==this.epoch) return;
+    let index = frame.getUint32(5);
+    const ack = frame.getUint32(9);
+    if (ordered) {
+      if (index!==this.cursor || ack < this.first-1 || ack >= this.first+this.pending.length) return;
+      this.pending.splice(0,ack+1-this.first);
+      this.first = ack+1;
+    }
+    const committed: DataView[] = [];
+    for(let i=13;i<frame.byteLength;i+=this.size,index++) {
+      const record = new DataView(frame.buffer,frame.byteOffset+i,this.size);
+      if (ordered) {
+        this.early.delete(index);
+        committed.push(record);
+      } else if (index>=this.cursor && index<this.cursor+1024) this.early.set(index,record);
+    }
+    if (ordered) this.cursor=index;
+    this.display(committed);
+  }
+
+  private display(committed: DataView[]) {
+    const tail: DataView[] = [];
+    // A provisional group update can include our own unconfirmed records.
+    // Keep local predictions until an ordered update identifies their ack.
+    if (!this.pending.length) {
+      for (let i=this.cursor;this.early.has(i);i++) tail.push(this.early.get(i)!);
+    } else for (const p of this.pending) tail.push(p.record);
+    this.render(committed,tail,false);
   }
 }

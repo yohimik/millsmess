@@ -1,4 +1,4 @@
-# Build the WebAssembly session runner shared by both games.
+# Build the WebAssembly session runner shared by the games.
 tagFormat: wasm-engine/v{version}
 
 scripts:
