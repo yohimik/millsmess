@@ -468,3 +468,60 @@ func TestUnavailableStorage(t *testing.T) {
 func testRegions(us, eu string) string {
 	return `{"defaultId":"us","directoryRevision":1,"regions":[{"regionId":"us","inspectorAddress":"` + us + `","socketAddresses":["/us/"]},{"regionId":"eu","inspectorAddress":"` + eu + `","socketAddresses":["/eu/"]}]}`
 }
+
+// Two independent Engine processes share regional storage, never an inbox.
+// A new room can spill to a worker while the old one retains its seats.
+func TestGrowingRoomAcrossEngineSlots(t *testing.T) {
+	t.Setenv("REGION", "us")
+	t.Setenv("REDIS_ADDR", miniredis.RunT(t).Addr())
+	t.Setenv("QUEUE_DRIVER", "kafka")
+	t.Setenv("MILLSMESS_NAMESPACE", "")
+	first, second := queue.Config{Node: 1}, queue.Config{Node: 2}
+	kafka, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(1, first.Topic("us"), second.Topic("us")))
+	check(t, err)
+	t.Cleanup(kafka.Close)
+	t.Setenv("KAFKA_ADDR", kafka.ListenAddrs()[0])
+	var endpoints, ws []string
+	for node := 1; node <= 2; node++ {
+		cfg := engine.FromEnv()
+		cfg.MaxSessions = 1
+		cfg.Fleet.Node = node
+		app, err := engine.NewServer(t.Context(), testGame(), cfg)
+		endpoint := testService(t, app, err)
+		endpoints = append(endpoints, endpoint)
+		ws = append(ws, "ws"+endpoint[4:])
+	}
+	t.Setenv("AUTH_SIGNING_KEY", strings.Repeat("12", 32))
+	t.Setenv("REGION_DIRECTORY", testRegions("http://inspector-us", "http://inspector-eu"))
+	auth, err := notary.NewServer(t.Context())
+	base := testService(t, auth, err)
+	t.Setenv("NOTARY_URL", base)
+	t.Setenv("ENGINE_HTTP", strings.Join(endpoints, ","))
+	t.Setenv("ENGINE_URL", strings.Join(ws, ","))
+	inspectorServer, err := inspector.NewServer(t.Context(), testGame().Describe(), queue.FromEnv())
+	t.Setenv("INSPECTOR_URL", testService(t, inspectorServer, err))
+	gateway, err := socket.NewServer(t.Context(), socket.FromEnv())
+	url := testService(t, gateway, err, true)
+	start := func(want string) (client, any) {
+		host := guest(t, url, base)
+		room := host.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": "us", "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 6, "maxSpectators": 0}})["roomId"]
+		reply := host.query(c.MessageTypeStartSession, object{"roomId": room, "idempotencyKey": id()})
+		if reply["engineId"] != want {
+			t.Fatal(reply)
+		}
+		host.join(room)
+		if state := host.state("0", 1); state.Node != want {
+			t.Fatal(state)
+		}
+		return host, room
+	}
+	host, room := start("us-1")
+	other, secondRoom := start("us-2")
+	for _, code := range []any{room, secondRoom} {
+		visitor := guest(t, url, base)
+		visitor.join(code)
+	}
+	if host.state("0", 2).Node != "us-1" || other.state("0", 2).Node != "us-2" {
+		t.Fatal("split room")
+	}
+}

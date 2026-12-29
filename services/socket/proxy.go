@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/yohimik/millsmess/pkg/bus"
@@ -48,6 +50,7 @@ type proxy struct {
 	notary    ports.Notary
 	dialer    ports.Dialer
 	engine    string
+	region    string
 }
 
 func (g *proxy) call(ctx context.Context, m any) error {
@@ -161,7 +164,23 @@ func (g *proxy) JoinRoom(ctx context.Context, m *c.JoinRoom) error {
 	headers := http.Header{}
 	headers.Set("X-Mme-Connection", string(p.connection))
 	headers.Set("X-Mme-Ticket", ticket)
-	link, err := g.dialer.Dial(ctx, g.engine+"/session", headers)
+	// Resolve only an Inspector-selected ID against the configured private list.
+	nodes := strings.Split(g.engine, ",")
+	addr := nodes[0]
+	if node, ok := result["engineNode"]; ok {
+		delete(result, "engineNode")
+		addr = ""
+		for i, url := range nodes {
+			if node == g.region+"-"+strconv.Itoa(i+1) {
+				addr = url
+				break
+			}
+		}
+		if addr == "" {
+			return invalid
+		}
+	}
+	link, err := g.dialer.Dial(ctx, addr+"/session", headers)
 	if err != nil {
 		return capacity
 	}
