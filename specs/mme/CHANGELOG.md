@@ -1,5 +1,12 @@
 # Changelog
 
+## specs/mme/v1.0.0-rc.3 (2026-12-29)
+
+### Features
+
+- define private v1 recording outcomes for API integrations
+
+
 ## specs/mme/v1.0.0-rc.2 (2026-12-29)
 
 ### Features
