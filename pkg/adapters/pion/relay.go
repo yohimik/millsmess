@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/pion/rtcp"
+	"github.com/pion/rtp"
 	"github.com/pion/webrtc/v4"
 
 	c "github.com/yohimik/millsmess/pkg/contracts"
@@ -173,8 +174,69 @@ func (p *publication) Subscribe(ctx context.Context, sdp string) (ports.MediaPee
 }
 
 func (p *publication) forward(ctx context.Context, pc *webrtc.PeerConnection) (ports.MediaPeer, string, error) {
+	return p.forwardTracks(ctx, pc, nil)
+}
+
+// SubscribeFiltered can negotiate audio on its own for off-page publishers.
+func (p *publication) SubscribeFiltered(ctx context.Context, sdp string, allow func(bool) bool) (ports.MediaPeer, string, error) {
+	pc, err := p.relay.remote(sdp)
+	if err != nil {
+		return nil, "", err
+	}
+	return p.forwardTracks(ctx, pc, allow)
+}
+
+type gatedTrack struct {
+	*webrtc.TrackLocalStaticRTP
+	allow func(bool) bool
+}
+
+type gatedContext struct {
+	webrtc.TrackLocalContext
+	writer webrtc.TrackLocalWriter
+}
+
+func (c gatedContext) WriteStream() webrtc.TrackLocalWriter { return c.writer }
+
+type gatedWriter struct {
+	writer webrtc.TrackLocalWriter
+	video  bool
+	allow  func(bool) bool
+}
+
+func (g gatedWriter) WriteRTP(h *rtp.Header, b []byte) (int, error) {
+	if !g.allow(g.video) {
+		return len(b), nil
+	}
+	return g.writer.WriteRTP(h, b)
+}
+func (g gatedWriter) Write(b []byte) (int, error) {
+	if !g.allow(g.video) {
+		return len(b), nil
+	}
+	return g.writer.Write(b)
+}
+func (t gatedTrack) Bind(c webrtc.TrackLocalContext) (webrtc.RTPCodecParameters, error) {
+	return t.TrackLocalStaticRTP.Bind(gatedContext{c, gatedWriter{c.WriteStream(), t.Kind() == webrtc.RTPCodecTypeVideo, t.allow}})
+}
+
+func (p *publication) forwardTracks(ctx context.Context, pc *webrtc.PeerConnection, allow func(bool) bool) (ports.MediaPeer, string, error) {
 	for _, track := range p.tracks {
-		sender, err := pc.AddTrack(track)
+		var local webrtc.TrackLocal = track
+		if allow != nil {
+			offered := false
+			for _, tr := range pc.GetTransceivers() {
+				if tr.Kind() == track.Kind() {
+					offered = true
+					break
+				}
+			}
+			if !offered || track.Kind() == webrtc.RTPCodecTypeVideo && !allow(true) {
+				continue
+			}
+			local = &gatedTrack{track, allow}
+		}
+		sender, err := pc.AddTrack(local)
 		if err != nil {
 			pc.Close()
 			return nil, "", err
