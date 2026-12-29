@@ -49,7 +49,9 @@ export class Media {
   }
   private async publish() {
     const pc = new RTCPeerConnection({iceServers:[]});
-    for (const device of ['video','mic'] as const) {
+    // Pion forwards RTP header extensions. Keep the same media IDs on both
+    // legs, including audio-only subscriptions and cameras resumed after a lock.
+    for (const device of ['mic','video'] as const) {
       const kind = device === 'video' ? 'video' : 'audio';
       const tr = pc.addTransceiver(kind,{direction:'sendonly'});
       const mime = kind === 'video' ? 'video/vp8' : 'audio/opus';
