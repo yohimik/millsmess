@@ -1,5 +1,12 @@
 # Changelog
 
+## wasm-engine/v1.0.0-rc.2 (2026-12-29)
+
+### Fixes
+
+- preserve predicted steps when a destination is acknowledged
+
+
 ## wasm-engine/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
