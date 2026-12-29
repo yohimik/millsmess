@@ -6,8 +6,8 @@ require (
 	github.com/pion/rtcp v1.2.21
 	github.com/pion/rtp v1.10.6
 	github.com/pion/webrtc/v4 v4.2.31
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.1
-	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.1
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.2
 )
 
 require (
