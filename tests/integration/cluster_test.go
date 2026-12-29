@@ -37,7 +37,15 @@ func testService(t *testing.T, app *server.Server, err error, websocket ...bool)
 	url := "http://" + ln.Addr().String()
 	done := make(chan error, 1)
 	go func() { done <- app.Serve(context.Background(), ln) }()
-	t.Cleanup(func() { app.Close(); check(t, <-done) })
+	t.Cleanup(func() {
+		// Release pooled loopback connections before shutting the listener.
+		// A speculative dial can otherwise outlive fasthttp's first-read grace.
+		http.DefaultClient.CloseIdleConnections()
+		app.Close()
+		if err := <-done; err != nil {
+			t.Errorf("shutdown %s: %v", url, err)
+		}
+	})
 	if len(websocket) > 0 && websocket[0] {
 		return url
 	}
