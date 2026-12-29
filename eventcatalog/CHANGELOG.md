@@ -1,5 +1,12 @@
 # Changelog
 
+## eventcatalog/v1.0.0-rc.2 (2026-12-29)
+
+### Features
+
+- document team delivery and open room admission
+
+
 ## eventcatalog/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
