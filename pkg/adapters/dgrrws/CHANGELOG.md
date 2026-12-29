@@ -1,5 +1,13 @@
 # Changelog
 
+## pkg/adapters/dgrrws/v1.0.0-rc.4 (2026-12-29)
+
+### Dependencies
+
+- bus: 1.0.0-rc.3 -> 1.0.0-rc.4
+- ports: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## pkg/adapters/dgrrws/v1.0.0-rc.3 (2026-12-29)
 
 ### Dependencies
