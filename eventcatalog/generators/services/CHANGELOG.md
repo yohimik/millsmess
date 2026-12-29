@@ -1,5 +1,12 @@
 # Changelog
 
+## generator-services/v1.0.0-rc.3 (2026-12-29)
+
+### Dependencies
+
+- go: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## generator-services/v1.0.0-rc.2 (2026-12-29)
 
 ### Dependencies
