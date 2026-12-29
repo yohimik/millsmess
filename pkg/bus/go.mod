@@ -6,7 +6,7 @@ require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1
 	github.com/yohimik/kit/pkg/service v1.0.0-rc.3
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4
 )
 
 require (

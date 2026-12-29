@@ -32,8 +32,8 @@ github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 h1:lHP+0xzG4UVOrtlfVqeEOE1xBm+7qOY
 github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1/go.mod h1:cggCQU22SdJqgJeZsxHO8RJFmjWxzcgkwmqIs4XkXOA=
 github.com/yohimik/kit/pkg/service v1.0.0-rc.3 h1:qBK0tXFkAslRo/HgaMJNyD4DbtVvYAg+ittt1np0ook=
 github.com/yohimik/kit/pkg/service v1.0.0-rc.3/go.mod h1:O+gMLQAqtXmRicWVHU97p+jXapx/SIjNR1hwwMgdLtU=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3 h1:0bQ5W8w/3cSjFRgCos1BSZszQa154HQuvTJ3WfB+DD8=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4 h1:/BoQI/20p2FM4xrdmFP1gNDE36L1N9CVcjuielNybSQ=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
 golang.org/x/sys v0.6.0/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
 golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
 golang.org/x/sys v0.47.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=

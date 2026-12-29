@@ -1,5 +1,13 @@
 # Changelog
 
+## pkg/bus/v1.0.0-rc.5 (2026-12-29)
+
+### Dependencies
+
+- contracts: 1.0.0-rc.3 -> 1.0.0-rc.4
+- services: 1.0.0-rc.3 -> 1.0.0-rc.4
+
+
 ## pkg/bus/v1.0.0-rc.4 (2026-12-29)
 
 ### Dependencies
