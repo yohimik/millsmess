@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/sessionengine/v1.0.0-rc.2 (2026-12-29)
+
+### Dependencies
+
+- session: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## pkg/sessionengine/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
