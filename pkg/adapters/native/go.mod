@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/panjf2000/gnet/v2 v2.10.1
 	github.com/xtaci/kcp-go/v5 v5.7.14
-	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.2
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.3
 )
 
 require (
@@ -20,7 +20,7 @@ require (
 	github.com/puzpuzpuz/xsync/v4 v4.5.2 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/xtaci/xlib-go v1.0.9 // indirect
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2 // indirect
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
