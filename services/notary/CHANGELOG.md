@@ -1,5 +1,19 @@
 # Changelog
 
+## services/notary/v1.0.0-rc.4 (2026-12-29)
+
+### Features
+
+- advertise both regional gateways for embedded games
+
+### Dependencies
+
+- ports: 1.0.0-rc.1 -> 1.0.0-rc.2
+- contracts: 1.0.0-rc.1 -> 1.0.0-rc.2
+- bus: 1.0.0-rc.1 -> 1.0.0-rc.2
+- guestapi: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## services/notary/v1.0.0-rc.3 (2026-12-29)
 
 ### Dependencies
