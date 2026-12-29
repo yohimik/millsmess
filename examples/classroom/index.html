@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chalkroom · Online classroom</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#144f43"/><path d="M8 11Q14 10 19 14V30Q14 26 8 27Z" fill="#ffca70"/><path d="M32 11Q26 10 21 14V30Q26 26 32 27Z" fill="#fffdf3"/></svg>Chalkroom</div>
+  <button id="help">How it works <span>?</span></button>
+  <div id="actions" hidden><span id="region"></span><button id="copy">Copy invite link</button><button id="leave">Leave</button></div>
+</header>
+<main id="home">
+  <section>
+    <h1 id="headline">A classroom<br>of your <em>own.</em></h1>
+    <p id="intro">Bring everyone together with live video, breakout rooms and a shared whiteboard.</p>
+    <form id="enter">
+      <label for="name">Your name</label>
+      <input id="name" maxlength="40" autocomplete="given-name" placeholder="Enter your name" required>
+      <fieldset id="servers">
+        <legend>Server region</legend>
+        <label><input type="radio" name="region" id="us" value="us" checked>US</label>
+        <label><input type="radio" name="region" id="eu" value="eu">Europe</label>
+      </fieldset>
+      <button class="primary" id="submit"><span id="verb">Create classroom</span><span>→</span></button>
+    </form>
+    <div id="hint">You’ll join as the teacher.</div>
+  </section>
+  <img src="./lesson.svg" alt="Teacher and students in a live geometry lesson">
+</main>
+<dialog id="guide">
+  <h2>How it works</h2>
+  <p>Create a classroom, then copy the invite link and send it to students. No account is needed.</p>
+  <p>Microphones and cameras start off. Teachers can lock either one, grant drawing access and move people between rooms. Each room has its own sound, video and board.</p>
+  <p>When the teacher leaves, the lesson ends.</p>
+  <form method="dialog"><button class="primary">Got it</button></form>
+</dialog>
+<main id="lesson" hidden>
+  <section id="workspace">
+    <div class="row">
+      <h2 id="roomTitle"></h2>
+      <select aria-label="Visit room" id="visit"></select>
+      <button id="create">+ New room</button>
+    </div>
+    <div class="paper">
+      <div id="tools">
+        <span id="palette"></span>
+        <input type="color" id="color" value="#163e37" aria-label="Custom marker color">
+        <input type="range" min="1" max="32" value="6" id="width" aria-label="Marker width">
+        <output for="width" id="size">6 px</output>
+        <button id="clear">Clear board</button>
+      </div>
+      <div id="readonly">View only · Your teacher can give you drawing access.</div>
+      <div class="canvasArea"><canvas width="1600" height="1000" aria-label="Room whiteboard"></canvas></div>
+    </div>
+    <div class="controls">
+      <button id="mic">Mic off</button>
+      <button id="video">Camera off</button>
+      <button id="listen" hidden>Play audio</button>
+      <span id="identity"></span>
+    </div>
+  </section>
+  <aside>
+    <div class="row"><h3 id="count"></h3><div id="pager"><button id="prev" aria-label="Previous videos">‹</button><span id="page"></span><button id="next" aria-label="Next videos">›</button></div></div>
+    <div id="tiles"></div>
+    <h3 id="peopleTitle">People</h3>
+    <div id="people"></div>
+  </aside>
+</main>
+<dialog id="newRoom">
+  <form id="roomForm"><label for="roomName">New breakout room</label><input id="roomName" maxlength="40" required placeholder="Room name">
+    <div class="row"><button type="button" id="cancel">Cancel</button><button class="primary">Create room</button></div>
+  </form>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<script type="module" src="./classroom.ts"></script>
+</body></html>

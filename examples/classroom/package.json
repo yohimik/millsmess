@@ -1,0 +1,19 @@
+{
+  "name": "@millsmess/classroom",
+  "version": "1.0.0-rc.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && vite build"
+  },
+  "dependencies": {
+    "@millsmess/client": "1.0.0-rc.2"
+  },
+  "devDependencies": {
+    "@types/node": "26.5.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}

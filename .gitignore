@@ -17,3 +17,4 @@ gha-creds-*.json
 infra/*.tfstate*
 infra/*.tfvars*
 infra/tfplan
+examples/classroom/dist/

@@ -1,0 +1,9 @@
+{
+  "sessionTransport": true,
+  "simulationEncoding": "binary",
+  "gameId": "classroom",
+  "gameBuild": "v1",
+  "schemaHash": "01e4724d886c40fd9ea1fd29231970aa",
+  "maxPlayers": 0,
+  "tickRate": 30
+}

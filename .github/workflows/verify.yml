@@ -18,10 +18,11 @@ jobs:
         include:
           - { name: Checks, task: check }
           - { name: Unit, task: 'test:unit' }
-          - { name: Service integration, task: integration, package: 'arena,staring-contest' }
-          - { name: Coverage, task: 'test:coverage', package: 'arena,staring-contest' }
+          - { name: Service integration, task: integration, package: 'arena,staring-contest,classroom' }
+          - { name: Coverage, task: 'test:coverage', package: 'arena,staring-contest,classroom' }
           - { name: Star Skiff integration, task: 'test:integration', package: arena }
           - { name: Staring contest integration, task: 'test:integration', package: staring-contest }
+          - { name: Classroom integration, task: 'test:integration', package: classroom }
           - { name: Terraform, task: tf-check, package: infra }
           - { name: Build, task: build }
           - { name: Arena desktop, task: desktop, package: arena }

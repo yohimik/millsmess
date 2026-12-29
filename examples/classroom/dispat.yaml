@@ -1,0 +1,35 @@
+# Classroom runs locally or with the shared services. The release includes the web client.
+tagFormat: classroom/v{version}
+dependencies:
+  - {provider: infra, keep: true}
+  - {provider: pion, keep: true}
+  - {provider: engine, keep: true}
+  - {provider: inspector, keep: true}
+  - {provider: socket, keep: true}
+  - {provider: notary, keep: true}
+  - {provider: session, keep: true}
+  - {provider: typescript, keep: true}
+  - {provider: wasm, keep: true}
+scripts:
+  sync-deps: pnpm --dir ../.. install --no-frozen-lockfile
+  frontend: pnpm dev
+  wasm: &rules node ../../clients/wasm/build.ts . public/classroom.wasm step
+  generate: [*rules, go run . -export-profile profile.json]
+  check: [go vet ./..., go test -run ^TestProfile$ ., pnpm typecheck]
+  build: [*rules, pnpm build, go run . -export-profile profile.json, docker compose build engine-us]
+  play: [pnpm build, env WEB_DIR=dist go run -tags mme_dev . -listen 127.0.0.1:8092 -video -regional]
+  start: docker compose up --no-build -d --wait --wait-timeout 180
+  stop: docker compose down
+  tests: &tests [go test -race ., pnpm typecheck]
+  test:unit: *tests
+  test:integration:
+    - dispat for config build start smoke --do 'dispat exec "$DISPAT_ITEM" --for cwd --fallback'
+  smoke: go test -tags mme_dev,classroom -count=1 -run ^TestClassroom$ ../../tests/integration
+  archive:
+    - |
+      set -eu
+      dir="$(mktemp -d)"
+      tar -czf "$dir/classroom.tgz" -C dist .
+      echo "DISPAT_EXPORT_GITHUB=$dir/classroom.tgz $PWD/public/classroom.wasm" >> "$DISPAT_OUTPUT"
+    - GAME_DIR=classroom TF_VAR_game=classroom TF_VAR_image_version="v$DISPAT_NEW_VERSION" dispat exec release-deploy --for pkg:infra --in pkg:infra
+flow: {build: build, test: tests, publish: [archive, changelog, commit]}

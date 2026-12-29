@@ -36,7 +36,7 @@ jobs:
       since: all
 
   release:
-    name: Publish RC packages and deploy both games
+    name: Publish RC packages and deploy affected games
     needs: [plan, verify]
     if: needs.plan.outputs.releasing == 'true' && needs.verify.result == 'success'
     runs-on: ubuntu-latest

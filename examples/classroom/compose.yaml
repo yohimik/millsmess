@@ -1,0 +1,159 @@
+name: classroom
+
+x-service: &service
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  healthcheck:
+    test: ["CMD", "/mme", "-healthcheck"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+    start_period: 5s
+
+networks:
+  redis-us: { internal: true }
+  redis-eu: { internal: true }
+
+x-storage: &storage
+  kafka: { condition: service_healthy }
+
+services:
+  redis-us: &redis
+    networks: [redis-us]
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 10
+
+  redis-eu:
+    <<: *redis
+    networks: [redis-eu]
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_LOG_RETENTION_MS: "600000"
+      KAFKA_HEAP_OPTS: "-Xmx384m -Xms256m"
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+      start_period: 15s
+
+  engine-us:
+    <<: *service
+    ports:
+      - "127.0.0.1:42400:42400/tcp"
+      - "127.0.0.1:42400:42400/udp"
+    image: millsmess/classroom:1.0.0-rc.0
+    build: { context: ../.., dockerfile: examples/classroom/Dockerfile }
+    environment:
+      <<: &backends
+        KAFKA_ADDR: kafka:9092
+      WS_DRIVER: ${WS_DRIVER:-dgrr}
+      MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
+      REDIS_ADDR: redis-us:6379
+      MILLSMESS_ICE_ADDR: ":42400"
+      MILLSMESS_ICE_IP: "127.0.0.1"
+      REGION: us
+    networks: [default, redis-us]
+    depends_on:
+      <<: *storage
+      redis-us: { condition: service_healthy }
+
+  engine-eu:
+    <<: *service
+    ports:
+      - "127.0.0.1:42500:42500/tcp"
+      - "127.0.0.1:42500:42500/udp"
+    image: millsmess/classroom:1.0.0-rc.0
+    networks: [default, redis-eu]
+    depends_on:
+      <<: *storage
+      redis-eu: { condition: service_healthy }
+    pull_policy: never
+    environment:
+      <<: *backends
+      WS_DRIVER: ${WS_DRIVER:-dgrr}
+      MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
+      REDIS_ADDR: redis-eu:6379
+      MILLSMESS_ICE_ADDR: ":42500"
+      MILLSMESS_ICE_IP: "127.0.0.1"
+      REGION: eu
+
+  notary:
+    <<: *service
+    image: ${MME_NOTARY_IMAGE:-us-central1-docker.pkg.dev/millsmess/stare/notary:v1.0.0-rc.6}
+    ports: ["127.0.0.1:${MME_NOTARY_PORT:-8282}:8080"]
+    environment:
+      REGION_DIRECTORY: '{"defaultId":"us","directoryRevision":1,"regions":[{"regionId":"us","socketAddresses":["/us/"]},{"regionId":"eu","socketAddresses":["/eu/"]}]}'
+      # Development only. Cloud Run injects a random key from Secret Manager.
+      AUTH_SIGNING_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL: "${MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL:-2}"
+
+  # Use services built with the open-room schema until compatible RCs are published.
+  inspector-us: &inspector
+    <<: *service
+    image: ${MME_INSPECTOR_IMAGE:-millsmess/inspector:local}
+    volumes: ["./profile.json:/profile.json:ro"]
+    environment: &placement
+      <<: *backends
+      REGION: us
+      MILLSMESS_AUDIO: "1"
+      ENGINE_HTTP: http://engine-us:8080
+    depends_on: *storage
+
+  inspector-eu:
+    <<: *inspector
+    environment:
+      <<: *placement
+      REGION: eu
+      ENGINE_HTTP: http://engine-eu:8080
+
+  socket-us:
+    <<: *service
+    image: ${MME_SOCKET_IMAGE:-millsmess/socket:local}
+    environment:
+      WS_DRIVER: ${WS_DRIVER:-dgrr}
+      REGION: us
+      INSPECTOR_URL: http://inspector-us:8080
+      NOTARY_URL: http://notary:8080
+      ENGINE_URL: ws://engine-us:8080
+    depends_on:
+      notary: { condition: service_healthy }
+      inspector-us: { condition: service_healthy }
+      engine-us: { condition: service_healthy }
+    ports: ["127.0.0.1:${MME_US_PORT:-8280}:8080"]
+
+  socket-eu:
+    <<: *service
+    image: ${MME_SOCKET_IMAGE:-millsmess/socket:local}
+    environment:
+      WS_DRIVER: ${WS_DRIVER:-dgrr}
+      REGION: eu
+      INSPECTOR_URL: http://inspector-eu:8080
+      NOTARY_URL: http://notary:8080
+      ENGINE_URL: ws://engine-eu:8080
+    depends_on:
+      notary: { condition: service_healthy }
+      inspector-eu: { condition: service_healthy }
+      engine-eu: { condition: service_healthy }
+    ports: ["127.0.0.1:${MME_EU_PORT:-8281}:8080"]

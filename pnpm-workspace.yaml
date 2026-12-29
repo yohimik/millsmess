@@ -3,6 +3,7 @@ packages:
   - clients/typescript
   - clients/wasm
   - examples/arena
+  - examples/classroom
   - examples/staring-contest
   - eventcatalog
   - eventcatalog/generated/js

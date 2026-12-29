@@ -2,7 +2,7 @@
 
 # Mills Mess Engine
 
-[![Combined coverage](https://img.shields.io/badge/coverage-96.88%25-brightgreen)](services/README.md#test-and-measure-coverage)
+[![Combined coverage](https://img.shields.io/badge/coverage-96.98%25-brightgreen)](services/README.md#test-and-measure-coverage)
 
 This repository contains the [draft specification](specs/mme/README.md), [EventCatalog documentation](eventcatalog/domains/MME/index.mdx) and generated wire types. The catalog covers guest play with Notary, Socket, Inspector and Engine. The [Go service packages](services/README.md) use Kit and generated subscribers. [Star Skiff](examples/arena/README.md) runs all four services in Docker or in one local process.
 
@@ -33,11 +33,11 @@ Implement [session.Session](pkg/session/session.go) and register a profile and f
 
 [Open Arena](https://arena.millsmess.dev/), [download the desktop clients](https://github.com/yohimik/millsmess/releases/tag/star-skiff/v1.0.0-rc.7) or [build the native terminal client](examples/arena/README.md#desktop). Choose the US or Europe and compare transport ping in your room. Browser voice starts muted.
 
-Each game has an independent Dockerfile and Compose project. Compose builds just the game and pulls the stock Notary, Inspector and Socket images from Artifact Registry. Authenticate Docker for `us-central1-docker.pkg.dev` with access to the millsmess project.
+Each game has an independent Dockerfile and Compose project. Compose builds just the game. Star Skiff and Staring Contest pull the stock Notary, Inspector and Socket images from Artifact Registry. Classroom uses local Inspector and Socket images for open rooms until compatible versions are published. Authenticate Docker for `us-central1-docker.pkg.dev` with access to the millsmess project.
 
-Both examples discover Socket endpoints with [`listRegions` and `regionSocket`](clients/typescript/src/index.ts). New connections use Notary’s default unless the player selects another region or follows an invitation. The two-digit room prefix takes precedence.
+All examples discover Socket endpoints with [`listRegions` and `regionSocket`](clients/typescript/src/index.ts). New connections use Notary’s default unless the player selects another region or follows an invitation. The two-digit room prefix takes precedence.
 
-For **unpublished candidates**, run the following first in the same terminal. This uses local images for either game.
+For **unpublished candidates**, run the following first in the same terminal. This uses local images for any game.
 
 ```sh
 dispat run build --package notary,inspector,socket --since all
@@ -50,16 +50,20 @@ To launch the [Star Skiff stack](examples/arena/compose.yaml) with a Socket, Ins
 
 ```sh
 dispat run build --package arena --since all
-dispat run start --since all
-dispat run smoke --since all
+dispat run start --package arena --since all
+dispat run smoke --package arena --since all
 dispat run frontend --package arena --since all
 ```
 
-Open [US](http://127.0.0.1:5173/) or [EU](http://127.0.0.1:5173/?region=eu). Both shards run locally. [The small web demo](http://127.0.0.1:5173/demo.html) uses the same [TypeScript client](clients/typescript/README.md) as the game. Stop this stack with `dispat run stop --since all` from the same directory.
+Open [US](http://127.0.0.1:5173/) or [EU](http://127.0.0.1:5173/?region=eu). Both shards run locally. [The small web demo](http://127.0.0.1:5173/demo.html) uses the same [TypeScript client](clients/typescript/README.md) as the game. Stop this stack with `dispat run stop --package arena --since all` from the same directory.
 
 The [queue setup](examples/arena/README.md#google-cloud-pubsub) also supports Google Cloud Pub/Sub. See the [Go adapters](pkg/README.md) for the service interfaces.
 
 For opt-in video chat, run `dispat run video --since all` from the repository root and open [the single-process game](http://127.0.0.1:8090). See [implementation status](services/README.md) for what works today.
+
+## Run an online classroom
+
+[Open the live classroom](https://classroom.millsmess.dev/) or run `dispat run play --package classroom --since all` and open [Chalkroom](http://127.0.0.1:8092/). Enter a name, choose US or Europe, create the room and open the copied invitation in another tab to join as a student. The [Classroom example](examples/classroom/README.md) shows how to send private events to one player or a whole team, page video and enforce teacher controls.
 
 ## Play the staring contest
 
@@ -129,6 +133,7 @@ Each package writes its changelog and pushes its own tagged commit before depend
 | `sessionengine` | Drive [one game session](pkg/sessionengine/runner.go) through its callbacks and return each committed snapshot |
 | `staring-contest` | Build and test the [staring contest](examples/staring-contest) and blink predictor |
 | `infra` | Plan and deploy the [Google Cloud sample](infra) |
+| `classroom` | Test the [online classroom](examples/classroom), team events and private whiteboards |
 | `arena` | Test the integrated game, export the profile and build the game Engine image |
 
 To refresh the catalog and its three generators, use `dispat run generate --since all`. Add `--package services` to refresh only the bus, message clients and service bindings. Full generation also rebuilds the TypeScript artifacts. `dispat run check --since all` verifies generated outputs without changing them. See the [contributor guide](eventcatalog/README.md) for individual generator commands.

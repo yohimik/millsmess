@@ -1,0 +1,12 @@
+**
+!go.mod
+!go.sum
+!go.work
+!go.work.sum
+!pkg/**
+!services/*/go.mod
+!services/*/go.sum
+!services/engine/**
+!examples/classroom/**/*.go
+**/*_test.go
+**/node_modules
