@@ -93,3 +93,28 @@ func TestConcurrentStaleReads(t *testing.T) {
 		t.Fatal("expected a singleton group")
 	}
 }
+
+func TestCancelPendingStart(t *testing.T) {
+	var target atomic.Int32
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.RequestURI() {
+		case "GET /":
+			// A read after resize can still reflect the former target.
+			w.Write([]byte(`{"targetSize":0}`))
+		case "POST /resize?size=1":
+			target.Store(1)
+		case "POST /resize?size=0":
+			target.Store(0)
+		default:
+			t.Error(r.Method, r.URL)
+		}
+	}))
+	defer api.Close()
+	vm := Instance{URL: api.URL, Client: api.Client()}
+	if started, err := vm.StartIfStopped(t.Context()); !started || err != nil || target.Load() != 1 {
+		t.Fatal(started, err)
+	}
+	if err := vm.CancelStart(t.Context()); err != nil || target.Load() != 0 {
+		t.Fatal("pending start retained", err)
+	}
+}

@@ -39,19 +39,35 @@ func (i Instance) request(ctx context.Context, method, path string, reply any) e
 	return json.NewDecoder(res.Body).Decode(reply)
 }
 
-// Resize to an absolute size. Concurrent Inspectors, retries and lost responses
-// can never increment the number of desired instances beyond one.
+// StartIfStopped reports whether this request initiated a cold start. A
+// readiness timeout on an existing Engine must never confer cancellation rights.
+func (i Instance) StartIfStopped(ctx context.Context) (bool, error) {
+	return i.resize(ctx, 1)
+}
+
+// CancelStart supersedes an accepted wake even if GET still shows size zero.
+func (i Instance) CancelStart(ctx context.Context) error {
+	return i.request(ctx, http.MethodPost, "/resize?size=0", nil)
+}
+
 func (i Instance) SetRunning(ctx context.Context, want bool) error {
-	var group struct{ TargetSize int }
-	if err := i.request(ctx, "GET", "", &group); err != nil {
-		return err
-	}
 	size := 0
 	if want {
 		size = 1
 	}
-	if group.TargetSize == size {
-		return nil
+	_, err := i.resize(ctx, size)
+	return err
+}
+
+// Use an absolute target so concurrent requests can only ask for one VM.
+func (i Instance) resize(ctx context.Context, size int) (bool, error) {
+	var group struct{ TargetSize int }
+	if err := i.request(ctx, http.MethodGet, "", &group); err != nil {
+		return false, err
 	}
-	return i.request(ctx, "POST", fmt.Sprintf("/resize?size=%d", size), nil)
+	if group.TargetSize == size {
+		return false, nil
+	}
+	err := i.request(ctx, http.MethodPost, fmt.Sprintf("/resize?size=%d", size), nil)
+	return err == nil, err
 }
