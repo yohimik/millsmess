@@ -96,6 +96,14 @@ func (a *Authority) LocalDirectory(socketPath string) http.HandlerFunc {
 	return (regions.Directory{Default: "us", Revision: 1, Regions: []regions.Entry{{ID: "us", Sockets: []string{socketPath}}}}).Public()
 }
 
+// LocalRegions advertises the two regional gateways of an embedded web game.
+func (a *Authority) LocalRegions() http.HandlerFunc {
+	return (regions.Directory{Default: "us", Revision: 1, Regions: []regions.Entry{
+		{ID: "us", Sockets: []string{"/us/"}},
+		{ID: "eu", Sockets: []string{"/eu/"}},
+	}}).Public()
+}
+
 func (a *Authority) Verify(ctx context.Context, m *c.VerifyToken) (Principal, error) {
 	if m == nil || m.Type != c.MessageTypeVerifyToken || m.Version != c.ProtocolVersion {
 		return Principal{}, denied
