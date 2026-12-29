@@ -1,5 +1,12 @@
 # Changelog
 
+## infra/v1.0.0-rc.5 (2026-12-29)
+
+### Features
+
+- provision regional Classroom archives, KMS keys and publisher-only topics
+
+
 ## infra/v1.0.0-rc.4 (2026-12-29)
 
 ### Features
