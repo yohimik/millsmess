@@ -1,5 +1,15 @@
 # Changelog
 
+## staring-contest/v1.0.0-rc.8 (2026-12-29)
+
+### Dependencies
+
+- engine: 1.0.0-rc.5 -> 1.0.0-rc.6
+- notary: 1.0.0-rc.4 -> 1.0.0-rc.5
+- inspector: 1.0.0-rc.4 -> 1.0.0-rc.5
+- socket: 1.0.0-rc.5 -> 1.0.0-rc.6
+
+
 ## staring-contest/v1.0.0-rc.7 (2026-12-29)
 
 ### Dependencies
