@@ -21,3 +21,20 @@ li:before{content:'▲';color:var(--color);transform:rotate(32deg)}li span{margi
 footer{padding:22px 0;letter-spacing:0;flex-wrap:wrap;gap:17px}kbd{background:#222630;border:1px solid #383d48;border-radius:6px;padding:5px 7px;color:white}
 #videos{display:flex;flex-wrap:wrap;gap:14px}video{border-radius:12px;width:180px;background:#202733}#notice{color:#ffdc86}
 @media(max-width:940px){.layout{grid-template-columns:1fr}aside{padding:16px}.goal{padding-top:12px}ol{margin:6px 0}main{width:94%}header{height:60px;padding:0 4vw}.top{margin-bottom:18px}button{padding:11px;font-size:13px}.actions{flex-direction:column-reverse;align-items:flex-end;gap:6px}p,.live{font-size:10px}.brand{font-size:18px}video{width:140px}}
+
+#setup{display:flex;align-items:end;gap:14px;flex-wrap:wrap}
+fieldset{display:flex;flex:2;min-width:0;margin:0;padding:0;gap:6px;border:0}
+#protocols{flex:3}legend,.metrics{font:12px var(--mono);color:#bac1d3}
+legend{text-transform:uppercase;letter-spacing:.13em;margin-bottom:8px}
+label{position:relative;display:flex;align-items:center;justify-content:space-between;flex:auto;gap:8px;padding:12px;border:1px solid var(--edge);border-radius:11px;background:#1a1e29;cursor:pointer;font-size:14px;font-weight:650}
+label:has(:checked){background:#17302a;border-color:#76d5a5}
+label:focus-within{outline:2px solid #fff}
+input[type=radio]{position:absolute;opacity:0}
+small{display:block;color:#a6aec4;font-weight:400;margin-top:3px}
+output{color:var(--mint);font:12px var(--mono);white-space:nowrap}
+.metrics{display:flex;justify-content:space-between;gap:10px;margin:12px 0 20px}
+#mic[aria-pressed=false]{background:#363e54;color:#fff}
+#play{height:64px;min-width:126px}
+#videos video:empty{max-height:160px}
+@media(max-width:1190px){#setup{display:grid;grid-template-columns:1fr auto}#protocols{grid-row:2;grid-column:span 2}}
+@media(max-width:640px){.metrics{font-size:10px}label{padding:9px 5px;flex-direction:column;align-items:start;font-size:12px}#play{height:100%;min-width:74px}#setup{gap:9px}.top{align-items:center}#hint{text-align:right}#servers{display:grid;grid-template-columns:1fr 1fr}.actions{gap:5px}}

@@ -1,6 +1,10 @@
 package ports
 
-import "context"
+import (
+	"context"
+
+	c "github.com/yohimik/millsmess/pkg/contracts"
+)
 
 // Publisher orders queued work by session key.
 type Publisher interface {
@@ -24,5 +28,5 @@ type Queue interface {
 
 // Confirmations waits for placement before Inspector admits members.
 type Confirmations interface {
-	WaitPlaced(ctx context.Context, message string) error
+	WaitPlaced(ctx context.Context, message c.MessageID) error
 }

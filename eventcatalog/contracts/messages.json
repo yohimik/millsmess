@@ -787,6 +787,22 @@
     "semantics": "Check the producer and destination before decoding the body. Deliver only to matching local room participants and honor any narrower player target."
   },
   {
+    "id": "PingSession",
+    "name": "v1:session.ping",
+    "kind": "commands",
+    "version": "1.0.0",
+    "hops": [
+      [
+        "client",
+        "Engine",
+        "Session"
+      ]
+    ],
+    "delivery": "control",
+    "summary": "Measure the attached WebSocket round trip.",
+    "semantics": "Return requestId over the same authenticated session stream. This probe changes no simulation state. Native and WebRTC paths echo a five-byte probe directly."
+  },
+  {
     "id": "Attach",
     "name": "v1:session.attach",
     "kind": "commands",
@@ -800,7 +816,7 @@
     ],
     "delivery": "control",
     "summary": "Attach over a direct transport or the Socket gateway.",
-    "semantics": "Present a ticket, a resume token or both. Verify the saga before allocating transport state. A resume rotates the generation and token.",
+    "semantics": "Select a session transport independently of encoding. Omit transport for the game default. Present a ticket, a resume token or both. Verify the saga before allocating transport state. A resume rotates the generation and token.",
     "result": "AttachAck"
   },
   {
@@ -817,7 +833,7 @@
     ],
     "delivery": "control",
     "summary": "Establish a generation, clock and recovery token.",
-    "semantics": "Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence. For compact games verify the layout hash and request the initial baseline on the negotiated state channel. sendRate limits how often changes can arrive."
+    "semantics": "A native attachment receives a fresh confidential transportKey over the authenticated control link. Never log it. Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence. For compact games verify the layout hash and request the initial baseline on the negotiated state channel. sendRate limits how often changes can arrive."
   },
   {
     "id": "Detach",

@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"net/http"
-	"sync"
 
 	"github.com/yohimik/kit/pkg/pubsub"
 )
@@ -31,6 +30,8 @@ func NewRouter() *Router {
 	return &Router{events: pubsub.NewStaticPool(pubsub.StaticPoolOptions{})}
 }
 
+// Freeze triggers Kit's first dispatch at startup, even before the first request.
+// The private key matches no route, so no middleware runs.
 func (r *Router) Freeze() { r.events.Trigger(context.Background(), struct{}{}) }
 func (r *Router) Before(name string, h Middleware) bool {
 	return r.events.Subscribe(route{before, name}, pubsub.HandlerFunc(h))
@@ -70,10 +71,7 @@ func (r *Router) Dispatch(ctx context.Context, name string) error {
 // Pass the original writer through so WebSocket upgrades and flushing still work.
 type HTTPRouter struct {
 	*Router
-	mux    *http.ServeMux
-	mu     sync.Mutex
-	frozen bool
-	freeze sync.Once
+	mux *http.ServeMux
 }
 type requestKey struct{}
 type exchange struct {
@@ -86,36 +84,43 @@ func Request(ctx context.Context) *http.Request {
 	e, _ := ctx.Value(requestKey{}).(exchange)
 	return e.req
 }
-func (r *HTTPRouter) Freeze() {
-	r.freeze.Do(func() {
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		r.Router.Freeze()
-		r.frozen = true
-	})
+
+type streamRoute struct{ http.Handler }
+
+// HandleStream marks a one-way HTTP response that should end on peer disconnect.
+func (r *HTTPRouter) HandleStream(pattern string, h http.Handler) bool {
+	return r.handle(pattern, h, true)
 }
+
 func (r *HTTPRouter) Handle(pattern string, h http.Handler) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.frozen || h == nil {
+	return r.handle(pattern, h, false)
+}
+
+func (r *HTTPRouter) handle(pattern string, h http.Handler, stream bool) bool {
+	// Kit owns registration and sealing. Only publish accepted routes to ServeMux.
+	if h == nil || !r.Subscribe(pattern, func(ctx context.Context) (context.Context, error) {
+		e := ctx.Value(requestKey{}).(exchange)
+		h.ServeHTTP(e.w, e.req.WithContext(ctx))
+		return ctx, nil
+	}) {
 		return false
 	}
-	r.mux.HandleFunc(pattern, func(w http.ResponseWriter, req *http.Request) {
+	dispatch := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		ctx := context.WithValue(req.Context(), requestKey{}, exchange{w, req})
 		if err := r.Dispatch(ctx, pattern); err != nil {
 			http.Error(w, "forbidden", http.StatusForbidden)
 		}
 	})
-	return r.Subscribe(pattern, func(ctx context.Context) (context.Context, error) {
-		e := ctx.Value(requestKey{}).(exchange)
-		h.ServeHTTP(e.w, e.req.WithContext(ctx))
-		return ctx, nil
-	})
+	if stream {
+		r.mux.Handle(pattern, streamRoute{dispatch})
+	} else {
+		r.mux.Handle(pattern, dispatch)
+	}
+	return true
 }
 func (r *HTTPRouter) HandleFunc(pattern string, h http.HandlerFunc) bool {
 	return h != nil && r.Handle(pattern, h)
 }
 func (r *HTTPRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
-	r.Freeze()
 	r.mux.ServeHTTP(w, req)
 }

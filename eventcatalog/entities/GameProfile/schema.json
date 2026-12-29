@@ -5,10 +5,10 @@
   "additionalProperties": false,
   "properties": {
     "gameId": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/GameID"
     },
     "gameBuild": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/GameBuildID"
     },
     "simulationEncoding": {
       "$ref": "#/$defs/SimulationEncoding"
@@ -42,7 +42,13 @@
     "maxPlayers"
   ],
   "$defs": {
-    "ID": {
+    "GameBuildID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "GameID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,

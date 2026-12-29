@@ -9,7 +9,7 @@ scripts:
   tf-plan: |
     set -eu
     export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token --project=millsmess)"
-    terraform init -reconfigure -input=false -backend-config=bucket=millsmess-stare-tfstate
+    terraform init -reconfigure -input=false -backend-config=bucket=millsmess-stare-tfstate -backend-config="prefix=${GAME_DIR:-staring-contest}"
     terraform plan -input=false -out=tfplan -var=project_id=millsmess -var="image_version=${TF_VAR_image_version:-v$DISPAT_NEW_VERSION}"
 
   tf-apply:
@@ -20,6 +20,8 @@ scripts:
     set -eu
     dispat exec release-guard
     export REGISTRY=us-central1-docker.pkg.dev
+    export GAME="${TF_VAR_game:-stare}"
+    export GAME_DIR="${GAME_DIR:-staring-contest}"
     export VERSION="${TF_VAR_image_version:-v$DISPAT_NEW_VERSION}"
     export AUTH_DIR="$(mktemp -d)"
     trap 'rm -rf "$AUTH_DIR"' EXIT
@@ -32,17 +34,17 @@ scripts:
       docker --config "$AUTH_DIR" login -u oauth2accesstoken --password-stdin "$REGISTRY"
     dispat for socket engine inspector notary --do '
       set -eu
-      image="$REGISTRY/millsmess/stare/$DISPAT_ITEM:$VERSION"
+      image="$REGISTRY/millsmess/$GAME/$DISPAT_ITEM:$VERSION"
       file="../services/$DISPAT_ITEM/Dockerfile"
-      if [ "$DISPAT_ITEM" = engine ]; then file=../examples/staring-contest/Dockerfile; fi
+      if [ "$DISPAT_ITEM" = engine ]; then file=../examples/$GAME_DIR/Dockerfile; fi
       docker build --platform linux/amd64 -f "$file" -t "$image" ..
       docker --config "$AUTH_DIR" push "$image"
     '
 
   site:
     - dispat exec release-guard
-    - gcloud storage rsync --project=millsmess --recursive --cache-control=no-cache --exclude='^index[.]html$' ../examples/staring-contest/dist gs://millsmess-stare-client
-    - gcloud storage cp --project=millsmess --cache-control=no-cache ../examples/staring-contest/dist/index.html gs://millsmess-stare-client/
+    - gcloud storage rsync --project=millsmess --recursive --cache-control=no-cache --exclude='^index[.]html$' ../examples/${GAME_DIR:-staring-contest}/dist gs://millsmess-${TF_VAR_game:-stare}-client
+    - gcloud storage cp --project=millsmess --cache-control=no-cache ../examples/${GAME_DIR:-staring-contest}/dist/index.html gs://millsmess-${TF_VAR_game:-stare}-client/
 
   release-deploy:
     - dispat exec tf-plan --for cwd

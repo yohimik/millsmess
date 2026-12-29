@@ -137,3 +137,9 @@ func TestEphemeralPortCollision(t *testing.T) {
 		t.Fatal(attempts, tcp.Addr(), udp.LocalAddr())
 	}
 }
+
+func TestGameRejectsInvalidOffer(t *testing.T) {
+	if _, _, err := (Relay{}).Game(t.Context(), "not-sdp", nil); err == nil {
+		t.Fatal("invalid offer")
+	}
+}

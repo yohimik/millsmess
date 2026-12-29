@@ -101,13 +101,13 @@ func (a HTTP) Watch(ctx context.Context, request []byte) (<-chan []byte, error) 
 	return events, nil
 }
 
-func (a HTTP) Call(ctx context.Context, connection string, message []byte) ([]byte, error) {
+func (a HTTP) Call(ctx context.Context, connection c.ConnectionID, message []byte) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.Endpoint, bytes.NewReader(message))
 	if err != nil {
 		return nil, err
 	}
 	if connection != "" {
-		req.Header.Set("X-Mme-Connection", connection)
+		req.Header.Set("X-Mme-Connection", string(connection))
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := a.Client.Do(req)

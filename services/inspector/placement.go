@@ -22,15 +22,15 @@ func (b *placement) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request", 400)
 		return
 	}
-	reply := b.place(r.Context(), r.Header.Get("X-Mme-Connection"), raw)
+	reply := b.place(r.Context(), c.ConnectionID(r.Header.Get("X-Mme-Connection")), raw)
 	json.NewEncoder(w).Encode(reply)
 }
 
-func (b *placement) Call(ctx context.Context, key string, raw []byte) ([]byte, error) {
+func (b *placement) Call(ctx context.Context, key c.ConnectionID, raw []byte) ([]byte, error) {
 	return json.Marshal(b.place(ctx, key, raw))
 }
 
-func (b *placement) place(ctx context.Context, key string, raw []byte) (reply ports.PlacementResponse) {
+func (b *placement) place(ctx context.Context, key c.ConnectionID, raw []byte) (reply ports.PlacementResponse) {
 	var h struct{ Type string }
 	if key == "" || json.Unmarshal(raw, &h) != nil {
 		reply.Error = invalid.Error()
@@ -38,7 +38,7 @@ func (b *placement) place(ctx context.Context, key string, raw []byte) (reply po
 	}
 	if h.Type == c.MessageTypeReportPresence {
 		var m c.ReportPresence
-		if json.Unmarshal(raw, &m) != nil || m.Data.ConnectionID != c.ID(key) {
+		if json.Unmarshal(raw, &m) != nil || m.Data.ConnectionID != key {
 			reply.Error = denied.Error()
 			return
 		}
@@ -69,7 +69,7 @@ func (b *placement) place(ctx context.Context, key string, raw []byte) (reply po
 		}
 	}
 	b.mu.Lock()
-	p := b.online[c.ID(key)]
+	p := b.online[key]
 	b.mu.Unlock()
 	if p == nil {
 		reply.Error = denied.Error()

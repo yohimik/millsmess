@@ -56,4 +56,9 @@ func TestHTTPMiddleware(t *testing.T) {
 	if router.HandleFunc("GET /late", h) || router.Before(pattern, func(ctx context.Context) (context.Context, error) { return ctx, nil }) {
 		t.Fatal("late listener")
 	}
+	out := httptest.NewRecorder()
+	router.ServeHTTP(out, httptest.NewRequest("GET", "/late", nil))
+	if out.Code != http.StatusNotFound {
+		t.Fatal("rejected listener installed a route", out.Code)
+	}
 }

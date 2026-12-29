@@ -1039,6 +1039,8 @@ schemaHash and snapshotSchemaHash are contract hashes over the subsets "Contract
 
 The owning service mints each identifier. Other components store, compare and forward it unchanged. Except for the two-digit region prefix of roomId defined in section 6.1, identifiers carry no topology, owner, time or order. The default minting rule for other random identifiers is 128 cryptographically secure bits written as 32 lowercase hexadecimal characters. Consumers accept every valid ID unless a field defines a narrower format.
 
+Declare each identifier by what it identifies. Generate distinct types such as `ProfileID`, `PlayerID`, `RoomID`, `SessionID` and `ConnectionID` and keep those types on optional fields, collection elements and repository parameters. Fields referring to the same entity share its type. For example, `ownerProfileId` and `profileId` both use `ProfileID`, and `requestId` echoes the original `MessageID`. An explicit conversion at the identity boundary can expose a member's profile ID as a player ID. The type distinction adds no tag or prefix to wire values.
+
 | Identifier | Minted by | Scope and lifetime |
 | --- | --- | --- |
 | playerId of a guest | Profiles at RegisterGuest, or Notary for an unregistered temporary token | guest credential lifetime |
@@ -4839,6 +4841,14 @@ The platform tags are browser, console, pc, mac and mobile. A mobile browser is 
 | mobile | As pc and mac for a native application | As pc and mac | RTP or frame envelope |
 
 A client tries only the transports its ticket allows, in its binding order, and falls back without user action. A fallback is a transport switch: the resume token keeps the seat and the generation history, so the session survives it. No public console vendor documentation covers WebRTC, so the reference bindings offer no WebRTC adapter on consoles. The optional QUIC-based adapter enters a binding order only where the profile enables it, at the position the operator configures.
+
+#### Arena transport selection
+
+The example exposes a platform and an ordering preference. On the web, ordered selects WebSocket and unordered selects an unordered WebRTC data channel with zero retransmissions. On native desktop and mobile they select TCP and UDP respectively. Both clients can explicitly request either WebRTC mode or WebSocket. The Arena protocol picker pins one path for comparison and does not silently switch it.
+
+Notary answers public `GET /ping` with an uncached 204. Regional handshake timing measures Socket reachability. Once connected, `Attach.transport` selects the gameplay path for the authenticated seat. `v1:session.ping` echoes a request ID over Socket. Other paths echo a 32-bit probe ID with the last sent tick. A probe cannot claim another seat. Disconnecting Socket revokes all paths. Pion negotiates gameplay on stream 65535 separately from opt-in room media. Audio starts muted and the microphone is acquired only on explicit unmute.
+
+Arena uses a compact native profile for short-lived sessions separate from the full secure UDP protocol in §12.8. The attach acknowledgement over secure WebSocket supplies a fresh secret and direct endpoint when native listeners are enabled. HKDF-SHA256 separates TCP, UDP and each direction. AES-GCM authenticates the routing ID, increasing sequence number and payload. The receiver discards invalid, duplicate and older records. TCP uses length-prefixed frames. A direct packet body is at most 1156 bytes, with big-endian integers. Opcode 0 probes latency, 1 carries a sequence and input, 2 carries a tick, acknowledged sequence and game view, and 255 requests a fresh view. Only the selected path carries input and state. No change means no state update.
 
 ### 12.6 Tick and send rates up to 128 Hz
 

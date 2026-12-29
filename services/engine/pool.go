@@ -15,7 +15,7 @@ import (
 	"github.com/yohimik/millsmess/pkg/sessionengine"
 )
 
-func id() c.ID { return c.ID(rand.Text()) }
+func newMessageID() c.MessageID { return c.MessageID(rand.Text()) }
 
 func count(v int64) c.Counter { return c.Counter(strconv.FormatInt(v, 10)) }
 
@@ -26,11 +26,12 @@ func now() c.Timestamp { return stamp(time.Now()) }
 // pool holds live games that can move between workers in one process.
 // Operations acquire the pool lock before a room lock. Ticks only lock the room.
 type pool struct {
+	paths      gamePaths
 	module     sessionengine.Module
 	profile    session.Profile
 	media      ports.Media
 	mu         sync.Mutex
-	rooms      map[string]*room
+	rooms      map[c.RoomID]*room
 	draining   bool
 	lastActive time.Time
 }
@@ -38,20 +39,20 @@ type pool struct {
 type worker struct {
 	EmptyHandlers
 	open   func(context.Context) error
-	region string
+	region c.RegionID
 	repositories
 	*pool
-	id          string
+	id          c.EngineID
 	maxSessions int
 	sessions    int // guarded by pool.mu
 	rooms       sync.Map
 }
 
 func newPool(module sessionengine.Module, media ports.Media) *pool {
-	return &pool{module: module, profile: module.Describe(), media: media, rooms: map[string]*room{}}
+	return &pool{module: module, profile: module.Describe(), media: media, rooms: map[c.RoomID]*room{}}
 }
 
-func (a *pool) newWorker(id string, maxSessions int) *worker {
+func (a *pool) newWorker(id c.EngineID, maxSessions int) *worker {
 	if maxSessions < 1 {
 		panic("maxSessions must be positive")
 	}
@@ -71,7 +72,7 @@ const (
 
 type peer struct {
 	admission    *c.SyncRoomMember
-	Player       c.ID
+	Player       c.PlayerID
 	generation   c.Counter
 	room         *room
 	player       *participant
@@ -83,6 +84,8 @@ type peer struct {
 	signalStream uint16
 	updates      chan []byte
 	lastJSON     []byte
+	path         gamePath
+	lastSent     uint32
 	output       any
 	media        conference
 	outputState  *stateStream
@@ -97,9 +100,9 @@ type room struct {
 	closing      bool
 	ticking      atomic.Bool
 	mu           sync.Mutex
-	code         string
-	owner        c.ID
-	session      c.ID
+	code         c.RoomID
+	owner        c.PlayerID
+	session      c.SessionID
 	limit        int
 	node         atomic.Pointer[worker]
 	epoch        int64
@@ -108,7 +111,7 @@ type room struct {
 }
 
 // Allocate checks retries first so duplicate deliveries never consume a second slot.
-func (w *worker) Allocate(code string, sessionID c.ID, limit int) error {
+func (w *worker) Allocate(code c.RoomID, sessionID c.SessionID, limit int) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.draining {
@@ -145,7 +148,7 @@ func (w *worker) drop(r *room) {
 func (w *worker) Move(m *c.SyncRoomMember) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.pool.rooms[string(m.Data.RoomID)]
+	r := w.pool.rooms[m.Data.RoomID]
 	if r == nil || r.session != m.Data.SessionID {
 		return ErrRejected
 	}
@@ -172,7 +175,7 @@ func (w *worker) Move(m *c.SyncRoomMember) error {
 func (w *worker) CloseSession(m *c.SyncRoomMember) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.pool.rooms[string(m.Data.RoomID)]
+	r := w.pool.rooms[m.Data.RoomID]
 	if r == nil || r.node.Load() != w || r.session != m.Data.SessionID || count(r.epoch) != m.OwnerEpoch {
 		return
 	}

@@ -27,8 +27,8 @@ func (f fault) Error() string { return string(f) }
 
 const denied fault = "forbidden"
 
-func id() c.ID         { return c.ID(rand.Text()) }
-func now() c.Timestamp { return c.Timestamp(time.Now().UTC().Format("2006-01-02T15:04:05.000Z")) }
+func newMessageID() c.MessageID { return c.MessageID(rand.Text()) }
+func now() c.Timestamp          { return c.Timestamp(time.Now().UTC().Format("2006-01-02T15:04:05.000Z")) }
 
 // Authority is shared by every Socket region in this installation.
 type Authority struct {
@@ -70,7 +70,7 @@ func newAuthority(ctx context.Context, key [32]byte, options ...Option) (*Author
 	if a.maxConnections < 1 || a.maxConnections > 16 {
 		return nil, errors.New("notary.connectionsPerPrincipal must be an integer from 1 to 16")
 	}
-	a.connections = &connectionLimit{max: a.maxConnections, users: make(map[c.ID][]*connection), forgotten: make(map[c.ID]bool)}
+	a.connections = &connectionLimit{max: a.maxConnections, users: make(map[c.PlayerID][]*connection), forgotten: make(map[c.PlayerID]bool)}
 	a.access = a.connections
 	_, err := NewDefault(ctx, a, a.hooks...)
 	if err != nil {
@@ -82,6 +82,10 @@ func newAuthority(ctx context.Context, key [32]byte, options ...Option) (*Author
 func (a *Authority) Service() *Service { return a.service }
 func (a *Authority) register(svc *Service) {
 	a.service = svc
+	svc.HTTP.HandleFunc("GET /ping", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNoContent)
+	})
 	graph := a.PublicAPI(guestapi.GraphQL{Router: svc.GraphQL, Accounts: a.Guests, Allow: a.allow}, svc)
 	svc.HTTP.HandleFunc("POST /graphql", graph)
 }
@@ -148,7 +152,7 @@ func NewServer(ctx context.Context, options ...Option) (*server.Server, error) {
 	s.Handle("GET /regions", directory.Public())
 	s.Handle("POST /account", private(http.HandlerFunc(a.account)))
 	s.Handle("POST /verify", private(http.HandlerFunc(a.verify)))
-	s.Handle("POST /connections", private(http.HandlerFunc(a.watch)))
+	s.HandleStream("POST /connections", private(http.HandlerFunc(a.watch)))
 	if bucket != "" {
 		s.Handle("GET /", site(&url.URL{Scheme: "https", Host: "storage.googleapis.com", Path: "/" + bucket}))
 	}

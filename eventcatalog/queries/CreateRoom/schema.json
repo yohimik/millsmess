@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/CreateRoomData"
@@ -52,13 +52,13 @@
               "additionalProperties": false,
               "properties": {
                 "idempotencyKey": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/IdempotencyKey"
                 },
                 "gameId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/GameID"
                 },
                 "regionId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/RegionID"
                 },
                 "settings": {
                   "$ref": "#/$defs/RoomSettings"
@@ -69,7 +69,7 @@
                   "maximum": 65535
                 },
                 "messageId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 }
               },
               "required": [
@@ -84,7 +84,7 @@
               "additionalProperties": false,
               "properties": {
                 "requestId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 },
                 "stream": {
                   "type": "integer",
@@ -96,7 +96,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "roomId": {
-                      "$ref": "#/$defs/ID"
+                      "$ref": "#/$defs/RoomID"
                     },
                     "revision": {
                       "$ref": "#/$defs/Counter"
@@ -118,7 +118,7 @@
               "additionalProperties": false,
               "properties": {
                 "requestId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 },
                 "stream": {
                   "type": "integer",
@@ -151,6 +151,12 @@
     }
   ],
   "$defs": {
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "Counter": {
       "type": "string",
       "minLength": 1,
@@ -162,13 +168,13 @@
       "additionalProperties": false,
       "properties": {
         "idempotencyKey": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/IdempotencyKey"
         },
         "gameId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/GameID"
         },
         "regionId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/RegionID"
         },
         "settings": {
           "$ref": "#/$defs/RoomSettings"
@@ -181,7 +187,31 @@
         "settings"
       ]
     },
-    "ID": {
+    "GameID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "IdempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "MessageID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "RegionID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "RoomID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,

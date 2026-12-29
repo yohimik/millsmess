@@ -3,6 +3,7 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"cloud.google.com/go/pubsub/v2/pstest"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/twmb/franz-go/pkg/kfake"
+	gameclient "github.com/yohimik/millsmess/clients/go"
 	"github.com/yohimik/millsmess/pkg/bus"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
@@ -30,19 +32,22 @@ import (
 func testService(t *testing.T, app *server.Server, err error, websocket ...bool) string {
 	t.Helper()
 	check(t, err)
-	t.Cleanup(app.Close)
-	srv := httptest.NewServer(app)
-	t.Cleanup(srv.Close)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	check(t, err)
+	url := "http://" + ln.Addr().String()
+	done := make(chan error, 1)
+	go func() { done <- app.Serve(context.Background(), ln) }()
+	t.Cleanup(func() { app.Close(); check(t, <-done) })
 	if len(websocket) > 0 && websocket[0] {
-		return srv.URL
+		return url
 	}
-	resp, err := http.Get(srv.URL + "/healthz")
+	resp, err := http.Get(url + "/healthz")
 	check(t, err)
 	resp.Body.Close()
 	if resp.StatusCode != 200 {
 		t.Fatal(resp.Status)
 	}
-	return srv.URL
+	return url
 }
 
 func TestRegionalStack(t *testing.T) {
@@ -103,6 +108,8 @@ func exerciseRegions(t *testing.T) {
 		t.Setenv("REDIS_ADDR", stores[region].Addr())
 		t.Setenv("REGION", region)
 		cfg := engine.FromEnv()
+		cfg.ICEAddr = ":0"
+		cfg.NativeAddr = "127.0.0.1:0"
 		cfg.Hooks = []engine.RegisterHooks{func(s *engine.Service) { s.OnClient(count(&engines)) }}
 		app, err := engine.NewServer(t.Context(), testGame(), cfg)
 		t.Setenv("ENGINE_HTTP_"+strings.ToUpper(region), testService(t, app, err))
@@ -270,6 +277,41 @@ func exerciseRegions(t *testing.T) {
 	if engines.Load() != 6 || sockets.Load() != 14 || inspectors.Load() != 14 {
 		t.Fatal("unexpected admission counts", engines.Load(), sockets.Load(), inspectors.Load())
 	}
+	t.Run("transport", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+		defer cancel()
+		_, err := gameclient.Ping(ctx, authority)
+		check(t, err)
+		host := guest(t, urls["eu"], authority)
+		room := host.query(c.MessageTypeCreateRoom, object{"gameId": "counter", "regionId": "eu", "idempotencyKey": id(), "settings": object{"visibility": "unlisted", "maxPlayers": 8, "maxSpectators": 0}})["roomId"].(string)
+		host.startWhenAvailable(room)
+		for _, mode := range []gameclient.Protocol{gameclient.WebSocket, gameclient.TCP, gameclient.UDP, gameclient.OrderedRTC, gameclient.UnorderedRTC} {
+			t.Log("start", mode)
+			link, err := gameclient.Connect(ctx, gameclient.Config{BaseURL: authority, SocketURL: gameclient.SocketURL(urls["eu"], "/"), Room: room, Protocol: mode})
+			check(t, err)
+			defer link.Close()
+			next := func() gameclient.State {
+				select {
+				case state := <-link.Updates:
+					return state
+				case <-link.Done():
+					t.Fatal("no state", mode, link.Latency(mode))
+					return gameclient.State{}
+				}
+			}
+			next()
+			check(t, link.Input(1, []byte{1}))
+			for next().Ack == 0 {
+			}
+			// A state update and an independent probe can arrive in either order.
+			for deadline := time.Now().Add(3 * time.Second); link.Latency(mode) <= 0 && time.Now().Before(deadline); {
+				time.Sleep(10 * time.Millisecond)
+			}
+			if link.Latency(mode) <= 0 {
+				t.Fatal("no RTT", mode)
+			}
+		}
+	})
 	for _, raw := range []string{"{", `{"type":"VerifyToken","data":{"token":"bad"}}`, `{"type":c.MessageTypeJoinRoom}`, `{"type":"VerifyToken","data":"invalid"}`} {
 		req, err := http.NewRequest("POST", ins+"/us/placement", strings.NewReader(raw))
 		check(t, err)

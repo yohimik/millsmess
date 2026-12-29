@@ -39,16 +39,16 @@ func (q EngineCommands) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember)
 }
 
 func (q *EngineCommands) send(ctx context.Context, message c.EngineInboxMessage) error {
-	var key c.ID
+	var key string
 	switch m := message.(type) {
 	case *c.PlaceSession:
-		key = m.Data.SessionID
+		key = string(m.Data.SessionID)
 	case *c.SyncRoomMember:
-		key = m.Data.SessionID
+		key = string(m.Data.SessionID)
 	case *c.ClaimAssigned:
-		key = m.Data.SessionID
+		key = string(m.Data.SessionID)
 	case *c.Drain:
-		key = m.Data.EngineID
+		key = string(m.Data.EngineID)
 	default:
 		return bus.ErrRoute
 	}
@@ -58,11 +58,11 @@ func (q *EngineCommands) send(ctx context.Context, message c.EngineInboxMessage)
 	if err != nil {
 		return err
 	}
-	if err = q.Publisher.Publish(ctx, q.Topic, string(key), raw); err != nil {
+	if err = q.Publisher.Publish(ctx, q.Topic, key, raw); err != nil {
 		return err
 	}
 	if m, ok := message.(*c.PlaceSession); ok {
-		return q.Confirmations.WaitPlaced(ctx, string(m.MessageID))
+		return q.Confirmations.WaitPlaced(ctx, m.MessageID)
 	}
 	return nil
 }

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/binary"
 
 	"golang.org/x/time/rate"
@@ -73,6 +74,9 @@ func (w *worker) MediaCandidates(ctx context.Context, msg *c.MediaCandidates) er
 	p := current(ctx)
 	m := &p.media
 	var target ports.MediaPeer
+	if p.signalStream == 65535 {
+		target = p.path.rtc
+	}
 	if m.publishStream == p.signalStream {
 		target = m.publisher
 	}
@@ -112,8 +116,21 @@ func (w *worker) MediaDescription(ctx context.Context, msg *c.MediaDescription) 
 		}
 	}
 	var desc string
-	if key == "" {
-		camera := string(id())
+	if p.signalStream == 65535 {
+		game, ok := w.media.(ports.GameRTC)
+		if !ok || key != "" || p.path.limit == nil || p.path.rtc != nil {
+			return invalid
+		}
+		pc, answer, err := game.Game(ctx, d.Description.Sdp, func(mode c.SessionTransport, data []byte, send ports.GameSend) {
+			p.receiveGame(ctx, mode, data, send)
+		})
+		if err != nil {
+			return invalid
+		}
+		p.path.rtc = pc
+		desc = answer
+	} else if key == "" {
+		camera := rand.Text()
 		var receive func([]byte)
 		if w.profile.Encoding() == "binary" {
 			receive = p.receiver(ctx, camera)
@@ -174,6 +191,6 @@ func (w *worker) MediaDescription(ctx context.Context, msg *c.MediaDescription) 
 		m.feeds[key] = feed{pc, p.signalStream}
 	}
 
-	p.output = c.MediaDescription{Type: c.MessageTypeMediaDescription, MessageID: id(), CorrelationID: msg.CorrelationID, OccurredAt: now(), Version: c.ProtocolVersion, Data: c.MediaDescriptionData{Description: c.MediaSDP{Type: "answer", Sdp: desc}}}
+	p.output = c.MediaDescription{Type: c.MessageTypeMediaDescription, MessageID: newMessageID(), CorrelationID: msg.CorrelationID, OccurredAt: now(), Version: c.ProtocolVersion, Data: c.MediaDescriptionData{Description: c.MediaSDP{Type: "answer", Sdp: desc}}}
 	return nil
 }

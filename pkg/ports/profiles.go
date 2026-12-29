@@ -10,17 +10,22 @@ import (
 // renewal identifiers. Neither profile tokens nor signing keys cross this port.
 type Profiles interface {
 	Available(context.Context) bool
-	RegisterGuest(context.Context, string) (c.ID, error)
-	RegisterMember(context.Context, Registration, c.ID) (MemberGrant, error)
+	RegisterGuest(context.Context, string) (c.PlayerID, error)
+	RegisterMember(context.Context, Registration, c.PlayerID) (MemberGrant, error)
 	SignIn(context.Context, SignInProof) (MemberGrant, error)
 	Renew(context.Context, MemberGrant) (MemberGrant, error)
-	Active(context.Context, c.ID, c.ID) bool
+	Active(context.Context, c.ProfileID, CredentialFamilyID) bool
 }
 type Registration struct{ Username, Email, Password string }
 type SignInProof struct{ Method, Email, Password, Assertion string }
+type CredentialFamilyID string
+type CredentialRotationID string
+
 type MemberGrant struct {
-	Player, Family, Rotation c.ID
-	ClaimState               string
+	Profile    c.ProfileID
+	Family     CredentialFamilyID
+	Rotation   CredentialRotationID
+	ClaimState string
 }
 type MemberAccess struct {
 	c.GuestAccess

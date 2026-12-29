@@ -20,6 +20,7 @@ type Messages struct {
 	ClaimAssigned       ClaimAssignedTopic
 	CapacityAvailable   CapacityAvailableTopic
 	MigrationClaimed    MigrationClaimedTopic
+	PingSession         PingSessionTopic
 	Attach              AttachTopic
 	Detach              DetachTopic
 	MediaDescription    MediaDescriptionTopic
@@ -67,6 +68,7 @@ func newMessages(ctx context.Context) (*Messages, error) {
 	m.ClaimAssigned = ClaimAssignedTopic{r}
 	m.CapacityAvailable = CapacityAvailableTopic{r}
 	m.MigrationClaimed = MigrationClaimedTopic{r}
+	m.PingSession = PingSessionTopic{r}
 	m.Attach = AttachTopic{r}
 	m.Detach = DetachTopic{r}
 	m.MediaDescription = MediaDescriptionTopic{r}
@@ -111,6 +113,7 @@ func (m *Messages) BindChannel(queue, channel string) bool {
 
 	case "Session":
 		return m.BindQueue(queue, channel, bus.Routes{
+			{From: "client", Channel: channel, Message: contracts.MessageTypePingSession}:         m.PingSession.receive,
 			{From: "client", Channel: channel, Message: contracts.MessageTypeAttach}:              m.Attach.receive,
 			{From: "client", Channel: channel, Message: contracts.MessageTypeDetach}:              m.Detach.receive,
 			{From: "Socket", Channel: channel, Message: contracts.MessageTypeMediaDescription}:    m.MediaDescription.receive,
@@ -173,6 +176,10 @@ func (m *Messages) SubscribeCapacityAvailable(handler func(context.Context, *con
 
 func (m *Messages) SubscribeMigrationClaimed(handler func(context.Context, *contracts.MigrationClaimed) error) bool {
 	return m.MigrationClaimed.Subscribe(handler)
+}
+
+func (m *Messages) SubscribePingSession(handler func(context.Context, *contracts.PingSession) error) bool {
+	return m.PingSession.Subscribe(handler)
 }
 
 func (m *Messages) SubscribeAttach(handler func(context.Context, *contracts.Attach) error) bool {

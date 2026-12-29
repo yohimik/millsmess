@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/AttachData"
@@ -69,7 +69,10 @@
                   "$ref": "#/$defs/Digest"
                 },
                 "clientBuild": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/ClientBuildID"
+                },
+                "transport": {
+                  "$ref": "#/$defs/SessionTransport"
                 },
                 "simulationEncodings": {
                   "type": "array",
@@ -98,7 +101,7 @@
                   "maximum": 65535
                 },
                 "messageId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 }
               },
               "required": [
@@ -133,7 +136,7 @@
               "additionalProperties": false,
               "properties": {
                 "requestId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 },
                 "stream": {
                   "type": "integer",
@@ -188,7 +191,10 @@
           "$ref": "#/$defs/Digest"
         },
         "clientBuild": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/ClientBuildID"
+        },
+        "transport": {
+          "$ref": "#/$defs/SessionTransport"
         },
         "simulationEncodings": {
           "type": "array",
@@ -239,6 +245,18 @@
         }
       ]
     },
+    "ClientBuildID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "Counter": {
       "type": "string",
       "minLength": 1,
@@ -251,11 +269,21 @@
       "maxLength": 32,
       "pattern": "^[0-9a-f]{32}$"
     },
-    "ID": {
+    "MessageID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "SessionTransport": {
+      "type": "string",
+      "enum": [
+        "websocket",
+        "tcp",
+        "udp",
+        "webrtc-ordered",
+        "webrtc-unordered"
+      ]
     },
     "SimulationEncoding": {
       "type": "string",

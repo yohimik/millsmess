@@ -104,11 +104,55 @@ func TestDispatchNames(t *testing.T) {
 		if msg.OperationName == "IssueGuestToken" {
 			tag = MessageTypeIssueGuestToken
 		}
-		if MessageID(tag) != name || MessageID(name) != "" {
+		if MessageSchemaID(tag) != name || MessageSchemaID(name) != "" {
 			t.Fatal(name, tag)
 		}
 	}
 	if SocketKind(MessageTypePlaceSession) != "" || SocketKind(MessageTypeConnect) != "control" || SocketKind(MessageTypeStateUpdate) != "frame" {
 		t.Fatal("invalid public routing")
+	}
+}
+
+func TestDistinctIdentifiers(t *testing.T) {
+	var room Room
+	var member SyncRoomMemberData
+	var presence ReportPresenceData
+	var track TrackChangedData
+	var message PlaceSession
+	ids := []any{room.ProfileID, room.RoomID, room.RegionID, room.GameID, member.PlayerID, member.ConnectionID, member.SessionID, presence.SocketID, track.TrackID, message.MessageID, message.CorrelationID, message.Data.EngineID}
+	seen := make(map[reflect.Type]bool)
+	for _, value := range ids {
+		typ := reflect.TypeOf(value)
+		if typ.Kind() != reflect.String || typ.PkgPath() == "" || seen[typ] {
+			t.Fatalf("expected a distinct named identifier, got %v", typ)
+		}
+		seen[typ] = true
+	}
+	var _ ProfileID = room.OwnerProfileID
+	var _ RoomID = member.RoomID
+	var _ []RoomID = presence.RoomIDs
+	var _ *PlayerID = presence.PlayerID
+	var _ *SessionID = room.SessionID
+	var _ MessageID = (AttachAckData{}).RequestID
+}
+
+func TestYarQLTags(t *testing.T) {
+	for _, test := range []struct {
+		value           any
+		field, json, gq string
+	}{
+		{GuestAccess{}, "PlayerID", "playerId", "playerId,id"},
+		{MemberAccess{}, "PlayerID", "playerId", "playerId,id"},
+		{AttachData{}, "ClientBuild", "clientBuild", "clientBuild,id"},
+		{ReportPresenceData{}, "PlayerID", "playerId,omitempty", "playerId,id"},
+		{ReportPresenceData{}, "RoomIDs", "roomIds", "roomIds"},
+		{ListRoomsData{}, "Cursor", "cursor,omitempty", "cursor"},
+		{SignInProof{}, "Assertion", "assertion,omitempty", "assertion"},
+		{RegisterMemberArgs{}, "GuestToken", "guestToken,omitempty", "guestToken"},
+	} {
+		f, ok := reflect.TypeOf(test.value).FieldByName(test.field)
+		if !ok || f.Tag.Get("json") != test.json || f.Tag.Get("gq") != test.gq {
+			t.Errorf("%T.%s has unexpected tags %s", test.value, test.field, f.Tag)
+		}
 	}
 }

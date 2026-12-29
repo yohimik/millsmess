@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/DesyncData"
@@ -61,7 +61,7 @@
               "maximum": 65535
             },
             "messageId": {
-              "$ref": "#/$defs/ID"
+              "$ref": "#/$defs/MessageID"
             }
           },
           "required": [
@@ -73,6 +73,12 @@
     }
   ],
   "$defs": {
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "Counter": {
       "type": "string",
       "minLength": 1,
@@ -101,7 +107,7 @@
       "maxLength": 32,
       "pattern": "^[0-9a-f]{32}$"
     },
-    "ID": {
+    "MessageID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,

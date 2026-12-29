@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/MediaCapabilitiesData"
@@ -54,7 +54,10 @@
                 "audio": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/ID"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
                   },
                   "minItems": 0,
                   "maxItems": 16
@@ -62,7 +65,10 @@
                 "video": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/ID"
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
                   },
                   "minItems": 0,
                   "maxItems": 16
@@ -73,7 +79,7 @@
                   "maximum": 65535
                 },
                 "messageId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 }
               },
               "required": [
@@ -86,7 +92,7 @@
               "additionalProperties": false,
               "properties": {
                 "requestId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 },
                 "stream": {
                   "type": "integer",
@@ -119,7 +125,7 @@
     }
   ],
   "$defs": {
-    "ID": {
+    "CorrelationID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
@@ -132,7 +138,10 @@
         "audio": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/ID"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
           },
           "minItems": 0,
           "maxItems": 16
@@ -140,7 +149,10 @@
         "video": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/ID"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
           },
           "minItems": 0,
           "maxItems": 16
@@ -150,6 +162,12 @@
         "audio",
         "video"
       ]
+    },
+    "MessageID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     },
     "Timestamp": {
       "type": "string",

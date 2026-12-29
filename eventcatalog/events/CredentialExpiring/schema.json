@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/CredentialExpiringData"
@@ -58,7 +58,7 @@
               "maximum": 65535
             },
             "messageId": {
-              "$ref": "#/$defs/ID"
+              "$ref": "#/$defs/MessageID"
             }
           },
           "required": [
@@ -69,6 +69,12 @@
     }
   ],
   "$defs": {
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "CredentialExpiringData": {
       "type": "object",
       "additionalProperties": false,
@@ -81,7 +87,7 @@
         "expiresAt"
       ]
     },
-    "ID": {
+    "MessageID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,

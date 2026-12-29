@@ -40,7 +40,7 @@ type localNode struct {
 }
 
 func (n *localNode) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
-	return n.Allocate(string(m.Data.RoomID), m.Data.SessionID, int(m.Data.Profile.MaxPlayers))
+	return n.Allocate(m.Data.RoomID, m.Data.SessionID, int(m.Data.Profile.MaxPlayers))
 }
 
 func (n *localNode) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
@@ -86,7 +86,7 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 	var pending sync.Map
 	targets := make([]inspector.Target, 0, n)
 	for i := range n {
-		id := fmt.Sprintf("node-%d", i+1)
+		id := c.EngineID(fmt.Sprintf("node-%d", i+1))
 		runner := pool.newWorker(id, limit)
 		if i == 0 && video {
 			runner.open = func(context.Context) error {
@@ -131,6 +131,7 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 		return nil, err
 	}
 	s.Manage(edge)
+	s.Handle("GET /ping", authority.GraphQL())
 	s.Handle("POST /graphql", authority.GraphQL())
 	if dir := os.Getenv("WEB_DIR"); dir != "" {
 		s.Handle("GET /regions", authority.LocalDirectory("/us/"))

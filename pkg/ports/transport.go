@@ -37,7 +37,7 @@ type GuestAPI interface {
 }
 
 type Placement interface {
-	Call(ctx context.Context, connection string, message []byte) ([]byte, error)
+	Call(ctx context.Context, connection c.ConnectionID, message []byte) ([]byte, error)
 }
 
 // Admission holds a verified connection open until its context ends or the
@@ -76,8 +76,8 @@ type Publication interface {
 
 // Binding identifies one verified connection. Socket supplies all fields.
 type Binding struct {
-	Player     c.ID
-	Connection c.ID
+	Player     c.PlayerID
+	Connection c.ConnectionID
 	Generation c.Counter
 }
 
@@ -90,7 +90,7 @@ type Notary interface {
 
 // Principal contains only the verified data needed to bind a connection.
 type Principal struct {
-	Player c.ID
+	Player c.PlayerID
 	Member bool
 	Expiry time.Time
 }
@@ -100,4 +100,17 @@ type PlacementResponse struct {
 	Error      string
 	Result     map[string]any
 	Generation c.Counter
+}
+
+// GamePacket is scoped to an authenticated attachment. Send may be retained
+// for asynchronous state updates. A false return drops a stale update.
+type GameSend func([]byte) bool
+type GamePacket func(remote string, data []byte, send GameSend)
+type GameListener interface {
+	ListenGame(context.Context, string, GamePacket) (net.Addr, error)
+}
+
+// GameRTC negotiates gameplay channels independently of the microphone.
+type GameRTC interface {
+	Game(context.Context, string, func(c.SessionTransport, []byte, GameSend)) (MediaPeer, string, error)
 }

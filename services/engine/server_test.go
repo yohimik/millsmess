@@ -23,13 +23,13 @@ type store struct {
 	refused bool
 }
 
-func (s *store) Place(context.Context, string, string, string) error { return nil }
+func (s *store) Place(context.Context, c.SessionID, c.RoomID, c.MessageID) error { return nil }
 
-func (s *store) Refuse(context.Context, string) error { s.refused = true; return nil }
+func (s *store) Refuse(context.Context, c.MessageID) error { s.refused = true; return nil }
 
-func (s *store) Room(ctx context.Context, key string) (string, error) { return "", ctx.Err() }
+func (s *store) Room(ctx context.Context, key c.SessionID) (c.RoomID, error) { return "", ctx.Err() }
 
-func (s *store) Take(ctx context.Context, region, key string) (*c.SyncRoomMember, error) {
+func (s *store) Take(ctx context.Context, region c.RegionID, key c.ConnectionID) (*c.SyncRoomMember, error) {
 	return &c.SyncRoomMember{}, ctx.Err()
 }
 

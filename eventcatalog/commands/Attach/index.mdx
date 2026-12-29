@@ -23,7 +23,7 @@ Wire name `v1:session.attach`
 
 ## Handling
 
-Present a ticket, a resume token or both. Verify the saga before allocating transport state. A resume rotates the generation and token.
+Select a session transport independently of encoding. Omit transport for the game default. Present a ticket, a resume token or both. Verify the saga before allocating transport state. A resume rotates the generation and token.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 

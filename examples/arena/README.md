@@ -2,6 +2,28 @@
 
 Collect stars in a six-player room. Steer with the arrow keys, WASD, or by dragging across the arena. Each star adds one to the current game score. Leaving clears the score. No account or persistent points are created.
 
+[Play online](https://arena.millsmess.dev/). Choose US or Europe, select a gameplay transport and join. A cold regional server can take a minute to start. Send a friend the invite link to play in the same room.
+
+The lobby measures Notary HTTP and regional Socket handshake times. Once attached, the client displays round trips over each available gameplay transport. A dash means no reply yet. Only the selected transport carries gameplay. Socket stays open for authentication and room control.
+
+| Client | Ordered default | Unordered default | Other choices |
+| --- | --- | --- | --- |
+| Browser | WebSocket | WebRTC unordered | WebRTC ordered |
+| Native desktop or mobile | TCP | UDP | WebSocket and both WebRTC modes |
+
+Use `sessionTransport(platform, ordered)` in [TypeScript](../../clients/typescript/src/session.ts) or `client.Select(platform, ordered)` in [Go](../../clients/go/session.go). To pin a transport, pass its name explicitly. Native sockets require the Go client.
+
+## Desktop
+
+The [terminal client](desktop/main.go) requires no JavaScript. From the repository root, build the Windows x64, Linux x64 and universal macOS executables with Go and either lipo or LLVM lipo.
+
+```sh
+dispat run desktop --since all --package star-skiff
+.dispat/arena/arena-macos-universal -region eu -protocol udp
+```
+
+Choose U or E and keys 1–5, then Enter. Steer with WASD, arrows or a click. Esc quits. Pass `-room ID` to join a friend. Use `-smoke` to exit after a confirmed input and RTT. For local Compose, add `-server http://127.0.0.1:5173` with Vite running. Room voice and video are browser features.
+
 ## One-file backend
 
 [main.go](main.go) implements the [session interface](../../pkg/session/session.go) and registers a new session factory with [Engine](../../services/engine/server.go). Each room has its own ships and stars. [game/game.go](game/game.go) contains the deterministic rules shared with the Wasm prediction build.
@@ -35,13 +57,13 @@ The shards simulate two regions on a single Docker host. Each has one Socket, on
 
 Each Engine reads `MILLSMESS_ENGINE_MAX_SESSIONS` at startup. For example, set it to `2` before starting Compose to allow two concurrent sessions **per region** in this topology. The example uses the small class, with a default and ceiling of 64. Recreate the Engine containers to apply a changed environment value. Inspector reads the declared limit from the regional Engine over private HTTP and skips full targets. Engine also enforces the limit locally. Existing sessions can still accept players within their seat and load budgets.
 
-Inspector publishes `PlaceSession` and `SyncRoomMember` to the regional Kafka topic in session order. Engine validates those messages and writes the placement index and temporary admission to Redis. The index expires ten minutes after placement or the last admission. The gateway opens a private Engine stream for that connection. Live inputs and snapshots use WebSocket. The smoke test uses Node 26 and checks both regional routes, cross-region guest verification, room isolation, attachment and prediction.
+Inspector publishes `PlaceSession` and `SyncRoomMember` to the regional Kafka topic in session order. Engine validates those messages and writes the placement index and temporary admission to Redis. The index expires ten minutes after placement or the last admission. The gateway opens a private Engine stream for that connection. The default WebSocket path carries inputs and snapshots. The smoke test uses Node 26 and checks both regional routes, cross-region guest verification, room isolation, attachment and prediction.
 
 This development topology uses plaintext internal transports and ephemeral state. It has no multi-host failover or durable recovery. Restarting Notary closes active admission streams. Use `dispat run stop --since all` to stop the game. Other games can define their own images, services and private networks beside their own source.
 
 ## WebSocket driver
 
-Both shards use [dgrr WebSocket](../../pkg/adapters/dgrrws) for the public Socket endpoint and private Engine link. Leave `WS_DRIVER` unset or set it to `dgrr`. Clients connect with a guest token and the `mme.v1` subprotocol. Star Skiff keeps native TCP and UDP listeners disabled.
+Both shards use [dgrr WebSocket](../../pkg/adapters/dgrrws) for the public Socket endpoint and private Engine link. Leave `WS_DRIVER` unset or set it to `dgrr`. Clients connect with a guest token and the `mme.v1` subprotocol. Engine accepts framed TCP and UDP gameplay on port 42201 in the US and 42101 in Europe under Compose. Pion multiplexes ICE on 42200 and 42100 respectively.
 
 ## Google Cloud Pub/Sub
 
@@ -81,7 +103,7 @@ From the repository root, `dispat run generate --package typescript-client --sin
 
 ## Local game with optional video
 
-The Compose game runs without video. To try the WebRTC relay and local multi-worker migration, use Go 1.27.5. From the repository root run
+Room audio starts muted. Click **Unmute** to request microphone access and **Mute** to stop capture. Camera access is separate. Only players in the same room receive published tracks. To try the local multi-worker setup, use Go 1.27.5. From the repository root run
 
 ```sh
 dispat run video --since all
@@ -89,7 +111,7 @@ dispat run video --since all
 
 1. Open [Star Skiff](http://127.0.0.1:8090). Notary issues a temporary guest token. The browser connects to Socket with that token, creates an unlisted room, starts a session and attaches to Engine.
 2. Select **Copy invite** and open the link in another browser tab. Each tab gets its own guest token.
-3. Select **Start video chat** in both tabs and grant camera and microphone access. **Leave video chat** keeps the game running. Omit `-video` at startup to disable signaling and hide the control.
+3. Select **Start video chat** in both tabs and grant camera access. Use **Unmute** for voice. **Leave video chat** keeps the game running. Omit `-video` at startup to disable signaling and hide the control.
 
 Media uses Pion WebRTC. Each participating player sends one VP8/Opus stream to Engine, which forwards packets to interested room peers. No recording is enabled. Use localhost for this demo. Remote browsers require HTTPS and secure WebSockets for camera access, and some networks need TURN. This example has no TURN configuration.
 

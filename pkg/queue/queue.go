@@ -14,11 +14,25 @@ import (
 func Topic(region string) string { return "mme." + region + ".engine.node-1" }
 
 type Config struct {
-	Kafka, Driver, Project string
+	Kafka, Driver, Project, Namespace string
+}
+
+func (cfg Config) Topic(region string) string {
+	if cfg.Namespace != "" {
+		return cfg.Namespace + "." + Topic(region)
+	}
+	return Topic(region)
+}
+
+func (cfg Config) Group(region string) string {
+	if cfg.Namespace != "" {
+		return cfg.Namespace + "-" + region
+	}
+	return "stare-" + region
 }
 
 func FromEnv() Config {
-	return Config{Kafka: os.Getenv("KAFKA_ADDR"), Driver: os.Getenv("QUEUE_DRIVER"), Project: os.Getenv("GOOGLE_CLOUD_PROJECT")}
+	return Config{Namespace: os.Getenv("MILLSMESS_NAMESPACE"), Kafka: os.Getenv("KAFKA_ADDR"), Driver: os.Getenv("QUEUE_DRIVER"), Project: os.Getenv("GOOGLE_CLOUD_PROJECT")}
 }
 
 func (cfg Config) Open(ctx context.Context, inbox string) (ports.Queue, error) {
@@ -34,7 +48,7 @@ func (cfg Config) Open(ctx context.Context, inbox string) (ports.Queue, error) {
 		if inbox != "" {
 			return gcpubsub.Open(ctx, project, inbox)
 		}
-		return gcpubsub.Open(ctx, project, "", Topic("us"), Topic("eu"))
+		return gcpubsub.Open(ctx, project, "", cfg.Topic("us"), cfg.Topic("eu"))
 	default:
 		return nil, errors.New("QUEUE_DRIVER must be kafka or pubsub")
 	}

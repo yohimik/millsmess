@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "properties": {
     "messageId": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/MessageID"
     },
     "type": {
       "type": "string",
@@ -19,7 +19,7 @@
       "$ref": "#/$defs/Timestamp"
     },
     "correlationId": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/CorrelationID"
     },
     "data": {
       "$ref": "#/$defs/CloseConnectionsData"
@@ -39,10 +39,10 @@
       "additionalProperties": false,
       "properties": {
         "socketId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/SocketID"
         },
         "playerId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/PlayerID"
         },
         "reason": {
           "type": "string",
@@ -58,7 +58,25 @@
         "reason"
       ]
     },
-    "ID": {
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "MessageID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "PlayerID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "SocketID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,

@@ -3,563 +3,588 @@
 package contracts
 
 type Ack struct {
-	AckSequence Counter `json:"ackSequence"`
-	AckBits     int64   `json:"ackBits"`
+	AckSequence Counter `json:"ackSequence" gq:"ackSequence"`
+	AckBits     int64   `json:"ackBits" gq:"ackBits"`
 }
 
 type AdmitConnection struct {
-	MessageID     ID                  `json:"messageId"`
-	Type          string              `json:"type"`
-	Version       string              `json:"version"`
-	OccurredAt    Timestamp           `json:"occurredAt"`
-	CorrelationID ID                  `json:"correlationId"`
-	Data          AdmitConnectionData `json:"data"`
+	MessageID     MessageID           `json:"messageId" gq:"messageId,id"`
+	Type          string              `json:"type" gq:"type"`
+	Version       string              `json:"version" gq:"version"`
+	OccurredAt    Timestamp           `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID       `json:"correlationId" gq:"correlationId,id"`
+	Data          AdmitConnectionData `json:"data" gq:"data"`
 }
 
 type AdmitConnectionData struct {
-	ConnectionID ID      `json:"connectionId"`
-	Generation   Counter `json:"generation"`
-	Token        string  `json:"token"`
+	ConnectionID ConnectionID `json:"connectionId" gq:"connectionId,id"`
+	Generation   Counter      `json:"generation" gq:"generation"`
+	Token        string       `json:"token" gq:"token"`
 }
 
 type Attach struct {
-	MessageID     ID         `json:"messageId"`
-	Type          string     `json:"type"`
-	Version       string     `json:"version"`
-	OccurredAt    Timestamp  `json:"occurredAt"`
-	CorrelationID ID         `json:"correlationId"`
-	Data          AttachData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          AttachData    `json:"data" gq:"data"`
 }
 
 type AttachAck struct {
-	MessageID     ID            `json:"messageId"`
-	Type          string        `json:"type"`
-	Version       string        `json:"version"`
-	OccurredAt    Timestamp     `json:"occurredAt"`
-	CorrelationID ID            `json:"correlationId"`
-	Data          AttachAckData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          AttachAckData `json:"data" gq:"data"`
 }
 
 type AttachAckData struct {
-	RequestID          ID                 `json:"requestId"`
-	Protocol           int64              `json:"protocol"`
-	OwnerEpoch         Counter            `json:"ownerEpoch"`
-	Generation         Counter            `json:"generation"`
-	ServerTick         Counter            `json:"serverTick"`
-	TickRate           int64              `json:"tickRate"`
-	SendRate           int64              `json:"sendRate"`
-	SimulationEncoding SimulationEncoding `json:"simulationEncoding"`
-	Lanes              []LaneBinding      `json:"lanes"`
-	SnapshotSchemaHash Digest             `json:"snapshotSchemaHash"`
-	SyncModel          string             `json:"syncModel"`
-	Role               string             `json:"role"`
-	Seed               Counter            `json:"seed"`
-	Roster             []SessionPlayer    `json:"roster"`
-	Options            Bytes              `json:"options"`
-	ResumeToken        string             `json:"resumeToken"`
+	TransportKey       *Bytes             `json:"transportKey,omitempty" gq:"transportKey"`
+	NativeAddress      *string            `json:"nativeAddress,omitempty" gq:"nativeAddress"`
+	RequestID          MessageID          `json:"requestId" gq:"requestId,id"`
+	Protocol           int64              `json:"protocol" gq:"protocol"`
+	OwnerEpoch         Counter            `json:"ownerEpoch" gq:"ownerEpoch"`
+	Generation         Counter            `json:"generation" gq:"generation"`
+	ServerTick         Counter            `json:"serverTick" gq:"serverTick"`
+	TickRate           int64              `json:"tickRate" gq:"tickRate"`
+	SendRate           int64              `json:"sendRate" gq:"sendRate"`
+	SimulationEncoding SimulationEncoding `json:"simulationEncoding" gq:"simulationEncoding"`
+	Lanes              []LaneBinding      `json:"lanes" gq:"lanes"`
+	SnapshotSchemaHash Digest             `json:"snapshotSchemaHash" gq:"snapshotSchemaHash"`
+	SyncModel          string             `json:"syncModel" gq:"syncModel"`
+	Role               string             `json:"role" gq:"role"`
+	Seed               Counter            `json:"seed" gq:"seed"`
+	Roster             []SessionPlayer    `json:"roster" gq:"roster"`
+	Options            Bytes              `json:"options" gq:"options"`
+	ResumeToken        string             `json:"resumeToken" gq:"resumeToken"`
 }
 
 type AttachData struct {
-	Protocol            int64                `json:"protocol"`
-	Supported           []int64              `json:"supported"`
-	SchemaHash          Digest               `json:"schemaHash"`
-	ClientBuild         ID                   `json:"clientBuild"`
-	SimulationEncodings []SimulationEncoding `json:"simulationEncodings"`
-	NextInputSequence   Counter              `json:"nextInputSequence"`
-	Ticket              *string              `json:"ticket,omitempty"`
-	ResumeToken         *string              `json:"resumeToken,omitempty"`
+	Protocol            int64                `json:"protocol" gq:"protocol"`
+	Supported           []int64              `json:"supported" gq:"supported"`
+	SchemaHash          Digest               `json:"schemaHash" gq:"schemaHash"`
+	ClientBuild         ClientBuildID        `json:"clientBuild" gq:"clientBuild,id"`
+	Transport           *SessionTransport    `json:"transport,omitempty" gq:"transport"`
+	SimulationEncodings []SimulationEncoding `json:"simulationEncodings" gq:"simulationEncodings"`
+	NextInputSequence   Counter              `json:"nextInputSequence" gq:"nextInputSequence"`
+	Ticket              *string              `json:"ticket,omitempty" gq:"ticket"`
+	ResumeToken         *string              `json:"resumeToken,omitempty" gq:"resumeToken"`
 }
 
 type AttachRedirect struct {
-	MessageID     ID                 `json:"messageId"`
-	Type          string             `json:"type"`
-	Version       string             `json:"version"`
-	OccurredAt    Timestamp          `json:"occurredAt"`
-	CorrelationID ID                 `json:"correlationId"`
-	Data          AttachRedirectData `json:"data"`
+	MessageID     MessageID          `json:"messageId" gq:"messageId,id"`
+	Type          string             `json:"type" gq:"type"`
+	Version       string             `json:"version" gq:"version"`
+	OccurredAt    Timestamp          `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID      `json:"correlationId" gq:"correlationId,id"`
+	Data          AttachRedirectData `json:"data" gq:"data"`
 }
 
 type AttachRedirectData struct {
-	RoomID           ID       `json:"roomId"`
-	SessionID        ID       `json:"sessionId"`
-	EngineID         ID       `json:"engineId"`
-	OwnerEpoch       Counter  `json:"ownerEpoch"`
-	ClaimID          ID       `json:"claimId"`
-	Ticket           string   `json:"ticket"`
-	AttachmentSecret Bytes    `json:"attachmentSecret"`
-	Addresses        []string `json:"addresses"`
+	RoomID           RoomID    `json:"roomId" gq:"roomId,id"`
+	SessionID        SessionID `json:"sessionId" gq:"sessionId,id"`
+	EngineID         EngineID  `json:"engineId" gq:"engineId,id"`
+	OwnerEpoch       Counter   `json:"ownerEpoch" gq:"ownerEpoch"`
+	ClaimID          ClaimID   `json:"claimId" gq:"claimId,id"`
+	Ticket           string    `json:"ticket" gq:"ticket"`
+	AttachmentSecret Bytes     `json:"attachmentSecret" gq:"attachmentSecret"`
+	Addresses        []string  `json:"addresses" gq:"addresses"`
 }
 
 type Bytes string
 
 type CapacityAvailable struct {
-	MessageID           ID                    `json:"messageId"`
-	Type                string                `json:"type"`
-	Version             string                `json:"version"`
-	OccurredAt          Timestamp             `json:"occurredAt"`
-	CorrelationID       ID                    `json:"correlationId"`
-	RegionID            ID                    `json:"regionId"`
-	ProducerID          ID                    `json:"producerId"`
-	ProducerIncarnation Counter               `json:"producerIncarnation"`
-	Key                 ID                    `json:"key"`
-	Hop                 int64                 `json:"hop"`
-	ExpiresAt           Timestamp             `json:"expiresAt"`
-	Data                CapacityAvailableData `json:"data"`
+	MessageID           MessageID             `json:"messageId" gq:"messageId,id"`
+	Type                string                `json:"type" gq:"type"`
+	Version             string                `json:"version" gq:"version"`
+	OccurredAt          Timestamp             `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID         `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID              `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID            `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter               `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey              `json:"key" gq:"key"`
+	Hop                 int64                 `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp             `json:"expiresAt" gq:"expiresAt"`
+	Data                CapacityAvailableData `json:"data" gq:"data"`
 }
 
 type CapacityAvailableData struct {
-	EngineID      ID      `json:"engineId"`
-	CapacityUnits int64   `json:"capacityUnits"`
-	EgressMbps    int64   `json:"egressMbps"`
-	MediaUnits    int64   `json:"mediaUnits"`
-	MemoryBytes   Counter `json:"memoryBytes"`
+	EngineID      EngineID `json:"engineId" gq:"engineId,id"`
+	CapacityUnits int64    `json:"capacityUnits" gq:"capacityUnits"`
+	EgressMbps    int64    `json:"egressMbps" gq:"egressMbps"`
+	MediaUnits    int64    `json:"mediaUnits" gq:"mediaUnits"`
+	MemoryBytes   Counter  `json:"memoryBytes" gq:"memoryBytes"`
 }
 
 type ClaimAssigned struct {
-	MessageID           ID                `json:"messageId"`
-	Type                string            `json:"type"`
-	Version             string            `json:"version"`
-	OccurredAt          Timestamp         `json:"occurredAt"`
-	CorrelationID       ID                `json:"correlationId"`
-	RegionID            ID                `json:"regionId"`
-	ProducerID          ID                `json:"producerId"`
-	ProducerIncarnation Counter           `json:"producerIncarnation"`
-	Key                 ID                `json:"key"`
-	Hop                 int64             `json:"hop"`
-	ExpiresAt           Timestamp         `json:"expiresAt"`
-	OwnerEpoch          Counter           `json:"ownerEpoch"`
-	Data                ClaimAssignedData `json:"data"`
+	MessageID           MessageID         `json:"messageId" gq:"messageId,id"`
+	Type                string            `json:"type" gq:"type"`
+	Version             string            `json:"version" gq:"version"`
+	OccurredAt          Timestamp         `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID     `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID          `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID        `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter           `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey          `json:"key" gq:"key"`
+	Hop                 int64             `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp         `json:"expiresAt" gq:"expiresAt"`
+	OwnerEpoch          Counter           `json:"ownerEpoch" gq:"ownerEpoch"`
+	Data                ClaimAssignedData `json:"data" gq:"data"`
 }
 
 type ClaimAssignedData struct {
-	SessionID      ID `json:"sessionId"`
-	ClaimID        ID `json:"claimId"`
-	SourceEngineID ID `json:"sourceEngineId"`
-	TargetEngineID ID `json:"targetEngineId"`
+	SessionID      SessionID `json:"sessionId" gq:"sessionId,id"`
+	ClaimID        ClaimID   `json:"claimId" gq:"claimId,id"`
+	SourceEngineID EngineID  `json:"sourceEngineId" gq:"sourceEngineId,id"`
+	TargetEngineID EngineID  `json:"targetEngineId" gq:"targetEngineId,id"`
 }
 
+type ClaimID string
+
+type ClientBuildID string
+
 type CloseConnections struct {
-	MessageID     ID                   `json:"messageId"`
-	Type          string               `json:"type"`
-	Version       string               `json:"version"`
-	OccurredAt    Timestamp            `json:"occurredAt"`
-	CorrelationID ID                   `json:"correlationId"`
-	Data          CloseConnectionsData `json:"data"`
+	MessageID     MessageID            `json:"messageId" gq:"messageId,id"`
+	Type          string               `json:"type" gq:"type"`
+	Version       string               `json:"version" gq:"version"`
+	OccurredAt    Timestamp            `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID        `json:"correlationId" gq:"correlationId,id"`
+	Data          CloseConnectionsData `json:"data" gq:"data"`
 }
 
 type CloseConnectionsData struct {
-	SocketID ID     `json:"socketId"`
-	PlayerID ID     `json:"playerId"`
-	Reason   string `json:"reason"`
+	SocketID SocketID `json:"socketId" gq:"socketId,id"`
+	PlayerID PlayerID `json:"playerId" gq:"playerId,id"`
+	Reason   string   `json:"reason" gq:"reason"`
 }
 
 type CloseRoom struct {
-	MessageID     ID            `json:"messageId"`
-	Type          string        `json:"type"`
-	Version       string        `json:"version"`
-	OccurredAt    Timestamp     `json:"occurredAt"`
-	CorrelationID ID            `json:"correlationId"`
-	Data          CloseRoomData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          CloseRoomData `json:"data" gq:"data"`
 }
 
 type CloseRoomData struct {
-	IdempotencyKey ID `json:"idempotencyKey"`
-	RoomID         ID `json:"roomId"`
+	IdempotencyKey IdempotencyKey `json:"idempotencyKey" gq:"idempotencyKey"`
+	RoomID         RoomID         `json:"roomId" gq:"roomId,id"`
 }
 
+type ClusterID string
+
 type Connect struct {
-	MessageID     ID          `json:"messageId"`
-	Type          string      `json:"type"`
-	Version       string      `json:"version"`
-	OccurredAt    Timestamp   `json:"occurredAt"`
-	CorrelationID ID          `json:"correlationId"`
-	Data          ConnectData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          ConnectData   `json:"data" gq:"data"`
 }
 
 type ConnectData struct {
-	Token string `json:"token"`
+	Token string `json:"token" gq:"token"`
 }
 
 type ConnectedPlayer struct {
-	PlayerID     ID `json:"playerId"`
-	ConnectionID ID `json:"connectionId"`
+	PlayerID     PlayerID     `json:"playerId" gq:"playerId,id"`
+	ConnectionID ConnectionID `json:"connectionId" gq:"connectionId,id"`
 }
 
+type ConnectionID string
+
 type ConnectionSuperseded struct {
-	MessageID     ID                       `json:"messageId"`
-	Type          string                   `json:"type"`
-	Version       string                   `json:"version"`
-	OccurredAt    Timestamp                `json:"occurredAt"`
-	CorrelationID ID                       `json:"correlationId"`
-	Data          ConnectionSupersededData `json:"data"`
+	MessageID     MessageID                `json:"messageId" gq:"messageId,id"`
+	Type          string                   `json:"type" gq:"type"`
+	Version       string                   `json:"version" gq:"version"`
+	OccurredAt    Timestamp                `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID            `json:"correlationId" gq:"correlationId,id"`
+	Data          ConnectionSupersededData `json:"data" gq:"data"`
 }
 
 type ConnectionSupersededData struct {
-	ConnectionID ID      `json:"connectionId"`
-	Generation   Counter `json:"generation"`
+	ConnectionID ConnectionID `json:"connectionId" gq:"connectionId,id"`
+	Generation   Counter      `json:"generation" gq:"generation"`
 }
+
+type CorrelationID string
 
 type Counter string
 
 type CreateGroup struct {
-	MessageID     ID              `json:"messageId"`
-	Type          string          `json:"type"`
-	Version       string          `json:"version"`
-	OccurredAt    Timestamp       `json:"occurredAt"`
-	CorrelationID ID              `json:"correlationId"`
-	Data          CreateGroupData `json:"data"`
+	MessageID     MessageID       `json:"messageId" gq:"messageId,id"`
+	Type          string          `json:"type" gq:"type"`
+	Version       string          `json:"version" gq:"version"`
+	OccurredAt    Timestamp       `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID   `json:"correlationId" gq:"correlationId,id"`
+	Data          CreateGroupData `json:"data" gq:"data"`
 }
 
 type CreateGroupData struct {
-	GroupID ID `json:"groupId"`
+	GroupID GroupID `json:"groupId" gq:"groupId,id"`
 }
 
 type CreateRoom struct {
-	MessageID     ID             `json:"messageId"`
-	Type          string         `json:"type"`
-	Version       string         `json:"version"`
-	OccurredAt    Timestamp      `json:"occurredAt"`
-	CorrelationID ID             `json:"correlationId"`
-	Data          CreateRoomData `json:"data"`
+	MessageID     MessageID      `json:"messageId" gq:"messageId,id"`
+	Type          string         `json:"type" gq:"type"`
+	Version       string         `json:"version" gq:"version"`
+	OccurredAt    Timestamp      `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID  `json:"correlationId" gq:"correlationId,id"`
+	Data          CreateRoomData `json:"data" gq:"data"`
 }
 
 type CreateRoomData struct {
-	IdempotencyKey ID           `json:"idempotencyKey"`
-	GameID         ID           `json:"gameId"`
-	RegionID       ID           `json:"regionId"`
-	Settings       RoomSettings `json:"settings"`
+	IdempotencyKey IdempotencyKey `json:"idempotencyKey" gq:"idempotencyKey"`
+	GameID         GameID         `json:"gameId" gq:"gameId,id"`
+	RegionID       RegionID       `json:"regionId" gq:"regionId,id"`
+	Settings       RoomSettings   `json:"settings" gq:"settings"`
 }
 
 type CredentialExpiring struct {
-	MessageID     ID                     `json:"messageId"`
-	Type          string                 `json:"type"`
-	Version       string                 `json:"version"`
-	OccurredAt    Timestamp              `json:"occurredAt"`
-	CorrelationID ID                     `json:"correlationId"`
-	Data          CredentialExpiringData `json:"data"`
+	MessageID     MessageID              `json:"messageId" gq:"messageId,id"`
+	Type          string                 `json:"type" gq:"type"`
+	Version       string                 `json:"version" gq:"version"`
+	OccurredAt    Timestamp              `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID          `json:"correlationId" gq:"correlationId,id"`
+	Data          CredentialExpiringData `json:"data" gq:"data"`
 }
 
 type CredentialExpiringData struct {
-	ExpiresAt Timestamp `json:"expiresAt"`
+	ExpiresAt Timestamp `json:"expiresAt" gq:"expiresAt"`
 }
 
+type Cursor string
+
 type DeleteAccount struct {
-	MessageID     ID                `json:"messageId"`
-	Type          string            `json:"type"`
-	Version       string            `json:"version"`
-	OccurredAt    Timestamp         `json:"occurredAt"`
-	CorrelationID ID                `json:"correlationId"`
-	Data          DeleteAccountData `json:"data"`
+	MessageID     MessageID         `json:"messageId" gq:"messageId,id"`
+	Type          string            `json:"type" gq:"type"`
+	Version       string            `json:"version" gq:"version"`
+	OccurredAt    Timestamp         `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID     `json:"correlationId" gq:"correlationId,id"`
+	Data          DeleteAccountData `json:"data" gq:"data"`
 }
 
 type DeleteAccountData struct {
-	IdempotencyKey ID `json:"idempotencyKey"`
+	IdempotencyKey IdempotencyKey `json:"idempotencyKey" gq:"idempotencyKey"`
 }
 
 type DeliverProjection struct {
-	MessageID           ID                    `json:"messageId"`
-	Type                string                `json:"type"`
-	Version             string                `json:"version"`
-	OccurredAt          Timestamp             `json:"occurredAt"`
-	CorrelationID       ID                    `json:"correlationId"`
-	RegionID            ID                    `json:"regionId"`
-	ProducerID          ID                    `json:"producerId"`
-	ProducerIncarnation Counter               `json:"producerIncarnation"`
-	Key                 ID                    `json:"key"`
-	Hop                 int64                 `json:"hop"`
-	ExpiresAt           Timestamp             `json:"expiresAt"`
-	Data                DeliverProjectionData `json:"data"`
+	MessageID           MessageID             `json:"messageId" gq:"messageId,id"`
+	Type                string                `json:"type" gq:"type"`
+	Version             string                `json:"version" gq:"version"`
+	OccurredAt          Timestamp             `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID         `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID              `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID            `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter               `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey              `json:"key" gq:"key"`
+	Hop                 int64                 `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp             `json:"expiresAt" gq:"expiresAt"`
+	Data                DeliverProjectionData `json:"data" gq:"data"`
 }
 
 type DeliverProjectionData struct {
-	SocketID       ID      `json:"socketId"`
-	RoomID         ID      `json:"roomId"`
-	PlayerID       *ID     `json:"playerId,omitempty"`
-	ProjectionType string  `json:"projectionType"`
-	Revision       Counter `json:"revision"`
-	Body           Bytes   `json:"body"`
+	SocketID       SocketID  `json:"socketId" gq:"socketId,id"`
+	RoomID         RoomID    `json:"roomId" gq:"roomId,id"`
+	PlayerID       *PlayerID `json:"playerId,omitempty" gq:"playerId,id"`
+	ProjectionType string    `json:"projectionType" gq:"projectionType"`
+	Revision       Counter   `json:"revision" gq:"revision"`
+	Body           Bytes     `json:"body" gq:"body"`
 }
 
 type Desync struct {
-	MessageID     ID         `json:"messageId"`
-	Type          string     `json:"type"`
-	Version       string     `json:"version"`
-	OccurredAt    Timestamp  `json:"occurredAt"`
-	CorrelationID ID         `json:"correlationId"`
-	Data          DesyncData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          DesyncData    `json:"data" gq:"data"`
 }
 
 type DesyncData struct {
-	Tick   Counter `json:"tick"`
-	Digest Digest  `json:"digest"`
+	Tick   Counter `json:"tick" gq:"tick"`
+	Digest Digest  `json:"digest" gq:"digest"`
 }
 
 type Detach struct {
-	MessageID     ID         `json:"messageId"`
-	Type          string     `json:"type"`
-	Version       string     `json:"version"`
-	OccurredAt    Timestamp  `json:"occurredAt"`
-	CorrelationID ID         `json:"correlationId"`
-	Data          DetachData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          DetachData    `json:"data" gq:"data"`
 }
 
 type DetachData struct {
-	Reason ID `json:"reason"`
+	Reason string `json:"reason" gq:"reason"`
 }
 
 type Digest string
 
 type DigestReport struct {
-	Lane       string           `json:"lane"`
-	Kind       string           `json:"kind"`
-	Generation Counter          `json:"generation"`
-	Sequence   Counter          `json:"sequence"`
-	Tick       Counter          `json:"tick"`
-	Data       DigestReportData `json:"data"`
+	Lane       string           `json:"lane" gq:"lane"`
+	Kind       string           `json:"kind" gq:"kind"`
+	Generation Counter          `json:"generation" gq:"generation"`
+	Sequence   Counter          `json:"sequence" gq:"sequence"`
+	Tick       Counter          `json:"tick" gq:"tick"`
+	Data       DigestReportData `json:"data" gq:"data"`
 }
 
 type DigestReportData struct {
-	Digest Digest `json:"digest"`
+	Digest Digest `json:"digest" gq:"digest"`
 }
 
 type Disconnect struct {
-	MessageID     ID             `json:"messageId"`
-	Type          string         `json:"type"`
-	Version       string         `json:"version"`
-	OccurredAt    Timestamp      `json:"occurredAt"`
-	CorrelationID ID             `json:"correlationId"`
-	Data          DisconnectData `json:"data"`
+	MessageID     MessageID      `json:"messageId" gq:"messageId,id"`
+	Type          string         `json:"type" gq:"type"`
+	Version       string         `json:"version" gq:"version"`
+	OccurredAt    Timestamp      `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID  `json:"correlationId" gq:"correlationId,id"`
+	Data          DisconnectData `json:"data" gq:"data"`
 }
 
 type DisconnectData struct {
 }
 
 type DissolveGroup struct {
-	MessageID     ID                `json:"messageId"`
-	Type          string            `json:"type"`
-	Version       string            `json:"version"`
-	OccurredAt    Timestamp         `json:"occurredAt"`
-	CorrelationID ID                `json:"correlationId"`
-	Data          DissolveGroupData `json:"data"`
+	MessageID     MessageID         `json:"messageId" gq:"messageId,id"`
+	Type          string            `json:"type" gq:"type"`
+	Version       string            `json:"version" gq:"version"`
+	OccurredAt    Timestamp         `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID     `json:"correlationId" gq:"correlationId,id"`
+	Data          DissolveGroupData `json:"data" gq:"data"`
 }
 
 type DissolveGroupData struct {
-	GroupID ID `json:"groupId"`
+	GroupID GroupID `json:"groupId" gq:"groupId,id"`
 }
 
 type Drain struct {
-	MessageID           ID        `json:"messageId"`
-	Type                string    `json:"type"`
-	Version             string    `json:"version"`
-	OccurredAt          Timestamp `json:"occurredAt"`
-	CorrelationID       ID        `json:"correlationId"`
-	RegionID            ID        `json:"regionId"`
-	ProducerID          ID        `json:"producerId"`
-	ProducerIncarnation Counter   `json:"producerIncarnation"`
-	Key                 ID        `json:"key"`
-	Hop                 int64     `json:"hop"`
-	ExpiresAt           Timestamp `json:"expiresAt"`
-	Data                DrainData `json:"data"`
+	MessageID           MessageID     `json:"messageId" gq:"messageId,id"`
+	Type                string        `json:"type" gq:"type"`
+	Version             string        `json:"version" gq:"version"`
+	OccurredAt          Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID      `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID    `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter       `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey      `json:"key" gq:"key"`
+	Hop                 int64         `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp     `json:"expiresAt" gq:"expiresAt"`
+	Data                DrainData     `json:"data" gq:"data"`
 }
 
 type DrainData struct {
-	EngineID ID        `json:"engineId"`
-	Deadline Timestamp `json:"deadline"`
+	EngineID EngineID  `json:"engineId" gq:"engineId,id"`
+	Deadline Timestamp `json:"deadline" gq:"deadline"`
 }
 
 type DrainEngine struct {
-	MessageID     ID              `json:"messageId"`
-	Type          string          `json:"type"`
-	Version       string          `json:"version"`
-	OccurredAt    Timestamp       `json:"occurredAt"`
-	CorrelationID ID              `json:"correlationId"`
-	Data          DrainEngineData `json:"data"`
+	MessageID     MessageID       `json:"messageId" gq:"messageId,id"`
+	Type          string          `json:"type" gq:"type"`
+	Version       string          `json:"version" gq:"version"`
+	OccurredAt    Timestamp       `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID   `json:"correlationId" gq:"correlationId,id"`
+	Data          DrainEngineData `json:"data" gq:"data"`
 }
 
 type DrainEngineData struct {
-	EngineID      ID    `json:"engineId"`
-	BudgetSeconds int64 `json:"budgetSeconds"`
+	EngineID      EngineID `json:"engineId" gq:"engineId,id"`
+	BudgetSeconds int64    `json:"budgetSeconds" gq:"budgetSeconds"`
 }
 
 type EndSession struct {
-	MessageID     ID             `json:"messageId"`
-	Type          string         `json:"type"`
-	Version       string         `json:"version"`
-	OccurredAt    Timestamp      `json:"occurredAt"`
-	CorrelationID ID             `json:"correlationId"`
-	Data          EndSessionData `json:"data"`
+	MessageID     MessageID      `json:"messageId" gq:"messageId,id"`
+	Type          string         `json:"type" gq:"type"`
+	Version       string         `json:"version" gq:"version"`
+	OccurredAt    Timestamp      `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID  `json:"correlationId" gq:"correlationId,id"`
+	Data          EndSessionData `json:"data" gq:"data"`
 }
 
 type EndSessionData struct {
 }
 
+type EngineID string
+
 type Fragment struct {
-	Lane       string       `json:"lane"`
-	Kind       string       `json:"kind"`
-	Generation Counter      `json:"generation"`
-	Sequence   Counter      `json:"sequence"`
-	Tick       Counter      `json:"tick"`
-	Data       FragmentData `json:"data"`
+	Lane       string       `json:"lane" gq:"lane"`
+	Kind       string       `json:"kind" gq:"kind"`
+	Generation Counter      `json:"generation" gq:"generation"`
+	Sequence   Counter      `json:"sequence" gq:"sequence"`
+	Tick       Counter      `json:"tick" gq:"tick"`
+	Data       FragmentData `json:"data" gq:"data"`
 }
 
 type FragmentData struct {
-	GroupID       int64 `json:"groupId"`
-	FragmentIndex int64 `json:"fragmentIndex"`
-	FragmentCount int64 `json:"fragmentCount"`
-	Bytes         Bytes `json:"bytes"`
+	GroupID       FragmentGroupID `json:"groupId" gq:"groupId,id"`
+	FragmentIndex int64           `json:"fragmentIndex" gq:"fragmentIndex"`
+	FragmentCount int64           `json:"fragmentCount" gq:"fragmentCount"`
+	Bytes         Bytes           `json:"bytes" gq:"bytes"`
 }
 
+type FragmentGroupID int64
+
+type GameBuildID string
+
+type GameID string
+
 type GameProfile struct {
-	GameID             ID                 `json:"gameId"`
-	GameBuild          ID                 `json:"gameBuild"`
-	SimulationEncoding SimulationEncoding `json:"simulationEncoding"`
-	TickRate           int64              `json:"tickRate"`
-	SendRate           int64              `json:"sendRate"`
-	Migratable         bool               `json:"migratable"`
-	MaxPlayers         int64              `json:"maxPlayers"`
+	GameID             GameID             `json:"gameId" gq:"gameId,id"`
+	GameBuild          GameBuildID        `json:"gameBuild" gq:"gameBuild,id"`
+	SimulationEncoding SimulationEncoding `json:"simulationEncoding" gq:"simulationEncoding"`
+	TickRate           int64              `json:"tickRate" gq:"tickRate"`
+	SendRate           int64              `json:"sendRate" gq:"sendRate"`
+	Migratable         bool               `json:"migratable" gq:"migratable"`
+	MaxPlayers         int64              `json:"maxPlayers" gq:"maxPlayers"`
 }
 
 type GetQuota struct {
-	MessageID     ID           `json:"messageId"`
-	Type          string       `json:"type"`
-	Version       string       `json:"version"`
-	OccurredAt    Timestamp    `json:"occurredAt"`
-	CorrelationID ID           `json:"correlationId"`
-	Data          GetQuotaData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          GetQuotaData  `json:"data" gq:"data"`
 }
 
 type GetQuotaData struct {
 }
 
 type GetRoom struct {
-	MessageID     ID          `json:"messageId"`
-	Type          string      `json:"type"`
-	Version       string      `json:"version"`
-	OccurredAt    Timestamp   `json:"occurredAt"`
-	CorrelationID ID          `json:"correlationId"`
-	Data          GetRoomData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          GetRoomData   `json:"data" gq:"data"`
 }
 
 type GetRoomData struct {
-	RoomID ID `json:"roomId"`
+	RoomID RoomID `json:"roomId" gq:"roomId,id"`
 }
 
 type GetSessionTicket struct {
-	MessageID     ID                   `json:"messageId"`
-	Type          string               `json:"type"`
-	Version       string               `json:"version"`
-	OccurredAt    Timestamp            `json:"occurredAt"`
-	CorrelationID ID                   `json:"correlationId"`
-	Data          GetSessionTicketData `json:"data"`
+	MessageID     MessageID            `json:"messageId" gq:"messageId,id"`
+	Type          string               `json:"type" gq:"type"`
+	Version       string               `json:"version" gq:"version"`
+	OccurredAt    Timestamp            `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID        `json:"correlationId" gq:"correlationId,id"`
+	Data          GetSessionTicketData `json:"data" gq:"data"`
 }
 
 type GetSessionTicketData struct {
-	IdempotencyKey      ID                    `json:"idempotencyKey"`
-	RoomID              ID                    `json:"roomId"`
-	SimulationEncodings *[]SimulationEncoding `json:"simulationEncodings,omitempty"`
+	IdempotencyKey      IdempotencyKey        `json:"idempotencyKey" gq:"idempotencyKey"`
+	RoomID              RoomID                `json:"roomId" gq:"roomId,id"`
+	SimulationEncodings *[]SimulationEncoding `json:"simulationEncodings,omitempty" gq:"simulationEncodings"`
 }
 
+type GroupID string
+
 type GuestAccess struct {
-	PlayerID  ID        `json:"playerId"`
-	Token     string    `json:"token"`
-	ExpiresAt Timestamp `json:"expiresAt"`
+	PlayerID  PlayerID  `json:"playerId" gq:"playerId,id"`
+	Token     string    `json:"token" gq:"token"`
+	ExpiresAt Timestamp `json:"expiresAt" gq:"expiresAt"`
 }
 
 type HostEvent struct {
-	Tick    Counter `json:"tick"`
-	Kind    ID      `json:"kind"`
-	Payload Bytes   `json:"payload"`
+	Tick    Counter `json:"tick" gq:"tick"`
+	Kind    string  `json:"kind" gq:"kind"`
+	Payload Bytes   `json:"payload" gq:"payload"`
 }
 
 type HostEvents struct {
-	MessageID     ID             `json:"messageId"`
-	Type          string         `json:"type"`
-	Version       string         `json:"version"`
-	OccurredAt    Timestamp      `json:"occurredAt"`
-	CorrelationID ID             `json:"correlationId"`
-	Data          HostEventsData `json:"data"`
+	MessageID     MessageID      `json:"messageId" gq:"messageId,id"`
+	Type          string         `json:"type" gq:"type"`
+	Version       string         `json:"version" gq:"version"`
+	OccurredAt    Timestamp      `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID  `json:"correlationId" gq:"correlationId,id"`
+	Data          HostEventsData `json:"data" gq:"data"`
 }
 
 type HostEventsData struct {
-	Tick   Counter     `json:"tick"`
-	Events []HostEvent `json:"events"`
+	Tick   Counter     `json:"tick" gq:"tick"`
+	Events []HostEvent `json:"events" gq:"events"`
 }
 
 type ICECandidate struct {
-	Candidate        string  `json:"candidate"`
-	SdpMid           *string `json:"sdpMid,omitempty"`
-	SdpMLineIndex    *int64  `json:"sdpMLineIndex,omitempty"`
-	UsernameFragment *string `json:"usernameFragment,omitempty"`
+	Candidate        string  `json:"candidate" gq:"candidate"`
+	SdpMid           *string `json:"sdpMid,omitempty" gq:"sdpMid"`
+	SdpMLineIndex    *int64  `json:"sdpMLineIndex,omitempty" gq:"sdpMLineIndex"`
+	UsernameFragment *string `json:"usernameFragment,omitempty" gq:"usernameFragment"`
 }
 
-type ID string
+type IdempotencyKey string
 
 type InputEntry struct {
-	TickBack int64 `json:"tickBack"`
-	Payload  Bytes `json:"payload"`
+	TickBack int64 `json:"tickBack" gq:"tickBack"`
+	Payload  Bytes `json:"payload" gq:"payload"`
 }
 
 type InputFrame struct {
-	Lane       string         `json:"lane"`
-	Kind       string         `json:"kind"`
-	Generation Counter        `json:"generation"`
-	Sequence   Counter        `json:"sequence"`
-	Tick       Counter        `json:"tick"`
-	Ack        Ack            `json:"ack"`
-	Data       InputFrameData `json:"data"`
+	Lane       string         `json:"lane" gq:"lane"`
+	Kind       string         `json:"kind" gq:"kind"`
+	Generation Counter        `json:"generation" gq:"generation"`
+	Sequence   Counter        `json:"sequence" gq:"sequence"`
+	Tick       Counter        `json:"tick" gq:"tick"`
+	Ack        Ack            `json:"ack" gq:"ack"`
+	Data       InputFrameData `json:"data" gq:"data"`
 }
 
 type InputFrameData struct {
-	Entries []InputEntry `json:"entries"`
-	Resync  bool         `json:"resync"`
+	Entries []InputEntry `json:"entries" gq:"entries"`
+	Resync  bool         `json:"resync" gq:"resync"`
 }
 
 type IssueGuestToken struct {
-	OperationName string `json:"operationName"`
-	Query         string `json:"query"`
+	OperationName string `json:"operationName" gq:"operationName"`
+	Query         string `json:"query" gq:"query"`
 }
 
 type JoinRoom struct {
-	MessageID     ID           `json:"messageId"`
-	Type          string       `json:"type"`
-	Version       string       `json:"version"`
-	OccurredAt    Timestamp    `json:"occurredAt"`
-	CorrelationID ID           `json:"correlationId"`
-	Data          JoinRoomData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          JoinRoomData  `json:"data" gq:"data"`
 }
 
 type JoinRoomData struct {
-	IdempotencyKey      ID                    `json:"idempotencyKey"`
-	RoomID              ID                    `json:"roomId"`
-	Role                Role                  `json:"role"`
-	SimulationEncodings *[]SimulationEncoding `json:"simulationEncodings,omitempty"`
+	IdempotencyKey      IdempotencyKey        `json:"idempotencyKey" gq:"idempotencyKey"`
+	RoomID              RoomID                `json:"roomId" gq:"roomId,id"`
+	Role                Role                  `json:"role" gq:"role"`
+	SimulationEncodings *[]SimulationEncoding `json:"simulationEncodings,omitempty" gq:"simulationEncodings"`
 }
 
 type KeyframeRequest struct {
-	MessageID     ID                  `json:"messageId"`
-	Type          string              `json:"type"`
-	Version       string              `json:"version"`
-	OccurredAt    Timestamp           `json:"occurredAt"`
-	CorrelationID ID                  `json:"correlationId"`
-	Data          KeyframeRequestData `json:"data"`
+	MessageID     MessageID           `json:"messageId" gq:"messageId,id"`
+	Type          string              `json:"type" gq:"type"`
+	Version       string              `json:"version" gq:"version"`
+	OccurredAt    Timestamp           `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID       `json:"correlationId" gq:"correlationId,id"`
+	Data          KeyframeRequestData `json:"data" gq:"data"`
 }
 
 type KeyframeRequestData struct {
-	TrackID ID    `json:"trackId"`
-	Layer   int64 `json:"layer"`
+	TrackID TrackID `json:"trackId" gq:"trackId,id"`
+	Layer   int64   `json:"layer" gq:"layer"`
 }
 
 type Kick struct {
-	MessageID     ID        `json:"messageId"`
-	Type          string    `json:"type"`
-	Version       string    `json:"version"`
-	OccurredAt    Timestamp `json:"occurredAt"`
-	CorrelationID ID        `json:"correlationId"`
-	Data          KickData  `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          KickData      `json:"data" gq:"data"`
 }
 
 type KickData struct {
-	PlayerID ID `json:"playerId"`
+	PlayerID PlayerID `json:"playerId" gq:"playerId,id"`
 }
 
 type Lane string
@@ -571,291 +596,319 @@ const (
 )
 
 type LaneBinding struct {
-	Lane      Lane   `json:"lane"`
-	Mtu       int64  `json:"mtu"`
-	Transport string `json:"transport"`
+	Lane      Lane   `json:"lane" gq:"lane"`
+	Mtu       int64  `json:"mtu" gq:"mtu"`
+	Transport string `json:"transport" gq:"transport"`
 }
 
 type LayerRequest struct {
-	MessageID     ID               `json:"messageId"`
-	Type          string           `json:"type"`
-	Version       string           `json:"version"`
-	OccurredAt    Timestamp        `json:"occurredAt"`
-	CorrelationID ID               `json:"correlationId"`
-	Data          LayerRequestData `json:"data"`
+	MessageID     MessageID        `json:"messageId" gq:"messageId,id"`
+	Type          string           `json:"type" gq:"type"`
+	Version       string           `json:"version" gq:"version"`
+	OccurredAt    Timestamp        `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID    `json:"correlationId" gq:"correlationId,id"`
+	Data          LayerRequestData `json:"data" gq:"data"`
 }
 
 type LayerRequestData struct {
-	TrackID ID    `json:"trackId"`
-	Layer   int64 `json:"layer"`
+	TrackID TrackID `json:"trackId" gq:"trackId,id"`
+	Layer   int64   `json:"layer" gq:"layer"`
 }
 
 type LeaveRoom struct {
-	MessageID     ID            `json:"messageId"`
-	Type          string        `json:"type"`
-	Version       string        `json:"version"`
-	OccurredAt    Timestamp     `json:"occurredAt"`
-	CorrelationID ID            `json:"correlationId"`
-	Data          LeaveRoomData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          LeaveRoomData `json:"data" gq:"data"`
 }
 
 type LeaveRoomData struct {
-	IdempotencyKey ID `json:"idempotencyKey"`
-	RoomID         ID `json:"roomId"`
+	IdempotencyKey IdempotencyKey `json:"idempotencyKey" gq:"idempotencyKey"`
+	RoomID         RoomID         `json:"roomId" gq:"roomId,id"`
 }
 
 type ListRegions struct {
-	MessageID     ID              `json:"messageId"`
-	Type          string          `json:"type"`
-	Version       string          `json:"version"`
-	OccurredAt    Timestamp       `json:"occurredAt"`
-	CorrelationID ID              `json:"correlationId"`
-	Data          ListRegionsData `json:"data"`
+	MessageID     MessageID       `json:"messageId" gq:"messageId,id"`
+	Type          string          `json:"type" gq:"type"`
+	Version       string          `json:"version" gq:"version"`
+	OccurredAt    Timestamp       `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID   `json:"correlationId" gq:"correlationId,id"`
+	Data          ListRegionsData `json:"data" gq:"data"`
 }
 
 type ListRegionsData struct {
 }
 
 type ListRooms struct {
-	MessageID     ID            `json:"messageId"`
-	Type          string        `json:"type"`
-	Version       string        `json:"version"`
-	OccurredAt    Timestamp     `json:"occurredAt"`
-	CorrelationID ID            `json:"correlationId"`
-	Data          ListRoomsData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          ListRoomsData `json:"data" gq:"data"`
 }
 
 type ListRoomsData struct {
-	GameID *ID   `json:"gameId,omitempty"`
-	Cursor *ID   `json:"cursor,omitempty"`
-	Limit  int64 `json:"limit"`
+	GameID *GameID `json:"gameId,omitempty" gq:"gameId,id"`
+	Cursor *Cursor `json:"cursor,omitempty" gq:"cursor"`
+	Limit  int64   `json:"limit" gq:"limit"`
 }
 
 type MediaCandidates struct {
-	MessageID     ID                  `json:"messageId"`
-	Type          string              `json:"type"`
-	Version       string              `json:"version"`
-	OccurredAt    Timestamp           `json:"occurredAt"`
-	CorrelationID ID                  `json:"correlationId"`
-	Data          MediaCandidatesData `json:"data"`
+	MessageID     MessageID           `json:"messageId" gq:"messageId,id"`
+	Type          string              `json:"type" gq:"type"`
+	Version       string              `json:"version" gq:"version"`
+	OccurredAt    Timestamp           `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID       `json:"correlationId" gq:"correlationId,id"`
+	Data          MediaCandidatesData `json:"data" gq:"data"`
 }
 
 type MediaCandidatesData struct {
-	Candidates []ICECandidate `json:"candidates"`
+	Candidates []ICECandidate `json:"candidates" gq:"candidates"`
 }
 
 type MediaCapabilities struct {
-	MessageID     ID                    `json:"messageId"`
-	Type          string                `json:"type"`
-	Version       string                `json:"version"`
-	OccurredAt    Timestamp             `json:"occurredAt"`
-	CorrelationID ID                    `json:"correlationId"`
-	Data          MediaCapabilitiesData `json:"data"`
+	MessageID     MessageID             `json:"messageId" gq:"messageId,id"`
+	Type          string                `json:"type" gq:"type"`
+	Version       string                `json:"version" gq:"version"`
+	OccurredAt    Timestamp             `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID         `json:"correlationId" gq:"correlationId,id"`
+	Data          MediaCapabilitiesData `json:"data" gq:"data"`
 }
 
 type MediaCapabilitiesData struct {
-	Audio []ID `json:"audio"`
-	Video []ID `json:"video"`
+	Audio []string `json:"audio" gq:"audio"`
+	Video []string `json:"video" gq:"video"`
 }
 
 type MediaDescription struct {
-	MessageID     ID                   `json:"messageId"`
-	Type          string               `json:"type"`
-	Version       string               `json:"version"`
-	OccurredAt    Timestamp            `json:"occurredAt"`
-	CorrelationID ID                   `json:"correlationId"`
-	Data          MediaDescriptionData `json:"data"`
+	MessageID     MessageID            `json:"messageId" gq:"messageId,id"`
+	Type          string               `json:"type" gq:"type"`
+	Version       string               `json:"version" gq:"version"`
+	OccurredAt    Timestamp            `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID        `json:"correlationId" gq:"correlationId,id"`
+	Data          MediaDescriptionData `json:"data" gq:"data"`
 }
 
 type MediaDescriptionData struct {
-	Description MediaSDP `json:"description"`
-	Ticket      *string  `json:"ticket,omitempty"`
+	Description MediaSDP `json:"description" gq:"description"`
+	Ticket      *string  `json:"ticket,omitempty" gq:"ticket"`
 }
 
 type MediaNotice struct {
-	MessageID     ID              `json:"messageId"`
-	Type          string          `json:"type"`
-	Version       string          `json:"version"`
-	OccurredAt    Timestamp       `json:"occurredAt"`
-	CorrelationID ID              `json:"correlationId"`
-	Data          MediaNoticeData `json:"data"`
+	MessageID     MessageID       `json:"messageId" gq:"messageId,id"`
+	Type          string          `json:"type" gq:"type"`
+	Version       string          `json:"version" gq:"version"`
+	OccurredAt    Timestamp       `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID   `json:"correlationId" gq:"correlationId,id"`
+	Data          MediaNoticeData `json:"data" gq:"data"`
 }
 
 type MediaNoticeData struct {
-	Code    ID  `json:"code"`
-	TrackID *ID `json:"trackId,omitempty"`
+	Code    string   `json:"code" gq:"code"`
+	TrackID *TrackID `json:"trackId,omitempty" gq:"trackId,id"`
 }
 
 type MediaSDP struct {
-	Type   string `json:"type"`
-	Sdp    string `json:"sdp"`
-	Source *ID    `json:"source,omitempty"`
+	Type   string         `json:"type" gq:"type"`
+	Sdp    string         `json:"sdp" gq:"sdp"`
+	Source *MediaSourceID `json:"source,omitempty" gq:"source,id"`
 }
 
+type MediaSourceID string
+
+type MessageID string
+
 type MigrateSession struct {
-	MessageID     ID                 `json:"messageId"`
-	Type          string             `json:"type"`
-	Version       string             `json:"version"`
-	OccurredAt    Timestamp          `json:"occurredAt"`
-	CorrelationID ID                 `json:"correlationId"`
-	Data          MigrateSessionData `json:"data"`
+	MessageID     MessageID          `json:"messageId" gq:"messageId,id"`
+	Type          string             `json:"type" gq:"type"`
+	Version       string             `json:"version" gq:"version"`
+	OccurredAt    Timestamp          `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID      `json:"correlationId" gq:"correlationId,id"`
+	Data          MigrateSessionData `json:"data" gq:"data"`
 }
 
 type MigrateSessionData struct {
-	SessionID ID      `json:"sessionId"`
-	EngineID  ID      `json:"engineId"`
-	Epoch     Counter `json:"epoch"`
+	SessionID SessionID `json:"sessionId" gq:"sessionId,id"`
+	EngineID  EngineID  `json:"engineId" gq:"engineId,id"`
+	Epoch     Counter   `json:"epoch" gq:"epoch"`
 }
 
 type MigrationClaimed struct {
-	MessageID           ID                   `json:"messageId"`
-	Type                string               `json:"type"`
-	Version             string               `json:"version"`
-	OccurredAt          Timestamp            `json:"occurredAt"`
-	CorrelationID       ID                   `json:"correlationId"`
-	RegionID            ID                   `json:"regionId"`
-	ProducerID          ID                   `json:"producerId"`
-	ProducerIncarnation Counter              `json:"producerIncarnation"`
-	Key                 ID                   `json:"key"`
-	Hop                 int64                `json:"hop"`
-	ExpiresAt           Timestamp            `json:"expiresAt"`
-	OwnerEpoch          Counter              `json:"ownerEpoch"`
-	Data                MigrationClaimedData `json:"data"`
+	MessageID           MessageID            `json:"messageId" gq:"messageId,id"`
+	Type                string               `json:"type" gq:"type"`
+	Version             string               `json:"version" gq:"version"`
+	OccurredAt          Timestamp            `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID        `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID             `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID           `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter              `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey             `json:"key" gq:"key"`
+	Hop                 int64                `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp            `json:"expiresAt" gq:"expiresAt"`
+	OwnerEpoch          Counter              `json:"ownerEpoch" gq:"ownerEpoch"`
+	Data                MigrationClaimedData `json:"data" gq:"data"`
 }
 
 type MigrationClaimedData struct {
-	SessionID      ID `json:"sessionId"`
-	ClaimID        ID `json:"claimId"`
-	SourceEngineID ID `json:"sourceEngineId"`
-	TargetEngineID ID `json:"targetEngineId"`
+	SessionID      SessionID `json:"sessionId" gq:"sessionId,id"`
+	ClaimID        ClaimID   `json:"claimId" gq:"claimId,id"`
+	SourceEngineID EngineID  `json:"sourceEngineId" gq:"sourceEngineId,id"`
+	TargetEngineID EngineID  `json:"targetEngineId" gq:"targetEngineId,id"`
 }
 
 type MoveToGroup struct {
-	MessageID     ID              `json:"messageId"`
-	Type          string          `json:"type"`
-	Version       string          `json:"version"`
-	OccurredAt    Timestamp       `json:"occurredAt"`
-	CorrelationID ID              `json:"correlationId"`
-	Data          MoveToGroupData `json:"data"`
+	MessageID     MessageID       `json:"messageId" gq:"messageId,id"`
+	Type          string          `json:"type" gq:"type"`
+	Version       string          `json:"version" gq:"version"`
+	OccurredAt    Timestamp       `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID   `json:"correlationId" gq:"correlationId,id"`
+	Data          MoveToGroupData `json:"data" gq:"data"`
 }
 
 type MoveToGroupData struct {
-	PlayerID ID `json:"playerId"`
-	GroupID  ID `json:"groupId"`
+	PlayerID PlayerID `json:"playerId" gq:"playerId,id"`
+	GroupID  GroupID  `json:"groupId" gq:"groupId,id"`
+}
+
+type OfferID string
+
+type PingSession struct {
+	MessageID     MessageID       `json:"messageId" gq:"messageId,id"`
+	Type          string          `json:"type" gq:"type"`
+	Version       string          `json:"version" gq:"version"`
+	OccurredAt    Timestamp       `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID   `json:"correlationId" gq:"correlationId,id"`
+	Data          PingSessionData `json:"data" gq:"data"`
+}
+
+type PingSessionData struct {
 }
 
 type PlacementReply struct {
-	MessageID           ID                 `json:"messageId"`
-	Type                string             `json:"type"`
-	Version             string             `json:"version"`
-	OccurredAt          Timestamp          `json:"occurredAt"`
-	CorrelationID       ID                 `json:"correlationId"`
-	RegionID            ID                 `json:"regionId"`
-	ProducerID          ID                 `json:"producerId"`
-	ProducerIncarnation Counter            `json:"producerIncarnation"`
-	Key                 ID                 `json:"key"`
-	Hop                 int64              `json:"hop"`
-	ExpiresAt           Timestamp          `json:"expiresAt"`
-	OwnerEpoch          Counter            `json:"ownerEpoch"`
-	Data                PlacementReplyData `json:"data"`
+	MessageID           MessageID          `json:"messageId" gq:"messageId,id"`
+	Type                string             `json:"type" gq:"type"`
+	Version             string             `json:"version" gq:"version"`
+	OccurredAt          Timestamp          `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID      `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID           `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID         `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter            `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey           `json:"key" gq:"key"`
+	Hop                 int64              `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp          `json:"expiresAt" gq:"expiresAt"`
+	OwnerEpoch          Counter            `json:"ownerEpoch" gq:"ownerEpoch"`
+	Data                PlacementReplyData `json:"data" gq:"data"`
 }
 
 type PlacementReplyData struct {
-	RequestID ID   `json:"requestId"`
-	SessionID ID   `json:"sessionId"`
-	EngineID  ID   `json:"engineId"`
-	Accepted  bool `json:"accepted"`
-	Reason    *ID  `json:"reason,omitempty"`
+	RequestID MessageID `json:"requestId" gq:"requestId,id"`
+	SessionID SessionID `json:"sessionId" gq:"sessionId,id"`
+	EngineID  EngineID  `json:"engineId" gq:"engineId,id"`
+	Accepted  bool      `json:"accepted" gq:"accepted"`
+	Reason    *string   `json:"reason,omitempty" gq:"reason"`
 }
 
 type PlaceSession struct {
-	MessageID           ID               `json:"messageId"`
-	Type                string           `json:"type"`
-	Version             string           `json:"version"`
-	OccurredAt          Timestamp        `json:"occurredAt"`
-	CorrelationID       ID               `json:"correlationId"`
-	RegionID            ID               `json:"regionId"`
-	ProducerID          ID               `json:"producerId"`
-	ProducerIncarnation Counter          `json:"producerIncarnation"`
-	Key                 ID               `json:"key"`
-	Hop                 int64            `json:"hop"`
-	ExpiresAt           Timestamp        `json:"expiresAt"`
-	OwnerEpoch          Counter          `json:"ownerEpoch"`
-	Data                PlaceSessionData `json:"data"`
+	MessageID           MessageID        `json:"messageId" gq:"messageId,id"`
+	Type                string           `json:"type" gq:"type"`
+	Version             string           `json:"version" gq:"version"`
+	OccurredAt          Timestamp        `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID    `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID         `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID       `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter          `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey         `json:"key" gq:"key"`
+	Hop                 int64            `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp        `json:"expiresAt" gq:"expiresAt"`
+	OwnerEpoch          Counter          `json:"ownerEpoch" gq:"ownerEpoch"`
+	Data                PlaceSessionData `json:"data" gq:"data"`
 }
 
 type PlaceSessionData struct {
-	RoomID    ID          `json:"roomId"`
-	SessionID ID          `json:"sessionId"`
-	EngineID  ID          `json:"engineId"`
-	Mode      string      `json:"mode"`
-	Profile   GameProfile `json:"profile"`
+	RoomID    RoomID      `json:"roomId" gq:"roomId,id"`
+	SessionID SessionID   `json:"sessionId" gq:"sessionId,id"`
+	EngineID  EngineID    `json:"engineId" gq:"engineId,id"`
+	Mode      string      `json:"mode" gq:"mode"`
+	Profile   GameProfile `json:"profile" gq:"profile"`
 }
 
 type PlayerConnected struct {
-	MessageID     ID                  `json:"messageId"`
-	Type          string              `json:"type"`
-	Version       string              `json:"version"`
-	OccurredAt    Timestamp           `json:"occurredAt"`
-	CorrelationID ID                  `json:"correlationId"`
-	Data          PlayerConnectedData `json:"data"`
+	MessageID     MessageID           `json:"messageId" gq:"messageId,id"`
+	Type          string              `json:"type" gq:"type"`
+	Version       string              `json:"version" gq:"version"`
+	OccurredAt    Timestamp           `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID       `json:"correlationId" gq:"correlationId,id"`
+	Data          PlayerConnectedData `json:"data" gq:"data"`
 }
 
 type PlayerConnectedData struct {
-	Region ID              `json:"region"`
-	Player ConnectedPlayer `json:"player"`
+	Region RegionID        `json:"region" gq:"region,id"`
+	Player ConnectedPlayer `json:"player" gq:"player"`
 }
 
+type PlayerID string
+
 type PresenceChanged struct {
-	MessageID     ID                  `json:"messageId"`
-	Type          string              `json:"type"`
-	Version       string              `json:"version"`
-	OccurredAt    Timestamp           `json:"occurredAt"`
-	CorrelationID ID                  `json:"correlationId"`
-	Data          PresenceChangedData `json:"data"`
+	MessageID     MessageID           `json:"messageId" gq:"messageId,id"`
+	Type          string              `json:"type" gq:"type"`
+	Version       string              `json:"version" gq:"version"`
+	OccurredAt    Timestamp           `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID       `json:"correlationId" gq:"correlationId,id"`
+	Data          PresenceChangedData `json:"data" gq:"data"`
 }
 
 type PresenceChangedData struct {
-	RoomID    ID      `json:"roomId"`
-	PlayerID  ID      `json:"playerId"`
-	Revision  Counter `json:"revision"`
-	Connected bool    `json:"connected"`
+	RoomID    RoomID   `json:"roomId" gq:"roomId,id"`
+	PlayerID  PlayerID `json:"playerId" gq:"playerId,id"`
+	Revision  Counter  `json:"revision" gq:"revision"`
+	Connected bool     `json:"connected" gq:"connected"`
 }
 
+type ProducerID string
+
+type ProfileID string
+
+type QueueKey string
+
+type RegionID string
+
 type ReportPresence struct {
-	MessageID     ID                 `json:"messageId"`
-	Type          string             `json:"type"`
-	Version       string             `json:"version"`
-	OccurredAt    Timestamp          `json:"occurredAt"`
-	CorrelationID ID                 `json:"correlationId"`
-	Data          ReportPresenceData `json:"data"`
+	MessageID     MessageID          `json:"messageId" gq:"messageId,id"`
+	Type          string             `json:"type" gq:"type"`
+	Version       string             `json:"version" gq:"version"`
+	OccurredAt    Timestamp          `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID      `json:"correlationId" gq:"correlationId,id"`
+	Data          ReportPresenceData `json:"data" gq:"data"`
 }
 
 type ReportPresenceData struct {
-	ConnectionID ID         `json:"connectionId"`
-	SocketID     ID         `json:"socketId"`
-	PlayerID     *ID        `json:"playerId,omitempty"`
-	ExpiresAt    *Timestamp `json:"expiresAt,omitempty"`
-	Generation   *Counter   `json:"generation,omitempty"`
-	RoomIds      []ID       `json:"roomIds"`
-	State        string     `json:"state"`
+	ConnectionID ConnectionID `json:"connectionId" gq:"connectionId,id"`
+	SocketID     SocketID     `json:"socketId" gq:"socketId,id"`
+	PlayerID     *PlayerID    `json:"playerId,omitempty" gq:"playerId,id"`
+	ExpiresAt    *Timestamp   `json:"expiresAt,omitempty" gq:"expiresAt"`
+	Generation   *Counter     `json:"generation,omitempty" gq:"generation"`
+	RoomIDs      []RoomID     `json:"roomIds" gq:"roomIds"`
+	State        string       `json:"state" gq:"state"`
 }
 
 type ReportSessionResult struct {
-	MessageID     ID                      `json:"messageId"`
-	Type          string                  `json:"type"`
-	Version       string                  `json:"version"`
-	OccurredAt    Timestamp               `json:"occurredAt"`
-	CorrelationID ID                      `json:"correlationId"`
-	Data          ReportSessionResultData `json:"data"`
+	MessageID     MessageID               `json:"messageId" gq:"messageId,id"`
+	Type          string                  `json:"type" gq:"type"`
+	Version       string                  `json:"version" gq:"version"`
+	OccurredAt    Timestamp               `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID           `json:"correlationId" gq:"correlationId,id"`
+	Data          ReportSessionResultData `json:"data" gq:"data"`
 }
 
 type ReportSessionResultData struct {
-	SessionID    ID      `json:"sessionId"`
-	EngineID     ID      `json:"engineId"`
-	Epoch        Counter `json:"epoch"`
-	FinalState   string  `json:"finalState"`
-	ResultDigest Digest  `json:"resultDigest"`
+	SessionID    SessionID `json:"sessionId" gq:"sessionId,id"`
+	EngineID     EngineID  `json:"engineId" gq:"engineId,id"`
+	Epoch        Counter   `json:"epoch" gq:"epoch"`
+	FinalState   string    `json:"finalState" gq:"finalState"`
+	ResultDigest Digest    `json:"resultDigest" gq:"resultDigest"`
 }
 
 type Role string
@@ -867,290 +920,306 @@ const (
 )
 
 type Room struct {
-	RoomID         ID           `json:"roomId"`
-	ProfileID      ID           `json:"profileId"`
-	OwnerProfileID ID           `json:"ownerProfileId"`
-	RegionID       ID           `json:"regionId"`
-	GameID         ID           `json:"gameId"`
-	Settings       RoomSettings `json:"settings"`
-	State          string       `json:"state"`
-	Revision       Counter      `json:"revision"`
-	SessionID      *ID          `json:"sessionId,omitempty"`
+	RoomID         RoomID       `json:"roomId" gq:"roomId,id"`
+	ProfileID      ProfileID    `json:"profileId" gq:"profileId,id"`
+	OwnerProfileID ProfileID    `json:"ownerProfileId" gq:"ownerProfileId,id"`
+	RegionID       RegionID     `json:"regionId" gq:"regionId,id"`
+	GameID         GameID       `json:"gameId" gq:"gameId,id"`
+	Settings       RoomSettings `json:"settings" gq:"settings"`
+	State          string       `json:"state" gq:"state"`
+	Revision       Counter      `json:"revision" gq:"revision"`
+	SessionID      *SessionID   `json:"sessionId,omitempty" gq:"sessionId,id"`
 }
 
+type RoomID string
+
 type RoomMemberChanged struct {
-	MessageID     ID                    `json:"messageId"`
-	Type          string                `json:"type"`
-	Version       string                `json:"version"`
-	OccurredAt    Timestamp             `json:"occurredAt"`
-	CorrelationID ID                    `json:"correlationId"`
-	Data          RoomMemberChangedData `json:"data"`
+	MessageID     MessageID             `json:"messageId" gq:"messageId,id"`
+	Type          string                `json:"type" gq:"type"`
+	Version       string                `json:"version" gq:"version"`
+	OccurredAt    Timestamp             `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID         `json:"correlationId" gq:"correlationId,id"`
+	Data          RoomMemberChangedData `json:"data" gq:"data"`
 }
 
 type RoomMemberChangedData struct {
-	RoomID   ID      `json:"roomId"`
-	PlayerID ID      `json:"playerId"`
-	Revision Counter `json:"revision"`
-	Action   string  `json:"action"`
-	Role     Role    `json:"role"`
+	RoomID   RoomID   `json:"roomId" gq:"roomId,id"`
+	PlayerID PlayerID `json:"playerId" gq:"playerId,id"`
+	Revision Counter  `json:"revision" gq:"revision"`
+	Action   string   `json:"action" gq:"action"`
+	Role     Role     `json:"role" gq:"role"`
 }
 
 type RoomSettings struct {
-	Visibility    string `json:"visibility"`
-	MaxPlayers    int64  `json:"maxPlayers"`
-	MaxSpectators int64  `json:"maxSpectators"`
+	Visibility    string `json:"visibility" gq:"visibility"`
+	MaxPlayers    int64  `json:"maxPlayers" gq:"maxPlayers"`
+	MaxSpectators int64  `json:"maxSpectators" gq:"maxSpectators"`
 }
 
 type RoomState struct {
-	MessageID     ID            `json:"messageId"`
-	Type          string        `json:"type"`
-	Version       string        `json:"version"`
-	OccurredAt    Timestamp     `json:"occurredAt"`
-	CorrelationID ID            `json:"correlationId"`
-	Data          RoomStateData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          RoomStateData `json:"data" gq:"data"`
 }
 
 type RoomStateData struct {
-	Room           Room     `json:"room"`
-	HolderEngineID *ID      `json:"holderEngineId,omitempty"`
-	OwnerEpoch     *Counter `json:"ownerEpoch,omitempty"`
+	Room           Room      `json:"room" gq:"room"`
+	HolderEngineID *EngineID `json:"holderEngineId,omitempty" gq:"holderEngineId,id"`
+	OwnerEpoch     *Counter  `json:"ownerEpoch,omitempty" gq:"ownerEpoch"`
 }
 
+type SagaID string
+
 type Session struct {
-	SessionID  ID      `json:"sessionId"`
-	EngineID   ID      `json:"engineId"`
-	OwnerEpoch Counter `json:"ownerEpoch"`
-	RoomID     ID      `json:"roomId"`
-	GameID     ID      `json:"gameId"`
-	GameBuild  ID      `json:"gameBuild"`
-	Tick       Counter `json:"tick"`
-	State      string  `json:"state"`
+	SessionID  SessionID   `json:"sessionId" gq:"sessionId,id"`
+	EngineID   EngineID    `json:"engineId" gq:"engineId,id"`
+	OwnerEpoch Counter     `json:"ownerEpoch" gq:"ownerEpoch"`
+	RoomID     RoomID      `json:"roomId" gq:"roomId,id"`
+	GameID     GameID      `json:"gameId" gq:"gameId,id"`
+	GameBuild  GameBuildID `json:"gameBuild" gq:"gameBuild,id"`
+	Tick       Counter     `json:"tick" gq:"tick"`
+	State      string      `json:"state" gq:"state"`
 }
 
 type SessionEnded struct {
-	MessageID     ID               `json:"messageId"`
-	Type          string           `json:"type"`
-	Version       string           `json:"version"`
-	OccurredAt    Timestamp        `json:"occurredAt"`
-	CorrelationID ID               `json:"correlationId"`
-	Data          SessionEndedData `json:"data"`
+	MessageID     MessageID        `json:"messageId" gq:"messageId,id"`
+	Type          string           `json:"type" gq:"type"`
+	Version       string           `json:"version" gq:"version"`
+	OccurredAt    Timestamp        `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID    `json:"correlationId" gq:"correlationId,id"`
+	Data          SessionEndedData `json:"data" gq:"data"`
 }
 
 type SessionEndedData struct {
-	FinalState   string `json:"finalState"`
-	ResultDigest Digest `json:"resultDigest"`
+	FinalState   string `json:"finalState" gq:"finalState"`
+	ResultDigest Digest `json:"resultDigest" gq:"resultDigest"`
 }
 
+type SessionID string
+
 type SessionMoved struct {
-	MessageID           ID               `json:"messageId"`
-	Type                string           `json:"type"`
-	Version             string           `json:"version"`
-	OccurredAt          Timestamp        `json:"occurredAt"`
-	CorrelationID       ID               `json:"correlationId"`
-	RegionID            ID               `json:"regionId"`
-	ProducerID          ID               `json:"producerId"`
-	ProducerIncarnation Counter          `json:"producerIncarnation"`
-	Key                 ID               `json:"key"`
-	Hop                 int64            `json:"hop"`
-	ExpiresAt           Timestamp        `json:"expiresAt"`
-	OwnerEpoch          Counter          `json:"ownerEpoch"`
-	Data                SessionMovedData `json:"data"`
+	MessageID           MessageID        `json:"messageId" gq:"messageId,id"`
+	Type                string           `json:"type" gq:"type"`
+	Version             string           `json:"version" gq:"version"`
+	OccurredAt          Timestamp        `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID    `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID         `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID       `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter          `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey         `json:"key" gq:"key"`
+	Hop                 int64            `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp        `json:"expiresAt" gq:"expiresAt"`
+	OwnerEpoch          Counter          `json:"ownerEpoch" gq:"ownerEpoch"`
+	Data                SessionMovedData `json:"data" gq:"data"`
 }
 
 type SessionMovedData struct {
-	SessionID      ID      `json:"sessionId"`
-	ClaimID        ID      `json:"claimId"`
-	SourceEngineID ID      `json:"sourceEngineId"`
-	TargetEngineID ID      `json:"targetEngineId"`
-	ResumedTick    Counter `json:"resumedTick"`
+	SessionID      SessionID `json:"sessionId" gq:"sessionId,id"`
+	ClaimID        ClaimID   `json:"claimId" gq:"claimId,id"`
+	SourceEngineID EngineID  `json:"sourceEngineId" gq:"sourceEngineId,id"`
+	TargetEngineID EngineID  `json:"targetEngineId" gq:"targetEngineId,id"`
+	ResumedTick    Counter   `json:"resumedTick" gq:"resumedTick"`
 }
 
 type SessionMoving struct {
-	MessageID     ID                `json:"messageId"`
-	Type          string            `json:"type"`
-	Version       string            `json:"version"`
-	OccurredAt    Timestamp         `json:"occurredAt"`
-	CorrelationID ID                `json:"correlationId"`
-	Data          SessionMovingData `json:"data"`
+	MessageID     MessageID         `json:"messageId" gq:"messageId,id"`
+	Type          string            `json:"type" gq:"type"`
+	Version       string            `json:"version" gq:"version"`
+	OccurredAt    Timestamp         `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID     `json:"correlationId" gq:"correlationId,id"`
+	Data          SessionMovingData `json:"data" gq:"data"`
 }
 
 type SessionMovingData struct {
-	SessionID  ID      `json:"sessionId"`
-	ClaimID    ID      `json:"claimId"`
-	FreezeTick Counter `json:"freezeTick"`
+	SessionID  SessionID `json:"sessionId" gq:"sessionId,id"`
+	ClaimID    ClaimID   `json:"claimId" gq:"claimId,id"`
+	FreezeTick Counter   `json:"freezeTick" gq:"freezeTick"`
 }
 
 type SessionPlayer struct {
-	PlayerID     ID      `json:"playerId"`
-	Role         Role    `json:"role"`
-	Host         bool    `json:"host"`
-	Seat         *int64  `json:"seat,omitempty"`
-	ViewerIndex  *int64  `json:"viewerIndex,omitempty"`
-	Generation   Counter `json:"generation"`
-	JoinedAtTick Counter `json:"joinedAtTick"`
+	PlayerID     PlayerID `json:"playerId" gq:"playerId,id"`
+	Role         Role     `json:"role" gq:"role"`
+	Host         bool     `json:"host" gq:"host"`
+	Seat         *int64   `json:"seat,omitempty" gq:"seat"`
+	ViewerIndex  *int64   `json:"viewerIndex,omitempty" gq:"viewerIndex"`
+	Generation   Counter  `json:"generation" gq:"generation"`
+	JoinedAtTick Counter  `json:"joinedAtTick" gq:"joinedAtTick"`
 }
 
 type SessionPressure struct {
-	MessageID           ID                  `json:"messageId"`
-	Type                string              `json:"type"`
-	Version             string              `json:"version"`
-	OccurredAt          Timestamp           `json:"occurredAt"`
-	CorrelationID       ID                  `json:"correlationId"`
-	RegionID            ID                  `json:"regionId"`
-	ProducerID          ID                  `json:"producerId"`
-	ProducerIncarnation Counter             `json:"producerIncarnation"`
-	Key                 ID                  `json:"key"`
-	Hop                 int64               `json:"hop"`
-	ExpiresAt           Timestamp           `json:"expiresAt"`
-	OwnerEpoch          Counter             `json:"ownerEpoch"`
-	Data                SessionPressureData `json:"data"`
+	MessageID           MessageID           `json:"messageId" gq:"messageId,id"`
+	Type                string              `json:"type" gq:"type"`
+	Version             string              `json:"version" gq:"version"`
+	OccurredAt          Timestamp           `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID       `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID            `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID          `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter             `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey            `json:"key" gq:"key"`
+	Hop                 int64               `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp           `json:"expiresAt" gq:"expiresAt"`
+	OwnerEpoch          Counter             `json:"ownerEpoch" gq:"ownerEpoch"`
+	Data                SessionPressureData `json:"data" gq:"data"`
 }
 
 type SessionPressureData struct {
-	SessionID         ID        `json:"sessionId"`
-	OfferID           ID        `json:"offerId"`
-	SourceEngineID    ID        `json:"sourceEngineId"`
-	Weight            Counter   `json:"weight"`
-	ProjectedWeight   Counter   `json:"projectedWeight"`
-	Growth            Counter   `json:"growth"`
-	CapacityUnits     int64     `json:"capacityUnits"`
-	EgressMbps        int64     `json:"egressMbps"`
-	MediaUnits        int64     `json:"mediaUnits"`
-	MemoryBytes       Counter   `json:"memoryBytes"`
-	RelayAllocations  int64     `json:"relayAllocations"`
-	SnapshotBytes     Counter   `json:"snapshotBytes"`
-	DurabilityClass   ID        `json:"durabilityClass"`
-	Excluded          []ID      `json:"excluded"`
-	OfferUntil        Timestamp `json:"offerUntil"`
-	GameID            ID        `json:"gameId"`
-	GameBuild         ID        `json:"gameBuild"`
-	ArtifactKind      ID        `json:"artifactKind"`
-	Transports        []ID      `json:"transports"`
-	MediaCapabilities []ID      `json:"mediaCapabilities"`
-	CapacityClass     ID        `json:"capacityClass"`
-	MaxTickRate       int64     `json:"maxTickRate"`
-	ClusterID         *ID       `json:"clusterId,omitempty"`
-	Extensions        []ID      `json:"extensions"`
+	SessionID         SessionID   `json:"sessionId" gq:"sessionId,id"`
+	OfferID           OfferID     `json:"offerId" gq:"offerId,id"`
+	SourceEngineID    EngineID    `json:"sourceEngineId" gq:"sourceEngineId,id"`
+	Weight            Counter     `json:"weight" gq:"weight"`
+	ProjectedWeight   Counter     `json:"projectedWeight" gq:"projectedWeight"`
+	Growth            Counter     `json:"growth" gq:"growth"`
+	CapacityUnits     int64       `json:"capacityUnits" gq:"capacityUnits"`
+	EgressMbps        int64       `json:"egressMbps" gq:"egressMbps"`
+	MediaUnits        int64       `json:"mediaUnits" gq:"mediaUnits"`
+	MemoryBytes       Counter     `json:"memoryBytes" gq:"memoryBytes"`
+	RelayAllocations  int64       `json:"relayAllocations" gq:"relayAllocations"`
+	SnapshotBytes     Counter     `json:"snapshotBytes" gq:"snapshotBytes"`
+	DurabilityClass   string      `json:"durabilityClass" gq:"durabilityClass"`
+	Excluded          []EngineID  `json:"excluded" gq:"excluded"`
+	OfferUntil        Timestamp   `json:"offerUntil" gq:"offerUntil"`
+	GameID            GameID      `json:"gameId" gq:"gameId,id"`
+	GameBuild         GameBuildID `json:"gameBuild" gq:"gameBuild,id"`
+	ArtifactKind      string      `json:"artifactKind" gq:"artifactKind"`
+	Transports        []string    `json:"transports" gq:"transports"`
+	MediaCapabilities []string    `json:"mediaCapabilities" gq:"mediaCapabilities"`
+	CapacityClass     string      `json:"capacityClass" gq:"capacityClass"`
+	MaxTickRate       int64       `json:"maxTickRate" gq:"maxTickRate"`
+	ClusterID         *ClusterID  `json:"clusterId,omitempty" gq:"clusterId,id"`
+	Extensions        []string    `json:"extensions" gq:"extensions"`
 }
 
 type SessionRoster struct {
-	MessageID     ID                `json:"messageId"`
-	Type          string            `json:"type"`
-	Version       string            `json:"version"`
-	OccurredAt    Timestamp         `json:"occurredAt"`
-	CorrelationID ID                `json:"correlationId"`
-	Data          SessionRosterData `json:"data"`
+	MessageID     MessageID         `json:"messageId" gq:"messageId,id"`
+	Type          string            `json:"type" gq:"type"`
+	Version       string            `json:"version" gq:"version"`
+	OccurredAt    Timestamp         `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID     `json:"correlationId" gq:"correlationId,id"`
+	Data          SessionRosterData `json:"data" gq:"data"`
 }
 
 type SessionRosterData struct {
-	SessionID ID              `json:"sessionId"`
-	Revision  Counter         `json:"revision"`
-	Players   []SessionPlayer `json:"players"`
+	SessionID SessionID       `json:"sessionId" gq:"sessionId,id"`
+	Revision  Counter         `json:"revision" gq:"revision"`
+	Players   []SessionPlayer `json:"players" gq:"players"`
 }
 
 type SessionSnapshot struct {
-	Lane       string              `json:"lane"`
-	Kind       string              `json:"kind"`
-	Generation Counter             `json:"generation"`
-	Sequence   Counter             `json:"sequence"`
-	Tick       Counter             `json:"tick"`
-	Data       SessionSnapshotData `json:"data"`
+	Lane       string              `json:"lane" gq:"lane"`
+	Kind       string              `json:"kind" gq:"kind"`
+	Generation Counter             `json:"generation" gq:"generation"`
+	Sequence   Counter             `json:"sequence" gq:"sequence"`
+	Tick       Counter             `json:"tick" gq:"tick"`
+	Data       SessionSnapshotData `json:"data" gq:"data"`
 }
 
 type SessionSnapshotData struct {
-	Snapshot Bytes  `json:"snapshot"`
-	Digest   Digest `json:"digest"`
+	Snapshot Bytes  `json:"snapshot" gq:"snapshot"`
+	Digest   Digest `json:"digest" gq:"digest"`
 }
 
+type SessionTransport string
+
+const (
+	SessionTransportWebsocket       SessionTransport = "websocket"
+	SessionTransportTcp             SessionTransport = "tcp"
+	SessionTransportUdp             SessionTransport = "udp"
+	SessionTransportWebrtcOrdered   SessionTransport = "webrtc-ordered"
+	SessionTransportWebrtcUnordered SessionTransport = "webrtc-unordered"
+)
+
 type SetMute struct {
-	MessageID     ID          `json:"messageId"`
-	Type          string      `json:"type"`
-	Version       string      `json:"version"`
-	OccurredAt    Timestamp   `json:"occurredAt"`
-	CorrelationID ID          `json:"correlationId"`
-	Data          SetMuteData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          SetMuteData   `json:"data" gq:"data"`
 }
 
 type SetMuteData struct {
-	PlayerID ID     `json:"playerId"`
-	Medium   string `json:"medium"`
-	Muted    bool   `json:"muted"`
+	PlayerID PlayerID `json:"playerId" gq:"playerId,id"`
+	Medium   string   `json:"medium" gq:"medium"`
+	Muted    bool     `json:"muted" gq:"muted"`
 }
 
 type SetRoomBlock struct {
-	MessageID     ID               `json:"messageId"`
-	Type          string           `json:"type"`
-	Version       string           `json:"version"`
-	OccurredAt    Timestamp        `json:"occurredAt"`
-	CorrelationID ID               `json:"correlationId"`
-	Data          SetRoomBlockData `json:"data"`
+	MessageID     MessageID        `json:"messageId" gq:"messageId,id"`
+	Type          string           `json:"type" gq:"type"`
+	Version       string           `json:"version" gq:"version"`
+	OccurredAt    Timestamp        `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID    `json:"correlationId" gq:"correlationId,id"`
+	Data          SetRoomBlockData `json:"data" gq:"data"`
 }
 
 type SetRoomBlockData struct {
-	IdempotencyKey ID   `json:"idempotencyKey"`
-	RoomID         ID   `json:"roomId"`
-	PlayerID       ID   `json:"playerId"`
-	Blocked        bool `json:"blocked"`
+	IdempotencyKey IdempotencyKey `json:"idempotencyKey" gq:"idempotencyKey"`
+	RoomID         RoomID         `json:"roomId" gq:"roomId,id"`
+	PlayerID       PlayerID       `json:"playerId" gq:"playerId,id"`
+	Blocked        bool           `json:"blocked" gq:"blocked"`
 }
 
 type SetRoomRole struct {
-	MessageID     ID              `json:"messageId"`
-	Type          string          `json:"type"`
-	Version       string          `json:"version"`
-	OccurredAt    Timestamp       `json:"occurredAt"`
-	CorrelationID ID              `json:"correlationId"`
-	Data          SetRoomRoleData `json:"data"`
+	MessageID     MessageID       `json:"messageId" gq:"messageId,id"`
+	Type          string          `json:"type" gq:"type"`
+	Version       string          `json:"version" gq:"version"`
+	OccurredAt    Timestamp       `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID   `json:"correlationId" gq:"correlationId,id"`
+	Data          SetRoomRoleData `json:"data" gq:"data"`
 }
 
 type SetRoomRoleData struct {
-	IdempotencyKey   ID      `json:"idempotencyKey"`
-	RoomID           ID      `json:"roomId"`
-	PlayerID         ID      `json:"playerId"`
-	Role             Role    `json:"role"`
-	ExpectedRevision Counter `json:"expectedRevision"`
+	IdempotencyKey   IdempotencyKey `json:"idempotencyKey" gq:"idempotencyKey"`
+	RoomID           RoomID         `json:"roomId" gq:"roomId,id"`
+	PlayerID         PlayerID       `json:"playerId" gq:"playerId,id"`
+	Role             Role           `json:"role" gq:"role"`
+	ExpectedRevision Counter        `json:"expectedRevision" gq:"expectedRevision"`
 }
 
 type SetSubscriptions struct {
-	MessageID     ID                   `json:"messageId"`
-	Type          string               `json:"type"`
-	Version       string               `json:"version"`
-	OccurredAt    Timestamp            `json:"occurredAt"`
-	CorrelationID ID                   `json:"correlationId"`
-	Data          SetSubscriptionsData `json:"data"`
+	MessageID     MessageID            `json:"messageId" gq:"messageId,id"`
+	Type          string               `json:"type" gq:"type"`
+	Version       string               `json:"version" gq:"version"`
+	OccurredAt    Timestamp            `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID        `json:"correlationId" gq:"correlationId,id"`
+	Data          SetSubscriptionsData `json:"data" gq:"data"`
 }
 
 type SetSubscriptionsData struct {
-	TrackIds []ID `json:"trackIds"`
+	TrackIDs []TrackID `json:"trackIds" gq:"trackIds"`
 }
 
 type SetTrackPublication struct {
-	MessageID     ID                      `json:"messageId"`
-	Type          string                  `json:"type"`
-	Version       string                  `json:"version"`
-	OccurredAt    Timestamp               `json:"occurredAt"`
-	CorrelationID ID                      `json:"correlationId"`
-	Data          SetTrackPublicationData `json:"data"`
+	MessageID     MessageID               `json:"messageId" gq:"messageId,id"`
+	Type          string                  `json:"type" gq:"type"`
+	Version       string                  `json:"version" gq:"version"`
+	OccurredAt    Timestamp               `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID           `json:"correlationId" gq:"correlationId,id"`
+	Data          SetTrackPublicationData `json:"data" gq:"data"`
 }
 
 type SetTrackPublicationData struct {
-	Action  string  `json:"action"`
-	TrackID ID      `json:"trackId"`
-	Kind    *string `json:"kind,omitempty"`
-	Codec   *ID     `json:"codec,omitempty"`
+	Action  string  `json:"action" gq:"action"`
+	TrackID TrackID `json:"trackId" gq:"trackId,id"`
+	Kind    *string `json:"kind,omitempty" gq:"kind"`
+	Codec   *string `json:"codec,omitempty" gq:"codec"`
 }
 
 type SetVisibility struct {
-	MessageID     ID                `json:"messageId"`
-	Type          string            `json:"type"`
-	Version       string            `json:"version"`
-	OccurredAt    Timestamp         `json:"occurredAt"`
-	CorrelationID ID                `json:"correlationId"`
-	Data          SetVisibilityData `json:"data"`
+	MessageID     MessageID         `json:"messageId" gq:"messageId,id"`
+	Type          string            `json:"type" gq:"type"`
+	Version       string            `json:"version" gq:"version"`
+	OccurredAt    Timestamp         `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID     `json:"correlationId" gq:"correlationId,id"`
+	Data          SetVisibilityData `json:"data" gq:"data"`
 }
 
 type SetVisibilityData struct {
-	PlayerID ID   `json:"playerId"`
-	Visible  bool `json:"visible"`
+	PlayerID PlayerID `json:"playerId" gq:"playerId,id"`
+	Visible  bool     `json:"visible" gq:"visible"`
 }
 
 type SimulationEncoding string
@@ -1161,188 +1230,237 @@ const (
 )
 
 type SocketDraining struct {
-	MessageID     ID                 `json:"messageId"`
-	Type          string             `json:"type"`
-	Version       string             `json:"version"`
-	OccurredAt    Timestamp          `json:"occurredAt"`
-	CorrelationID ID                 `json:"correlationId"`
-	Data          SocketDrainingData `json:"data"`
+	MessageID     MessageID          `json:"messageId" gq:"messageId,id"`
+	Type          string             `json:"type" gq:"type"`
+	Version       string             `json:"version" gq:"version"`
+	OccurredAt    Timestamp          `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID      `json:"correlationId" gq:"correlationId,id"`
+	Data          SocketDrainingData `json:"data" gq:"data"`
 }
 
 type SocketDrainingData struct {
-	Deadline Timestamp `json:"deadline"`
+	Deadline Timestamp `json:"deadline" gq:"deadline"`
 }
 
 type SocketHeartbeat struct {
-	MessageID     ID                  `json:"messageId"`
-	Type          string              `json:"type"`
-	Version       string              `json:"version"`
-	OccurredAt    Timestamp           `json:"occurredAt"`
-	CorrelationID ID                  `json:"correlationId"`
-	Data          SocketHeartbeatData `json:"data"`
+	MessageID     MessageID           `json:"messageId" gq:"messageId,id"`
+	Type          string              `json:"type" gq:"type"`
+	Version       string              `json:"version" gq:"version"`
+	OccurredAt    Timestamp           `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID       `json:"correlationId" gq:"correlationId,id"`
+	Data          SocketHeartbeatData `json:"data" gq:"data"`
 }
 
 type SocketHeartbeatData struct {
-	SocketID        ID     `json:"socketId"`
-	DeliveryAddress string `json:"deliveryAddress"`
-	Mode            string `json:"mode"`
+	SocketID        SocketID `json:"socketId" gq:"socketId,id"`
+	DeliveryAddress string   `json:"deliveryAddress" gq:"deliveryAddress"`
+	Mode            string   `json:"mode" gq:"mode"`
 }
 
+type SocketID string
+
 type StartSession struct {
-	MessageID     ID               `json:"messageId"`
-	Type          string           `json:"type"`
-	Version       string           `json:"version"`
-	OccurredAt    Timestamp        `json:"occurredAt"`
-	CorrelationID ID               `json:"correlationId"`
-	Data          StartSessionData `json:"data"`
+	MessageID     MessageID        `json:"messageId" gq:"messageId,id"`
+	Type          string           `json:"type" gq:"type"`
+	Version       string           `json:"version" gq:"version"`
+	OccurredAt    Timestamp        `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID    `json:"correlationId" gq:"correlationId,id"`
+	Data          StartSessionData `json:"data" gq:"data"`
 }
 
 type StartSessionData struct {
-	IdempotencyKey ID `json:"idempotencyKey"`
-	RoomID         ID `json:"roomId"`
+	IdempotencyKey IdempotencyKey `json:"idempotencyKey" gq:"idempotencyKey"`
+	RoomID         RoomID         `json:"roomId" gq:"roomId,id"`
 }
 
 type StateAck struct {
-	AckSequence      Counter `json:"ackSequence"`
-	AckBits          int64   `json:"ackBits"`
-	AckInputSequence Counter `json:"ackInputSequence"`
-	InputLead        int64   `json:"inputLead"`
-	DroppedInputs    int64   `json:"droppedInputs"`
+	AckSequence      Counter `json:"ackSequence" gq:"ackSequence"`
+	AckBits          int64   `json:"ackBits" gq:"ackBits"`
+	AckInputSequence Counter `json:"ackInputSequence" gq:"ackInputSequence"`
+	InputLead        int64   `json:"inputLead" gq:"inputLead"`
+	DroppedInputs    int64   `json:"droppedInputs" gq:"droppedInputs"`
 }
 
 type StateUpdate struct {
-	Lane       string          `json:"lane"`
-	Kind       string          `json:"kind"`
-	Generation Counter         `json:"generation"`
-	Sequence   Counter         `json:"sequence"`
-	Tick       Counter         `json:"tick"`
-	Ack        StateAck        `json:"ack"`
-	Data       StateUpdateData `json:"data"`
+	Lane       string          `json:"lane" gq:"lane"`
+	Kind       string          `json:"kind" gq:"kind"`
+	Generation Counter         `json:"generation" gq:"generation"`
+	Sequence   Counter         `json:"sequence" gq:"sequence"`
+	Tick       Counter         `json:"tick" gq:"tick"`
+	Ack        StateAck        `json:"ack" gq:"ack"`
+	Data       StateUpdateData `json:"data" gq:"data"`
 }
 
 type StateUpdateData struct {
-	InterestClass int64 `json:"interestClass"`
-	BaselineAge   int64 `json:"baselineAge"`
-	PartIndex     int64 `json:"partIndex"`
-	PartCount     int64 `json:"partCount"`
-	Payload       Bytes `json:"payload"`
+	InterestClass int64 `json:"interestClass" gq:"interestClass"`
+	BaselineAge   int64 `json:"baselineAge" gq:"baselineAge"`
+	PartIndex     int64 `json:"partIndex" gq:"partIndex"`
+	PartCount     int64 `json:"partCount" gq:"partCount"`
+	Payload       Bytes `json:"payload" gq:"payload"`
 }
 
 type StopMedia struct {
-	MessageID     ID            `json:"messageId"`
-	Type          string        `json:"type"`
-	Version       string        `json:"version"`
-	OccurredAt    Timestamp     `json:"occurredAt"`
-	CorrelationID ID            `json:"correlationId"`
-	Data          StopMediaData `json:"data"`
+	MessageID     MessageID     `json:"messageId" gq:"messageId,id"`
+	Type          string        `json:"type" gq:"type"`
+	Version       string        `json:"version" gq:"version"`
+	OccurredAt    Timestamp     `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID `json:"correlationId" gq:"correlationId,id"`
+	Data          StopMediaData `json:"data" gq:"data"`
 }
 
 type StopMediaData struct {
-	Ticket string `json:"ticket"`
+	Ticket string `json:"ticket" gq:"ticket"`
 }
 
 type SyncRoomMember struct {
-	MessageID           ID                 `json:"messageId"`
-	Type                string             `json:"type"`
-	Version             string             `json:"version"`
-	OccurredAt          Timestamp          `json:"occurredAt"`
-	CorrelationID       ID                 `json:"correlationId"`
-	RegionID            ID                 `json:"regionId"`
-	ProducerID          ID                 `json:"producerId"`
-	ProducerIncarnation Counter            `json:"producerIncarnation"`
-	Key                 ID                 `json:"key"`
-	Hop                 int64              `json:"hop"`
-	ExpiresAt           Timestamp          `json:"expiresAt"`
-	OwnerEpoch          Counter            `json:"ownerEpoch"`
-	SagaID              ID                 `json:"sagaId"`
-	Fence               Counter            `json:"fence"`
-	Data                SyncRoomMemberData `json:"data"`
+	MessageID           MessageID          `json:"messageId" gq:"messageId,id"`
+	Type                string             `json:"type" gq:"type"`
+	Version             string             `json:"version" gq:"version"`
+	OccurredAt          Timestamp          `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID      `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID           `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID         `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter            `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey           `json:"key" gq:"key"`
+	Hop                 int64              `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp          `json:"expiresAt" gq:"expiresAt"`
+	OwnerEpoch          Counter            `json:"ownerEpoch" gq:"ownerEpoch"`
+	SagaID              SagaID             `json:"sagaId" gq:"sagaId,id"`
+	Fence               Counter            `json:"fence" gq:"fence"`
+	Data                SyncRoomMemberData `json:"data" gq:"data"`
 }
 
 type SyncRoomMemberData struct {
-	SessionID         ID      `json:"sessionId"`
-	RoomID            ID      `json:"roomId"`
-	PlayerID          ID      `json:"playerId"`
-	ConnectionID      ID      `json:"connectionId"`
-	ControlGeneration Counter `json:"controlGeneration"`
-	Action            string  `json:"action"`
-	Role              *Role   `json:"role,omitempty"`
-	Reason            *string `json:"reason,omitempty"`
+	SessionID         SessionID    `json:"sessionId" gq:"sessionId,id"`
+	RoomID            RoomID       `json:"roomId" gq:"roomId,id"`
+	PlayerID          PlayerID     `json:"playerId" gq:"playerId,id"`
+	ConnectionID      ConnectionID `json:"connectionId" gq:"connectionId,id"`
+	ControlGeneration Counter      `json:"controlGeneration" gq:"controlGeneration"`
+	Action            string       `json:"action" gq:"action"`
+	Role              *Role        `json:"role,omitempty" gq:"role"`
+	Reason            *string      `json:"reason,omitempty" gq:"reason"`
 }
 
 type TickFrame struct {
-	Lane       string        `json:"lane"`
-	Kind       string        `json:"kind"`
-	Generation Counter       `json:"generation"`
-	Sequence   Counter       `json:"sequence"`
-	Tick       Counter       `json:"tick"`
-	Data       TickFrameData `json:"data"`
+	Lane       string        `json:"lane" gq:"lane"`
+	Kind       string        `json:"kind" gq:"kind"`
+	Generation Counter       `json:"generation" gq:"generation"`
+	Sequence   Counter       `json:"sequence" gq:"sequence"`
+	Tick       Counter       `json:"tick" gq:"tick"`
+	Data       TickFrameData `json:"data" gq:"data"`
 }
 
 type TickFrameData struct {
-	Inputs Bytes `json:"inputs"`
+	Inputs Bytes `json:"inputs" gq:"inputs"`
 }
 
 type Timestamp string
 
 type TrackChanged struct {
-	MessageID     ID               `json:"messageId"`
-	Type          string           `json:"type"`
-	Version       string           `json:"version"`
-	OccurredAt    Timestamp        `json:"occurredAt"`
-	CorrelationID ID               `json:"correlationId"`
-	Data          TrackChangedData `json:"data"`
+	MessageID     MessageID        `json:"messageId" gq:"messageId,id"`
+	Type          string           `json:"type" gq:"type"`
+	Version       string           `json:"version" gq:"version"`
+	OccurredAt    Timestamp        `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID    `json:"correlationId" gq:"correlationId,id"`
+	Data          TrackChangedData `json:"data" gq:"data"`
 }
 
 type TrackChangedData struct {
-	Action   string  `json:"action"`
-	PlayerID *ID     `json:"playerId,omitempty"`
-	TrackID  ID      `json:"trackId"`
-	Kind     *string `json:"kind,omitempty"`
-	Codec    *ID     `json:"codec,omitempty"`
-	Reason   *ID     `json:"reason,omitempty"`
+	Action   string    `json:"action" gq:"action"`
+	PlayerID *PlayerID `json:"playerId,omitempty" gq:"playerId,id"`
+	TrackID  TrackID   `json:"trackId" gq:"trackId,id"`
+	Kind     *string   `json:"kind,omitempty" gq:"kind"`
+	Codec    *string   `json:"codec,omitempty" gq:"codec"`
+	Reason   *string   `json:"reason,omitempty" gq:"reason"`
 }
 
+type TrackID string
+
 type TransferHost struct {
-	MessageID     ID               `json:"messageId"`
-	Type          string           `json:"type"`
-	Version       string           `json:"version"`
-	OccurredAt    Timestamp        `json:"occurredAt"`
-	CorrelationID ID               `json:"correlationId"`
-	Data          TransferHostData `json:"data"`
+	MessageID     MessageID        `json:"messageId" gq:"messageId,id"`
+	Type          string           `json:"type" gq:"type"`
+	Version       string           `json:"version" gq:"version"`
+	OccurredAt    Timestamp        `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID    `json:"correlationId" gq:"correlationId,id"`
+	Data          TransferHostData `json:"data" gq:"data"`
 }
 
 type TransferHostData struct {
-	PlayerID ID `json:"playerId"`
+	PlayerID PlayerID `json:"playerId" gq:"playerId,id"`
 }
 
 type UpdateRoom struct {
-	MessageID     ID             `json:"messageId"`
-	Type          string         `json:"type"`
-	Version       string         `json:"version"`
-	OccurredAt    Timestamp      `json:"occurredAt"`
-	CorrelationID ID             `json:"correlationId"`
-	Data          UpdateRoomData `json:"data"`
+	MessageID     MessageID      `json:"messageId" gq:"messageId,id"`
+	Type          string         `json:"type" gq:"type"`
+	Version       string         `json:"version" gq:"version"`
+	OccurredAt    Timestamp      `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID  `json:"correlationId" gq:"correlationId,id"`
+	Data          UpdateRoomData `json:"data" gq:"data"`
 }
 
 type UpdateRoomData struct {
-	IdempotencyKey   ID           `json:"idempotencyKey"`
-	RoomID           ID           `json:"roomId"`
-	Settings         RoomSettings `json:"settings"`
-	ExpectedRevision Counter      `json:"expectedRevision"`
+	IdempotencyKey   IdempotencyKey `json:"idempotencyKey" gq:"idempotencyKey"`
+	RoomID           RoomID         `json:"roomId" gq:"roomId,id"`
+	Settings         RoomSettings   `json:"settings" gq:"settings"`
+	ExpectedRevision Counter        `json:"expectedRevision" gq:"expectedRevision"`
 }
 
 type VerifyToken struct {
-	MessageID     ID              `json:"messageId"`
-	Type          string          `json:"type"`
-	Version       string          `json:"version"`
-	OccurredAt    Timestamp       `json:"occurredAt"`
-	CorrelationID ID              `json:"correlationId"`
-	Data          VerifyTokenData `json:"data"`
+	MessageID     MessageID       `json:"messageId" gq:"messageId,id"`
+	Type          string          `json:"type" gq:"type"`
+	Version       string          `json:"version" gq:"version"`
+	OccurredAt    Timestamp       `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID CorrelationID   `json:"correlationId" gq:"correlationId,id"`
+	Data          VerifyTokenData `json:"data" gq:"data"`
 }
 
 type VerifyTokenData struct {
-	Token string `json:"token"`
+	Token string `json:"token" gq:"token"`
+}
+
+type RegisterGuestArgs struct {
+	Username string `json:"username" gq:"username"`
+}
+
+type RegisterMemberArgs struct {
+	Registration MemberRegistrationInput `json:"registration" gq:"registration"`
+	GuestToken   *string                 `json:"guestToken,omitempty" gq:"guestToken"`
+}
+
+type SignInArgs struct {
+	Method SignInMethod `json:"method" gq:"method"`
+	Proof  SignInProof  `json:"proof" gq:"proof"`
+}
+
+type RenewCredentialArgs struct {
+	RenewalToken string `json:"renewalToken" gq:"renewalToken"`
+}
+
+type MemberRegistrationInput struct {
+	Username string `json:"username" gq:"username"`
+	Email    string `json:"email" gq:"email"`
+	Password string `json:"password" gq:"password"`
+}
+
+type SignInMethod string
+
+const (
+	SignInMethodPASSWORD SignInMethod = "PASSWORD"
+	SignInMethodEXTERNAL SignInMethod = "EXTERNAL"
+)
+
+type SignInProof struct {
+	Email     *string `json:"email,omitempty" gq:"email"`
+	Password  *string `json:"password,omitempty" gq:"password"`
+	Assertion *string `json:"assertion,omitempty" gq:"assertion"`
+}
+
+type MemberAccess struct {
+	PlayerID     PlayerID `json:"playerId" gq:"playerId,id"`
+	Token        string   `json:"token" gq:"token"`
+	ExpiresAt    string   `json:"expiresAt" gq:"expiresAt"`
+	RenewalToken string   `json:"renewalToken" gq:"renewalToken"`
+	ClaimState   *string  `json:"claimState,omitempty" gq:"claimState"`
 }
 
 type EngineInboxMessage interface{ inEngineInbox() }
@@ -1413,6 +1531,7 @@ const (
 	MessageTypePresenceChanged      = "v1:presence.changed"
 	MessageTypeAttachRedirect       = "v1:session.attachRedirect"
 	MessageTypeDeliverProjection    = "v1:projection.deliver"
+	MessageTypePingSession          = "v1:session.ping"
 	MessageTypeAttach               = "v1:session.attach"
 	MessageTypeAttachAck            = "v1:session.attachAck"
 	MessageTypeDetach               = "v1:session.detach"
@@ -1447,8 +1566,8 @@ const (
 	MessageTypeFragment             = "v1:simulation.fragment"
 )
 
-// MessageID maps a versioned dispatch name back to its schema definition.
-func MessageID(name string) string {
+// MessageSchemaID maps a versioned dispatch name back to its schema definition.
+func MessageSchemaID(name string) string {
 	switch name {
 	case MessageTypeIssueGuestToken:
 		return "IssueGuestToken"
@@ -1536,6 +1655,8 @@ func MessageID(name string) string {
 		return "AttachRedirect"
 	case MessageTypeDeliverProjection:
 		return "DeliverProjection"
+	case MessageTypePingSession:
+		return "PingSession"
 	case MessageTypeAttach:
 		return "Attach"
 	case MessageTypeAttachAck:
@@ -1607,7 +1728,7 @@ func MessageID(name string) string {
 // SocketKind distinguishes JSON simulation frames from controls on the public socket.
 func SocketKind(name string) string {
 	switch name {
-	case MessageTypeConnect, MessageTypePlayerConnected, MessageTypeDisconnect, MessageTypeSocketDraining, MessageTypeCredentialExpiring, MessageTypeDeleteAccount, MessageTypeGetQuota, MessageTypeListRooms, MessageTypeGetRoom, MessageTypeCreateRoom, MessageTypeUpdateRoom, MessageTypeCloseRoom, MessageTypeJoinRoom, MessageTypeLeaveRoom, MessageTypeSetRoomRole, MessageTypeSetRoomBlock, MessageTypeStartSession, MessageTypeGetSessionTicket, MessageTypeRoomState, MessageTypeRoomMemberChanged, MessageTypePresenceChanged, MessageTypeAttachRedirect, MessageTypeAttach, MessageTypeAttachAck, MessageTypeDetach, MessageTypeHostEvents, MessageTypeDesync, MessageTypeSessionMoving, MessageTypeSessionRoster, MessageTypeSessionEnded, MessageTypeMediaDescription, MessageTypeMediaCandidates, MessageTypeStopMedia, MessageTypeCreateGroup, MessageTypeMoveToGroup, MessageTypeDissolveGroup, MessageTypeSetMute, MessageTypeSetVisibility, MessageTypeKick, MessageTypeEndSession, MessageTypeTransferHost, MessageTypeSetTrackPublication, MessageTypeSetSubscriptions, MessageTypeTrackChanged, MessageTypeMediaNotice, MessageTypeLayerRequest, MessageTypeKeyframeRequest, MessageTypeMediaCapabilities:
+	case MessageTypeConnect, MessageTypePlayerConnected, MessageTypeDisconnect, MessageTypeSocketDraining, MessageTypeCredentialExpiring, MessageTypeDeleteAccount, MessageTypeGetQuota, MessageTypeListRooms, MessageTypeGetRoom, MessageTypeCreateRoom, MessageTypeUpdateRoom, MessageTypeCloseRoom, MessageTypeJoinRoom, MessageTypeLeaveRoom, MessageTypeSetRoomRole, MessageTypeSetRoomBlock, MessageTypeStartSession, MessageTypeGetSessionTicket, MessageTypeRoomState, MessageTypeRoomMemberChanged, MessageTypePresenceChanged, MessageTypeAttachRedirect, MessageTypePingSession, MessageTypeAttach, MessageTypeAttachAck, MessageTypeDetach, MessageTypeHostEvents, MessageTypeDesync, MessageTypeSessionMoving, MessageTypeSessionRoster, MessageTypeSessionEnded, MessageTypeMediaDescription, MessageTypeMediaCandidates, MessageTypeStopMedia, MessageTypeCreateGroup, MessageTypeMoveToGroup, MessageTypeDissolveGroup, MessageTypeSetMute, MessageTypeSetVisibility, MessageTypeKick, MessageTypeEndSession, MessageTypeTransferHost, MessageTypeSetTrackPublication, MessageTypeSetSubscriptions, MessageTypeTrackChanged, MessageTypeMediaNotice, MessageTypeLayerRequest, MessageTypeKeyframeRequest, MessageTypeMediaCapabilities:
 		return "control"
 	case MessageTypeInputFrame, MessageTypeStateUpdate, MessageTypeTickFrame, MessageTypeDigestReport, MessageTypeSessionSnapshot, MessageTypeFragment:
 		return "frame"

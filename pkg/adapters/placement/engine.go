@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	c "github.com/yohimik/millsmess/pkg/contracts"
 )
 
 // Engine queries the private control routes of exactly one regional Engine.
@@ -42,8 +44,8 @@ func (e *Engine) Limit(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-func (e *Engine) WaitPlaced(ctx context.Context, message string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.base+"/placements/"+url.PathEscape(message), nil)
+func (e *Engine) WaitPlaced(ctx context.Context, message c.MessageID) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.base+"/placements/"+url.PathEscape(string(message)), nil)
 	if err != nil {
 		return err
 	}

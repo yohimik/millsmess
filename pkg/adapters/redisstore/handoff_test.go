@@ -41,9 +41,9 @@ func TestPlacementAndAdmissionLifetimes(t *testing.T) {
 	if db.Exists("placed:m1") {
 		t.Fatal("confirmation was not consumed")
 	}
-	for _, region := range []string{"us", "eu"} {
+	for _, region := range []c.RegionID{"us", "eu"} {
 		member := &c.SyncRoomMember{Data: c.SyncRoomMemberData{ConnectionID: "c1"}}
-		member.RegionID = c.ID(region)
+		member.RegionID = region
 		if err := s.Admit(ctx, region, member); err != nil {
 			t.Fatal(err)
 		}

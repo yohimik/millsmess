@@ -58,7 +58,7 @@ func (t Transport) Accept(parent context.Context, run func(context.Context, port
 	}
 }
 
-func (Transport) Dial(ctx context.Context, endpoint string, headers http.Header) (ports.Stream, error) {
+func (t Transport) Dial(ctx context.Context, endpoint string, headers http.Header) (ports.Stream, error) {
 	dial := handshake.Dialer{Timeout: 5 * time.Second, Protocols: []string{protocol}, Header: handshake.HandshakeHeaderHTTP(headers)}
 	conn, reader, hs, err := dial.Dial(ctx, endpoint)
 	if err != nil {
@@ -71,5 +71,5 @@ func (Transport) Dial(ctx context.Context, endpoint string, headers http.Header)
 	if reader == nil {
 		reader = bufio.NewReader(conn)
 	}
-	return &stream{client: true, conn: conn, reader: reader, writer: bufio.NewWriter(conn)}, nil
+	return &stream{text: t.Text, client: true, conn: conn, reader: reader, writer: bufio.NewWriter(conn)}, nil
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/yohimik/millsmess/pkg/ports"
 )
 
-func id() c.ID { return c.ID(rand.Text()) }
+func newMessageID() c.MessageID { return c.MessageID(rand.Text()) }
 
 func now() c.Timestamp { return c.Timestamp(time.Now().UTC().Format("2006-01-02T15:04:05.000Z")) }
 
@@ -29,7 +29,7 @@ const (
 
 type peer struct {
 	ports.Principal
-	connection c.ID
+	connection c.ConnectionID
 	generation c.Counter
 	output     map[string]any
 	link       Stream
@@ -55,7 +55,7 @@ func (g *proxy) call(ctx context.Context, m any) error {
 	body, _ := json.Marshal(m)
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	raw, err := g.inspector.Call(ctx, string(p.connection), body)
+	raw, err := g.inspector.Call(ctx, p.connection, body)
 	if err != nil {
 		return capacity
 	}
@@ -89,7 +89,7 @@ func (g *proxy) verify(ctx context.Context, m *c.Connect) error {
 	if p.Player != "" {
 		return denied
 	}
-	verify := &c.VerifyToken{Type: c.MessageTypeVerifyToken, Version: c.ProtocolVersion, MessageID: id(), CorrelationID: m.CorrelationID, OccurredAt: now(), Data: c.VerifyTokenData{Token: m.Data.Token}}
+	verify := &c.VerifyToken{Type: c.MessageTypeVerifyToken, Version: c.ProtocolVersion, MessageID: newMessageID(), CorrelationID: m.CorrelationID, OccurredAt: now(), Data: c.VerifyTokenData{Token: m.Data.Token}}
 	auth, stop := context.WithTimeout(ctx, 5*time.Second)
 	defer stop()
 	principal, err := g.notary.Verify(auth, verify)
@@ -98,7 +98,7 @@ func (g *proxy) verify(ctx context.Context, m *c.Connect) error {
 	}
 	p.Principal = principal
 	expiry := c.Timestamp(p.Expiry.UTC().Format("2006-01-02T15:04:05.000Z"))
-	report := &c.ReportPresence{Type: c.MessageTypeReportPresence, Version: c.ProtocolVersion, MessageID: id(), CorrelationID: m.CorrelationID, OccurredAt: now(), Data: c.ReportPresenceData{State: "connected", ConnectionID: p.connection, SocketID: "gateway", PlayerID: &p.Player, ExpiresAt: &expiry, RoomIds: []c.ID{}}}
+	report := &c.ReportPresence{Type: c.MessageTypeReportPresence, Version: c.ProtocolVersion, MessageID: newMessageID(), CorrelationID: m.CorrelationID, OccurredAt: now(), Data: c.ReportPresenceData{State: "connected", ConnectionID: p.connection, SocketID: "gateway", PlayerID: &p.Player, ExpiresAt: &expiry, RoomIDs: []c.RoomID{}}}
 	if err := g.call(ctx, report); err != nil {
 		return err
 	}
@@ -110,7 +110,7 @@ func (g *proxy) verify(ctx context.Context, m *c.Connect) error {
 
 func (g *proxy) Connect(ctx context.Context, m *c.Connect) error {
 	p := current(ctx)
-	raw, _ := json.Marshal(c.AdmitConnection{MessageID: id(), Type: c.MessageTypeAdmitConnection, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID,
+	raw, _ := json.Marshal(c.AdmitConnection{MessageID: newMessageID(), Type: c.MessageTypeAdmitConnection, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID,
 		Data: c.AdmitConnectionData{ConnectionID: p.connection, Generation: p.generation, Token: m.Data.Token}})
 	var err error
 	p.revoked, err = g.notary.Watch(ctx, raw)
@@ -125,7 +125,7 @@ func (g *proxy) Disconnect(ctx context.Context, _ *c.Disconnect) error {
 	if p.generation == "" {
 		return nil
 	}
-	err := g.call(context.WithoutCancel(ctx), &c.ReportPresence{Type: c.MessageTypeReportPresence, MessageID: id(), Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: c.ReportPresenceData{State: "closed", SocketID: "gateway", ConnectionID: p.connection, Generation: &p.generation, RoomIds: []c.ID{}}})
+	err := g.call(context.WithoutCancel(ctx), &c.ReportPresence{Type: c.MessageTypeReportPresence, MessageID: newMessageID(), Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: c.CorrelationID(rand.Text()), Data: c.ReportPresenceData{State: "closed", SocketID: "gateway", ConnectionID: p.connection, Generation: &p.generation, RoomIDs: []c.RoomID{}}})
 	p.generation = ""
 	return err
 }

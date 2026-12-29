@@ -60,6 +60,11 @@ services:
 
   engine-us:
     <<: *service
+    ports:
+      - "127.0.0.1:42200:42200/tcp"
+      - "127.0.0.1:42200:42200/udp"
+      - "127.0.0.1:42201:42201/tcp"
+      - "127.0.0.1:42201:42201/udp"
     image: millsmess/star-skiff:1.0.0-rc.0
     build: { context: ../.., dockerfile: examples/arena/Dockerfile }
     environment:
@@ -68,6 +73,9 @@ services:
       WS_DRIVER: ${WS_DRIVER:-dgrr}
       MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
       REDIS_ADDR: redis-us:6379
+      MILLSMESS_ICE_ADDR: ":42200"
+      MILLSMESS_ICE_IP: "127.0.0.1"
+      MILLSMESS_GAME_ADDR: ":42201"
       REGION: us
     networks: [default, redis-us]
     depends_on:
@@ -76,6 +84,11 @@ services:
 
   engine-eu:
     <<: *service
+    ports:
+      - "127.0.0.1:42100:42100/tcp"
+      - "127.0.0.1:42100:42100/udp"
+      - "127.0.0.1:42101:42101/tcp"
+      - "127.0.0.1:42101:42101/udp"
     image: millsmess/star-skiff:1.0.0-rc.0
     networks: [default, redis-eu]
     depends_on:
@@ -87,6 +100,9 @@ services:
       WS_DRIVER: ${WS_DRIVER:-dgrr}
       MILLSMESS_ENGINE_MAX_SESSIONS: ${MILLSMESS_ENGINE_MAX_SESSIONS:-64}
       REDIS_ADDR: redis-eu:6379
+      MILLSMESS_ICE_ADDR: ":42100"
+      MILLSMESS_ICE_IP: "127.0.0.1"
+      MILLSMESS_GAME_ADDR: ":42101"
       REGION: eu
 
   notary:
@@ -106,6 +122,7 @@ services:
     environment: &placement
       <<: *backends
       REGION: us
+      MILLSMESS_AUDIO: "1"
       ENGINE_HTTP: http://engine-us:8080
     depends_on: *storage
 

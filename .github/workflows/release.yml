@@ -36,7 +36,7 @@ jobs:
       since: all
 
   release:
-    name: Publish RC packages and deploy the game
+    name: Publish RC packages and deploy both games
     needs: [plan, verify]
     if: needs.plan.outputs.releasing == 'true' && needs.verify.result == 'success'
     runs-on: ubuntu-latest
@@ -70,4 +70,6 @@ jobs:
       - name: Verify a published GitHub release for every new package tag
         env:
           GH_TOKEN: ${{ github.token }}
-        run: dispat exec verify-releases --log-format json
+        run: |
+          dispat exec verify-releases --log-format json
+          dispat exec verify-arena --log-format json

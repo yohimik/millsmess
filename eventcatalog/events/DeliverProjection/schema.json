@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "properties": {
     "messageId": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/MessageID"
     },
     "type": {
       "type": "string",
@@ -19,19 +19,19 @@
       "$ref": "#/$defs/Timestamp"
     },
     "correlationId": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/CorrelationID"
     },
     "regionId": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/RegionID"
     },
     "producerId": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/ProducerID"
     },
     "producerIncarnation": {
       "$ref": "#/$defs/Counter"
     },
     "key": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/QueueKey"
     },
     "hop": {
       "type": "integer",
@@ -66,6 +66,12 @@
       "maxLength": 349528,
       "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
     },
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "Counter": {
       "type": "string",
       "minLength": 1,
@@ -77,13 +83,13 @@
       "additionalProperties": false,
       "properties": {
         "socketId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/SocketID"
         },
         "roomId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/RoomID"
         },
         "playerId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/PlayerID"
         },
         "projectionType": {
           "type": "string",
@@ -109,7 +115,43 @@
         "body"
       ]
     },
-    "ID": {
+    "MessageID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "PlayerID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "ProducerID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "QueueKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "RegionID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "RoomID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "SocketID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,

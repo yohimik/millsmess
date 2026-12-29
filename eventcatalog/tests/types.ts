@@ -1,4 +1,4 @@
-import { parseMessage, validateMessage, type AttachData, type LaneBinding, type Message, type GuestAccess, type ConnectData, type SyncRoomMemberData, type MediaCandidatesData } from '../generated/js/index.js';
+import { parseMessage, validateMessage, type Room, type ReportPresenceData, type AttachData, type LaneBinding, type Message, type GuestAccess, type ConnectData, type SyncRoomMemberData, type MediaCandidatesData } from '../generated/js/index.js';
 
 export function decode(text: string): Message {
   const message = parseMessage(text);
@@ -50,3 +50,17 @@ if (sync.action === 'leave') {
 const ice: MediaCandidatesData = {candidates:[{candidate:'example'}]};
 // @ts-expect-error A candidate cannot bind a new peer with a ticket.
 const invalidIce: MediaCandidatesData = {...ice,ticket:'synthetic'};
+
+declare const room: Room;
+declare const presence: ReportPresenceData;
+room.ownerProfileId = room.profileId;
+presence.roomIds.push(room.roomId);
+presence.playerId = access.playerId;
+// @ts-expect-error A player is not a profile.
+room.ownerProfileId = access.playerId;
+// @ts-expect-error A profile does not identify a room.
+presence.roomIds.push(room.profileId);
+// @ts-expect-error A session ID cannot replace the connection ID.
+presence.connectionId = sync.sessionId;
+// @ts-expect-error A room ID cannot replace a player ID.
+sync.playerId = room.roomId;

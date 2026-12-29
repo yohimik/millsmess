@@ -39,25 +39,55 @@ const prefixes = Array.from(maxCounter, (digit, i) => {
   const high = Number(digit) - 1;
   return maxCounter.slice(0,i) + (low === high ? low : '[' + low + '-' + high + ']') + '[0-9]{' + (18-i) + '}';
 }).filter(Boolean);
-const id = ref('ID'), counter = ref('Counter'), time = ref('Timestamp'), digest = ref('Digest');
+// The wire alphabet is shared. Each domain has its own generated type.
+export const label = str(128, '^[a-zA-Z0-9][a-zA-Z0-9_-]*$');
+export const identifiers = {
+  ClaimID: label,
+  ClientBuildID: label,
+  ClusterID: label,
+  ConnectionID: label,
+  CorrelationID: label,
+  Cursor: label,
+  EngineID: label,
+  GameBuildID: label,
+  GameID: label,
+  GroupID: label,
+  IdempotencyKey: label,
+  MediaSourceID: label,
+  MessageID: label,
+  OfferID: label,
+  PlayerID: label,
+  ProducerID: label,
+  ProfileID: label,
+  QueueKey: label,
+  RegionID: label,
+  RoomID: label,
+  SagaID: label,
+  SessionID: label,
+  SocketID: label,
+  TrackID: label,
+  FragmentGroupID: int(0,4294967295),
+};
+const identifier = (name: keyof typeof identifiers) => ref(name);
+const counter = ref('Counter'), time = ref('Timestamp'), digest = ref('Digest');
 const bytes = ref('Bytes'), flag: Schema = { type: 'boolean' }, token = str(4096);
 const role = ref('Role'), encoding = ref('SimulationEncoding'), rate = int(1,128);
 const seat = int(0,255), byte = int(0,255), revision = { revision: counter };
-const session = { sessionId: id }, room = { roomId: id }, player = { playerId: id };
-const owner = { ...session, engineId: id, ownerEpoch: counter };
-const write = { idempotencyKey: id }, change = { ...write, ...room };
-const build = { gameId: id, gameBuild: id };
-const attachmentProtocol = { protocol: literal(1), supported: list(int(1,65535),16,1), schemaHash: digest, clientBuild: id };
+const session = { sessionId: identifier('SessionID') }, room = { roomId: identifier('RoomID') }, player = { playerId: identifier('PlayerID') };
+const owner = { ...session, engineId: identifier('EngineID'), ownerEpoch: counter };
+const write = { idempotencyKey: identifier('IdempotencyKey') }, change = { ...write, ...room };
+const build = { gameId: identifier('GameID'), gameBuild: identifier('GameBuildID') };
+const attachmentProtocol = { protocol: literal(1), supported: list(int(1,65535),16,1), schemaHash: digest, clientBuild: identifier('ClientBuildID') };
 const encodings = list(encoding,2,1);
 const result = { finalState: choice('ended','failed','faulted'), resultDigest: digest };
 const capacity = { capacityUnits: int(1,10000000), egressMbps: int(1,1000000), mediaUnits: int(0,10000000), memoryBytes: counter };
-const move = { ...session, claimId: id, sourceEngineId: id, targetEngineId: id };
-const track = { trackId: id, kind: choice('audio','video'), codec: id };
+const move = { ...session, claimId: identifier('ClaimID'), sourceEngineId: identifier('EngineID'), targetEngineId: identifier('EngineID') };
+const track = { trackId: identifier('TrackID'), kind: choice('audio','video'), codec: label };
 const definitions: Fields = {
-  ConnectedPlayer: closed({ ...player, connectionId:id }),
-  MediaSDP: closed({type:choice('offer','answer'), sdp:str(49152), 'source?':id}),
+  ConnectedPlayer: closed({ ...player, connectionId:identifier('ConnectionID') }),
+  MediaSDP: closed({type:choice('offer','answer'), sdp:str(49152), 'source?':identifier('MediaSourceID')}),
   ICECandidate: closed({candidate:str(2048), 'sdpMid?':str(256), 'sdpMLineIndex?':int(0,65535), 'usernameFragment?':str(256)}),
-  ID: str(128, '^[a-zA-Z0-9][a-zA-Z0-9_-]*$'),
+  ...identifiers,
   Counter: str(19, '^(0|[1-9][0-9]{0,17}|' + prefixes.join('|') + '|' + maxCounter + ')$'),
   Digest: str(32, '^[0-9a-f]{32}$'),
   Timestamp: { ...str(24, '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-5][0-9]\\.[0-9]{3}Z$'), format: 'date-time' },
@@ -66,15 +96,16 @@ const definitions: Fields = {
   SimulationEncoding: choice('binary','json'),
   Lane: choice('reliable-ordered','reliable-unordered','unreliable-sequenced'),
   RoomSettings: closed({ visibility: choice('public','unlisted'), maxPlayers: int(1,256), maxSpectators: int(0,256) }),
-  Room: closed({ ...room, profileId:id, ownerProfileId:id, regionId:id, gameId:id, settings:ref('RoomSettings'), state:choice('open','locked','closed'), ...revision, 'sessionId?':id }),
+  Room: closed({ ...room, profileId:identifier('ProfileID'), ownerProfileId:identifier('ProfileID'), regionId:identifier('RegionID'), gameId:identifier('GameID'), settings:ref('RoomSettings'), state:choice('open','locked','closed'), ...revision, 'sessionId?':identifier('SessionID') }),
   GameProfile: closed({ ...build, simulationEncoding:encoding, tickRate:rate, sendRate:rate, migratable:flag, maxPlayers:int(1,256) }),
   Session: closed({ ...owner, ...room, ...build, tick:counter, state:choice('allocating','loading','active','suspended','moving','ending','ended','failed','faulted') }),
   SessionPlayer: closed({ ...player, role, host:flag, 'seat?':seat, 'viewerIndex?':seat, generation:counter, joinedAtTick:counter }),
+  SessionTransport: choice('websocket','tcp','udp','webrtc-ordered','webrtc-unordered'),
   LaneBinding: closed({ lane:ref('Lane'), mtu:int(256,65535), transport:choice('websocket','tcp','udp','webrtc-datachannel') }),
   InputEntry: closed({ tickBack:byte, payload:bytes }),
   Ack: closed({ ackSequence:counter, ackBits:int(0,4294967295) }),
   StateAck: closed({ ackSequence:counter, ackBits:int(0,4294967295), ackInputSequence:counter, inputLead:int(-128,127), droppedInputs:byte }),
-  HostEvent: closed({ tick:counter, kind:id, payload:bytes }),
+  HostEvent: closed({ tick:counter, kind:label, payload:bytes }),
 };
 export const schema = {
   $schema:'http://json-schema.org/draft-07/schema#',
@@ -126,6 +157,7 @@ export const names = {
   PresenceChanged: 'v1:presence.changed',
   AttachRedirect: 'v1:session.attachRedirect',
   DeliverProjection: 'v1:projection.deliver',
+  PingSession: 'v1:session.ping',
   Attach: 'v1:session.attach',
   AttachAck: 'v1:session.attachAck',
   Detach: 'v1:session.detach',
@@ -160,9 +192,9 @@ export const names = {
   Fragment: 'v1:simulation.fragment',
 } as const;
 export const messages: Message[] = [];
-const common = { version:literal('1.0.0'), occurredAt:time, correlationId:id };
-const queue = { regionId:id, producerId:id, producerIncarnation:counter, key:id, hop:int(0,3), expiresAt:time };
-const saga = { sagaId:id, fence:counter };
+const common = { version:literal('1.0.0'), occurredAt:time, correlationId:identifier('CorrelationID') };
+const queue = { regionId:identifier('RegionID'), producerId:identifier('ProducerID'), producerIncarnation:counter, key:identifier('QueueKey'), hop:int(0,3), expiresAt:time };
+const saga = { sagaId:identifier('SagaID'), fence:counter };
 const frame = { generation:counter, sequence:counter, tick:counter };
 const work = ['EngineInbox','InspectorWork','Fleet','SocketTopic'];
 const routes = {
@@ -189,7 +221,7 @@ function message(kind: Message['kind'], ...[id, path, fields, summary, semantics
   const name = names[id];
   const data = ref(id+'Data');
   const envelope: Fields = delivery === 'frame' ? { lane:ref('Lane'), kind:literal(name), ...frame }
-    : { messageId:ref('ID'), type:literal(name), ...common, ...(delivery === 'queue' && queue) };
+    : { messageId:identifier('MessageID'), type:literal(name), ...common, ...(delivery === 'queue' && queue) };
   if (definitions[id] || definitions[id+'Data']) throw new Error('Duplicate declaration '+id);
   definitions[id+'Data'] = Array.isArray(fields) ? { oneOf:fields.map(closed) } : closed(fields);
   definitions[id] = closed({ ...envelope, ...extra, data });
@@ -203,7 +235,7 @@ const event = (...args: Declaration) => message('events', ...args);
 
 // Named GraphQL operations use the HTTP request body, without a Socket envelope.
 const accessToken = str(4096, '^\\S+$');
-definitions.GuestAccess = closed({ playerId:id, token:accessToken, expiresAt:time });
+definitions.GuestAccess = closed({ playerId:identifier('PlayerID'), token:accessToken, expiresAt:time });
 definitions.IssueGuestToken = closed({
   operationName:literal('IssueGuestToken'),
   query:literal('mutation IssueGuestToken { issueGuestToken { playerId token expiresAt } }')
@@ -218,7 +250,7 @@ messages.push({
 command('Connect','public',{ token:accessToken },
   'Open a Socket connection with a guest token issued by Notary.',
   'Forward the token to Notary through VerifyToken. Require accepted regional presence and global admission after successful verification. Reject missing, expired, revoked or unsupported tokens. A failed connection never registers a new identity.');
-event('PlayerConnected',push,{region:id,player:ref('ConnectedPlayer')},
+event('PlayerConnected',push,{region:identifier('RegionID'),player:ref('ConnectedPlayer')},
   'Report the selected region and authenticated player to the newly admitted socket.',
   'Send once after global admission and both local room joins, before handling other commands. Only this socket receives the event. Never include a token or send it to other tabs. A refused connection receives no event.');
 event('Disconnect','public',{},
@@ -228,15 +260,15 @@ event('SocketDraining',push,{ deadline:time },'Warn clients before Socket mainte
 event('CredentialExpiring',push,{ expiresAt:time },'Warn that the credential will expire soon.', 'Socket sends this notice five minutes before expiry. Expiry closes the connection and its gateway streams.');
 query('VerifyToken',[['Socket','Notary','TokenVerification']],{ token:accessToken },'Ask Notary to verify a guest token for WebSocket.',
   'Socket uses the private endpoint for every Connect and reconnect. Notary accepts only guest access tokens. It checks signature, purpose, expiry, revocation and any temporary ban. Failed verification grants no access.');
-query('AdmitConnection',[['Socket','Notary','PlayerConnects']],{connectionId:id,generation:counter,token:accessToken},
+query('AdmitConnection',[['Socket','Notary','PlayerConnects']],{connectionId:identifier('ConnectionID'),generation:counter,token:accessToken},
   'Admit one verified connection across all regions.', 'Notary verifies the token and orders active connections per principal. Accept the new connection and evict the oldest if the global limit is exceeded. Keep the private response open until disconnect, expiry or eviction. Never log the token.');
-event('ConnectionSuperseded',[['Notary','Socket','PlayerDisconnects']],{connectionId:id,generation:counter},
+event('ConnectionSuperseded',[['Notary','Socket','PlayerDisconnects']],{connectionId:identifier('ConnectionID'),generation:counter},
   'Disconnect the oldest active connection for a user.', 'Send only on the displaced connection’s private stream. Match both connection ID and generation, leave both local delivery rooms and close the transport. A late close cannot affect the replacement.');
-query('ReportPresence','placement',{ connectionId:id, socketId:id, 'playerId?':id, 'expiresAt?':time, 'generation?':counter, roomIds:list(id,256), state:choice('connected','renew','closed') },
+query('ReportPresence','placement',{ connectionId:identifier('ConnectionID'), socketId:identifier('SocketID'), 'playerId?':identifier('PlayerID'), 'expiresAt?':time, 'generation?':counter, roomIds:list(identifier('RoomID'),256), state:choice('connected','renew','closed') },
   'Bind a control generation or renew memberships.', 'Only the trusted Socket supplies the Notary-verified playerId and expiresAt on connected. Inspector never receives a token. The first accepted report establishes the connection generation. Global admission replaces the oldest active connection when necessary. For renew and closed, match both the connection ID and generation. Ignore stale closes.');
-query('SocketHeartbeat','placement',{ socketId:id, deliveryAddress:str(256), mode:choice('traceless','standard') },
+query('SocketHeartbeat','placement',{ socketId:identifier('SocketID'), deliveryAddress:str(256), mode:choice('traceless','standard') },
   'Refresh a Socket instance and its private delivery address.', 'Refresh every twenty seconds. An expired instance cannot receive new projection traffic.');
-query('CloseConnections',[['Notary','Socket','AccountAccess']],{ socketId:id, ...player, reason:choice('revoked','banned') },
+query('CloseConnections',[['Notary','Socket','AccountAccess']],{ socketId:identifier('SocketID'), ...player, reason:choice('revoked','banned') },
   'Disconnect a revoked or temporarily banned principal.', 'Only Notary may request a close. Socket closes matching local connections and leaves direct attachments to the membership removal path.');
 query('DeleteAccount',[['client','Socket','Control'],['Socket','Notary','AccountAccess']],write,'Delete the authenticated guest’s account data and revoke access.',
   'Send on the verified control connection. Notary uses the verified caller only. Remove expiring guest data, preserve existing claim redirects and revoke the token across regions until expiry. Return the deletion result before closing bound connections. A temporary guest has no registered profile. This operation never deletes a member profile.');
@@ -244,9 +276,9 @@ query('GetQuota','inspector',{},'Get the caller’s current room limits and usag
   'Use the verified connection. Count reservations across connections and regions.');
 
 // Rooms
-query('ListRooms','inspector',{ 'gameId?':id, 'cursor?':id, limit:int(1,100) },'Browse public rooms in the connected region.', 'The directory may lag. Only the authoritative join checks capacity and room state.');
+query('ListRooms','inspector',{ 'gameId?':identifier('GameID'), 'cursor?':identifier('Cursor'), limit:int(1,100) },'Browse public rooms in the connected region.', 'The directory may lag. Only the authoritative join checks capacity and room state.');
 query('GetRoom','inspector',room,'Read the current authorized room view.', 'Refresh a stale projection before editing settings. Hidden observers are excluded from ordinary views.');
-query('CreateRoom','inspector',{ ...write, gameId:id, regionId:id, settings:ref('RoomSettings') },'Reserve ownership and create a room.', 'Inspector derives the owner from the caller. Reserve quota before creation and release it on failure. Default roomId is 00 (US) or 01 (Europe) followed immediately by eight uppercase Base32 characters. Preserve leading zeros.');
+query('CreateRoom','inspector',{ ...write, gameId:identifier('GameID'), regionId:identifier('RegionID'), settings:ref('RoomSettings') },'Reserve ownership and create a room.', 'Inspector derives the owner from the caller. Reserve quota before creation and release it on failure. Default roomId is 00 (US) or 01 (Europe) followed immediately by eight uppercase Base32 characters. Preserve leading zeros.');
 query('UpdateRoom','inspector',{ ...change, settings:ref('RoomSettings'), expectedRevision:counter },'Change room settings at the expected revision.', 'Only the owner may edit. A stale revision must be refreshed before a different update is submitted.');
 query('CloseRoom','inspector',change,'Close a room after the active session finishes.', 'Release reservations and room quotas. Never reassign the same room ID to a later room.');
 query('JoinRoom','inspector',{ ...change, role, 'simulationEncodings?':encodings },'Bind the caller to a room and reserve a seat if active.', 'Check encoding (binary by default), capacity and blocks before committing. A running session requires the fenced SyncRoomMember join. Issue a ticket only after commit.');
@@ -260,63 +292,64 @@ query('GetSessionTicket','inspector',{ ...change, 'simulationEncodings?':encodin
 
 // Unordered work and room projections
 const epoch = { ownerEpoch:counter };
-const memberWork = { ...session, ...room, ...player, connectionId:id, controlGeneration:counter };
+const memberWork = { ...session, ...room, ...player, connectionId:identifier('ConnectionID'), controlGeneration:counter };
 command('SyncRoomMember','inbox',[
   { ...memberWork, action:choice('join','admit','regroup'), role },
   { ...memberWork, action:literal('leave'), reason:choice('left','blocked','banned','revoked') }
 ], 'Apply a fenced membership change on the Engine.',
   'Park pending work for up to six seconds. Apply join, admit or regroup only at the committed role and fence. For leave, verify the removal against the room entry or tombstone. Ignore superseded fences. A delayed leave cannot remove a newer seat.',{ ...epoch, ...saga });
-command('PlaceSession','inbox',{ ...room, ...session, engineId:id, mode:choice('allocate','adopt'), profile:ref('GameProfile') },
+command('PlaceSession','inbox',{ ...room, ...session, engineId:identifier('EngineID'), mode:choice('allocate','adopt'), profile:ref('GameProfile') },
   'Allocate or adopt one session on the selected Engine.', 'Acquire the lease before ticking. For adoption restore the latest committed snapshot and journal under the new epoch.',epoch).result='PlacementReply';
-event('PlacementReply','work',{ requestId:id, ...session, engineId:id, accepted:flag, 'reason?':id },
+event('PlacementReply','work',{ requestId:identifier('MessageID'), ...session, engineId:identifier('EngineID'), accepted:flag, 'reason?':label },
   'Report the outcome of an Engine placement.', 'Inspector verifies the holder and epoch against the session index. Release the reservation on a refused allocation.',epoch);
-query('DrainEngine',[['operator','Inspector','Placement']],{ engineId:id, budgetSeconds:int(1,86400) },
+query('DrainEngine',[['operator','Inspector','Placement']],{ engineId:identifier('EngineID'), budgetSeconds:int(1,86400) },
   'Stop placement on a retiring node.', 'The operator asks Inspector to exclude the Engine and enqueue a drain for its current incarnation.');
-command('Drain','inbox',{ engineId:id, deadline:time },
+command('Drain','inbox',{ engineId:identifier('EngineID'), deadline:time },
   'Finish or migrate the sessions of a draining Engine.', 'Stop accepting placements. Drain open media segments and finish a claimed move before a planned handoff.');
-query('MigrateSession','lifecycle',{ ...session, engineId:id, epoch:counter },'Request a target before a planned Engine shutdown.', 'Inspector verifies the source incarnation. If there is no capacity the current owner retains its lease and continues running.');
-query('ReportSessionResult','lifecycle',{ ...session, engineId:id, epoch:counter, ...result },
+query('MigrateSession','lifecycle',{ ...session, engineId:identifier('EngineID'), epoch:counter },'Request a target before a planned Engine shutdown.', 'Inspector verifies the source incarnation. If there is no capacity the current owner retains its lease and continues running.');
+query('ReportSessionResult','lifecycle',{ ...session, engineId:identifier('EngineID'), epoch:counter, ...result },
   'Commit a terminal result at the current epoch.', 'Inspector rejects a stale epoch. Clear the active session once and retry the same final report after a timeout. No points are calculated.');
 event('SessionPressure',[['Engine','Engine','Fleet'],['Engine','Inspector','Fleet']],{
-  ...session, offerId:id, sourceEngineId:id, weight:counter, projectedWeight:counter, growth:counter,
-  ...capacity, relayAllocations:int(0,65535), snapshotBytes:counter, durabilityClass:id,
-  excluded:list(id,256), offerUntil:time, ...build, artifactKind:id, transports:list(id,4,1),
-  mediaCapabilities:list(id,16), capacityClass:id, maxTickRate:rate, 'clusterId?':id, extensions:list(id,64)
+  ...session, offerId:identifier('OfferID'), sourceEngineId:identifier('EngineID'), weight:counter, projectedWeight:counter, growth:counter,
+  ...capacity, relayAllocations:int(0,65535), snapshotBytes:counter, durabilityClass:label,
+  excluded:list(identifier('EngineID'),256), offerUntil:time, ...build, artifactKind:label, transports:list(label,4,1),
+  mediaCapabilities:list(label,16), capacityClass:label, maxTickRate:rate, 'clusterId?':identifier('ClusterID'), extensions:list(label,64)
 },'Offer a growing session to compatible Engines.', 'The source records an offer before broadcasting. A target checks projected capacity including media. The first valid claim in the session index wins.',epoch);
 event('ClaimAssigned','inbox',move,'Assign an unclaimed offer to a compatible target.', 'After three seconds the reconciler can reserve capacity and claim on behalf of an Engine. The target checks the recorded claim before preparing.',epoch);
-event('CapacityAvailable',[['Inspector','Engine','Fleet'],['Inspector','Inspector','Fleet']],{ engineId:id, ...capacity },
+event('CapacityAvailable',[['Inspector','Engine','Fleet'],['Inspector','Inspector','Fleet']],{ engineId:identifier('EngineID'), ...capacity },
   'Wake bound sessions when capacity becomes available.', 'Re-offer immediately or on the next backoff if the hint was lost. This signal never grants ownership.');
 event('MigrationClaimed',[['Engine','Engine','EngineInbox']],move,
   'Tell the source that a target claimed its offer.', 'Verify the claim in the index. Wait for readiness and recheck the reservation before freezing the source.',epoch);
 event('SessionMoved','work',{ ...move, resumedTick:counter },
   'Confirm adoption after the target resumes ticking.', 'Inspector checks the new holder and epoch before issuing fresh redirects. A stale delivery must never change routing.',epoch);
-event('RoomState','projections',{ room:ref('Room'), 'holderEngineId?':id, 'ownerEpoch?':counter },
+event('RoomState','projections',{ room:ref('Room'), 'holderEngineId?':identifier('EngineID'), 'ownerEpoch?':counter },
   'Refresh a room view and the Socket routing cache.', 'Apply only a newer revision. A cached holder helps route resume attempts but cannot give a client authority.');
 event('RoomMemberChanged','projections',{ ...room, ...player, ...revision, action:choice('joined','left','updated'), role },
   'Refresh the visible roster after a membership change.', 'Restrict fanout to room participants. Fetch GetRoom if revisions skip or arrive out of order.');
 event('PresenceChanged','projections',{ ...room, ...player, ...revision, connected:flag },
   'Show guests in the room a connectivity change.', 'A client may disconnect while retaining its seat. This update cannot add or remove a membership.');
-event('AttachRedirect','projections',{ ...room, ...owner, claimId:id, ticket:token, attachmentSecret:bytes, addresses:list(str(256),8,1) },
+event('AttachRedirect','projections',{ ...room, ...owner, claimId:identifier('ClaimID'), ticket:token, attachmentSecret:bytes, addresses:list(str(256),8,1) },
   'Send a fresh ticket to one player after a move.', 'Scope the projection to the player. Reattach at the new epoch or use GetSessionTicket if the redirect is lost. Never log the secret.');
 // Only DeliverProjection goes on the queue. Its inner payload keeps the control envelope.
 export const projections: (keyof typeof names)[] = ['RoomState','RoomMemberChanged','PresenceChanged','AttachRedirect'];
 event('DeliverProjection',[['Inspector','Socket','SocketTopic']],{
-  socketId:id, ...room, 'playerId?':id, projectionType:choice(...projections.map(id => names[id])), ...revision, body:bytes
+  socketId:identifier('SocketID'), ...room, 'playerId?':identifier('PlayerID'), projectionType:choice(...projections.map(id => names[id])), ...revision, body:bytes
 },'Deliver an encoded room projection to one Socket.', 'Check the producer and destination before decoding the body. Deliver only to matching local room participants and honor any narrower player target.');
 
 // Attachment and host controls
-command('Attach','attachment',{ ...attachmentProtocol, simulationEncodings:encodings, nextInputSequence:counter, 'ticket?':token, 'resumeToken?':token },
-  'Attach over a direct transport or the Socket gateway.', 'Present a ticket, a resume token or both. Verify the saga before allocating transport state. A resume rotates the generation and token.').result='AttachAck';
+command('PingSession','attachment',{},'Measure the attached WebSocket round trip.', 'Return requestId over the same authenticated session stream. This probe changes no simulation state. Native and WebRTC paths echo a five-byte probe directly.');
+command('Attach','attachment',{ ...attachmentProtocol, 'transport?':ref('SessionTransport'), simulationEncodings:encodings, nextInputSequence:counter, 'ticket?':token, 'resumeToken?':token },
+  'Attach over a direct transport or the Socket gateway.', 'Select a session transport independently of encoding. Omit transport for the game default. Present a ticket, a resume token or both. Verify the saga before allocating transport state. A resume rotates the generation and token.').result='AttachAck';
 if (!('properties' in definitions.AttachData)) throw Error('Expected AttachData object');
 definitions.AttachData.anyOf = ['ticket','resumeToken'].map(key => ({ properties:{ [key]:{} }, required:[key] }));
-event('AttachAck',outbound,{ requestId:id, protocol:literal(1), ...epoch, generation:counter, serverTick:counter,
+event('AttachAck',outbound,{ 'transportKey?':bytes, 'nativeAddress?':str(256), requestId:identifier('MessageID'), protocol:literal(1), ...epoch, generation:counter, serverTick:counter,
   tickRate:rate, sendRate:rate, simulationEncoding:encoding, lanes:list(ref('LaneBinding'),3,1), snapshotSchemaHash:digest,
   syncModel:choice('server-authoritative','lockstep'), role:literal('predicted'), seed:counter, roster:list(ref('SessionPlayer'),576), options:bytes, resumeToken:token },
-  'Establish a generation, clock and recovery token.', 'Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence. For compact games verify the layout hash and request the initial baseline on the negotiated state channel. sendRate limits how often changes can arrive.');
-event('Detach',both(routes.attachment),{ reason:id },'Close one attachment.', 'A transport loss can retain a seat for the resume window. A committed leave is terminal.');
+  'Establish a generation, clock and recovery token.', 'A native attachment receives a fresh confidential transportKey over the authenticated control link. Never log it. Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence. For compact games verify the layout hash and request the initial baseline on the negotiated state channel. sendRate limits how often changes can arrive.');
+event('Detach',both(routes.attachment),{ reason:label },'Close one attachment.', 'A transport loss can retain a seat for the resume window. A committed leave is terminal.');
 event('HostEvents',outbound,{ tick:counter, events:list(ref('HostEvent'),256,1) },'Deliver visible host decisions before a state update.', 'Replay events at their authoritative ticks. Respect group visibility and apply rate changes before prediction.');
 event('Desync',outbound,{ tick:counter, digest },'Report a lockstep digest mismatch.', 'Pause divergent prediction and restore from an authoritative SessionSnapshot.');
-event('SessionMoving',outbound,{ ...session, claimId:id, freezeTick:counter },'Pause attachments for a whole-session move.', 'Freeze at the final snapshot tick. A client missing its redirect can request GetSessionTicket after five seconds.');
+event('SessionMoving',outbound,{ ...session, claimId:identifier('ClaimID'), freezeTick:counter },'Pause attachments for a whole-session move.', 'Freeze at the final snapshot tick. A client missing its redirect can request GetSessionTicket after five seconds.');
 event('SessionRoster',outbound,{ ...session, ...revision, players:list(ref('SessionPlayer'),576) },'Publish the visible roster to an attachment.', 'Omit hidden observers and filter by visibility. Receiving a roster never grants host rights.');
 event('SessionEnded',outbound,result,'Share the accepted final result with live attachments.', 'Emit only after Inspector accepts ReportSessionResult. Drain the reliable queue before closing attachments.');
 const signal = both([['client','Socket','Session'],['Socket','Engine','Session']]);
@@ -329,9 +362,9 @@ event('MediaCandidates',signal,{ candidates:list(ref('ICECandidate'),16,1) },
 command('StopMedia',[['client','Socket','Session'],['Socket','Engine','Session']],{ticket:token},
   'Stop publishing and receiving media.', 'Release the peer connections and their signaling streams.');
 for (const [name, fields, summary] of [
-  ['CreateGroup',{ groupId:id },'Create a dynamic session group.'],
-  ['MoveToGroup',{ ...player, groupId:id },'Move a participant between session groups.'],
-  ['DissolveGroup',{ groupId:id },'Dissolve a dynamic group and reset its routing.'],
+  ['CreateGroup',{ groupId:identifier('GroupID') },'Create a dynamic session group.'],
+  ['MoveToGroup',{ ...player, groupId:identifier('GroupID') },'Move a participant between session groups.'],
+  ['DissolveGroup',{ groupId:identifier('GroupID') },'Dissolve a dynamic group and reset its routing.'],
   ['SetMute',{ ...player, medium:choice('audio','video'), muted:flag },'Mute or unmute audio or video for a participant.'],
   ['SetVisibility',{ ...player, visible:flag },'Change a participant’s visibility.'],
   ['Kick',player,'End a participant’s current seat.'],
@@ -342,19 +375,19 @@ for (const [name, fields, summary] of [
 // Media
 command('SetTrackPublication','attachment',[
   { action:literal('publish'), ...track },
-  { action:literal('unpublish'), trackId:id }
+  { action:literal('unpublish'), trackId:identifier('TrackID') }
 ], 'Publish or withdraw a media track.',
   'Publishing checks codec support and budget. Withdrawing removes dependent subscriptions and releases the budget.');
-command('SetSubscriptions','attachment',{ trackIds:list(id,256) },'Select media tracks for this attachment.', 'Intersect requested tracks with the visibility and mute matrix. Subscribing cannot widen access.');
+command('SetSubscriptions','attachment',{ trackIds:list(identifier('TrackID'),256) },'Select media tracks for this attachment.', 'Intersect requested tracks with the visibility and mute matrix. Subscribing cannot widen access.');
 event('TrackChanged',outbound,[
   { action:literal('added'), ...player, ...track },
-  { action:literal('removed'), trackId:id, reason:id }
+  { action:literal('removed'), trackId:identifier('TrackID'), reason:label }
 ], 'Tell an authorized receiver when its track becomes available or ends.',
   'Apply visibility and bandwidth limits before announcing a track. A removal ends decoding only for the matching publication.');
-event('MediaNotice',outbound,{ code:id, 'trackId?':id },'Notify an attachment of a media restriction.', 'A media refusal affects the named track and does not terminate the simulation.');
-event('LayerRequest',outbound,{ trackId:id, layer:byte },'Request a different simulcast layer.', 'Select a layer within the publisher and receiver budgets without transcoding on the simulation worker.');
-event('KeyframeRequest',both(routes.attachment),{ trackId:id, layer:byte },'Request a decodable frame after loss.', 'Coalesce repeated requests and relay only for a currently authorized track.');
-event('MediaCapabilities','attachment',{ audio:list(id,16), video:list(id,16) },'Advertise codecs for the media adapter.', 'Select compatible tracks before forwarding. Encoded audio and video payloads remain binary.');
+event('MediaNotice',outbound,{ code:label, 'trackId?':identifier('TrackID') },'Notify an attachment of a media restriction.', 'A media refusal affects the named track and does not terminate the simulation.');
+event('LayerRequest',outbound,{ trackId:identifier('TrackID'), layer:byte },'Request a different simulcast layer.', 'Select a layer within the publisher and receiver budgets without transcoding on the simulation worker.');
+event('KeyframeRequest',both(routes.attachment),{ trackId:identifier('TrackID'), layer:byte },'Request a decodable frame after loss.', 'Coalesce repeated requests and relay only for a currently authorized track.');
+event('MediaCapabilities','attachment',{ audio:list(label,16), video:list(label,16) },'Advertise codecs for the media adapter.', 'Select compatible tracks before forwarding. Encoded audio and video payloads remain binary.');
 // JSON simulation frames use kind instead of type. Binary codecs are transport responsibilities.
 const unreliable = { lane:literal('unreliable-sequenced') };
 const reliable = { lane:literal('reliable-unordered') };
@@ -367,7 +400,7 @@ event('TickFrame',reverse(routes.stream),{ inputs:bytes },'Release ordered locks
 event('DigestReport','stream',{ digest },'Report a lockstep state digest.', 'Compare at the same tick and request a snapshot on divergence.',ordered);
 event('SessionSnapshot',reverse(routes.stream),{ snapshot:bytes, digest },'Restore lockstep state at a known tick.', 'Validate the digest and schema before resuming the ordered tick stream.',reliable);
 
-event('Fragment',both(routes.stream),{ groupId:int(0,4294967295), fragmentIndex:int(0,65534), fragmentCount:int(2,65535), bytes },
+event('Fragment',both(routes.stream),{ groupId:identifier('FragmentGroupID'), fragmentIndex:int(0,65534), fragmentCount:int(2,65535), bytes },
   'Reassemble one oversized inner frame.', 'Buffer one group per attachment. Discard an older incomplete group and ignore duplicate indexes. Concatenate in index order before decoding the inner header. JSON fragmentation is limited to secure UDP.', reliable);
 
 // A query denotes one HTTP exchange, including a write or GraphQL mutation.
@@ -406,9 +439,10 @@ for (const m of messages) {
 export const socketMessages = messages.filter(m =>
   m.hops.some(([from,to,channel]) => channel !== 'GraphQL' && channel !== 'Discovery' && (from === 'client' || to === 'client')));
 const socketResults: Record<string,Fields> = {
+  PingSession: {},
   CreateRoom: { createdRoom: closed({ ...room, ...revision }) },
   JoinRoom: { joinedRoom: closed({ ...room, ...session, ticket:token, schemaHash:digest, video:flag }) },
-  StartSession: { startedSession: closed({ ...session, engineId:id }) },
+  StartSession: { startedSession: closed({ ...session, engineId:identifier('EngineID') }) },
 };
 function socketTuple(m: Message) {
   const payload = definitions[m.id + 'Data'];
@@ -425,10 +459,10 @@ function socketTuple(m: Message) {
         properties[k] = v;
         if (header.required.includes(k)) required.push(k);
       }
-    } else properties.messageId = id;
+    } else properties.messageId = identifier('MessageID');
     return { ...variant, properties, required };
   });
-  const reply = { requestId:id, 'stream?':int(0,65535) };
+  const reply = { requestId:identifier('MessageID'), 'stream?':int(0,65535) };
   if (socketResults[m.id]) options.push(closed({...reply,...socketResults[m.id]}));
   if (m.delivery === 'control' && m.hops.some(([from]) => from === 'client'))
     options.push(closed({...reply,error:closed({code:str(128)})}));

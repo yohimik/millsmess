@@ -15,7 +15,7 @@ import (
 
 type connectionRepository interface {
 	forget(ports.Binding) error
-	revoked(c.ID) bool
+	revoked(c.PlayerID) bool
 	admit(context.Context, *c.AdmitConnection, Principal) (<-chan []byte, error)
 }
 
@@ -24,8 +24,8 @@ type connectionRepository interface {
 type connectionLimit struct {
 	mu        sync.Mutex
 	max       int
-	users     map[c.ID][]*connection
-	forgotten map[c.ID]bool
+	users     map[c.PlayerID][]*connection
+	forgotten map[c.PlayerID]bool
 }
 
 type connection struct {
@@ -61,7 +61,7 @@ func (l *connectionLimit) admit(ctx context.Context, m *c.AdmitConnection, p Pri
 	}
 	if len(current) == l.max {
 		old := current[0]
-		raw, _ := json.Marshal(c.ConnectionSuperseded{MessageID: id(), Type: c.MessageTypeConnectionSuperseded, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID, Data: old.target})
+		raw, _ := json.Marshal(c.ConnectionSuperseded{MessageID: newMessageID(), Type: c.MessageTypeConnectionSuperseded, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID, Data: old.target})
 		old.events <- raw
 		old.close()
 		current = slices.Delete(current, 0, 1)
@@ -82,7 +82,7 @@ func (l *connectionLimit) admit(ctx context.Context, m *c.AdmitConnection, p Pri
 	return next.events, nil
 }
 
-func (l *connectionLimit) revoked(id c.ID) bool {
+func (l *connectionLimit) revoked(id c.PlayerID) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.forgotten[id]

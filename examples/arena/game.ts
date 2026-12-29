@@ -1,4 +1,4 @@
-import { MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken, WasmSessionRunner } from '@millsmess/client/browser';
+import { SessionLink, type WebTransport, MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken, WasmSessionRunner } from '@millsmess/client/browser';
 interface Pilot {
   ID: string;
   Seat: number;
@@ -12,7 +12,7 @@ interface Snapshot {
   Stars: [number, number][];
   Node: string;
 }
-function $(id: 'camera' | 'invite'): HTMLButtonElement;
+function $(id: 'camera' | 'invite' | 'mic' | 'play'): HTMLButtonElement;
 function $(id: string): HTMLElement;
 function $(id: string) {
   return document.getElementById(id)!;
@@ -32,19 +32,87 @@ const ids = () => crypto.randomUUID();
 const keys = new Set<string>();
 const positions = new Map<string, { x: number; y: number; a: number }>();
 const answers = new Map<number, RTCPeerConnection>();
+const setup = $('setup') as HTMLFormElement;
+const params = new URL(location.href).searchParams;
+const invite = params.get('room');
+const protocol = () => setup.querySelector<HTMLInputElement>('input[name=mode]:checked')!.value as WebTransport;
+let link: SessionLink, timer: ReturnType<typeof setInterval>;
+const display = (id: string, value: number) => { $(id).textContent = Number.isFinite(value) ? Math.round(value) + ' ms' : 'Offline'; };
+async function choose() {
+  const started = performance.now();
+  fetch('/ping', {cache:'no-store',signal:AbortSignal.timeout(6000)}).then(r => display('notary', r.ok ? performance.now()-started : NaN),()=>display('notary',NaN));
+  const directory = await listRegions();
+  const region = invite ? roomRegion(invite) : params.get('region') || directory.defaultId;
+  for (const { regionId: id } of directory.regions) {
+    const row = document.createElement('label');
+    row.innerHTML = '<input type="radio" name="server"><span></span><output>…</output>';
+    const button = row.querySelector('input')!;
+    button.value = id;
+    button.checked = region === id;
+    row.querySelector('span')!.textContent = id === 'us' ? 'US' : 'Europe';
+    row.querySelector('output')!.id = 'ping-' + id;
+    $('servers').append(row);
+    const url = new URL(regionSocket(directory, id), location.href);
+    url.protocol = url.protocol.replace('http','ws');
+    const before = performance.now();
+    const probe = new WebSocket(url,'mme.v1');
+    const timeout = setTimeout(()=>{probe.close(); display('ping-'+id,NaN)},7000);
+    probe.onopen=()=>{clearTimeout(timeout); display('ping-'+id,performance.now()-before); probe.close()};
+    probe.onerror=()=>{clearTimeout(timeout);display('ping-'+id,NaN)};
+  }
+  $('region').textContent = invite || 'US + EU';
+  if (params.get('mode')) {
+    for(const input of setup.querySelectorAll<HTMLInputElement>('input[name=mode]')) if(input.value===params.get('mode')) input.checked=true;
+  }
+  $('play').disabled = false;
+  if (invite || params.get('play')==='1') setup.requestSubmit();
+}
+setup.onsubmit = e => {
+  e.preventDefault();
+  if (attached) {
+    const u = new URL(location.href);
+    u.searchParams.delete('room');
+    u.searchParams.set('region',setup.querySelector<HTMLInputElement>('input[name=server]:checked')!.value);
+    u.searchParams.set('mode',protocol()); u.searchParams.set('play','1');
+    location.assign(u); return;
+  }
+  $('play').disabled=true;
+  $('status').textContent='Connecting';
+  $('overlay').textContent='Connecting to the arena…';
+  start().catch(e=>failed(e.message));
+};
+function snapshot(tick:number,ack:number,next:Snapshot) {
+  if(tick<=updated) return;
+  updated=tick; state=next;
+  const self = state.Players.find(p=>p.ID===me);
+  if(self)runner.reconcile(updated,ack,[self.X,self.Y]);
+  updateBoard();
+}
+async function wake<T>(call:()=>Promise<T>) {
+  for(let tries=0;;tries++) {
+    try{return await call()}
+    catch(e){
+      if(!(e instanceof Error)||e.message!=='engine-starting'||tries>=55)throw e;
+      $('overlay').textContent='Starting regional server… '+(tries*3)+' s';
+      await new Promise(resolve=>setTimeout(resolve,3000));
+    }
+  }
+}
 async function start() {
+  const mode=protocol(), selected=setup.querySelector<HTMLInputElement>('input[name=server]:checked')!.value;
   const [guest, session, directory] = await Promise.all([
     issueGuestToken(),
     WasmSessionRunner.load('/skiff.wasm'),
     listRegions(),
   ]);
   runner = session;
-  const params = new URL(location.href).searchParams;
   room = params.get('room') ?? '';
   me = guest.playerId;
   ws = await MillsClient.connect(guest.token, {
-    socketURL: regionSocket(directory, room ? roomRegion(room) : params.get('region') ?? undefined),
+    socketURL: regionSocket(directory, room ? roomRegion(room) : selected),
     onClose() {
+      clearInterval(timer);
+      answers.get(65535)?.close();
       stopVideo();
       if (attached || $('status').textContent === 'Connecting') failed('Connection closed');
     },
@@ -55,51 +123,65 @@ async function start() {
     onCandidates(candidates, stream) {
       for (const candidate of candidates) answers.get(stream)?.addIceCandidate(candidate).catch(videoError);
     },
-    onState({ tick, data, ack }) {
-      if (+tick <= updated) return;
-      updated = +tick;
-      state = JSON.parse(atob(data.payload));
-      const self = state.Players.find((p) => p.ID === me);
-      if (self) runner.reconcile(updated, +ack.ackInputSequence, [self.X, self.Y]);
-      updateBoard();
-    },
+    onState({tick,data,ack}) {snapshot(+tick,+ack.ackInputSequence,JSON.parse(atob(data.payload)))},
   });
   const region = ws.region;
   $('region').textContent = region.toUpperCase() + ' / WASM';
   if (!room) {
-    const created = await ws.createRoom({
+    const created = await wake(()=>ws.createRoom({
       gameId: 'skiff',
       regionId: region,
       idempotencyKey: ids(),
       settings: { visibility: 'unlisted', maxPlayers: 6, maxSpectators: 0 },
-    });
+    }));
     room = created.roomId;
     await ws.startSession({ roomId: room, idempotencyKey: ids() });
   }
-  const result = await ws.joinRoom({
+  const result = await wake(()=>ws.joinRoom({
     roomId: room,
     role: 'player',
     simulationEncodings: ['json'],
     idempotencyKey: ids(),
-  });
+  }));
   ticket = result.ticket;
-  $('camera').hidden = !result.video;
+  $('mic').hidden = $('camera').hidden = !result.video;
   await ws.attach({
     protocol: 1,
     supported: [1],
     schemaHash: result.schemaHash,
-    clientBuild: 'web',
+    clientBuild: 'web', transport:mode,
     simulationEncodings: ['json'],
     nextInputSequence: '1',
     ticket,
   });
+  link = new SessionLink(mode,ws,(tick,ack,payload)=>snapshot(tick,ack,JSON.parse(new TextDecoder().decode(payload))),display);
+  const probe=()=>link.ping().catch(()=>display('websocket',NaN));
+  const pc=new RTCPeerConnection({iceServers:[]});
+  answers.set(65535,pc);
+  for (const kind of ['webrtc-ordered','webrtc-unordered'] as const) {
+    const dc=pc.createDataChannel(kind,kind==='webrtc-ordered'?{ordered:true}:{ordered:false,maxRetransmits:0});
+    dc.binaryType='arraybuffer';
+    link.bind(kind,dc);
+    dc.onopen=probe;
+    dc.onclose=()=>display(kind,NaN);
+  }
+  await pc.setLocalDescription(await pc.createOffer());
+  ws.offer(pc,ticket,65535);
+  timer=setInterval(probe,2500);
+  void probe();
   attached = true;
+  if (state) syncVideo();
+  $('hint').textContent = 'Playing via '+mode+' · Apply starts a new room';
+  $('play').textContent='Apply →';
+  $('play').disabled=false;
+  setTimeout(()=>{if(attached&&!state)failed('Game channel unavailable. Try WebSocket.')},15000);
   $('overlay').hidden = true;
   $('status').textContent = 'Room ' + room;
   $('invite').disabled = false;
 }
 function failed(reason: string) {
   attached = false;
+  clearInterval(timer);
   $('status').textContent = 'Offline';
   $('overlay').hidden = false;
   $('overlay').textContent = reason;
@@ -170,15 +252,7 @@ setInterval(() => {
   const bytes = new Uint8Array(4),
     view = new DataView(bytes.buffer);
   target.forEach((v, i) => view.setUint16(i * 2, Math.max(0, v)));
-  ws.input({
-    lane: 'unreliable-sequenced',
-    kind: 'v1:simulation.input',
-    generation: '1',
-    sequence: String(seq),
-    tick: String(updated),
-    ack: { ackSequence: String(updated), ackBits: 0 },
-    data: { entries: [{ tickBack: 0, payload: btoa(String.fromCharCode(...bytes)) }], resync: false },
-  });
+  try { link.input(seq,updated,bytes); } catch { failed('Game channel closed'); }
   target = null;
 }, 1000 / 30);
 const sky = document.createElement('canvas');
@@ -284,8 +358,10 @@ function draw(t: number) {
   }
 }
 requestAnimationFrame(draw);
-start().catch((e) => failed(e.message));
+choose().catch(e=>failed(e.message));
 window.onpagehide = () => {
+  clearInterval(timer);
+  answers.get(65535)?.close();
   stopVideo();
   ws?.disconnect();
 };
@@ -302,6 +378,7 @@ function showVideo(media: MediaStream, muted: boolean) {
   el.playsInline = true;
   el.muted = muted;
   el.srcObject = media;
+  if (muted && !media.getVideoTracks().length) el.hidden=true;
   $('videos').append(el);
   return el;
 }
@@ -317,10 +394,13 @@ async function negotiate(source: string, local?: MediaStream) {
     el.remove();
     receivers.delete(source);
   });
-  pc.ontrack = ({ track }) => media.addTrack(track);
+  pc.ontrack = ({track}) => {
+    media.addTrack(track);
+    el.play().catch(()=>{el.controls=true; $('notice').textContent='Press play to hear room audio.'});
+  };
   for (const kind of ['video', 'audio']) {
     const track = local?.getTracks().find((t) => t.kind === kind);
-    const tr = pc.addTransceiver(track || kind, { direction: local ? 'sendonly' : 'recvonly' });
+    const tr = pc.addTransceiver(track || kind, { direction: local ? (track ? 'sendonly' : 'inactive') : 'recvonly' });
     const codec = kind === 'video' ? 'video/vp8' : 'audio/opus';
     const codecs = RTCRtpReceiver.getCapabilities(kind)?.codecs.filter(
       (c) => c.mimeType.toLowerCase() === codec,
@@ -331,34 +411,53 @@ async function negotiate(source: string, local?: MediaStream) {
   if (answers.has(stream)) ws.offer(pc, ticket, stream, source);
 }
 function syncVideo() {
-  if (!camera) return;
+  if (!attached || $('mic').hidden) return;
   const active = new Set(state.Players.filter((p) => p.Camera && p.ID !== me).map((p) => p.Camera));
   for (const [key, remove] of receivers) if (key && !active.has(key)) remove();
   for (const key of active) if (!receivers.has(key)) negotiate(key).catch(videoError);
 }
 function stopVideo() {
-  if (camera && ws.connected)
-    ws.stopMedia(ticket, ++streamID);
-  camera?.getTracks().forEach((t) => t.stop());
+  camera?.getTracks().forEach(t=>t.stop());
   camera = null;
   for (const close of receivers.values()) close();
-  $('camera').textContent = 'Start video chat';
+  $('mic').textContent='Unmute';
+  $('mic').setAttribute('aria-pressed','false');
+  $('camera').textContent='Start video chat';
 }
-$('camera').onclick = async () => {
-  if (camera) {
-    stopVideo();
-    return;
-  }
-  $('camera').disabled = true;
+// Listen to the room without capturing anything. Only a deliberate click
+// creates a local track. A second click stops and releases the device.
+async function toggle(kind:'audio'|'video') {
+  $('mic').disabled=$('camera').disabled=true;
+  const local=camera??=new MediaStream();
   try {
-    camera = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 180 }, audio: true });
-    $('camera').textContent = 'Leave video chat';
-    await negotiate('', camera);
-    syncVideo();
+    const current=local.getTracks().find(track=>track.kind===kind);
+    if(current) {
+      current.stop(); local.removeTrack(current);
+    } else {
+      const acquired=await navigator.mediaDevices.getUserMedia(kind==='audio'
+        ?{audio:{echoCancellation:true,noiseSuppression:true}}:{video:{width:320,height:180}});
+      for(const track of acquired.getTracks()) {
+        if(camera===local && ws.connected)local.addTrack(track);
+        else track.stop();
+      }
+    }
+    receivers.get('')?.();
+    if(local.getTracks().length) {
+      await negotiate('',local);
+    } else if (ws.connected) {
+      ws.stopMedia(ticket,++streamID);
+      for(const close of receivers.values())close();
+      syncVideo();
+    }
   } catch {
-    stopVideo();
     videoError();
   } finally {
-    $('camera').disabled = false;
+    const live=!!camera?.getAudioTracks().length;
+    $('mic').textContent=live?'Mute':'Unmute';
+    $('mic').setAttribute('aria-pressed',String(live));
+    $('camera').textContent=camera?.getVideoTracks().length?'Leave video chat':'Start video chat';
+    $('mic').disabled=$('camera').disabled=false;
   }
-};
+}
+$('mic').onclick=()=>toggle('audio');
+$('camera').onclick=()=>toggle('video');

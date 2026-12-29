@@ -52,6 +52,6 @@ func (s *counter) Commit(v session.View) []byte {
 
 func (s *counter) End() {}
 
-func id() c.ID { return c.ID(rand.Text()) }
+func id() string { return rand.Text() }
 
 func now() c.Timestamp { return c.Timestamp(time.Now().UTC().Format("2006-01-02T15:04:05.000Z")) }

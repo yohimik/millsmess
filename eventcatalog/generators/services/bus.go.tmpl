@@ -35,7 +35,7 @@ type Receiver struct {
 	startup                      sync.WaitGroup
 	mu                           sync.Mutex
 	sealed                       bool
-	cleanup                      []func()
+	closeCount                   closeEvent
 }
 
 func (r *Receiver) Name() string             { return r.Kit.Name() }
@@ -50,6 +50,7 @@ type Pool struct {
 
 type SystemEventsPool struct{ events pubsub.Poolx }
 type hook uint8
+type closeEvent uint
 
 const (
 	beforeStart hook = iota
@@ -88,7 +89,10 @@ func (r *Receiver) OnStart(h Middleware) bool {
 }
 
 // Client contains only the verified identity, never credentials or a ticket.
-type Client struct{ ConnectionID, PlayerID contracts.ID }
+type Client struct {
+	ConnectionID contracts.ConnectionID
+	PlayerID     contracts.PlayerID
+}
 type clientKey struct{}
 
 func (r *Receiver) OnClient(h func(context.Context, Client) (context.Context, error)) bool {
@@ -113,7 +117,13 @@ func (r *Receiver) OnClose(f func()) bool {
 	if r.sealed || f == nil {
 		return false
 	}
-	r.cleanup = append(r.cleanup, f)
+	if !r.SystemEventsPool.events.Subscribe(r.closeCount, pubsub.HandlerFunc(func(ctx context.Context) (context.Context, error) {
+		f()
+		return ctx, nil
+	})) {
+		return false
+	}
+	r.closeCount++
 	return true
 }
 
@@ -225,8 +235,9 @@ func (r *Receiver) close() {
 		// Cancel before waiting so a blocked initializer can exit.
 		r.Kit.Stop()
 		r.startup.Wait()
-		for i := len(r.cleanup) - 1; i >= 0; i-- {
-			r.cleanup[i]()
+		ctx := context.WithoutCancel(r.Context())
+		for i := r.closeCount; i > 0; i-- {
+			r.SystemEventsPool.events.Trigger(ctx, i-1)
 		}
 	})
 }
@@ -289,7 +300,7 @@ func (r *Receiver) BindQueue(queue, channel string, routes Routes) bool {
 			field = "kind"
 		}
 		id, _ := body[field].(string)
-		schemaID := contracts.MessageID(id)
+		schemaID := contracts.MessageSchemaID(id)
 		if channel == "GraphQL" && id == "IssueGuestToken" {
 			schemaID, id = id, contracts.MessageTypeIssueGuestToken
 		}

@@ -65,7 +65,7 @@ func NewServer(ctx context.Context, cfg Config) (*server.Server, error) {
 		}
 		return gce.ServiceClient(ctx, audience)
 	}
-	p := &proxy{dialer: ws, engine: eng}
+	p := &proxy{dialer: dgrrws.Transport{}, engine: eng}
 	setup := func(svc *Service) {
 		svc.OnStart(func(ctx context.Context) (context.Context, error) {
 			admission, err := client(ctx, cfg.NotaryURL, cfg.NotaryAudience)

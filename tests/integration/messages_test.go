@@ -25,7 +25,7 @@ func TestServiceMessages(t *testing.T) {
 	defer sink.HardStop()
 	// In process, an adapter can forward the concrete value without a wire codec.
 	linked := source.Outbound.SubscribePlacementReply(sink.PlacementReply.Publish)
-	msg := &c.PlacementReply{Type: c.MessageTypePlacementReply, MessageID: id()}
+	msg := &c.PlacementReply{Type: c.MessageTypePlacementReply, MessageID: c.MessageID(id())}
 	refused := errors.New("refused")
 	calls := 0
 	listening := sink.SubscribePlacementReply(func(_ context.Context, got *c.PlacementReply) error {

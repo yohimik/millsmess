@@ -50,9 +50,7 @@
           "additionalProperties": false,
           "properties": {
             "groupId": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 4294967295
+              "$ref": "#/$defs/FragmentGroupID"
             },
             "fragmentIndex": {
               "type": "integer",
@@ -118,9 +116,7 @@
       "additionalProperties": false,
       "properties": {
         "groupId": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 4294967295
+          "$ref": "#/$defs/FragmentGroupID"
         },
         "fragmentIndex": {
           "type": "integer",
@@ -142,6 +138,11 @@
         "fragmentCount",
         "bytes"
       ]
+    },
+    "FragmentGroupID": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
     }
   }
 }

@@ -24,6 +24,7 @@ jobs:
           - { name: Staring contest integration, task: 'test:integration', package: staring-contest }
           - { name: Terraform, task: tf-check, package: infra }
           - { name: Build, task: build }
+          - { name: Arena desktop, task: desktop, package: star-skiff }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

@@ -126,9 +126,9 @@
     },
     {
       "id": "12",
-      "title": "v1:simulation.input — Request initial baseline",
+      "title": "v1:session.ping — Measure the authenticated WebSocket path",
       "message": {
-        "id": "InputFrame",
+        "id": "PingSession",
         "version": "1.0.0"
       },
       "next_step": {
@@ -137,10 +137,9 @@
     },
     {
       "id": "13",
-      "title": "v1:simulation.stateUpdate — Full visible baseline",
-      "message": {
-        "id": "StateUpdate",
-        "version": "1.0.0"
+      "title": "Echo requestId on the same stream",
+      "actor": {
+        "name": "Client"
       },
       "next_step": {
         "id": "14"
@@ -148,7 +147,7 @@
     },
     {
       "id": "14",
-      "title": "v1:simulation.input — Input changes a visible value",
+      "title": "v1:simulation.input — Request initial baseline",
       "message": {
         "id": "InputFrame",
         "version": "1.0.0"
@@ -159,7 +158,7 @@
     },
     {
       "id": "15",
-      "title": "v1:simulation.stateUpdate — Changed fields only",
+      "title": "v1:simulation.stateUpdate — Full visible baseline",
       "message": {
         "id": "StateUpdate",
         "version": "1.0.0"
@@ -170,6 +169,28 @@
     },
     {
       "id": "16",
+      "title": "v1:simulation.input — Input changes a visible value",
+      "message": {
+        "id": "InputFrame",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "17"
+      }
+    },
+    {
+      "id": "17",
+      "title": "v1:simulation.stateUpdate — Changed fields only",
+      "message": {
+        "id": "StateUpdate",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "18"
+      }
+    },
+    {
+      "id": "18",
       "title": "Unchanged view sends no packet",
       "service": {
         "id": "Engine",
@@ -206,6 +227,8 @@ sequenceDiagram
     client->>Engine: v1:session.attach
     Engine-->>CoordinationStore: Check committed join, fence and lease
     Engine->>client: v1:session.attachAck
+    client->>Engine: v1:session.ping — Measure the authenticated WebSocket path
+    Engine-->>client: Echo requestId on the same stream
     client->>Engine: v1:simulation.input — Request initial baseline
     Engine->>client: v1:simulation.stateUpdate — Full visible baseline
     client->>Engine: v1:simulation.input — Input changes a visible value

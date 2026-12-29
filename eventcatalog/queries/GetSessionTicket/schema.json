@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/GetSessionTicketData"
@@ -52,10 +52,10 @@
               "additionalProperties": false,
               "properties": {
                 "idempotencyKey": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/IdempotencyKey"
                 },
                 "roomId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/RoomID"
                 },
                 "simulationEncodings": {
                   "type": "array",
@@ -71,7 +71,7 @@
                   "maximum": 65535
                 },
                 "messageId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 }
               },
               "required": [
@@ -84,7 +84,7 @@
               "additionalProperties": false,
               "properties": {
                 "requestId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 },
                 "stream": {
                   "type": "integer",
@@ -117,15 +117,21 @@
     }
   ],
   "$defs": {
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "GetSessionTicketData": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "idempotencyKey": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/IdempotencyKey"
         },
         "roomId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/RoomID"
         },
         "simulationEncodings": {
           "type": "array",
@@ -141,7 +147,19 @@
         "roomId"
       ]
     },
-    "ID": {
+    "IdempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "MessageID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "RoomID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,

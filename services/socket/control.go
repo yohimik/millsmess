@@ -2,6 +2,7 @@ package socket
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"time"
 
@@ -10,8 +11,9 @@ import (
 )
 
 type header struct {
-	Type, Kind               string
-	MessageID, CorrelationID c.ID
+	Type, Kind    string
+	MessageID     c.MessageID
+	CorrelationID c.CorrelationID
 }
 
 // LocalSession passes a trusted stream directly to the development Engine.
@@ -24,7 +26,7 @@ type gateway struct {
 }
 
 func (g *gateway) play(parent context.Context, conn publicStream) {
-	p := &peer{connection: id()}
+	p := &peer{connection: c.ConnectionID(rand.Text())}
 	ctx, cancel := context.WithCancel(context.WithValue(parent, peerKey{}, p))
 	defer cancel()
 	defer func() {
@@ -32,7 +34,7 @@ func (g *gateway) play(parent context.Context, conn publicStream) {
 			p.link.Close()
 		}
 		if p.generation != "" {
-			g.service.Disconnect.Publish(context.WithoutCancel(ctx), &c.Disconnect{MessageID: id(), Type: c.MessageTypeDisconnect, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id()})
+			g.service.Disconnect.Publish(context.WithoutCancel(ctx), &c.Disconnect{MessageID: newMessageID(), Type: c.MessageTypeDisconnect, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: c.CorrelationID(rand.Text())})
 		}
 	}()
 	control := rate.NewLimiter(20, 20)
@@ -67,7 +69,7 @@ func (g *gateway) play(parent context.Context, conn publicStream) {
 			}
 			defer p.leave()
 			if err := socket.TriggerPlayerConnected(ctx, c.PlayerConnectedData{
-				Region: c.ID(g.region),
+				Region: c.RegionID(g.region),
 				Player: c.ConnectedPlayer{PlayerID: p.Player, ConnectionID: p.connection},
 			}); err != nil {
 				return
@@ -89,7 +91,7 @@ func (g *gateway) play(parent context.Context, conn publicStream) {
 			key := map[string]string{c.MessageTypeDeleteAccount: "deletedAccount", c.MessageTypeCreateRoom: "createdRoom", c.MessageTypeJoinRoom: "joinedRoom", c.MessageTypeStartSession: "startedSession"}[h.Type]
 			data = map[string]any{"requestId": h.MessageID, key: p.output}
 		}
-		reply := map[string]any{"type": h.Type, "messageId": id(), "occurredAt": now(), "version": c.ProtocolVersion, "correlationId": h.CorrelationID, "data": data}
+		reply := map[string]any{"type": h.Type, "messageId": newMessageID(), "occurredAt": now(), "version": c.ProtocolVersion, "correlationId": h.CorrelationID, "data": data}
 		buf, _ := json.Marshal(reply)
 		if conn.Write(ctx, 0, buf) != nil {
 			return
@@ -111,7 +113,7 @@ func (g *gateway) play(parent context.Context, conn publicStream) {
 }
 
 type eviction struct {
-	connection c.ID
+	connection c.ConnectionID
 	generation c.Counter
 	close      func()
 }

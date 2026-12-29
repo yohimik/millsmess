@@ -1034,6 +1034,27 @@ export const routes = Object.freeze([
     ]
   },
   {
+    "id": "PingSession",
+    "name": "v1:session.ping",
+    "version": "1.0.0",
+    "kind": "commands",
+    "producers": [
+      "client"
+    ],
+    "consumers": [
+      "Engine"
+    ],
+    "channel": "Session",
+    "delivery": "control",
+    "hops": [
+      [
+        "client",
+        "Engine",
+        "Session"
+      ]
+    ]
+  },
+  {
     "id": "Attach",
     "name": "v1:session.attach",
     "version": "1.0.0",

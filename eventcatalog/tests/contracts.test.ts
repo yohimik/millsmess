@@ -1,10 +1,11 @@
 import type { MessageByID } from '../generated/js/index.js';
+import { identifiers } from '../contracts/core.ts';
 import type { Store } from '../contracts/types.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { buildSchema, graphql } from 'graphql';
-import { actors, flows, messages, readJSON } from '../scripts/model.ts';
+import { actors, flows, messages, readJSON, schema } from '../scripts/model.ts';
 import { validateSocketPacket, validateMessage, parseMessage, messageTypes, routes } from '../generated/js/index.js';
 
 type Example<K extends string> = K extends keyof MessageByID ? MessageByID[K] : never;
@@ -22,6 +23,23 @@ test('every example round trips on each declared channel', async () => {
       assert.deepEqual(parseMessage(JSON.stringify(value), channel), value, id);
     assert(!validateMessage(value, 'UnknownChannel'));
   }
+});
+
+test('entity IDs reference named types in service messages and socket tuples', () => {
+  assert(!Object.hasOwn(schema.$defs, 'ID'));
+  function visit(node: unknown) {
+    if (!node || typeof node !== 'object') return;
+    if ('properties' in node && node.properties && typeof node.properties === 'object') {
+      for (const [field, value] of Object.entries(node.properties)) {
+        if (!/Ids?$/.test(field)) continue;
+        const scalar = field.endsWith('Ids') ? value.items : value;
+        const name = scalar.$ref?.split('/').at(-1);
+        assert(name?.endsWith('ID') && Object.hasOwn(identifiers, name), field);
+      }
+    }
+    Object.values(node).forEach(visit);
+  }
+  visit(schema);
 });
 
 test('session mute only controls audio and video', async () => {

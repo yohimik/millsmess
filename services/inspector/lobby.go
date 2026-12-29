@@ -14,7 +14,7 @@ import (
 	"github.com/yohimik/millsmess/pkg/session"
 )
 
-func id() c.ID { return c.ID(rand.Text()) }
+func newMessageID() c.MessageID { return c.MessageID(rand.Text()) }
 
 func count(v int64) c.Counter { return c.Counter(strconv.FormatInt(v, 10)) }
 
@@ -29,7 +29,7 @@ type Commands interface {
 }
 
 type Target struct {
-	ID       string
+	ID       c.EngineID
 	Commands Commands
 	Limit    func(context.Context) (int, error)
 }
@@ -42,7 +42,7 @@ type target struct {
 type runtime struct {
 	EmptyHandlers
 	profile  session.Profile
-	region   string
+	region   c.RegionID
 	ins      *Service
 	hooks    []RegisterHooks
 	workers  []*target
@@ -50,9 +50,9 @@ type runtime struct {
 	fleet    *fleet
 	video    bool
 	mu       sync.Mutex
-	rooms    map[string]*room
-	online   map[c.ID]*peer // connection ID
-	byPlayer map[c.ID][]*peer
+	rooms    map[c.RoomID]*room
+	online   map[c.ConnectionID]*peer // connection ID
+	byPlayer map[c.PlayerID][]*peer
 	serial   int64
 }
 
@@ -61,7 +61,7 @@ type Principal = ports.Principal
 type peer struct {
 	request sync.Mutex
 	Principal
-	connection c.ID
+	connection c.ConnectionID
 	generation c.Counter
 	room       *room
 	joined     bool
@@ -74,9 +74,10 @@ func current(ctx context.Context) *peer { return ctx.Value(peerKey{}).(*peer) }
 
 type room struct {
 	paired, sealed bool
-	reserved       c.ID
-	code           string
-	owner, session c.ID
+	reserved       c.PlayerID
+	code           c.RoomID
+	owner          c.PlayerID
+	session        c.SessionID
 	limit          int
 	node           *target
 	epoch          int64
@@ -120,7 +121,7 @@ func (a *runtime) ReportPresence(ctx context.Context, msg *c.ReportPresence) err
 }
 
 // A room reservation and its seat belong to one of the player's connections.
-func (a *runtime) binding(player c.ID, r *room) *peer {
+func (a *runtime) binding(player c.PlayerID, r *room) *peer {
 	for _, p := range a.byPlayer[player] {
 		if p.room == r {
 			return p
@@ -161,7 +162,7 @@ func (a *runtime) end(ctx context.Context, r *room, p *peer) {
 	r.node.load--
 	r.node.sessions--
 	reason := "left"
-	msg := a.membership(p, r, r.epoch, id())
+	msg := a.membership(p, r, r.epoch, c.CorrelationID(rand.Text()))
 	msg.Data.Action, msg.Data.Reason = "leave", &reason
 	// The final leave releases even an allocation whose owner never attached.
 	// Unreachable workers also expire empty allocations independently.
@@ -187,7 +188,7 @@ func (a *runtime) CreateRoom(ctx context.Context, q *c.CreateRoom) error {
 		return errors.New("engine-starting")
 	}
 	d := q.Data
-	if p.room != nil || string(d.GameID) != a.profile.GameID || string(d.RegionID) != a.region || d.Settings.MaxPlayers < 1 || d.Settings.MaxPlayers > int64(a.profile.MaxPlayers) {
+	if p.room != nil || string(d.GameID) != a.profile.GameID || d.RegionID != a.region || d.Settings.MaxPlayers < 1 || d.Settings.MaxPlayers > int64(a.profile.MaxPlayers) {
 		return invalid
 	}
 	// Pair creation and placement under the same lock so that simultaneous
@@ -257,21 +258,21 @@ func (a *runtime) StartSession(ctx context.Context, q *c.StartSession) error {
 	defer a.mu.Unlock()
 	r := p.room
 	a.expireEmpty(ctx, r, time.Now())
-	if r == nil || r.owner != p.Player || r.code != string(q.Data.RoomID) || r.session != "" {
+	if r == nil || r.owner != p.Player || r.code != q.Data.RoomID || r.session != "" {
 		return denied
 	}
 	return a.start(ctx, p, r, q.CorrelationID)
 }
 
-func (a *runtime) start(ctx context.Context, p *peer, r *room, correlation c.ID) error {
+func (a *runtime) start(ctx context.Context, p *peer, r *room, correlation c.CorrelationID) error {
 	w := a.choose(ctx, 2)
 	if w == nil {
 		return capacity
 	}
-	session := id()
+	session := c.SessionID(rand.Text())
 	msg := &c.PlaceSession{
-		MessageID: id(), CorrelationID: correlation, Type: c.MessageTypePlaceSession, Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: session, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: "1",
-		Data: c.PlaceSessionData{RoomID: c.ID(r.code), SessionID: session, EngineID: c.ID(w.ID), Mode: "allocate", Profile: c.GameProfile{GameID: c.ID(a.profile.GameID), GameBuild: c.ID(a.profile.GameBuild), SimulationEncoding: c.SimulationEncoding(a.profile.Encoding()), TickRate: int64(a.profile.TickRate), SendRate: int64(a.profile.TickRate), Migratable: true, MaxPlayers: int64(r.limit)}}}
+		MessageID: newMessageID(), CorrelationID: correlation, Type: c.MessageTypePlaceSession, Version: c.ProtocolVersion, OccurredAt: now(), RegionID: a.region, ProducerID: "inspector", ProducerIncarnation: "1", Key: c.QueueKey(session), ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: "1",
+		Data: c.PlaceSessionData{RoomID: r.code, SessionID: session, EngineID: w.ID, Mode: "allocate", Profile: c.GameProfile{GameID: c.GameID(a.profile.GameID), GameBuild: c.GameBuildID(a.profile.GameBuild), SimulationEncoding: c.SimulationEncoding(a.profile.Encoding()), TickRate: int64(a.profile.TickRate), SendRate: int64(a.profile.TickRate), Migratable: true, MaxPlayers: int64(r.limit)}}}
 
 	if err := w.Commands.PlaceSession(ctx, msg); err != nil {
 		return capacity
@@ -284,11 +285,11 @@ func (a *runtime) start(ctx context.Context, p *peer, r *room, correlation c.ID)
 	return nil
 }
 
-func (a *runtime) membership(p *peer, r *room, epoch int64, correlation c.ID) *c.SyncRoomMember {
-	mid := id()
+func (a *runtime) membership(p *peer, r *room, epoch int64, correlation c.CorrelationID) *c.SyncRoomMember {
+	mid := newMessageID()
 	return &c.SyncRoomMember{
-		MessageID: mid, CorrelationID: correlation, Type: c.MessageTypeSyncRoomMember, Version: c.ProtocolVersion, OccurredAt: now(), RegionID: c.ID(a.region), ProducerID: "inspector", ProducerIncarnation: "1", Key: p.Player, ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: count(epoch), SagaID: mid, Fence: p.generation,
-		Data: c.SyncRoomMemberData{SessionID: r.session, RoomID: c.ID(r.code), PlayerID: p.Player, ConnectionID: p.connection, ControlGeneration: p.generation}}
+		MessageID: mid, CorrelationID: correlation, Type: c.MessageTypeSyncRoomMember, Version: c.ProtocolVersion, OccurredAt: now(), RegionID: a.region, ProducerID: "inspector", ProducerIncarnation: "1", Key: c.QueueKey(p.Player), ExpiresAt: stamp(time.Now().Add(10 * time.Second)), OwnerEpoch: count(epoch), SagaID: c.SagaID(mid), Fence: p.generation,
+		Data: c.SyncRoomMemberData{SessionID: r.session, RoomID: r.code, PlayerID: p.Player, ConnectionID: p.connection, ControlGeneration: p.generation}}
 }
 
 func acceptsEncoding(offered *[]c.SimulationEncoding, encoding string) bool {
@@ -305,7 +306,7 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	if a.fleet != nil && !a.fleet.ready(ctx, time.Now()) {
 		return errors.New("engine-starting")
 	}
-	r := a.rooms[string(q.Data.RoomID)]
+	r := a.rooms[q.Data.RoomID]
 	a.expireEmpty(ctx, r, time.Now())
 	if r == nil || r.session == "" {
 		return errors.New("room-closed")
@@ -356,19 +357,19 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 
 func (g *runtime) presence(ctx context.Context, state string) error {
 	p := current(ctx)
-	data := c.ReportPresenceData{State: state, SocketID: "gateway", ConnectionID: p.connection, RoomIds: []c.ID{}}
+	data := c.ReportPresenceData{State: state, SocketID: "gateway", ConnectionID: p.connection, RoomIDs: []c.RoomID{}}
 	if state == "closed" {
 		data.Generation = &p.generation
 	}
-	return g.ins.ReportPresence.Publish(ctx, &c.ReportPresence{MessageID: id(), Type: c.MessageTypeReportPresence, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: data})
+	return g.ins.ReportPresence.Publish(ctx, &c.ReportPresence{MessageID: newMessageID(), Type: c.MessageTypeReportPresence, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: c.CorrelationID(rand.Text()), Data: data})
 }
 
 // Codes stay stable across directory reordering and default changes.
 // The single-process developer build simulates the first shard.
-func (a *runtime) roomID() string {
+func (a *runtime) roomID() c.RoomID {
 	prefix := "00"
 	if a.region == "eu" {
 		prefix = "01"
 	}
-	return prefix + rand.Text()[:8]
+	return c.RoomID(prefix + rand.Text()[:8])
 }

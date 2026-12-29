@@ -24,7 +24,7 @@ The [four services](../services) supply concrete implementations of the [interfa
 | `adapter-native` | Native | [gnet TCP and UDP](adapters/native) |
 | `adapter-tcpserver` | Native | [maurice2k TCP](adapters/tcpserver) |
 | `adapter-placement` | Notary verification, admission and account calls, placement confirmations and regional capacity lookup | [Private HTTP](adapters/placement) |
-| `adapter-guestapi` | Notary GraphQL and registration | [GraphQL](adapters/guestapi) |
+| `adapter-guestapi` | Notary GraphQL and registration | [YarQL on fasthttp](adapters/guestapi) |
 | `adapter-gce` | Inspector power controller | [Regional Compute Engine start and stop](adapters/gce) |
 | `adapter-pion` | Media, Publication | [Pion WebRTC](adapters/pion) |
 

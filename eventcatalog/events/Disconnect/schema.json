@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/DisconnectData"
@@ -57,7 +57,7 @@
                   "maximum": 65535
                 },
                 "messageId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 }
               },
               "required": []
@@ -67,7 +67,7 @@
               "additionalProperties": false,
               "properties": {
                 "requestId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 },
                 "stream": {
                   "type": "integer",
@@ -100,13 +100,19 @@
     }
   ],
   "$defs": {
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "DisconnectData": {
       "type": "object",
       "additionalProperties": false,
       "properties": {},
       "required": []
     },
-    "ID": {
+    "MessageID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,

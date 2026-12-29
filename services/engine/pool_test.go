@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"sync"
 	"testing"
@@ -153,7 +154,7 @@ func TestSessionSlots(t *testing.T) {
 	var group sync.WaitGroup
 	for range 32 {
 		group.Go(func() {
-			err := w.Allocate(string(id()), id(), 2)
+			err := w.Allocate(c.RoomID(rand.Text()), c.SessionID(rand.Text()), 2)
 			if err != nil && err != ErrFull {
 				t.Error(err)
 			}
@@ -169,11 +170,11 @@ func TestSessionSlots(t *testing.T) {
 	}
 	instance := r.game
 	check(t, w.Allocate(r.code, r.session, 2))
-	if w.Allocate(r.code, id(), 2) != ErrRejected || r.game != instance {
+	if w.Allocate(r.code, c.SessionID(rand.Text()), 2) != ErrRejected || r.game != instance {
 		t.Fatal("retry replaced live game")
 	}
 	check(t, other.Allocate("occupied", "occupied", 1))
-	m := &c.SyncRoomMember{OwnerEpoch: "2", Data: c.SyncRoomMemberData{RoomID: c.ID(r.code), SessionID: r.session}}
+	m := &c.SyncRoomMember{OwnerEpoch: "2", Data: c.SyncRoomMemberData{RoomID: r.code, SessionID: r.session}}
 	if other.Move(m) != ErrFull || r.node.Load() != w {
 		t.Fatal("full destination")
 	}

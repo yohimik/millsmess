@@ -13,6 +13,7 @@ import (
 	"github.com/pion/rtcp"
 	"github.com/pion/webrtc/v4"
 
+	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
 )
 
@@ -225,4 +226,34 @@ func keyframes(pc *webrtc.PeerConnection, ssrc webrtc.SSRC) {
 			return
 		}
 	}
+}
+
+// Game accepts only the two data-channel modes negotiated by session clients.
+func (r Relay) Game(ctx context.Context, sdp string, receive func(c.SessionTransport, []byte, ports.GameSend)) (ports.MediaPeer, string, error) {
+	pc, err := r.remote(sdp)
+	if err != nil {
+		return nil, "", err
+	}
+	pc.OnDataChannel(func(dc *webrtc.DataChannel) {
+		mode := c.SessionTransport(dc.Label())
+		retries := dc.MaxRetransmits()
+		ordered := mode == c.SessionTransportWebrtcOrdered && dc.Ordered() && retries == nil
+		unordered := mode == c.SessionTransportWebrtcUnordered && !dc.Ordered() && retries != nil && *retries == 0
+		if (!ordered && !unordered) || dc.MaxPacketLifeTime() != nil {
+			dc.Close()
+			return
+		}
+		send := func(data []byte) bool { return dc.BufferedAmount() < 8192 && dc.Send(data) == nil }
+		dc.OnMessage(func(msg webrtc.DataChannelMessage) {
+			if !msg.IsString && len(msg.Data) <= 1200 {
+				receive(mode, msg.Data, send)
+			}
+		})
+	})
+	desc, err := answer(ctx, pc)
+	if err != nil {
+		pc.Close()
+		return nil, "", err
+	}
+	return peer{pc}, desc, nil
 }

@@ -23,12 +23,17 @@ require (
 	github.com/google/s2a-go v0.1.11 // indirect
 	github.com/googleapis/enterprise-certificate-proxy v0.3.26 // indirect
 	github.com/googleapis/gax-go/v2 v2.27.1 // indirect
-	github.com/graphql-go/graphql v0.8.1 // indirect
+	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
+	github.com/mjarkk/yarql v0.9.0 // indirect
+	github.com/molecule-man/go-brrr v1.3.2-0.20261101111244-7f3bd1ff320b // indirect
 	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
 	github.com/rs/zerolog v1.35.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
+	github.com/valyala/bytebufferpool v1.0.0 // indirect
+	github.com/valyala/fasthttp v1.84.0 // indirect
+	github.com/valyala/fastjson v1.6.3 // indirect
 	github.com/yohimik/kit/pkg/clock v1.0.0-rc.2 // indirect
 	github.com/yohimik/kit/pkg/config v1.0.0-rc.2 // indirect
 	github.com/yohimik/kit/pkg/flags v1.0.0-rc.1 // indirect

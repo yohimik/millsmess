@@ -38,14 +38,14 @@ func unpack(raw []byte) (uint16, []byte, error) {
 	env := map[string]any{"data": fields}
 	switch c.SocketKind(name) {
 	case "control":
-		mid := id()
+		mid := newMessageID()
 		if field, ok := fields["messageId"]; ok {
 			if string(field) == "null" || json.Unmarshal(field, &mid) != nil {
 				return 0, nil, invalid
 			}
 			delete(fields, "messageId")
 		}
-		env["type"], env["messageId"], env["correlationId"], env["occurredAt"], env["version"] = name, mid, mid, now(), c.ProtocolVersion
+		env["type"], env["messageId"], env["correlationId"], env["occurredAt"], env["version"] = name, mid, c.CorrelationID(mid), now(), c.ProtocolVersion
 	case "frame":
 		env["kind"] = name
 		for _, k := range []string{"lane", "generation", "sequence", "tick", "ack"} {

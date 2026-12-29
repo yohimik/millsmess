@@ -9,7 +9,7 @@ import (
 )
 
 func (e *worker) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
-	if m.ExpiresAt <= now() || string(m.RegionID) != e.region || string(m.Data.EngineID) != e.id || m.Data.Mode != "allocate" {
+	if m.ExpiresAt <= now() || m.RegionID != e.region || m.Data.EngineID != e.id || m.Data.Mode != "allocate" {
 		return ErrRejected
 	}
 	p := m.Data.Profile
@@ -17,19 +17,19 @@ func (e *worker) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
 		return ErrRejected
 	}
 
-	err := e.Allocate(string(m.Data.RoomID), m.Data.SessionID, int(p.MaxPlayers))
+	err := e.Allocate(m.Data.RoomID, m.Data.SessionID, int(p.MaxPlayers))
 	if err == ErrFull {
-		return e.placements.Refuse(ctx, string(m.MessageID))
+		return e.placements.Refuse(ctx, m.MessageID)
 	}
 	if err != nil {
 		return ErrRejected
 	}
-	return e.placements.Place(ctx, string(m.Data.SessionID), string(m.Data.RoomID), string(m.MessageID))
+	return e.placements.Place(ctx, m.Data.SessionID, m.Data.RoomID, m.MessageID)
 }
 
 func (e *worker) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
 	d := m.Data
-	if m.ExpiresAt <= now() || string(m.RegionID) != e.region {
+	if m.ExpiresAt <= now() || m.RegionID != e.region {
 		return ErrRejected
 	}
 	if d.Action == "leave" {
@@ -39,11 +39,11 @@ func (e *worker) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error 
 	if d.Action != "join" || d.Role == nil || *d.Role != "player" {
 		return ErrRejected
 	}
-	room, err := e.placements.Room(ctx, string(d.SessionID))
+	room, err := e.placements.Room(ctx, d.SessionID)
 	if err != nil {
 		return err
 	}
-	if room != string(d.RoomID) {
+	if room != d.RoomID {
 		return ErrRejected
 	}
 	return e.admissions.Admit(ctx, e.region, m)
@@ -52,17 +52,17 @@ func (e *worker) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error 
 // Only the private Socket link supplies the connection ID and expected ticket.
 // The client must still present that ticket in a valid Attach frame.
 func (w *worker) link(ctx context.Context, svc *Service, r *http.Request, conn ports.Stream) {
-	key := r.Header.Get("X-Mme-Connection")
+	key := c.ConnectionID(r.Header.Get("X-Mme-Connection"))
 	ticket := r.Header.Get("X-Mme-Ticket")
 	if key == "" || ticket == "" {
 		return
 	}
 	m, err := w.admissions.Take(ctx, w.region, key)
-	if err != nil || m == nil || m.ExpiresAt <= now() || string(m.RegionID) != w.region {
+	if err != nil || m == nil || m.ExpiresAt <= now() || m.RegionID != w.region {
 		return
 	}
 
-	if string(m.Data.ConnectionID) == key {
+	if m.Data.ConnectionID == key {
 		w.Serve(ctx, svc, conn, ticket, m)
 	}
 }

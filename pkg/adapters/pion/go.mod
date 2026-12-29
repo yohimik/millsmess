@@ -3,6 +3,7 @@ module github.com/yohimik/millsmess/pkg/adapters/pion
 go 1.27.5
 
 require (
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.0
 	github.com/pion/rtcp v1.2.21
 	github.com/pion/webrtc/v4 v4.2.31
 	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.0
@@ -24,7 +25,6 @@ require (
 	github.com/pion/stun/v4 v4.0.1 // indirect
 	github.com/pion/transport/v5 v5.1.7 // indirect
 	github.com/pion/turn/v5 v5.1.5 // indirect
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.0 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
 	golang.org/x/crypto v0.48.0 // indirect
 	golang.org/x/net v0.50.0 // indirect

@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/RoomStateData"
@@ -53,7 +53,7 @@
               "$ref": "#/$defs/Room"
             },
             "holderEngineId": {
-              "$ref": "#/$defs/ID"
+              "$ref": "#/$defs/EngineID"
             },
             "ownerEpoch": {
               "$ref": "#/$defs/Counter"
@@ -64,7 +64,7 @@
               "maximum": 65535
             },
             "messageId": {
-              "$ref": "#/$defs/ID"
+              "$ref": "#/$defs/MessageID"
             }
           },
           "required": [
@@ -75,13 +75,43 @@
     }
   ],
   "$defs": {
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "Counter": {
       "type": "string",
       "minLength": 1,
       "maxLength": 19,
       "pattern": "^(0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6][0-9]{0}|9223372036854775807)$"
     },
-    "ID": {
+    "EngineID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "GameID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "MessageID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "ProfileID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "RegionID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
@@ -92,19 +122,19 @@
       "additionalProperties": false,
       "properties": {
         "roomId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/RoomID"
         },
         "profileId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/ProfileID"
         },
         "ownerProfileId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/ProfileID"
         },
         "regionId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/RegionID"
         },
         "gameId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/GameID"
         },
         "settings": {
           "$ref": "#/$defs/RoomSettings"
@@ -121,7 +151,7 @@
           "$ref": "#/$defs/Counter"
         },
         "sessionId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/SessionID"
         }
       },
       "required": [
@@ -134,6 +164,12 @@
         "state",
         "revision"
       ]
+    },
+    "RoomID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     },
     "RoomSettings": {
       "type": "object",
@@ -171,7 +207,7 @@
           "$ref": "#/$defs/Room"
         },
         "holderEngineId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/EngineID"
         },
         "ownerEpoch": {
           "$ref": "#/$defs/Counter"
@@ -180,6 +216,12 @@
       "required": [
         "room"
       ]
+    },
+    "SessionID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     },
     "Timestamp": {
       "type": "string",

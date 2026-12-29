@@ -12,6 +12,7 @@ export default defineConfig({
     host: '127.0.0.1',
     strictPort: true,
     proxy: {
+      '/ping': notary,
       '/graphql': notary,
       '/regions': notary,
       '/us/': shard(process.env.MME_US_PORT || '8080'),

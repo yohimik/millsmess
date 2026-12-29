@@ -76,6 +76,15 @@ scripts:
         { echo "Missing GitHub release for $DISPAT_ITEM" >&2; exit 1; }
     '
 
+  verify-arena: |
+    set -eu
+    tag=$(git tag --points-at HEAD --list 'star-skiff/v*')
+    if [ -z "$tag" ]; then exit 0; fi
+    export assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
+    dispat for arena-windows-amd64.exe arena-linux-amd64 arena-macos-universal --do '
+      printf "%s\n" "$assets" | grep -Fxq -- "$DISPAT_ITEM"
+    '
+
   # go.work provides local modules even before their initial tags exist.
   # Build a read-only overlay for the Go tool without touching release manifests.
   workspace: |
@@ -192,8 +201,8 @@ dependencies:
     - go-session
     - go-sessionengine
     - adapter-pion
-    - {provider: adapter-native, keep: true}
-    - {provider: adapter-tcpserver, keep: true}
+    - adapter-native
+    - adapter-tcpserver
   inspector: [go-server, adapter-gce, contracts-go, go-bus, go-ports, go-queue, adapter-placement, go-session]
   notary: [go-server, go-regions, adapter-gce, contracts-go, go-bus, go-ports, adapter-guestapi]
   adapter-placement: [contracts-go, go-ports]
@@ -201,10 +210,14 @@ dependencies:
   adapter-dgrrws: [go-bus, go-ports]
   adapter-guestapi: [contracts-go, go-ports, go-server]
   adapter-native: [go-ports]
-  adapter-pion: [go-ports]
+  adapter-pion: [go-ports, contracts-go]
   adapter-redisstore: [contracts-go]
   adapter-tcpserver: [go-ports]
   star-skiff:
+    - {provider: infra, keep: true}
+    - {provider: adapter-tcpserver, keep: true}
+    - {provider: adapter-native, keep: true}
+    - {provider: adapter-dgrrws, keep: true}
     - {provider: engine, keep: true}
     - {provider: notary, keep: true}
     - {provider: inspector, keep: true}
@@ -548,5 +561,29 @@ packages:
         - dispat exec coverage --in root
         - dispat exec coverage-badge --in root
       smoke: node ../../tests/integration/smoke.ts
-      archive: echo "DISPAT_EXPORT_GITHUB=$PWD/public/skiff.wasm" >> "$DISPAT_OUTPUT"
+      desktop: |
+        set -eu
+        export CGO_ENABLED=0
+        export OUT="$PWD/../../.dispat/arena"
+        mkdir -p "$OUT"
+        dispat for windows-amd64 linux-amd64 darwin-amd64 darwin-arm64 --do '
+          set -eu
+          export GOOS="${DISPAT_ITEM%-*}" GOARCH="${DISPAT_ITEM#*-}"
+          file="$OUT/arena-$DISPAT_ITEM"
+          if [ "$GOOS" = windows ]; then file="$file.exe"; fi
+          go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$file" ./desktop
+        '
+        lipo=$(command -v lipo || command -v llvm-lipo || find /usr/bin -name 'llvm-lipo-*' | sort -V | tail -1)
+        test -n "$lipo"
+        "$lipo" -create "$OUT/arena-darwin-amd64" "$OUT/arena-darwin-arm64" -output "$OUT/arena-macos-universal"
+        arches=$("$lipo" -archs "$OUT/arena-macos-universal")
+        echo "$arches" | grep -w arm64
+        echo "$arches" | grep -w x86_64
+        chmod +x "$OUT/arena-macos-universal"
+      archive:
+        - dispat exec desktop --for cwd
+        - |
+          out="$PWD/../../.dispat/arena"
+          echo "DISPAT_EXPORT_GITHUB=$out/arena-windows-amd64.exe $out/arena-linux-amd64 $out/arena-macos-universal $PWD/public/skiff.wasm" >> "$DISPAT_OUTPUT"
+        - GAME_DIR=arena TF_VAR_game=arena TF_VAR_image_version="v$DISPAT_NEW_VERSION" dispat exec release-deploy --for pkg:infra --in pkg:infra
     flow: {build: build, test: tests, publish: archive}

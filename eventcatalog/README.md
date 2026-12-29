@@ -2,6 +2,10 @@
 
 Start with [the domain overview](content/Architecture.md) and [the flow index](domains/MME/index.mdx#sequence-diagrams). This catalog documents Notary, Socket, Inspector and Engine. The [full specification](../specs/mme/SPEC.md) also covers registration at Notary with Profiles configured. This four-service catalog covers play without registration.
 
+## Session paths
+
+Notary serves `GET /ping` for HTTP timing. After admission, select the gameplay path in [Attach](contracts/examples/Attach.json). [PingSession](contracts/examples/PingSession.json) measures a Socket round trip by request ID. Direct probes use the [Arena transport profile](../specs/mme/SPEC.md#arena-transport-selection). Room control and media signaling stay on the authenticated socket.
+
 ## Guest access
 
 [Notary’s public schema](contracts/notary.graphql) defines temporary guest token issuance at HTTPS `POST /graphql` when registration is unavailable. The [IssueGuestToken example](contracts/examples/IssueGuestToken.json) has no arguments. The client sends only the resulting guest token in `Connect.data`. Socket forwards it to Notary through the private `VerifyToken` call.
@@ -13,6 +17,14 @@ Guest identities can own rooms and join as players or viewers. `SetRoomRole` and
 Use `vN:entity.actionName` as the global wire name. The catalog ID stays a stable symbol for documentation links and generated types. The [contributing rules](../CONTRIBUTING.md#message-names-and-socket-payloads) describe versioning and named payload fields. Public WebSocket messages use `[name, fields]`. Internal envelopes carry that name in `type` or `kind`. GraphQL documents keep the operation name.
 
 The [description](events/MediaDescription/index.mdx) and [candidate batch](events/MediaCandidates/index.mdx) pages show the WebSocket tuple and service envelope for each route. In the generated schema, `definitions` holds the public tuples and `$defs` holds service envelopes and their component types.
+
+## Identifier types
+
+Declare identifiers in [core.ts](contracts/core.ts) and reference them with `identifier('RoomID')`, including inside arrays and optional fields. Share types by entity. For example, `profileId` and `ownerProfileId` both use `ProfileID`. Keep codes and labels separate from entity IDs.
+
+Go generates distinct named types. TypeScript uses compile-time brands that accept ordinary strings but reject assignments between different typed identifiers. JSON values and the GraphQL `ID` scalar stay unchanged. In Go, replace uses of the old `contracts.ID` with the appropriate type and use `contracts.MessageSchemaID(name)` to look up a schema by wire name.
+
+The [Go generator](generators/go/index.ts) writes YarQL `gq` tags alongside `json` tags. It preserves catalog field names such as `playerId`, marks scalar ID references with `,id` and keeps `omitempty` specific to JSON. It also reads [Notary’s schema](contracts/notary.graphql) for GraphQL inputs, arguments, enums and results. Shared types such as `GuestAccess` keep their named Go fields.
 
 ## Message kinds
 

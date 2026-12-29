@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/LeaveRoomData"
@@ -52,10 +52,10 @@
               "additionalProperties": false,
               "properties": {
                 "idempotencyKey": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/IdempotencyKey"
                 },
                 "roomId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/RoomID"
                 },
                 "stream": {
                   "type": "integer",
@@ -63,7 +63,7 @@
                   "maximum": 65535
                 },
                 "messageId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 }
               },
               "required": [
@@ -76,7 +76,7 @@
               "additionalProperties": false,
               "properties": {
                 "requestId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 },
                 "stream": {
                   "type": "integer",
@@ -109,7 +109,13 @@
     }
   ],
   "$defs": {
-    "ID": {
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "IdempotencyKey": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
@@ -120,16 +126,28 @@
       "additionalProperties": false,
       "properties": {
         "idempotencyKey": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/IdempotencyKey"
         },
         "roomId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/RoomID"
         }
       },
       "required": [
         "idempotencyKey",
         "roomId"
       ]
+    },
+    "MessageID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "RoomID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     },
     "Timestamp": {
       "type": "string",

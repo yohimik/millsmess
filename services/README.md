@@ -42,7 +42,7 @@ Each Socket requires `NOTARY_URL`, regional `INSPECTOR_URL` and `ENGINE_URL`. On
 
 ## Embed a service
 
-Use each service’s `NewServer` constructor with its own context and configuration. The returned server implements `http.Handler`. Call `Close` when that instance stops. The command entry points read environment variables and install signal handlers. Embedding applications can construct the configuration directly. See the [two-region integration test](../tests/integration/cluster_test.go).
+Use each service’s `NewServer` constructor with its own context and configuration. Call `Serve(ctx, listener)` to run the fasthttp server. The same routes implement `http.Handler` for embedding. WebSocket upgrades preserve buffered frames. Register one-way streams such as Notary’s admission watch with `HandleStream` so disconnects cancel their request context. Call `Close` when that instance stops. The command entry points read environment variables and install signal handlers. Embedding applications can construct the configuration directly. See the [two-region integration test](../tests/integration/cluster_test.go).
 
 Engine owns the [worker pool](engine/pool.go), [tick scheduling](engine/simulation.go), [attachment streams](engine/stream.go) and [WebRTC relay](engine/media.go). It creates one [session runner](../pkg/sessionengine/runner.go) per allocation. The runner applies input in roster order, calls the game’s tick and commit callbacks and returns the snapshot. Engine encodes and sends that snapshot to connected players.
 
@@ -80,8 +80,11 @@ Each service composes a Kit service with instance-local static pools. Choose `Ne
 
 - `SystemEventsPool.BeforeStart` runs before `OnStart` opens dependencies and starts workers. `AfterStart` completes before readiness. Startup failure triggers `HardStop()`.
 - `OnClient` receives verified connection and player IDs. Inspector checks admission before recording presence, Socket before room membership and Engine before seat allocation.
-- `server.Shutdown(ctx)` stops accepting requests, drains active HTTP and upgraded connections, then calls `SoftStop()`. `BeforeSoftStop` and `AfterSoftStop` surround graceful cleanup. A failed drain or timeout forces `HardStop()`, with `BeforeHardStop` and `AfterHardStop`. The binaries allow five seconds to drain. `OnClose` callbacks run once in reverse order.
+- `server.Shutdown(ctx)` stops accepting requests, drains active HTTP and upgraded connections, then calls `SoftStop()`. `BeforeSoftStop` and `AfterSoftStop` surround graceful cleanup. A failed drain or timeout forces `HardStop()`, with `BeforeHardStop` and `AfterHardStop`. The binaries allow five seconds to drain. `OnClose` registers Kit pubsub listeners that run once in reverse order, including on startup failure.
+- Kit seals each route pool on its first trigger. Startup triggers the pools before readiness, so registration closes even when no requests have arrived.
 - Attach `svc.HTTP.Before("POST /graphql", middleware)` and `svc.HTTP.After("POST /graphql", observer)` around HTTP dispatch. Notary also supports `svc.GraphQL.Before("Mutation.issueGuestToken", middleware)` and the matching `After` hook. Middleware returns a derived context and an error. Observers receive the context and dispatch error, including rejection. Aliases and operation names cannot change the schema field key.
+
+Notary uses [guestapi](../pkg/adapters/guestapi) for YarQL execution. The adapter borrows a separate schema per concurrent request, accepts a single JSON operation envelope up to 8 KiB and returns no credential data on errors. Use `GraphQL.Handler` with the service middleware or `GraphQL.FastHandler` for a standalone fasthttp listener.
 
 ### Queue, query and command methods
 

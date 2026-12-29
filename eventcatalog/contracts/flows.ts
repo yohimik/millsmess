@@ -137,7 +137,8 @@ const rooms: Flow[] = [
       ['Inspector','CoordinationStore',null,'Commit saga and release player lock'],
       ['Inspector','Socket',null,'Issue ticket bound to the committed fence'], ['Socket','client',null,'Return ticket'],
       ['client','Engine','Attach'], ['Engine','CoordinationStore',null,'Check committed join, fence and lease'],
-      ['Engine','client','AttachAck'], ['client','Engine','InputFrame','Request initial baseline'], ['Engine','client','StateUpdate','Full visible baseline'],
+      ['Engine','client','AttachAck'], ['client','Engine','PingSession','Measure the authenticated WebSocket path'],
+      ['Engine','client',null,'Echo requestId on the same stream'], ['client','Engine','InputFrame','Request initial baseline'], ['Engine','client','StateUpdate','Full visible baseline'],
       ['client','Engine','InputFrame','Input changes a visible value'], ['Engine','client','StateUpdate','Changed fields only'],
       ['Engine','Engine',null,'Unchanged view sends no packet']
     ]

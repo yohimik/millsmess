@@ -108,6 +108,11 @@ export class MillsClient {
         });
     }
     get connected() { return this.ws.readyState === WebSocket.OPEN; }
+    async ping(stream = 1) {
+        const start = performance.now();
+        await this.request(['v1:session.ping', { stream }]);
+        return performance.now() - start;
+    }
     createRoom(data) {
         return this.request(['v1:room.create', data], 'createdRoom');
     }
@@ -229,4 +234,5 @@ export class MillsClient {
         }
     }
 }
+export { SessionLink, sessionTransport } from './session.js';
 export { loadGameWasm, WasmSessionRunner } from '@millsmess/wasm-engine';

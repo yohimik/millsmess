@@ -11,7 +11,7 @@ variable "notary_connections_per_principal" {
 }
 
 locals {
-  registry = "us-central1-docker.pkg.dev/${var.project_id}/stare"
+  registry = "us-central1-docker.pkg.dev/${var.project_id}/${var.game}"
   shared = {
     QUEUE_DRIVER         = "pubsub"
     GOOGLE_CLOUD_PROJECT = var.project_id
@@ -21,11 +21,11 @@ locals {
 # Container-Optimized OS runs cloud-init at boot, including after a cold start.
 resource "google_compute_instance_template" "engine" {
   for_each    = local.regions
-  name_prefix = "stare-${each.key}-"
+  name_prefix = "${var.game}-${each.key}-"
   region      = each.value.region
   lifecycle { create_before_destroy = true }
   machine_type = "e2-small"
-  tags         = ["stare-engine"]
+  tags         = ["${var.game}-engine"]
   disk {
     boot         = true
     auto_delete  = true
@@ -44,40 +44,40 @@ resource "google_compute_instance_template" "engine" {
   metadata = {
     user-data = "#cloud-config\n${yamlencode({
       write_files = [{
-        path    = "/etc/systemd/system/stare-redis.service"
+        path    = "/etc/systemd/system/${var.game}-redis.service"
         content = <<-UNIT
         [Unit]
         After=docker.service network-online.target
         Requires=docker.service
         [Service]
-        Environment=HOME=/var/lib/stare-redis
-        StateDirectory=stare-redis
+        Environment=HOME=/var/lib/${var.game}-redis
+        StateDirectory=${var.game}-redis
         StandardOutput=journal+console
         StandardError=journal+console
-        ExecStartPre=-/usr/bin/docker rm -f stare-redis
-        ExecStart=/usr/bin/docker run --rm --name stare-redis --network host --read-only --tmpfs /data:rw,noexec,nosuid,size=1m --user 65532:65532 --cap-drop ALL --security-opt no-new-privileges --entrypoint redis-server redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe --bind 127.0.0.1 --protected-mode yes --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction
-        ExecStop=/usr/bin/docker stop stare-redis
+        ExecStartPre=-/usr/bin/docker rm -f ${var.game}-redis
+        ExecStart=/usr/bin/docker run --rm --name ${var.game}-redis --network host --read-only --tmpfs /data:rw,noexec,nosuid,size=1m --user 65532:65532 --cap-drop ALL --security-opt no-new-privileges --entrypoint redis-server redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe --bind 127.0.0.1 --protected-mode yes --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction
+        ExecStop=/usr/bin/docker stop ${var.game}-redis
         Restart=always
         RestartSec=5
         UNIT
         }, {
-        path    = "/etc/systemd/system/stare.service"
+        path    = "/etc/systemd/system/${var.game}.service"
         content = <<-UNIT
         [Unit]
-        After=docker.service network-online.target stare-redis.service
+        After=docker.service network-online.target ${var.game}-redis.service
         Requires=docker.service
-        Wants=stare-redis.service
+        Wants=${var.game}-redis.service
         [Service]
-        Environment=HOME=/var/lib/stare
-        StateDirectory=stare
+        Environment=HOME=/var/lib/${var.game}
+        StateDirectory=${var.game}
         StandardOutput=journal+console
         StandardError=journal+console
-        ExecStartPre=/bin/sh -ec 'ip=$$(curl -fsS -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip); echo MILLSMESS_ICE_IP=$$ip > /run/stare.env'
-        ExecStartPre=/usr/bin/docker exec stare-redis redis-cli -e ping
+        ExecStartPre=/bin/sh -ec 'ip=$$(curl -fsS -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip); echo MILLSMESS_ICE_IP=$$ip > /run/${var.game}.env'
+        ExecStartPre=/usr/bin/docker exec ${var.game}-redis redis-cli -e ping
         ExecStartPre=/usr/bin/docker-credential-gcr configure-docker --registries=us-central1-docker.pkg.dev
-        ExecStartPre=-/usr/bin/docker rm -f stare
-        ExecStart=/usr/bin/docker run --rm --name stare --pull always --network host --read-only --cap-drop ALL --security-opt no-new-privileges -e REGION=${each.key} -e REDIS_ADDR=127.0.0.1:6379 -e QUEUE_DRIVER=pubsub -e GOOGLE_CLOUD_PROJECT=${var.project_id} -e MILLSMESS_ICE_ADDR=:42000 --env-file /run/stare.env -e ENGINE_ZONE=${each.value.zone} -e MILLSMESS_ENGINE_MAX_SESSIONS=32 ${local.registry}/engine:${var.image_version}
-        ExecStop=/usr/bin/docker stop stare
+        ExecStartPre=-/usr/bin/docker rm -f ${var.game}
+        ExecStart=/usr/bin/docker run --rm --name ${var.game} --pull always --network host --read-only --cap-drop ALL --security-opt no-new-privileges -e REGION=${each.key} -e REDIS_ADDR=127.0.0.1:6379 -e QUEUE_DRIVER=pubsub -e GOOGLE_CLOUD_PROJECT=${var.project_id} -e MILLSMESS_ICE_ADDR=:42000 --env-file /run/${var.game}.env ${local.arena ? "-e MILLSMESS_GAME_ADDR=:42001 -e MILLSMESS_NAMESPACE=arena " : ""}-e ENGINE_ZONE=${each.value.zone} -e MILLSMESS_ENGINE_MAX_SESSIONS=32 ${local.registry}/engine:${var.image_version}
+        ExecStop=/usr/bin/docker stop ${var.game}
         Restart=always
         RestartSec=5
         UNIT
@@ -87,7 +87,8 @@ resource "google_compute_instance_template" "engine" {
       runcmd = concat(
         [for region in local.regions : ["iptables", "-A", "INPUT", "-p", "tcp", "-s", region.cidr, "--dport", "8080", "-j", "ACCEPT"]],
         [for protocol in ["tcp", "udp"] : ["iptables", "-A", "INPUT", "-p", protocol, "--dport", "42000", "-j", "ACCEPT"]],
-        [["systemctl", "daemon-reload"], ["systemctl", "start", "stare.service"]]
+        local.arena ? [for protocol in ["tcp", "udp"] : ["iptables", "-A", "INPUT", "-p", protocol, "--dport", "42001", "-j", "ACCEPT"]] : [],
+        [["systemctl", "daemon-reload"], ["systemctl", "start", "${var.game}.service"]]
       )
     })}"
     block-project-ssh-keys = "TRUE"
@@ -96,8 +97,8 @@ resource "google_compute_instance_template" "engine" {
 }
 resource "google_compute_instance_group_manager" "engine" {
   for_each           = local.regions
-  name               = "stare-${each.key}"
-  base_instance_name = "stare-${each.key}"
+  name               = "${var.game}-${each.key}"
+  base_instance_name = "${var.game}-${each.key}"
   zone               = each.value.zone
   version { instance_template = google_compute_instance_template.engine[each.key].self_link_unique }
   target_size = 0
@@ -105,8 +106,8 @@ resource "google_compute_instance_group_manager" "engine" {
   lifecycle { ignore_changes = [target_size] }
 }
 resource "google_project_iam_custom_role" "power" {
-  role_id     = "stareEnginePower"
-  title       = "Resize regional Stare Engine groups"
+  role_id     = "${var.game}EnginePower"
+  title       = local.arena ? "Resize regional Arena Engine groups" : "Resize regional Stare Engine groups"
   permissions = ["compute.instanceGroupManagers.get", "compute.instanceGroupManagers.update"]
 }
 resource "google_project_iam_member" "power" {
@@ -115,12 +116,12 @@ resource "google_project_iam_member" "power" {
   role     = google_project_iam_custom_role.power.name
   member   = "serviceAccount:${google_service_account.runtime[each.key].email}"
   condition {
-    title      = "stare-engine-groups"
-    expression = join(" || ", [for id, r in local.regions : "resource.name.endsWith('/zones/${r.zone}/instanceGroupManagers/stare-${id}')"])
+    title      = "${var.game}-engine-groups"
+    expression = join(" || ", [for id, r in local.regions : "resource.name.endsWith('/zones/${r.zone}/instanceGroupManagers/${var.game}-${id}')"])
   }
 }
 resource "google_secret_manager_secret_iam_member" "guest" {
-  secret_id = "stare-guest"
+  secret_id = "${var.game}-guest"
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.runtime["notary"].email}"
 }
@@ -135,14 +136,14 @@ variable "directory_revision" {
 }
 data "google_project" "game" {}
 locals {
-  notary_url     = "https://stare-notary-${data.google_project.game.number}.us-central1.run.app"
-  inspector_urls = { for id, r in local.regions : id => "https://stare-inspector${id == "us" ? "" : "-${id}"}-${data.google_project.game.number}.${r.region}.run.app" }
+  notary_url     = "https://${var.game}-notary-${data.google_project.game.number}.us-central1.run.app"
+  inspector_urls = { for id, r in local.regions : id => "https://${var.game}-inspector${id == "us" ? "" : "-${id}"}-${data.google_project.game.number}.${r.region}.run.app" }
   directory = jsonencode({
     defaultId         = var.default_region
     directoryRevision = var.directory_revision
     regions = [for id, r in local.regions : {
       regionId        = id
-      socketAddresses = ["wss://stare-socket-${id}-${data.google_project.game.number}.${r.region}.run.app/"]
+      socketAddresses = ["wss://${var.game}-socket-${id}-${data.google_project.game.number}.${r.region}.run.app/"]
     }]
   })
 }
@@ -152,7 +153,7 @@ moved {
 }
 # All regions share one authority. Keep its hostname stable across directory changes.
 resource "google_cloud_run_v2_service" "notary" {
-  name     = "stare-notary"
+  name     = "${var.game}-notary"
   location = local.regions.us.region
   ingress  = "INGRESS_TRAFFIC_ALL"
   scaling { min_instance_count = 0 }
@@ -174,8 +175,8 @@ resource "google_cloud_run_v2_service" "notary" {
         name = "AUTH_SIGNING_KEY"
         value_source {
           secret_key_ref {
-            secret  = "stare-guest"
-            version = "2"
+            secret  = "${var.game}-guest"
+            version = local.arena ? "1" : "2"
           }
         }
       }
@@ -199,7 +200,7 @@ resource "google_cloud_run_v2_service" "notary" {
 
 resource "google_cloud_run_v2_service" "inspector" {
   for_each = local.regions
-  name     = each.key == "us" ? "stare-inspector" : "stare-inspector-${each.key}"
+  name     = each.key == "us" ? "${var.game}-inspector" : "${var.game}-inspector-${each.key}"
   scaling { min_instance_count = 0 }
   location = each.value.region
   ingress  = "INGRESS_TRAFFIC_INTERNAL_ONLY"
@@ -225,8 +226,8 @@ resource "google_cloud_run_v2_service" "inspector" {
         limits   = { cpu = "1", memory = "512Mi" }
       }
       dynamic "env" {
-        for_each = merge(local.shared, {
-          MILLSMESS_PROFILE = file("${path.module}/../examples/staring-contest/profile.json")
+        for_each = merge(local.shared, local.arena ? { MILLSMESS_NAMESPACE = "arena", MILLSMESS_AUDIO = "1" } : {}, {
+          MILLSMESS_PROFILE = file("${path.module}/../examples/${local.game_dir}/profile.json")
           REGION            = each.key
           ENGINE_ZONE       = each.value.zone
           ENGINE_HTTP       = "http://${each.value.ip}:8080"
@@ -242,7 +243,7 @@ resource "google_cloud_run_v2_service" "inspector" {
 }
 resource "google_cloud_run_v2_service" "socket" {
   for_each = local.regions
-  name     = "stare-socket-${each.key}"
+  name     = "${var.game}-socket-${each.key}"
   scaling { min_instance_count = 0 }
   location = each.value.region
   ingress  = "INGRESS_TRAFFIC_ALL"

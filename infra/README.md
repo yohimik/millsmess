@@ -1,10 +1,12 @@
-# Staring contest deployment
+# Arena and Staring Contest deployments
+
+The games use the same Terraform configuration with separate state, identities, sites and regional groups. Staring Contest uses the defaults. Arena sets `GAME_DIR=arena` and `TF_VAR_game=arena` for the whole deployment. Set `TF_VAR_image_version` to the game release tag. The Arena group names are `arena-us` and `arena-eu`. Only Arena exposes the additional TCP and UDP gameplay port 42001. Its WebRTC media and data channels share ICE port 42000.
 
 Set `TF_VAR_notary_connections_per_principal` to an integer from 1 to 16 (default 2). Notary counts each user’s active connections across all regions together. A newer connection replaces the oldest at the limit. Each live socket holds one private HTTP stream to Notary. A restart, stream interruption or timeout requires reconnection. Keep one active admission authority and drain the old revision on rollout.
 
 The [infra Dispat package](dispat.yaml) shares the millsmess major and minor release group. Cloud DNS maps the game hostname to Notary on Cloud Run. Notary serves the public Cloud Storage objects and routes room links to the app shell. The public directory at `/regions` selects the initial region and lists regional WebSocket endpoints. Change `default_region` and increment `directory_revision` to change which region is preselected without relocating Notary.
 
-Socket is the token-required WebSocket gateway at `/`. Notary serves `/graphql` and `/regions` publicly. Its verification, account and admission endpoints require a Google identity token for the Notary audience and configured Socket service account. Only Notary reads the signing secret. Each regional Inspector accepts private placement calls through internal ingress and a Socket-only Cloud Run invoker grant. All Cloud Run services scale to zero. A restart can lose pending lobby reservations or disconnect active grants.
+Socket is the token-required WebSocket gateway at `/`. Notary serves `/ping`, `/graphql` and `/regions` publicly. Its verification, account and admission endpoints require a Google identity token for the Notary audience and configured Socket service account. Only Notary reads the signing secret. Each regional Inspector accepts private placement calls through internal ingress and a Socket-only Cloud Run invoker grant. All Cloud Run services scale to zero. A restart can lose pending lobby reservations or disconnect active grants.
 
 The first authenticated placement wakes the regional managed instance group. Overlapping requests share a readiness probe, and every wake uses an absolute target of one VM. Each Container-Optimized OS VM accepts up to 32 sessions. It discovers its ephemeral address from metadata and advertises one Pion ICE port, 42000 over TCP and UDP. The VPC and host firewalls restrict port 8080 to the game subnets. No TURN or recording is configured.
 
@@ -12,7 +14,7 @@ Engine checks for occupied seats every five seconds. After a minute idle it fenc
 
 Google Cloud Pub/Sub supplies an ordered topic and subscription per regional Engine. Each regional Engine VM runs one Redis container bound to loopback with a 128 MiB dataset limit, no replicas, snapshots or append-only log. Boot waits for a successful Redis ping. Stopping the VM discards the regional index, placement results and single-use admissions. Inspector uses the private Engine capacity and confirmation routes. Neither Cloud Run service connects to Redis. There is no separate managed Redis charge.
 
-The site bucket contains public assets only. Terraform state lives separately in the private versioned bucket `gs://millsmess-stare-tfstate` under `staring-contest`. Keep the Terraform plan, state and local credentials out of Git.
+The site bucket contains public assets only. Terraform state lives separately in the private versioned bucket `gs://millsmess-stare-tfstate` under `staring-contest` and `arena`. Keep the Terraform plan, state and local credentials out of Git.
 
 ## GitHub releases
 

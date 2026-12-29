@@ -15,8 +15,8 @@ import (
 	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	"github.com/yohimik/millsmess/pkg/adapters/pion"
+	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
-	"github.com/yohimik/millsmess/pkg/queue"
 	"github.com/yohimik/millsmess/pkg/server"
 	"github.com/yohimik/millsmess/pkg/session"
 	"github.com/yohimik/millsmess/pkg/sessionengine"
@@ -51,6 +51,8 @@ func run(ctx context.Context, args []string, module sessionengine.Module) error 
 type Config struct {
 	Hooks                           []RegisterHooks
 	Zone                            string
+	TCP, UDP                        ports.GameListener
+	NativeAddr, NativePublic        string
 	ICEAddr, ICEIP                  string
 	Region, WSDriver, CapacityClass string
 	MaxSessions                     int
@@ -58,7 +60,7 @@ type Config struct {
 }
 
 func FromEnv() Config {
-	cfg := Config{Zone: os.Getenv("ENGINE_ZONE"), ICEAddr: os.Getenv("MILLSMESS_ICE_ADDR"), ICEIP: os.Getenv("MILLSMESS_ICE_IP"), Region: os.Getenv("REGION"), WSDriver: os.Getenv("WS_DRIVER"), CapacityClass: os.Getenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS"), Backends: backendsFromEnv()}
+	cfg := Config{NativeAddr: os.Getenv("MILLSMESS_GAME_ADDR"), NativePublic: os.Getenv("MILLSMESS_GAME_PUBLIC"), Zone: os.Getenv("ENGINE_ZONE"), ICEAddr: os.Getenv("MILLSMESS_ICE_ADDR"), ICEIP: os.Getenv("MILLSMESS_ICE_IP"), Region: os.Getenv("REGION"), WSDriver: os.Getenv("WS_DRIVER"), CapacityClass: os.Getenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS"), Backends: backendsFromEnv()}
 	if raw, set := os.LookupEnv("MILLSMESS_ENGINE_MAX_SESSIONS"); set {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n < 1 {
@@ -121,11 +123,11 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 		return nil, err
 	}
 	s := server.New(ctx)
-	inbox := queue.Topic(region)
+	inbox := cfg.Backends.QueueConfig.Topic(region)
 	var b Backends
 	var group power
-	n := newPool(module, nil).newWorker(region+"-1", limit)
-	n.region = region
+	n := newPool(module, nil).newWorker(c.EngineID(region+"-1"), limit)
+	n.region = c.RegionID(region)
 	n.open = func(ctx context.Context) error {
 		var err error
 		b, err = cfg.Backends.Open(s, inbox)
@@ -142,8 +144,13 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 				return err
 			}
 		}
+		if cfg.NativeAddr != "" {
+			if err := n.listenGame(ctx, cfg); err != nil {
+				return err
+			}
+		}
 		if cfg.Zone != "" {
-			group, err = gce.New(ctx, cfg.Backends.QueueConfig.Project, cfg.Zone, "stare-"+region)
+			group, err = gce.New(ctx, cfg.Backends.QueueConfig.Project, cfg.Zone, cfg.Backends.QueueConfig.Group(region))
 		}
 		return err
 	}
@@ -187,7 +194,7 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 		_, _ = out.Write([]byte(strconv.Itoa(limit)))
 	})
 	s.HandleFunc("POST /"+region+"/placements/{message}", func(out http.ResponseWriter, r *http.Request) {
-		if stopped.Load() || b.Repositories.WaitPlaced(r.Context(), r.PathValue("message")) != nil {
+		if stopped.Load() || b.Repositories.WaitPlaced(r.Context(), c.MessageID(r.PathValue("message"))) != nil {
 			out.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}

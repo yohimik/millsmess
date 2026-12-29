@@ -1,8 +1,10 @@
 import type {
+  RoomID, SessionID, RegionID, EngineID, MessageID, MediaSourceID,
   AttachAck, AttachData, ConnectData, ConnectedPlayer, CreateRoomData, GuestAccess, InputFrame,
   JoinRoomData, StartSessionData, StateUpdate, MediaDescriptionData, MediaCandidatesData, SocketPacket,
 } from '@millsmess/contracts';
 
+export type { ProfileID, PlayerID, RoomID, SessionID, ConnectionID, RegionID, EngineID, GameID, SocketID, TrackID, GroupID, MessageID, CorrelationID, MediaSourceID } from '@millsmess/contracts';
 export type { GuestAccess, StateUpdate, InputFrame, MediaDescriptionData, MediaCandidatesData, SocketPacket, AttachAck };
 export interface Options {
   baseURL?: string | URL;
@@ -18,15 +20,15 @@ export interface Options {
   onError?: (error: Error) => void;
 }
 export interface Admission {
-  roomId: string;
-  sessionId: string;
+  roomId: RoomID;
+  sessionId: SessionID;
   ticket: string;
   schemaHash: string;
   video: boolean;
 }
 
 /** Route an invitation by the stable two-digit prefix, independently of directory order. */
-export function roomRegion(roomId: string): 'us' | 'eu' {
+export function roomRegion(roomId: RoomID): 'us' | 'eu' {
   if (!/^(00|01)[A-Z2-7]{8}$/.test(roomId)) throw Error('Invalid room ID');
   return roomId.startsWith('00') ? 'us' : 'eu';
 }
@@ -40,7 +42,7 @@ function endpoint(path: string, base: string | URL | undefined = globalThis.loca
 export interface RegionDirectory {
   defaultId: 'us' | 'eu';
   directoryRevision: number;
-  regions: { regionId: string; socketAddresses: string[] }[];
+  regions: { regionId: RegionID; socketAddresses: string[] }[];
 }
 
 /** Fetch Notary's public directory before opening a regional gateway. */
@@ -58,7 +60,7 @@ export async function listRegions(options: Options = {}): Promise<RegionDirector
   return data;
 }
 
-export function regionSocket(directory: RegionDirectory, region: string = directory.defaultId): string {
+export function regionSocket(directory: RegionDirectory, region: RegionID = directory.defaultId): string {
   const address = directory.regions.find(r => r.regionId === region)?.socketAddresses[0];
   if (!address) throw Error('Region unavailable');
   return address;
@@ -99,8 +101,8 @@ interface Pending {
 }
 
 export class MillsClient {
-  private pending = new Map<string, Pending>();
-  private constructor(private ws: WebSocket, private options: Options, readonly region: string, readonly player: ConnectedPlayer) {}
+  private pending = new Map<MessageID, Pending>();
+  private constructor(private ws: WebSocket, private options: Options, readonly region: RegionID, readonly player: ConnectedPlayer) {}
 
   /** Resolves once Socket has admitted this player and reported its region. */
   static async connect(token: string, options: Options = {}): Promise<MillsClient> {
@@ -144,11 +146,17 @@ export class MillsClient {
 
   get connected() { return this.ws.readyState === WebSocket.OPEN; }
 
+  async ping(stream = 1): Promise<number> {
+    const start = performance.now();
+    await this.request(['v1:session.ping', { stream }]);
+    return performance.now() - start;
+  }
+
   createRoom(data: CreateRoomData) {
-    return this.request<{roomId: string; revision: string}>(['v1:room.create', data], 'createdRoom');
+    return this.request<{roomId: RoomID; revision: string}>(['v1:room.create', data], 'createdRoom');
   }
   startSession(data: StartSessionData) {
-    return this.request<{sessionId: string; engineId: string}>(['v1:session.start', data], 'startedSession');
+    return this.request<{sessionId: SessionID; engineId: EngineID}>(['v1:session.start', data], 'startedSession');
   }
   joinRoom(data: JoinRoomData) { return this.request<Admission>(['v1:room.join', data], 'joinedRoom'); }
   attach(data: AttachData, stream = 1) {
@@ -160,7 +168,7 @@ export class MillsClient {
     this.send([kind, { ...frame, ...data, stream }]);
   }
   /** Send the local offer first. Subsequent trickled candidates use its stream. */
-  offer(pc: OfferPeer, ticket: string, stream: number, source?: string) {
+  offer(pc: OfferPeer, ticket: string, stream: number, source?: MediaSourceID) {
     if (!pc.localDescription) throw Error('Missing local offer');
     this.description({ ticket, description: {type: 'offer', sdp: pc.localDescription.sdp, source: source || undefined} }, stream);
     pc.addEventListener('icecandidate', ({candidate: c}) => {
@@ -196,7 +204,7 @@ export class MillsClient {
   }
   private request<T>(packet: SocketPacket, result?: string): Promise<T> {
     return new Promise((resolve, reject) => {
-      const id = crypto.randomUUID();
+      const id: MessageID = crypto.randomUUID();
       const [type, fields] = packet;
       packet[1] = { ...fields, messageId: id };
       this.send(packet);
@@ -242,4 +250,5 @@ export class MillsClient {
   }
 }
 
+export { SessionLink, sessionTransport, type WebTransport, type GameProtocol } from './session.js';
 export { loadGameWasm, WasmSessionRunner, type Position } from '@millsmess/wasm-engine';

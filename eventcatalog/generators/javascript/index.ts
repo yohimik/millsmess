@@ -1,4 +1,4 @@
-import { socketMessages, socketTuples } from '../../contracts/core.ts';
+import { identifiers, socketMessages, socketTuples } from '../../contracts/core.ts';
 import type { Schema } from '../../contracts/types.ts';
 import { json, messages, schema } from '../../scripts/model.ts';
 import { definitions, routes } from '../bindings.ts';
@@ -18,9 +18,11 @@ function tsType(node: Schema): string {
   }
   return { string: 'string', integer: 'number', boolean: 'boolean' }[node.type];
 }
-let dts = '// Generated from the canonical JSON Schema; DO NOT EDIT.\n';
+let dts = '// Generated from the canonical JSON Schema; DO NOT EDIT.\ndeclare const identifierKind: unique symbol;\n';
 for (const [name, definition] of definitions) {
-  dts += `export type ${name} = ${tsType(definition)};\n`;
+  // Accept wire literals while preventing one typed identifier from being used as another.
+  const brand = Object.hasOwn(identifiers, name) ? ` & { readonly [identifierKind]?: '${name}' }` : '';
+  dts += `export type ${name} = ${tsType(definition)}${brand};\n`;
 }
 const union = messages.map(m => m.id).join(' | ');
 dts += `\nexport type Message = ${union};

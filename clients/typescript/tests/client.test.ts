@@ -1,6 +1,6 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { type InputFrame, MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken } from '../dist/index.js';
+import { SessionLink, sessionTransport, type InputFrame, MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken } from '../dist/index.js';
 
 const baseURL = 'https://skiff.example';
 const options = { baseURL, timeoutMs: 200 };
@@ -256,4 +256,42 @@ test('read stable regional room IDs', () => {
   for (const id of ['02ABCDEFGH','00-ABCDEFGH','01ABCDEFG','us-ABCDEFGH','0012345678']) {
     assert.throws(() => roomRegion(id), /Invalid room ID/);
   }
+});
+
+test('session transport choices, probes, state recovery and input',async t=>{
+  assert.equal(sessionTransport('web',true),'websocket');
+  assert.equal(sessionTransport('web',false),'webrtc-unordered');
+  assert.equal(sessionTransport('desktop',true),'tcp');
+  assert.equal(sessionTransport('mobile',false),'udp');
+  sockets(t);
+  const c=await MillsClient.connect('guest',options);
+  const ws=Socket.current;
+  const samples:number[]=[],timings:string[]=[];
+  const link=new SessionLink('webrtc-unordered',c,(tick,ack,data)=>samples.push(tick,ack,...data),mode=>timings.push(mode));
+  const packets:ArrayBuffer[]=[];
+  let receive:(m:{data:ArrayBuffer})=>void;
+  const dc={readyState:'open',send(data:ArrayBuffer){packets.push(data)},addEventListener(_:string,h:typeof receive){receive=h}};
+  assert.throws(()=>link.input(1,1,new Uint8Array()),/size/);
+  assert.throws(()=>link.input(1,1,Uint8Array.of(1)),/closed/);
+  link.bind('webrtc-unordered',dc);
+  const ping=link.ping();
+  const [name,fields]=ws.sent.at(-1)!;
+  assert.equal(name,'v1:session.ping');
+  ws.receive(name,{requestId:fields.messageId,stream:1});
+  await ping;
+  assert.deepEqual([...new Uint8Array(packets[0])],[0,0,0,0,1]);
+  const send=(...v:number[])=>receive({data:Uint8Array.of(...v).buffer});
+  send(1);
+  send(0,0,0,0,1,0,0,0,4);
+  send(0,0,0,0,1,0,0,0,4);
+  assert.deepEqual(timings,['websocket','webrtc-unordered']);
+  assert.deepEqual([...new Uint8Array(packets[1])],[255]);
+  for(const n of [4,4,3])send(2,0,0,0,n,0,0,0,2,9);
+  assert.deepEqual(samples,[4,2,9]);
+  link.input(2,3,Uint8Array.of(7,8));
+  assert.deepEqual([...new Uint8Array(packets[2])],[1,0,0,0,2,7,8]);
+  const wsLink=new SessionLink('websocket',c,()=>{},()=>{});
+  wsLink.input(3,5,Uint8Array.of(1));
+  assert.equal(ws.sent.at(-1)![0],'v1:simulation.input');
+  c.disconnect();
 });

@@ -27,6 +27,7 @@ type Handlers interface {
 	ClaimAssigned(context.Context, *contracts.ClaimAssigned) error
 	CapacityAvailable(context.Context, *contracts.CapacityAvailable) error
 	MigrationClaimed(context.Context, *contracts.MigrationClaimed) error
+	PingSession(context.Context, *contracts.PingSession) error
 	Attach(context.Context, *contracts.Attach) error
 	Detach(context.Context, *contracts.Detach) error
 	MediaDescription(context.Context, *contracts.MediaDescription) error
@@ -61,6 +62,7 @@ func (EmptyHandlers) CapacityAvailable(context.Context, *contracts.CapacityAvail
 	return nil
 }
 func (EmptyHandlers) MigrationClaimed(context.Context, *contracts.MigrationClaimed) error { return nil }
+func (EmptyHandlers) PingSession(context.Context, *contracts.PingSession) error           { return nil }
 func (EmptyHandlers) Attach(context.Context, *contracts.Attach) error                     { return nil }
 func (EmptyHandlers) Detach(context.Context, *contracts.Detach) error                     { return nil }
 func (EmptyHandlers) MediaDescription(context.Context, *contracts.MediaDescription) error { return nil }
@@ -229,6 +231,26 @@ func (t MigrationClaimedTopic) Use(h func(context.Context, *contracts.MigrationC
 }
 func (t MigrationClaimedTopic) receive(ctx context.Context, raw []byte) error {
 	var m contracts.MigrationClaimed
+	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
+}
+
+type PingSessionTopic struct{ receiver *bus.Receiver }
+type keyPingSession struct{}
+
+func (t PingSessionTopic) Publish(ctx context.Context, m *contracts.PingSession) error {
+	return t.receiver.Emit(context.WithValue(ctx, keyPingSession{}, m), contracts.MessageTypePingSession, m != nil)
+}
+func (t PingSessionTopic) Subscribe(h func(context.Context, *contracts.PingSession) error) bool {
+	return t.Use(func(ctx context.Context, m *contracts.PingSession) (context.Context, error) { return ctx, h(ctx, m) })
+}
+func (t PingSessionTopic) Use(h func(context.Context, *contracts.PingSession) (context.Context, error)) bool {
+	return t.receiver.Listen(contracts.MessageTypePingSession, func(ctx context.Context) (context.Context, error) {
+		m, _ := ctx.Value(keyPingSession{}).(*contracts.PingSession)
+		return h(ctx, m)
+	})
+}
+func (t PingSessionTopic) receive(ctx context.Context, raw []byte) error {
+	var m contracts.PingSession
 	return bus.Decoded(json.Unmarshal(raw, &m), func() error { return t.Publish(ctx, &m) })
 }
 
@@ -685,6 +707,7 @@ func NewDefault(ctx context.Context, h Handlers, registrations ...RegisterHooks)
 	svc.SubscribeClaimAssigned(h.ClaimAssigned)
 	svc.SubscribeCapacityAvailable(h.CapacityAvailable)
 	svc.SubscribeMigrationClaimed(h.MigrationClaimed)
+	svc.SubscribePingSession(h.PingSession)
 	svc.SubscribeAttach(h.Attach)
 	svc.SubscribeDetach(h.Detach)
 	svc.SubscribeMediaDescription(h.MediaDescription)

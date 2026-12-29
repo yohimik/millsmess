@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/PlayerConnectedData"
@@ -50,7 +50,7 @@
           "additionalProperties": false,
           "properties": {
             "region": {
-              "$ref": "#/$defs/ID"
+              "$ref": "#/$defs/RegionID"
             },
             "player": {
               "$ref": "#/$defs/ConnectedPlayer"
@@ -61,7 +61,7 @@
               "maximum": 65535
             },
             "messageId": {
-              "$ref": "#/$defs/ID"
+              "$ref": "#/$defs/MessageID"
             }
           },
           "required": [
@@ -78,10 +78,10 @@
       "additionalProperties": false,
       "properties": {
         "playerId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/PlayerID"
         },
         "connectionId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/ConnectionID"
         }
       },
       "required": [
@@ -89,7 +89,19 @@
         "connectionId"
       ]
     },
-    "ID": {
+    "ConnectionID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "MessageID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
@@ -100,7 +112,7 @@
       "additionalProperties": false,
       "properties": {
         "region": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/RegionID"
         },
         "player": {
           "$ref": "#/$defs/ConnectedPlayer"
@@ -110,6 +122,18 @@
         "region",
         "player"
       ]
+    },
+    "PlayerID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "RegionID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     },
     "Timestamp": {
       "type": "string",

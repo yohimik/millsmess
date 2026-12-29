@@ -2,6 +2,7 @@ package inspector
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"testing"
 	"time"
@@ -28,7 +29,7 @@ func (fakeCommands) SyncRoomMember(ctx context.Context, _ *c.SyncRoomMember) err
 
 func testRuntime(t *testing.T, options ...Option) *runtime {
 	var workers []Target
-	for _, id := range []string{"a", "b"} {
+	for _, id := range []c.EngineID{"a", "b"} {
 		workers = append(workers, Target{ID: id, Commands: fakeCommands{}, Limit: func(context.Context) (int, error) { return 1, nil }})
 	}
 	b, err := NewLobby(t.Context(), session.Profile{SimulationEncoding: "json", GameID: "counter", MaxPlayers: 6}, "local", false, budget, workers, options...)
@@ -39,7 +40,7 @@ func testRuntime(t *testing.T, options ...Option) *runtime {
 
 func newParticipant(t *testing.T, a *runtime) (*peer, context.Context) {
 	t.Helper()
-	p := &peer{Principal: Principal{Player: id()}, connection: id()}
+	p := &peer{Principal: Principal{Player: c.PlayerID(rand.Text())}, connection: c.ConnectionID(rand.Text())}
 	ctx := context.WithValue(t.Context(), peerKey{}, p)
 	check(t, a.presence(ctx, "connected"))
 	return p, ctx
@@ -67,7 +68,7 @@ func TestAdmissionAndMigration(t *testing.T) {
 		t.Fatal("created twice")
 	}
 	r := host.room
-	start := &c.StartSession{Data: c.StartSessionData{RoomID: c.ID(r.code)}}
+	start := &c.StartSession{Data: c.StartSessionData{RoomID: r.code}}
 	for _, w := range a.workers {
 		w.load = budget
 	}
@@ -78,7 +79,7 @@ func TestAdmissionAndMigration(t *testing.T) {
 		w.load = 0
 	}
 	check(t, a.StartSession(h, start))
-	join := &c.JoinRoom{Data: c.JoinRoomData{RoomID: c.ID(r.code), Role: "player"}}
+	join := &c.JoinRoom{Data: c.JoinRoomData{RoomID: r.code, Role: "player"}}
 	if a.JoinRoom(h, join) != denied {
 		t.Fatal("missing encoding")
 	}
@@ -122,7 +123,7 @@ func TestVisitorLeavesBeforeHostJoins(t *testing.T) {
 	host, h := newParticipant(t, a)
 	visitor, n := newParticipant(t, a)
 	check(t, a.CreateRoom(h, &c.CreateRoom{Data: c.CreateRoomData{GameID: "counter", RegionID: "local", Settings: c.RoomSettings{MaxPlayers: 2}}}))
-	code := c.ID(host.room.code)
+	code := host.room.code
 	check(t, a.StartSession(h, &c.StartSession{Data: c.StartSessionData{RoomID: code}}))
 	join := &c.JoinRoom{Data: c.JoinRoomData{RoomID: code, Role: "player", SimulationEncodings: &[]c.SimulationEncoding{"json"}}}
 	aborted, cancel := context.WithCancel(n)
@@ -148,9 +149,9 @@ func TestExpiredReservations(t *testing.T) {
 		return p.room, ctx
 	}
 	first, ctx := create()
-	check(t, a.StartSession(ctx, &c.StartSession{Data: c.StartSessionData{RoomID: c.ID(first.code)}}))
+	check(t, a.StartSession(ctx, &c.StartSession{Data: c.StartSessionData{RoomID: first.code}}))
 	second, next := create()
-	start := &c.StartSession{Data: c.StartSessionData{RoomID: c.ID(second.code)}}
+	start := &c.StartSession{Data: c.StartSessionData{RoomID: second.code}}
 	if a.StartSession(next, start) != capacity {
 		t.Fatal("unexpired reservation reused")
 	}
@@ -170,7 +171,7 @@ func TestPrivatePlacementBoundary(t *testing.T) {
 		body, _ := json.Marshal(m)
 		return b.place(ctx, "connection", body)
 	}
-	player := id()
+	player := c.PlayerID(rand.Text())
 	expires := stamp(time.Now().Add(time.Hour))
 	presence := &c.ReportPresence{Type: c.MessageTypeReportPresence, Data: c.ReportPresenceData{State: "connected", ConnectionID: "connection", PlayerID: &player, ExpiresAt: &expires}}
 	if call(&c.VerifyToken{Type: c.MessageTypeVerifyToken}).Error == "" {
@@ -196,14 +197,14 @@ func TestOneSeatPerPlayerAcrossConnections(t *testing.T) {
 	a := testRuntime(t)
 	a.profile.MatchPairs = true
 	host, h := newParticipant(t, a)
-	second := &peer{Principal: host.Principal, connection: id()}
+	second := &peer{Principal: host.Principal, connection: c.ConnectionID(rand.Text())}
 	n := context.WithValue(t.Context(), peerKey{}, second)
 	check(t, a.presence(n, "connected"))
-	third := context.WithValue(t.Context(), peerKey{}, &peer{Principal: host.Principal, connection: id()})
+	third := context.WithValue(t.Context(), peerKey{}, &peer{Principal: host.Principal, connection: c.ConnectionID(rand.Text())})
 	create := &c.CreateRoom{Data: c.CreateRoomData{GameID: "counter", RegionID: "local", Settings: c.RoomSettings{Visibility: "public", MaxPlayers: 2}}}
 	check(t, a.CreateRoom(n, create))
 	r := second.room
-	join := &c.JoinRoom{Data: c.JoinRoomData{RoomID: c.ID(r.code), Role: "player", SimulationEncodings: &[]c.SimulationEncoding{"json"}}}
+	join := &c.JoinRoom{Data: c.JoinRoomData{RoomID: r.code, Role: "player", SimulationEncodings: &[]c.SimulationEncoding{"json"}}}
 	if a.JoinRoom(h, join) != denied {
 		t.Fatal("same player claimed a second seat")
 	}

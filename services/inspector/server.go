@@ -55,7 +55,7 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config, options
 	var broker ports.Queue
 	setup := func(a *runtime) {
 		a.hooks = append(a.hooks, func(svc *Service) {
-			transport := &EngineCommands{Topic: queue.Topic(region)}
+			transport := &EngineCommands{Topic: cfg.Topic(region)}
 			svc.Outbound.SubscribeEngineInbox(transport.send)
 			svc.OnStart(func(ctx context.Context) (context.Context, error) {
 				client, err := placementclient.NewEngine(endpoint, region, &http.Client{Timeout: 5 * time.Second})
@@ -68,9 +68,9 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config, options
 				}
 				s.OnClose(broker.Close)
 				transport.Publisher, transport.Confirmations = broker, client
-				a.workers = append(a.workers, &target{Target: Target{ID: region + "-1", Commands: queuedCommands{svc.Messages}, Limit: client.Limit}})
+				a.workers = append(a.workers, &target{Target: Target{ID: c.EngineID(region + "-1"), Commands: queuedCommands{svc.Messages}, Limit: client.Limit}})
 				if zone != "" {
-					vm, err := gce.New(ctx, cfg.Project, zone, "stare-"+region)
+					vm, err := gce.New(ctx, cfg.Project, zone, cfg.Group(region))
 					if err != nil {
 						return ctx, err
 					}
@@ -80,7 +80,7 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config, options
 			})
 		})
 	}
-	lobby, err := newLobby(s.Context, profile, region, profile.Encoding() == "binary", 512, nil, append([]Option{setup}, options...)...)
+	lobby, err := newLobby(s.Context, profile, region, profile.Encoding() == "binary" || os.Getenv("MILLSMESS_AUDIO") == "1", 512, nil, append([]Option{setup}, options...)...)
 	if err != nil {
 		s.Close()
 		return nil, err
@@ -120,8 +120,8 @@ func NewLobby(ctx context.Context, profile session.Profile, region string, video
 
 func newLobby(ctx context.Context, profile session.Profile, region string, video bool, budget int, workers []Target, options ...Option) (Lobby, error) {
 	a := &runtime{
-		profile: profile, region: region, video: video, budget: budget,
-		rooms: map[string]*room{}, online: map[c.ID]*peer{}, byPlayer: map[c.ID][]*peer{},
+		profile: profile, region: c.RegionID(region), video: video, budget: budget,
+		rooms: map[c.RoomID]*room{}, online: map[c.ConnectionID]*peer{}, byPlayer: map[c.PlayerID][]*peer{},
 	}
 	for _, option := range options {
 		option(a)

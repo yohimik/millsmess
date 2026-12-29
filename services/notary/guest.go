@@ -49,7 +49,7 @@ func (g *Guests) IssueGuestToken(ctx context.Context, _ *c.IssueGuestToken) erro
 	if g.registered(ctx) {
 		return denied
 	}
-	return ReplyIssueGuestToken(ctx, g.guest(id()))
+	return ReplyIssueGuestToken(ctx, g.guest(c.PlayerID(rand.Text())))
 }
 
 type Principal = ports.Principal
@@ -59,9 +59,9 @@ func (g *Guests) VerifyToken(ctx context.Context, q *c.VerifyToken) error {
 	if err != nil {
 		return err
 	}
-	player := c.ID(p[1])
+	player := c.PlayerID(p[1])
 	guest := len(p) == 2 && p[0] == "guest"
-	member := len(p) == 3 && p[0] == "member" && g.registered(ctx) && g.profiles.Active(ctx, player, c.ID(p[2]))
+	member := len(p) == 3 && p[0] == "member" && g.registered(ctx) && g.profiles.Active(ctx, c.ProfileID(p[1]), ports.CredentialFamilyID(p[2]))
 	if (!guest && !member) || (g.access != nil && g.access.revoked(player)) {
 		return ErrToken
 	}

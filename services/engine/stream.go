@@ -11,8 +11,9 @@ import (
 )
 
 type header struct {
-	Type, Kind               string
-	MessageID, CorrelationID c.ID
+	Type, Kind    string
+	MessageID     c.MessageID
+	CorrelationID c.CorrelationID
 }
 
 func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, ticket string, m *c.SyncRoomMember) {
@@ -25,6 +26,7 @@ func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, t
 	}
 	p := &peer{admission: m, Player: m.Data.PlayerID, generation: m.Data.ControlGeneration, ticket: ticket, deadline: deadline, updates: make(chan []byte, 1)}
 	defer p.media.close()
+	defer p.closeGame()
 	defer func() {
 		if p.attached {
 			a.release(p)
@@ -50,7 +52,7 @@ func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, t
 			if !attached && p.verified {
 				return
 			}
-			p.output = map[string]any{"type": h.Type, "messageId": id(), "occurredAt": now(), "version": c.ProtocolVersion, "correlationId": h.CorrelationID, "data": map[string]any{"error": map[string]string{"code": err.Error()}, "requestId": h.MessageID}}
+			p.output = map[string]any{"type": h.Type, "messageId": newMessageID(), "occurredAt": now(), "version": c.ProtocolVersion, "correlationId": h.CorrelationID, "data": map[string]any{"error": map[string]string{"code": err.Error()}, "requestId": h.MessageID}}
 		}
 		if p.output == nil {
 			continue
@@ -66,7 +68,7 @@ func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, t
 					case <-ctx.Done():
 						return
 					case frame := <-p.updates:
-						if conn.Write(ctx, p.stream, frame) != nil {
+						if !p.sendUpdate(ctx, conn, frame) {
 							cancel()
 							return
 						}
@@ -85,7 +87,10 @@ func (a *pool) dispatch(ctx context.Context, node *Service, p *peer, h header, s
 		p.stream = stream
 		return node.Receive(ctx, "client", "Session", raw)
 	}
-	if stream == p.stream && h.Kind == c.MessageTypeInputFrame && a.profile.Encoding() == "json" {
+	if stream == p.stream && h.Type == c.MessageTypePingSession {
+		return node.Receive(ctx, "client", "Session", raw)
+	}
+	if stream == p.stream && !p.direct() && h.Kind == c.MessageTypeInputFrame && a.profile.Encoding() == "json" {
 		return node.Receive(ctx, "client", "Simulation", raw)
 	}
 	if stream != p.stream && a.media != nil && (h.Type == c.MessageTypeMediaDescription || h.Type == c.MessageTypeMediaCandidates || h.Type == c.MessageTypeStopMedia) {

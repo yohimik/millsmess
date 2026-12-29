@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "properties": {
     "messageId": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/MessageID"
     },
     "type": {
       "type": "string",
@@ -19,7 +19,7 @@
       "$ref": "#/$defs/Timestamp"
     },
     "correlationId": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/CorrelationID"
     },
     "data": {
       "$ref": "#/$defs/DrainEngineData"
@@ -34,12 +34,18 @@
     "data"
   ],
   "$defs": {
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "DrainEngineData": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "engineId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/EngineID"
         },
         "budgetSeconds": {
           "type": "integer",
@@ -52,7 +58,13 @@
         "budgetSeconds"
       ]
     },
-    "ID": {
+    "EngineID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "MessageID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,

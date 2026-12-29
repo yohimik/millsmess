@@ -2,6 +2,7 @@ package socket
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -23,7 +24,7 @@ func (w *testWriter) Write(ctx context.Context, stream uint16, wire []byte) erro
 	return w.err
 }
 
-func subscribe(t *testing.T, s *Service, id, player c.ID, conn Stream) (*Socket, func()) {
+func subscribe(t *testing.T, s *Service, id c.ConnectionID, player c.PlayerID, conn Stream) (*Socket, func()) {
 	t.Helper()
 	p := &peer{connection: id, Principal: ports.Principal{Player: player, Expiry: time.Now().Add(time.Minute)}}
 	sock, leave := s.bind(s.Context(), conn, p)
@@ -150,7 +151,7 @@ func TestPrivateRevocationScope(t *testing.T) {
 	defer s.HardStop()
 	calls := 0
 	target := eviction{"conn", "2", func() { calls++ }}
-	raw, _ := json.Marshal(c.ConnectionSuperseded{MessageID: id(), Type: c.MessageTypeConnectionSuperseded, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: id(), Data: c.ConnectionSupersededData{ConnectionID: "conn", Generation: "1"}})
+	raw, _ := json.Marshal(c.ConnectionSuperseded{MessageID: newMessageID(), Type: c.MessageTypeConnectionSuperseded, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: c.CorrelationID(rand.Text()), Data: c.ConnectionSupersededData{ConnectionID: "conn", Generation: "1"}})
 	ctx := context.WithValue(t.Context(), evictionKey{}, target)
 	check(t, s.Receive(ctx, "Notary", "PlayerDisconnects", raw))
 	if calls != 0 {

@@ -1,57 +1,67 @@
 package guestapi
 
 import (
+	"context"
 	"errors"
-	"net/http"
+	"strings"
 
-	"github.com/graphql-go/graphql"
+	"github.com/mjarkk/yarql"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
 )
 
-func fields(v c.GuestAccess) map[string]any {
-	return map[string]any{"playerId": string(v.PlayerID), "expiresAt": string(v.ExpiresAt), "token": v.Token}
-}
-func member(v ports.MemberAccess, err error) (any, error) {
-	out := fields(v.GuestAccess)
-	out["renewalToken"] = v.RenewalToken
-	out["claimState"] = v.ClaimState
-	return out, err
+type Mutation struct {
+	IssueGuestToken func(*yarql.Ctx) (c.GuestAccess, error)
+	RegisterGuest   func(*yarql.Ctx, c.RegisterGuestArgs) (c.GuestAccess, error)
+	RegisterMember  func(*yarql.Ctx, c.RegisterMemberArgs) (c.MemberAccess, error)
+	SignIn          func(*yarql.Ctx, c.SignInArgs) (c.MemberAccess, error)
+	RenewCredential func(*yarql.Ctx, c.RenewCredentialArgs) (c.MemberAccess, error)
 }
 
-func (api GraphQL) registration(m graphql.Fields, guest *graphql.Object) {
-	text := graphql.NewNonNull(graphql.String)
-	account := graphql.NewObject(graphql.ObjectConfig{Name: "MemberAccess", Fields: graphql.Fields{
-		"playerId": {Type: graphql.NewNonNull(graphql.ID)}, "token": {Type: text}, "expiresAt": {Type: text}, "renewalToken": {Type: text}, "claimState": {Type: graphql.String},
-	}})
-	input := graphql.NewInputObject(graphql.InputObjectConfig{Name: "MemberRegistrationInput", Fields: graphql.InputObjectConfigFieldMap{"username": {Type: text}, "email": {Type: text}, "password": {Type: text}}})
-	proof := graphql.NewInputObject(graphql.InputObjectConfig{Name: "SignInProof", Fields: graphql.InputObjectConfigFieldMap{"email": {Type: graphql.String}, "password": {Type: graphql.String}, "assertion": {Type: graphql.String}}})
-	method := graphql.NewEnum(graphql.EnumConfig{Name: "SignInMethod", Values: graphql.EnumValueConfigMap{"PASSWORD": {Value: "PASSWORD"}, "EXTERNAL": {Value: "EXTERNAL"}}})
-	add := func(name string, output *graphql.Object, args graphql.FieldConfigArgument, resolve graphql.FieldResolveFn) {
-		m[name] = &graphql.Field{Type: graphql.NewNonNull(output), Args: args, Resolve: func(p graphql.ResolveParams) (any, error) {
-			if api.Allow != nil && !api.Allow(p.Context.Value(graphRequest{}).(*http.Request).RemoteAddr) {
-				return nil, errors.New("rate-limited")
-			}
-			return resolve(p)
-		}}
+func member(v ports.MemberAccess, err error) (c.MemberAccess, error) {
+	return c.MemberAccess{
+		PlayerID: v.PlayerID, Token: v.Token, ExpiresAt: string(v.ExpiresAt),
+		RenewalToken: v.RenewalToken, ClaimState: &v.ClaimState,
+	}, err
+}
+
+// YarQL input strings can alias a reusable parser buffer. Give the repository
+// owned values so they remain valid after the schema returns to the pool.
+func optional(value *string) string {
+	if value == nil {
+		return ""
 	}
-	add("registerGuest", guest, graphql.FieldConfigArgument{"username": {Type: text}}, func(p graphql.ResolveParams) (any, error) {
-		v, err := api.Accounts.RegisterGuest(p.Context, p.Args["username"].(string))
-		return fields(v), err
+	return strings.Clone(*value)
+}
+
+func account[In, Out any](api GraphQL, name string, resolve func(context.Context, In) (Out, error)) func(*yarql.Ctx, In) (Out, error) {
+	return bind(api.Router, "Mutation."+name, func(ctx context.Context, args In) (Out, error) {
+		if api.Allow != nil && !api.Allow(ctx.Value(remoteKey{}).(string)) {
+			var zero Out
+			return zero, errors.New("rate-limited")
+		}
+		return resolve(ctx, args)
 	})
-	add("registerMember", account, graphql.FieldConfigArgument{"registration": {Type: graphql.NewNonNull(input)}, "guestToken": {Type: graphql.String}}, func(p graphql.ResolveParams) (any, error) {
-		data := p.Args["registration"].(map[string]any)
-		token, _ := p.Args["guestToken"].(string)
-		return member(api.Accounts.RegisterMember(p.Context, ports.Registration{Username: data["username"].(string), Email: data["email"].(string), Password: data["password"].(string)}, token))
-	})
-	add("signIn", account, graphql.FieldConfigArgument{"method": {Type: graphql.NewNonNull(method)}, "proof": {Type: graphql.NewNonNull(proof)}}, func(p graphql.ResolveParams) (any, error) {
-		data := p.Args["proof"].(map[string]any)
-		email, _ := data["email"].(string)
-		password, _ := data["password"].(string)
-		assertion, _ := data["assertion"].(string)
-		return member(api.Accounts.SignIn(p.Context, ports.SignInProof{Method: p.Args["method"].(string), Email: email, Password: password, Assertion: assertion}))
-	})
-	add("renewCredential", account, graphql.FieldConfigArgument{"renewalToken": {Type: text}}, func(p graphql.ResolveParams) (any, error) {
-		return member(api.Accounts.RenewCredential(p.Context, p.Args["renewalToken"].(string)))
-	})
+}
+
+func (api GraphQL) registration(guest GuestMutation) Mutation {
+	return Mutation{
+		IssueGuestToken: guest.IssueGuestToken,
+		RegisterGuest: account(api, "registerGuest", func(ctx context.Context, args c.RegisterGuestArgs) (c.GuestAccess, error) {
+			return api.Accounts.RegisterGuest(ctx, strings.Clone(args.Username))
+		}),
+		RegisterMember: account(api, "registerMember", func(ctx context.Context, args c.RegisterMemberArgs) (c.MemberAccess, error) {
+			r := args.Registration
+			return member(api.Accounts.RegisterMember(ctx, ports.Registration{
+				Username: strings.Clone(r.Username), Email: strings.Clone(r.Email), Password: strings.Clone(r.Password),
+			}, optional(args.GuestToken)))
+		}),
+		SignIn: account(api, "signIn", func(ctx context.Context, args c.SignInArgs) (c.MemberAccess, error) {
+			p := args.Proof
+			return member(api.Accounts.SignIn(ctx, ports.SignInProof{Method: string(args.Method), Email: optional(p.Email), Password: optional(p.Password), Assertion: optional(p.Assertion)}))
+		}),
+		RenewCredential: account(api, "renewCredential", func(ctx context.Context, args c.RenewCredentialArgs) (c.MemberAccess, error) {
+			return member(api.Accounts.RenewCredential(ctx, strings.Clone(args.RenewalToken)))
+		}),
+	}
 }

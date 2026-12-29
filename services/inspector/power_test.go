@@ -69,7 +69,7 @@ func TestPublicPairs(t *testing.T) {
 	if host.room != other.room || host.room.node == nil {
 		t.Fatal("not paired")
 	}
-	join.Data.RoomID = c.ID(host.room.code)
+	join.Data.RoomID = host.room.code
 	if a.JoinRoom(x, join) == nil {
 		t.Fatal("stole reserved seat")
 	}

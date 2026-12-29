@@ -5,19 +5,24 @@ import (
 	"errors"
 	"flag"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/valyala/fasthttp"
+	"github.com/yohimik/kit/pkg/pubsub"
 )
 
 type Server struct {
 	*HTTPRouter
 	Context             context.Context
 	cancel              context.CancelFunc
-	closers             []func()
+	closeEvents         pubsub.StaticPool
+	closeCount          int
 	services            []Lifecycle
 	mu                  sync.Mutex
 	active              int
@@ -39,7 +44,23 @@ func New(parent context.Context) *Server {
 	return &Server{HTTPRouter: NewHTTPRouter(), Context: ctx, cancel: cancel, drained: make(chan struct{})}
 }
 
-func (s *Server) OnClose(f func())         { s.closers = append(s.closers, f) }
+// OnClose registers resources acquired during setup or Start. Each resource
+// has a separate event so its dependencies can be released in reverse order.
+func (s *Server) OnClose(f func()) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if f == nil || s.draining {
+		return false
+	}
+	if !s.closeEvents.Subscribe(s.closeCount, pubsub.HandlerFunc(func(ctx context.Context) (context.Context, error) {
+		f()
+		return ctx, nil
+	})) {
+		return false
+	}
+	s.closeCount++
+	return true
+}
 func (s *Server) Manage(service Lifecycle) { s.services = append(s.services, service) }
 
 // Start initializes managed services before the server can advertise readiness.
@@ -64,7 +85,7 @@ func (s *Server) Ready() (*Server, error) {
 	return s, nil
 }
 
-// Count upgraded WebSockets too. net/http no longer tracks hijacked connections.
+// Keep upgraded sockets in the drain count until their handlers return.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	if s.draining || s.Context.Err() != nil {
@@ -146,8 +167,9 @@ func (s *Server) cleanup(force bool) {
 				s.err = errors.Join(s.err, s.services[i].HardStop())
 			}
 		}
-		for i := len(s.closers) - 1; i >= 0; i-- {
-			s.closers[i]()
+		ctx := context.WithoutCancel(s.Context)
+		for i := s.closeCount; i > 0; i-- {
+			s.closeEvents.Trigger(ctx, i-1)
 		}
 	})
 }
@@ -197,19 +219,48 @@ func Run(ctx context.Context, args []string, flags *flag.FlagSet, start func() (
 }
 
 func listen(ctx context.Context, addr string, handler *Server) error {
-	server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second}
-	done := context.AfterFunc(ctx, func() {
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	return handler.Serve(ctx, ln)
+}
+
+// Serve runs the fasthttp transport on a caller-supplied listener.
+// Service handlers share the same static routes as the embedded HTTP handler.
+func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	if err := s.Start(); err != nil {
+		ln.Close()
+		return err
+	}
+	transport := &fasthttp.Server{
+		Handler:                      s.fastHandler(),
+		KeepHijackedConns:            true,
+		ReadTimeout:                  5 * time.Second,
+		IdleTimeout:                  time.Minute,
+		MaxRequestBodySize:           256 << 10,
+		DisablePreParseMultipartForm: true,
+		NoDefaultServerHeader:        true,
+		CloseOnShutdown:              true,
+	}
+	// Drain handlers first, including hijacked sockets. Closing the listener
+	// directly also handles cancellation before fasthttp enters its accept loop.
+	stop := context.AfterFunc(ctx, func() {
 		drain, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if err := handler.Shutdown(drain); err != nil {
+		if err := s.Shutdown(drain); err != nil {
 			log.Printf("shutdown: %v", err)
 		}
-		server.Close()
 	})
-	defer done()
-	err := server.ListenAndServe()
-	if errors.Is(err, http.ErrServerClosed) {
-		return nil
+	defer stop()
+	closeListener := context.AfterFunc(s.Context, func() { ln.Close() })
+	defer closeListener()
+	err := transport.Serve(ln)
+	s.Close()
+	drain, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if shutdownErr := transport.ShutdownWithContext(drain); shutdownErr != nil && !errors.Is(shutdownErr, net.ErrClosed) {
+		return errors.Join(err, shutdownErr)
 	}
 	return err
 }

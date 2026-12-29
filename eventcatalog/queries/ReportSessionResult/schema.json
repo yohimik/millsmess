@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "properties": {
     "messageId": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/MessageID"
     },
     "type": {
       "type": "string",
@@ -19,7 +19,7 @@
       "$ref": "#/$defs/Timestamp"
     },
     "correlationId": {
-      "$ref": "#/$defs/ID"
+      "$ref": "#/$defs/CorrelationID"
     },
     "data": {
       "$ref": "#/$defs/ReportSessionResultData"
@@ -34,6 +34,12 @@
     "data"
   ],
   "$defs": {
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "Counter": {
       "type": "string",
       "minLength": 1,
@@ -46,7 +52,13 @@
       "maxLength": 32,
       "pattern": "^[0-9a-f]{32}$"
     },
-    "ID": {
+    "EngineID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "MessageID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
@@ -57,10 +69,10 @@
       "additionalProperties": false,
       "properties": {
         "sessionId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/SessionID"
         },
         "engineId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/EngineID"
         },
         "epoch": {
           "$ref": "#/$defs/Counter"
@@ -84,6 +96,12 @@
         "finalState",
         "resultDigest"
       ]
+    },
+    "SessionID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     },
     "Timestamp": {
       "type": "string",

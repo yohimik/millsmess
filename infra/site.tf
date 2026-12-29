@@ -1,5 +1,5 @@
 resource "google_storage_bucket" "site" {
-  name                        = "${var.project_id}-stare-client"
+  name                        = "${var.project_id}-${var.game}-client"
   location                    = "US"
   uniform_bucket_level_access = true
   website {

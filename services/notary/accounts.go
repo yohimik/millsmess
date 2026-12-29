@@ -38,7 +38,7 @@ func (g *Guests) parse(raw string) ([]string, time.Time, error) {
 	return parts[:len(parts)-2], expiry, nil
 }
 
-func (g *Guests) guest(player c.ID) c.GuestAccess {
+func (g *Guests) guest(player c.PlayerID) c.GuestAccess {
 	token, expires := g.token("guest."+string(player), lifetime)
 	return c.GuestAccess{PlayerID: player, Token: token, ExpiresAt: expires}
 }
@@ -54,7 +54,7 @@ func (g *Guests) RegisterGuest(ctx context.Context, username string) (c.GuestAcc
 	return g.guest(player), nil
 }
 
-func validID(id c.ID) bool {
+func validID[T ~string](id T) bool {
 	if id == "" || len(id) > 128 {
 		return false
 	}
@@ -68,26 +68,26 @@ func validID(id c.ID) bool {
 }
 
 func (g *Guests) member(grant ports.MemberGrant, err error) (ports.MemberAccess, error) {
-	if err != nil || !validID(grant.Player) || !validID(grant.Family) || !validID(grant.Rotation) {
+	if err != nil || !validID(grant.Profile) || !validID(grant.Family) || !validID(grant.Rotation) {
 		return ports.MemberAccess{}, denied
 	}
-	identity := string(grant.Player) + "." + string(grant.Family)
+	identity := string(grant.Profile) + "." + string(grant.Family)
 	token, expires := g.token("member."+identity, time.Hour)
 	renewal, _ := g.token("renewal."+identity+"."+string(grant.Rotation), 30*24*time.Hour)
-	return ports.MemberAccess{GuestAccess: c.GuestAccess{PlayerID: grant.Player, Token: token, ExpiresAt: expires}, RenewalToken: renewal, ClaimState: grant.ClaimState}, nil
+	return ports.MemberAccess{GuestAccess: c.GuestAccess{PlayerID: c.PlayerID(grant.Profile), Token: token, ExpiresAt: expires}, RenewalToken: renewal, ClaimState: grant.ClaimState}, nil
 }
 
 func (g *Guests) RegisterMember(ctx context.Context, in ports.Registration, guestToken string) (ports.MemberAccess, error) {
 	if !g.registered(ctx) {
 		return ports.MemberAccess{}, denied
 	}
-	var guest c.ID
+	var guest c.PlayerID
 	if guestToken != "" {
 		p, _, err := g.parse(guestToken)
 		if err != nil || len(p) != 2 || p[0] != "guest" {
 			return ports.MemberAccess{}, ErrToken
 		}
-		guest = c.ID(p[1])
+		guest = c.PlayerID(p[1])
 		if g.access.revoked(guest) {
 			return ports.MemberAccess{}, ErrToken
 		}
@@ -107,9 +107,9 @@ func (g *Guests) RenewCredential(ctx context.Context, token string) (ports.Membe
 	if err != nil || len(p) != 4 || p[0] != "renewal" || !g.registered(ctx) {
 		return ports.MemberAccess{}, ErrToken
 	}
-	previous := ports.MemberGrant{Player: c.ID(p[1]), Family: c.ID(p[2]), Rotation: c.ID(p[3])}
+	previous := ports.MemberGrant{Profile: c.ProfileID(p[1]), Family: ports.CredentialFamilyID(p[2]), Rotation: ports.CredentialRotationID(p[3])}
 	next, err := g.profiles.Renew(ctx, previous)
-	if next.Player != previous.Player || next.Family != previous.Family || next.Rotation == previous.Rotation {
+	if next.Profile != previous.Profile || next.Family != previous.Family || next.Rotation == previous.Rotation {
 		return ports.MemberAccess{}, ErrToken
 	}
 	return g.member(next, err)

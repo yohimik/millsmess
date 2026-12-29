@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/AttachAckData"
@@ -49,8 +49,16 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "transportKey": {
+              "$ref": "#/$defs/Bytes"
+            },
+            "nativeAddress": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
             "requestId": {
-              "$ref": "#/$defs/ID"
+              "$ref": "#/$defs/MessageID"
             },
             "protocol": {
               "type": "integer",
@@ -125,7 +133,7 @@
               "maximum": 65535
             },
             "messageId": {
-              "$ref": "#/$defs/ID"
+              "$ref": "#/$defs/MessageID"
             }
           },
           "required": [
@@ -155,8 +163,16 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "transportKey": {
+          "$ref": "#/$defs/Bytes"
+        },
+        "nativeAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
         "requestId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "protocol": {
           "type": "integer",
@@ -251,6 +267,12 @@
       "maxLength": 349528,
       "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$"
     },
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "Counter": {
       "type": "string",
       "minLength": 1,
@@ -262,12 +284,6 @@
       "minLength": 1,
       "maxLength": 32,
       "pattern": "^[0-9a-f]{32}$"
-    },
-    "ID": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 128,
-      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     },
     "Lane": {
       "type": "string",
@@ -305,6 +321,18 @@
         "transport"
       ]
     },
+    "MessageID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "PlayerID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "Role": {
       "type": "string",
       "enum": [
@@ -318,7 +346,7 @@
       "additionalProperties": false,
       "properties": {
         "playerId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/PlayerID"
         },
         "role": {
           "$ref": "#/$defs/Role"

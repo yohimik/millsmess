@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/KickData"
@@ -52,7 +52,7 @@
               "additionalProperties": false,
               "properties": {
                 "playerId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/PlayerID"
                 },
                 "stream": {
                   "type": "integer",
@@ -60,7 +60,7 @@
                   "maximum": 65535
                 },
                 "messageId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 }
               },
               "required": [
@@ -72,7 +72,7 @@
               "additionalProperties": false,
               "properties": {
                 "requestId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 },
                 "stream": {
                   "type": "integer",
@@ -105,7 +105,7 @@
     }
   ],
   "$defs": {
-    "ID": {
+    "CorrelationID": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
@@ -116,12 +116,24 @@
       "additionalProperties": false,
       "properties": {
         "playerId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/PlayerID"
         }
       },
       "required": [
         "playerId"
       ]
+    },
+    "MessageID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "PlayerID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     },
     "Timestamp": {
       "type": "string",

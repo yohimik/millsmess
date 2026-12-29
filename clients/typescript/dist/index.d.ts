@@ -1,4 +1,5 @@
-import type { AttachAck, AttachData, ConnectedPlayer, CreateRoomData, GuestAccess, InputFrame, JoinRoomData, StartSessionData, StateUpdate, MediaDescriptionData, MediaCandidatesData, SocketPacket } from '@millsmess/contracts';
+import type { RoomID, SessionID, RegionID, EngineID, MediaSourceID, AttachAck, AttachData, ConnectedPlayer, CreateRoomData, GuestAccess, InputFrame, JoinRoomData, StartSessionData, StateUpdate, MediaDescriptionData, MediaCandidatesData, SocketPacket } from '@millsmess/contracts';
+export type { ProfileID, PlayerID, RoomID, SessionID, ConnectionID, RegionID, EngineID, GameID, SocketID, TrackID, GroupID, MessageID, CorrelationID, MediaSourceID } from '@millsmess/contracts';
 export type { GuestAccess, StateUpdate, InputFrame, MediaDescriptionData, MediaCandidatesData, SocketPacket, AttachAck };
 export interface Options {
     baseURL?: string | URL;
@@ -14,25 +15,25 @@ export interface Options {
     onError?: (error: Error) => void;
 }
 export interface Admission {
-    roomId: string;
-    sessionId: string;
+    roomId: RoomID;
+    sessionId: SessionID;
     ticket: string;
     schemaHash: string;
     video: boolean;
 }
 /** Route an invitation by the stable two-digit prefix, independently of directory order. */
-export declare function roomRegion(roomId: string): 'us' | 'eu';
+export declare function roomRegion(roomId: RoomID): 'us' | 'eu';
 export interface RegionDirectory {
     defaultId: 'us' | 'eu';
     directoryRevision: number;
     regions: {
-        regionId: string;
+        regionId: RegionID;
         socketAddresses: string[];
     }[];
 }
 /** Fetch Notary's public directory before opening a regional gateway. */
 export declare function listRegions(options?: Options): Promise<RegionDirectory>;
-export declare function regionSocket(directory: RegionDirectory, region?: string): string;
+export declare function regionSocket(directory: RegionDirectory, region?: RegionID): string;
 export declare function issueGuestToken(options?: Options): Promise<GuestAccess>;
 interface OfferPeer {
     localDescription: {
@@ -50,26 +51,27 @@ interface OfferPeer {
 export declare class MillsClient {
     private ws;
     private options;
-    readonly region: string;
+    readonly region: RegionID;
     readonly player: ConnectedPlayer;
     private pending;
     private constructor();
     /** Resolves once Socket has admitted this player and reported its region. */
     static connect(token: string, options?: Options): Promise<MillsClient>;
     get connected(): boolean;
+    ping(stream?: number): Promise<number>;
     createRoom(data: CreateRoomData): Promise<{
-        roomId: string;
+        roomId: RoomID;
         revision: string;
     }>;
     startSession(data: StartSessionData): Promise<{
-        sessionId: string;
-        engineId: string;
+        sessionId: SessionID;
+        engineId: EngineID;
     }>;
     joinRoom(data: JoinRoomData): Promise<Admission>;
     attach(data: AttachData, stream?: number): Promise<import("@millsmess/contracts").AttachAckData>;
     input({ kind, data, ...frame }: InputFrame, stream?: number): void;
     /** Send the local offer first. Subsequent trickled candidates use its stream. */
-    offer(pc: OfferPeer, ticket: string, stream: number, source?: string): void;
+    offer(pc: OfferPeer, ticket: string, stream: number, source?: MediaSourceID): void;
     description(data: MediaDescriptionData, stream: number): void;
     candidates(candidates: MediaCandidatesData['candidates'], stream: number): void;
     stopMedia(ticket: string, stream: number): void;
@@ -78,4 +80,5 @@ export declare class MillsClient {
     private request;
     private receive;
 }
+export { SessionLink, sessionTransport, type WebTransport, type GameProtocol } from './session.js';
 export { loadGameWasm, WasmSessionRunner, type Position } from '@millsmess/wasm-engine';

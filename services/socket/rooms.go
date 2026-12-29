@@ -13,16 +13,17 @@ import (
 // Socket addresses one verified connection for its lifetime.
 type Socket struct {
 	triggers
-	id, userID c.ID
-	live       context.Context
-	stream     Stream
-	service    *Service
-	mu         sync.Mutex
-	joined     map[*Room]bool
+	id      c.ConnectionID
+	userID  c.PlayerID
+	live    context.Context
+	stream  Stream
+	service *Service
+	mu      sync.Mutex
+	joined  map[*Room]bool
 }
 
-func (s *Socket) ID() c.ID              { return s.id }
-func (s *Socket) UserID() c.ID          { return s.userID }
+func (s *Socket) ID() c.ConnectionID    { return s.id }
+func (s *Socket) UserID() c.PlayerID    { return s.userID }
 func (s *Socket) Done() <-chan struct{} { return s.live.Done() }
 
 func (s *Socket) deliver(ctx context.Context, event Event) error {
@@ -40,7 +41,11 @@ func (s *Socket) deliver(ctx context.Context, event Event) error {
 }
 
 // The three namespaces never overlap, even for identical IDs.
-type roomKey struct{ connection, user, group c.ID }
+type roomKey struct {
+	connection c.ConnectionID
+	user       c.PlayerID
+	group      c.RoomID
+}
 
 // Live sockets and their delivery groups are process-local.
 type roomRepository interface {
@@ -65,9 +70,9 @@ type Room struct {
 	queue   roomQueue
 }
 
-func (s *Service) ByID(id c.ID) *Room     { return s.room(roomKey{connection: id}) }
-func (s *Service) ByUserID(id c.ID) *Room { return s.room(roomKey{user: id}) }
-func (s *Service) Room(id c.ID) *Room     { return s.room(roomKey{group: id}) }
+func (s *Service) ByID(id c.ConnectionID) *Room { return s.room(roomKey{connection: id}) }
+func (s *Service) ByUserID(id c.PlayerID) *Room { return s.room(roomKey{user: id}) }
+func (s *Service) Room(id c.RoomID) *Room       { return s.room(roomKey{group: id}) }
 
 // Members and callers retain a room. Empty, unreferenced rooms can be
 // collected without breaking handles kept across disconnects and reconnects.

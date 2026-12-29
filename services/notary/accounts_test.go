@@ -14,21 +14,23 @@ import (
 
 type profilesStub struct {
 	offline, blocked bool
-	claimed          c.ID
+	claimed          c.PlayerID
 	grant            ports.MemberGrant
 }
 
-func (p *profilesStub) Available(context.Context) bool                          { return !p.offline }
-func (p *profilesStub) RegisterGuest(_ context.Context, s string) (c.ID, error) { return c.ID(s), nil }
-func (p *profilesStub) RegisterMember(_ context.Context, r ports.Registration, g c.ID) (ports.MemberGrant, error) {
+func (p *profilesStub) Available(context.Context) bool { return !p.offline }
+func (p *profilesStub) RegisterGuest(_ context.Context, s string) (c.PlayerID, error) {
+	return c.PlayerID(s), nil
+}
+func (p *profilesStub) RegisterMember(_ context.Context, r ports.Registration, g c.PlayerID) (ports.MemberGrant, error) {
 	p.claimed = g
 	if r.Email != "x@example.com" {
 		return ports.MemberGrant{}, errors.New("invalid")
 	}
 	return p.grant, nil
 }
-func (p *profilesStub) Active(_ context.Context, player, family c.ID) bool {
-	return player == p.grant.Player && family == p.grant.Family && !p.blocked
+func (p *profilesStub) Active(_ context.Context, profile c.ProfileID, family ports.CredentialFamilyID) bool {
+	return profile == p.grant.Profile && family == p.grant.Family && !p.blocked
 }
 func (p *profilesStub) SignIn(_ context.Context, s ports.SignInProof) (ports.MemberGrant, error) {
 	if s.Method != "PASSWORD" || s.Password != "example" {
@@ -45,7 +47,7 @@ func (p *profilesStub) Renew(_ context.Context, g ports.MemberGrant) (ports.Memb
 }
 
 func TestAccounts(t *testing.T) {
-	p := &profilesStub{grant: ports.MemberGrant{Player: "member1", Family: "a", Rotation: "first"}}
+	p := &profilesStub{grant: ports.MemberGrant{Profile: "member1", Family: "a", Rotation: "first"}}
 	a := testRuntime(t, WithProfiles(p), WithHooks())
 	ctx := t.Context()
 	handler := a.GraphQL()
@@ -130,5 +132,25 @@ func TestPrivateVerification(t *testing.T) {
 	cancel()
 	if _, err := NewServer(ctx); err == nil {
 		t.Fatal("cancelled")
+	}
+}
+
+func TestAccountInputVariables(t *testing.T) {
+	p := &profilesStub{grant: ports.MemberGrant{Profile: "member1", Family: "a", Rotation: "first"}}
+	a := testRuntime(t, WithProfiles(p))
+	for _, body := range []string{
+		`{"query":"mutation Register($input:MemberRegistrationInput!){result:registerMember(registration:$input){token}}","variables":{"input":{"username":"x","email":"x@example.com","password":"example"}}}`,
+		`{"query":"mutation Login($method:SignInMethod!,$proof:SignInProof!){result:signIn(method:$method,proof:$proof){token}}","variables":{"method":"PASSWORD","proof":{"email":"x@example.com","password":"example"}}}`,
+	} {
+		w := httptest.NewRecorder()
+		a.GraphQL()(w, httptest.NewRequest("POST", "/graphql", strings.NewReader(body)))
+		var reply struct {
+			Data   struct{ Result c.GuestAccess }
+			Errors []any
+		}
+		check(t, json.Unmarshal(w.Body.Bytes(), &reply))
+		if len(reply.Errors) > 0 || reply.Data.Result.Token == "" {
+			t.Fatal("account input variables", reply.Errors)
+		}
 	}
 }

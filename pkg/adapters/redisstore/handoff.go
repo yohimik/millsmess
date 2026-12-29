@@ -19,8 +19,8 @@ func Open(addr string) *Repositories {
 }
 func (s *Repositories) Close()                         { s.client.Close() }
 func (s *Repositories) Ping(ctx context.Context) error { return s.client.Ping(ctx).Err() }
-func (s *Repositories) Refuse(ctx context.Context, message string) error {
-	ready := "placed:" + message
+func (s *Repositories) Refuse(ctx context.Context, message c.MessageID) error {
+	ready := "placed:" + string(message)
 	_, err := s.client.TxPipelined(ctx, func(tx redis.Pipeliner) error {
 		tx.RPush(ctx, ready, "")
 		tx.Expire(ctx, ready, 10*time.Second)
@@ -28,36 +28,36 @@ func (s *Repositories) Refuse(ctx context.Context, message string) error {
 	})
 	return err
 }
-func (s *Repositories) Place(ctx context.Context, session, room, message string) error {
-	ready := "placed:" + message
+func (s *Repositories) Place(ctx context.Context, session c.SessionID, room c.RoomID, message c.MessageID) error {
+	ready := "placed:" + string(message)
 	_, err := s.client.TxPipelined(ctx, func(tx redis.Pipeliner) error {
-		tx.Set(ctx, "{session:"+session+"}:index", room, 10*time.Minute)
-		tx.RPush(ctx, ready, session)
+		tx.Set(ctx, "{session:"+string(session)+"}:index", string(room), 10*time.Minute)
+		tx.RPush(ctx, ready, string(session))
 		tx.Expire(ctx, ready, 10*time.Second)
 		return nil
 	})
 	return err
 }
-func (s *Repositories) WaitPlaced(ctx context.Context, message string) error {
-	reply, err := s.client.BLPop(ctx, 4*time.Second, "placed:"+message).Result()
+func (s *Repositories) WaitPlaced(ctx context.Context, message c.MessageID) error {
+	reply, err := s.client.BLPop(ctx, 4*time.Second, "placed:"+string(message)).Result()
 	if err == nil && reply[1] == "" {
 		return errors.New("capacity-exhausted")
 	}
 	return err
 }
-func (s *Repositories) Room(ctx context.Context, session string) (string, error) {
-	room, err := s.client.GetEx(ctx, "{session:"+session+"}:index", 10*time.Minute).Result()
+func (s *Repositories) Room(ctx context.Context, session c.SessionID) (c.RoomID, error) {
+	room, err := s.client.GetEx(ctx, "{session:"+string(session)+"}:index", 10*time.Minute).Result()
 	if err == redis.Nil {
 		return "", nil
 	}
-	return room, err
+	return c.RoomID(room), err
 }
-func (s *Repositories) Admit(ctx context.Context, region string, member *c.SyncRoomMember) error {
-	if member == nil || member.Data.ConnectionID == "" || string(member.RegionID) != region {
+func (s *Repositories) Admit(ctx context.Context, region c.RegionID, member *c.SyncRoomMember) error {
+	if member == nil || member.Data.ConnectionID == "" || member.RegionID != region {
 		return errors.New("invalid admission")
 	}
 	payload, _ := json.Marshal(member)
-	key := "admission:" + region + ":" + string(member.Data.ConnectionID)
+	key := "admission:" + string(region) + ":" + string(member.Data.ConnectionID)
 	_, err := s.client.TxPipelined(ctx, func(tx redis.Pipeliner) error {
 		tx.RPush(ctx, key, payload)
 		tx.Expire(ctx, key, 10*time.Second)
@@ -65,8 +65,8 @@ func (s *Repositories) Admit(ctx context.Context, region string, member *c.SyncR
 	})
 	return err
 }
-func (s *Repositories) Take(ctx context.Context, region, connection string) (*c.SyncRoomMember, error) {
-	values, err := s.client.BLPop(ctx, 5*time.Second, "admission:"+region+":"+connection).Result()
+func (s *Repositories) Take(ctx context.Context, region c.RegionID, connection c.ConnectionID) (*c.SyncRoomMember, error) {
+	values, err := s.client.BLPop(ctx, 5*time.Second, "admission:"+string(region)+":"+string(connection)).Result()
 	if err != nil {
 		return nil, err
 	}

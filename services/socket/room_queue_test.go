@@ -2,6 +2,7 @@ package socket
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"runtime"
 	"slices"
@@ -150,7 +151,7 @@ func TestConcurrentRoomRing(t *testing.T) {
 	var wg sync.WaitGroup
 	start := make(chan struct{})
 	for range producers {
-		sock, _ := subscribe(t, s, id(), id(), &countWriter{})
+		sock, _ := subscribe(t, s, c.ConnectionID(rand.Text()), c.PlayerID(rand.Text()), &countWriter{})
 		wg.Go(func() {
 			<-start
 			for range turns {

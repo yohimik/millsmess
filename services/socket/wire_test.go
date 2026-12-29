@@ -26,7 +26,7 @@ func TestPublicSocketTuple(t *testing.T) {
 	if err != nil || stream != 2 || json.Unmarshal(raw, &msg) != nil || msg.Type != c.MessageTypeMediaCandidates || len(msg.Data.Candidates) != 2 || msg.Data.Candidates[1].Candidate != "second" {
 		t.Fatal("incorrect candidate batch")
 	}
-	if msg.MessageID == "" || msg.CorrelationID != msg.MessageID {
+	if msg.MessageID == "" || msg.CorrelationID != c.CorrelationID(msg.MessageID) {
 		t.Fatal("missing service metadata")
 	}
 }

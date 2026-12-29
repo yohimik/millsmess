@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"slices"
 	"strconv"
@@ -13,11 +14,12 @@ import (
 
 	"github.com/yohimik/millsmess/pkg/bus"
 	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/ports"
 	"github.com/yohimik/millsmess/pkg/session"
 )
 
 type participant struct {
-	ID     c.ID
+	ID     c.PlayerID
 	Seat   int
 	Camera string
 	peer   *peer
@@ -82,7 +84,26 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 	if !p.verified || p.attached {
 		return denied
 	}
-	r := w.pool.rooms[string(p.admission.Data.RoomID)]
+	if mode := m.Data.Transport; mode != nil {
+		if w.profile.Encoding() != "json" {
+			return invalid
+		}
+		switch *mode {
+		case "tcp", "udp":
+			if w.paths.address == "" {
+				return invalid
+			}
+		case "webrtc-ordered", "webrtc-unordered":
+			if _, ok := w.media.(ports.GameRTC); !ok {
+				return invalid
+			}
+		case "websocket":
+		default:
+			return invalid
+		}
+		p.path.mode = *mode
+	}
+	r := w.pool.rooms[p.admission.Data.RoomID]
 	if r == nil || w.draining {
 		return denied
 	}
@@ -105,13 +126,20 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 	}
 	ack := c.AttachAckData{RequestID: m.MessageID, Protocol: 1, OwnerEpoch: count(r.epoch), Generation: "1", ServerTick: count(r.game.Tick()), TickRate: int64(w.profile.TickRate), SendRate: int64(w.profile.TickRate), SimulationEncoding: c.SimulationEncoding(w.profile.Encoding()), SnapshotSchemaHash: c.Digest(w.profile.SchemaHash), SyncModel: "server-authoritative", Role: "predicted", Seed: "1", Roster: roster, Options: "AA==", ResumeToken: rand.Text()}
 	transport := "websocket"
+	if m.Data.Transport != nil {
+		w.paths.bind(ctx, p, &ack)
+		transport = string(p.path.mode)
+		if transport == "webrtc-ordered" || transport == "webrtc-unordered" {
+			transport = "webrtc-datachannel"
+		}
+	}
 	if w.profile.Encoding() == "binary" {
 		transport = "webrtc-datachannel"
 	}
 	for _, lane := range []c.Lane{"reliable-ordered", "reliable-unordered", "unreliable-sequenced"} {
 		ack.Lanes = append(ack.Lanes, c.LaneBinding{Lane: lane, Mtu: 1200, Transport: transport})
 	}
-	p.output = c.AttachAck{MessageID: id(), Type: c.MessageTypeAttachAck, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID, Data: ack}
+	p.output = c.AttachAck{MessageID: newMessageID(), Type: c.MessageTypeAttachAck, Version: c.ProtocolVersion, OccurredAt: now(), CorrelationID: m.CorrelationID, Data: ack}
 	return nil
 }
 
@@ -151,7 +179,7 @@ func (r *room) step(w *worker) {
 	if r.node.Load() != w || r.game == nil {
 		return
 	}
-	view := session.View{Node: w.id, Epoch: r.epoch}
+	view := session.View{Node: string(w.id), Epoch: r.epoch}
 	for _, p := range r.players {
 		if !p.peer.attached {
 			continue
@@ -174,6 +202,19 @@ func (r *room) step(w *worker) {
 	frame := c.StateUpdate{Lane: "reliable-unordered", Kind: c.MessageTypeStateUpdate, Generation: "1", Sequence: tick, Tick: tick, Data: c.StateUpdateData{PartCount: 1, Payload: c.Bytes(base64.StdEncoding.EncodeToString(payload))}}
 	for _, p := range r.players {
 		if !p.peer.attached || bytes.Equal(p.peer.lastJSON, payload) {
+			continue
+		}
+		if p.peer.direct() {
+			if p.peer.path.send != nil {
+				buf := binary.BigEndian.AppendUint32([]byte{2}, uint32(r.game.Tick()))
+				buf = binary.BigEndian.AppendUint32(buf, uint32(r.game.Sequence(p.Seat)))
+				select {
+				case p.peer.updates <- append(buf, payload...):
+					p.peer.lastJSON = payload
+					p.peer.lastSent = uint32(r.game.Tick())
+				default:
+				}
+			}
 			continue
 		}
 		ack := count(r.game.Sequence(p.Seat))

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 export const root = fileURLToPath(new URL('../', import.meta.url));
 export const readJSON = async <T>(path: string): Promise<T> =>
   JSON.parse(await readFile(new URL(path, new URL('../', import.meta.url)), 'utf8'));
-import { names, schema as serviceSchema, socketTuples, messages, services as summaries, entities } from '../contracts/core.ts';
+import { label, names, schema as serviceSchema, socketTuples, messages, services as summaries, entities } from '../contracts/core.ts';
 export const schema = { ...serviceSchema, definitions: socketTuples };
 export { messages, summaries, entities };
 export { flows } from '../contracts/flows.ts';
@@ -19,7 +19,7 @@ export const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 export const goName = (name: string) =>
   name
     .replace(/(^|[-_:.])([a-z])/g, (_, sep, c) => c.toUpperCase())
-    .replace(/Id(?=[A-Z]|$)/g, 'ID')
+    .replace(/Id(?=[A-Z]|s?$)/g, 'ID')
     .replace(/Url(?=[A-Z]|$)/g, 'URL');
 export function standalone(name: string) {
   const found = new Set<string>();
@@ -66,9 +66,8 @@ export function example(node: Schema, key = ''): Example {
   if ('oneOf' in node) return example(node.oneOf[0], key);
   if ('$ref' in node) {
     const name = node.$ref.split('/').at(-1)!;
-    if (name === 'ID' && key === 'roomId') return '00ABCDEFGH';
-    if (name === 'ID' && (key === 'region' || key === 'regionId')) return 'us';
-    if (name === 'ID') return key + '-example';
+    if (name === 'RoomID') return '00ABCDEFGH';
+    if (name === 'RegionID') return 'us';
     if (name === 'Counter') return key === 'tick' ? '42' : '1';
     if (name === 'Digest') return 'a'.repeat(32);
     if (name === 'Timestamp')
@@ -79,6 +78,7 @@ export function example(node: Schema, key = ''): Example {
     if (name === 'SessionPlayer') object(value).seat = 0;
     return value;
   }
+  if (node === label) return key + '-example';
   if (key === 'token') return 'synthetic-token';
   if ('const' in node && node.const !== undefined) return node.const;
   if ('enum' in node && node.enum) return node.enum[0];

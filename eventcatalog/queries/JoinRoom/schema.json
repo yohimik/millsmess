@@ -7,7 +7,7 @@
       "additionalProperties": false,
       "properties": {
         "messageId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/MessageID"
         },
         "type": {
           "type": "string",
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/Timestamp"
         },
         "correlationId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/CorrelationID"
         },
         "data": {
           "$ref": "#/$defs/JoinRoomData"
@@ -52,10 +52,10 @@
               "additionalProperties": false,
               "properties": {
                 "idempotencyKey": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/IdempotencyKey"
                 },
                 "roomId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/RoomID"
                 },
                 "role": {
                   "$ref": "#/$defs/Role"
@@ -74,7 +74,7 @@
                   "maximum": 65535
                 },
                 "messageId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 }
               },
               "required": [
@@ -88,7 +88,7 @@
               "additionalProperties": false,
               "properties": {
                 "requestId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 },
                 "stream": {
                   "type": "integer",
@@ -100,10 +100,10 @@
                   "additionalProperties": false,
                   "properties": {
                     "roomId": {
-                      "$ref": "#/$defs/ID"
+                      "$ref": "#/$defs/RoomID"
                     },
                     "sessionId": {
-                      "$ref": "#/$defs/ID"
+                      "$ref": "#/$defs/SessionID"
                     },
                     "ticket": {
                       "type": "string",
@@ -136,7 +136,7 @@
               "additionalProperties": false,
               "properties": {
                 "requestId": {
-                  "$ref": "#/$defs/ID"
+                  "$ref": "#/$defs/MessageID"
                 },
                 "stream": {
                   "type": "integer",
@@ -169,13 +169,19 @@
     }
   ],
   "$defs": {
+    "CorrelationID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "Digest": {
       "type": "string",
       "minLength": 1,
       "maxLength": 32,
       "pattern": "^[0-9a-f]{32}$"
     },
-    "ID": {
+    "IdempotencyKey": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128,
@@ -186,10 +192,10 @@
       "additionalProperties": false,
       "properties": {
         "idempotencyKey": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/IdempotencyKey"
         },
         "roomId": {
-          "$ref": "#/$defs/ID"
+          "$ref": "#/$defs/RoomID"
         },
         "role": {
           "$ref": "#/$defs/Role"
@@ -209,6 +215,12 @@
         "role"
       ]
     },
+    "MessageID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "Role": {
       "type": "string",
       "enum": [
@@ -216,6 +228,18 @@
         "spectator",
         "observer"
       ]
+    },
+    "RoomID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
+    "SessionID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     },
     "SimulationEncoding": {
       "type": "string",

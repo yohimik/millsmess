@@ -99,8 +99,18 @@ resource "google_project_iam_member" "engine" {
   }
 }
 
+resource "google_project_iam_member" "arena_engine" {
+  project = "millsmess"
+  role    = google_project_iam_custom_role.rollout.name
+  member  = local.member
+  condition {
+    title      = "arena-engine-rollouts"
+    expression = "resource.name.endsWith('/zones/us-central1-a/instanceGroupManagers/arena-us') || resource.name.endsWith('/zones/europe-west1-b/instanceGroupManagers/arena-eu') || resource.name.extract('/global/instanceTemplates/{name}').startsWith('arena-')"
+  }
+}
+
 resource "google_cloud_run_v2_service_iam_member" "runtime" {
-  for_each = { stare-notary = "us-central1", stare-inspector = "us-central1", stare-inspector-eu = "europe-west1", stare-socket-us = "us-central1", stare-socket-eu = "europe-west1" }
+  for_each = { arena-notary = "us-central1", arena-inspector = "us-central1", arena-inspector-eu = "europe-west1", arena-socket-us = "us-central1", arena-socket-eu = "europe-west1", stare-notary = "us-central1", stare-inspector = "us-central1", stare-inspector-eu = "europe-west1", stare-socket-us = "us-central1", stare-socket-eu = "europe-west1" }
   name     = each.key
   location = each.value
   role     = google_project_iam_custom_role.rollout.name
@@ -127,6 +137,23 @@ resource "google_storage_bucket_iam_member" "site" {
   member = local.member
 }
 
+resource "google_service_account_iam_member" "arena_runtime" {
+  for_each           = toset(["engine", "inspector", "socket", "notary"])
+  service_account_id = "projects/millsmess/serviceAccounts/arena-${each.key}@millsmess.iam.gserviceaccount.com"
+  role               = "roles/iam.serviceAccountUser"
+  member             = local.member
+}
+resource "google_artifact_registry_repository_iam_member" "arena_images" {
+  location   = "us-central1"
+  repository = "arena"
+  role       = "roles/artifactregistry.writer"
+  member     = local.member
+}
+resource "google_storage_bucket_iam_member" "arena_site" {
+  bucket = "millsmess-arena-client"
+  role   = "roles/storage.objectAdmin"
+  member = local.member
+}
 resource "google_storage_bucket_iam_member" "state" {
   bucket = "millsmess-stare-tfstate"
   role   = "roles/storage.objectAdmin"
@@ -134,6 +161,16 @@ resource "google_storage_bucket_iam_member" "state" {
   condition {
     title      = "game-state-only"
     expression = "resource.name.startsWith('projects/_/buckets/millsmess-stare-tfstate/objects/staring-contest/')"
+  }
+}
+
+resource "google_storage_bucket_iam_member" "arena_state" {
+  bucket = "millsmess-stare-tfstate"
+  role   = "roles/storage.objectAdmin"
+  member = local.member
+  condition {
+    title      = "arena-state-only"
+    expression = "resource.name.startsWith('projects/_/buckets/millsmess-stare-tfstate/objects/arena/')"
   }
 }
 
