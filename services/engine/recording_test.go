@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -63,6 +64,7 @@ func TestRecordingConfig(t *testing.T) {
 	bad := filepath.Join(t.TempDir(), "bad")
 	for _, change := range []func(*Config){
 		func(c *Config) { c.Mode = "traceless" },
+		func(c *Config) { c.Recording.EventTopic = "missing" },
 		func(c *Config) { c.Recording.Workers = 17 },
 		func(c *Config) { c.Recording.Path = "/../{startTime}.{container}" },
 		func(c *Config) { c.Recording.Path = "/{bad}/{startTime}.{container}" },
@@ -91,12 +93,34 @@ func TestRecordingConfig(t *testing.T) {
 	}
 }
 
+type recordedMessages struct {
+	calls [][]byte
+	retry bool
+}
+
+func (m *recordedMessages) Publish(_ context.Context, topic, key string, data []byte) error {
+	if topic != "recordings" || key != "session" {
+		return errors.New("misrouted recording")
+	}
+	m.calls = append(m.calls, data)
+	if m.retry && len(m.calls) == 1 {
+		return errors.New("temporary")
+	}
+	return nil
+}
+
 func TestRecordingInstances(t *testing.T) {
 	for _, name := range []string{"native", "custom", "transcode", "broken", "events"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			cfg, key := recordingFixture(t)
 			c := &cfg.Recording
+			cfg.Region = "us"
+			pub := &recordedMessages{retry: name == "native"}
+			c.EventTopic, c.Publisher = "recordings", pub
+			if name == "transcode" {
+				c.Bucket = "test-bucket"
+			}
 			if name == "custom" {
 				c.Path = "/archive/{kind}/{playerid}/{startTime}.{container}"
 			}
@@ -146,6 +170,36 @@ func TestRecordingInstances(t *testing.T) {
 			check(t, json.Unmarshal(open("/room/session/history.json"), &h))
 			if len(h.Events) != 2 || h.Events[0].Kind != "join" || h.Events[1].Kind != "leave" || h.SessionID != "session" {
 				t.Fatal(h)
+			}
+			calls := pub.calls
+			if pub.retry {
+				if len(calls) != 3 || !bytes.Equal(calls[0], calls[1]) {
+					t.Fatalf("retry count %d", len(calls))
+				}
+				calls = calls[1:]
+			}
+			if name == "events" && len(calls) != 0 || name != "events" && len(calls) != 2 {
+				t.Fatalf("outcomes %d", len(calls))
+			}
+			seen := map[string]bool{}
+			for _, b := range calls {
+				if name == "broken" {
+					var e contract.RecordingFailed
+					check(t, json.Unmarshal(b, &e))
+					if e.Type != "v1:recording.failed" || e.Data.Stage != "transcode" || e.Data.Reason != "encode-failed" || string(e.Data.RecordingID) != h.RecordingID || e.Data.PlayerID == nil || *e.Data.PlayerID != "user" {
+						t.Fatal(e)
+					}
+					continue
+				}
+				var e contract.RecordingReady
+				check(t, json.Unmarshal(b, &e))
+				d := e.Data
+				file, err := os.ReadFile(filepath.Join(c.Root, d.ObjectKey))
+				check(t, err)
+				if e.Type != "v1:recording.ready" || e.RegionID != "us" || e.Key != "session" || string(d.RecordingID) != h.RecordingID || d.Transcoded != (name == "transcode") || (d.Bucket != nil) != d.Transcoded || d.SizeBytes != count(int64(len(file))) || d.Sha256 != fmt.Sprintf("%x", sha256.Sum256(file)) || seen[d.ObjectKey] {
+					t.Fatal(e)
+				}
+				seen[d.ObjectKey] = true
 			}
 			if name == "broken" {
 				if h.Gaps != 2 || h.State != "partial" {
@@ -328,4 +382,52 @@ func TestRecordingLoss(t *testing.T) {
 	if h.Gaps != 1 {
 		t.Fatal(h.history)
 	}
+}
+
+func (failedArchive) Close() error { return nil }
+
+func TestRecordingWriteFailures(t *testing.T) {
+	cfg, _ := recordingFixture(t)
+	cfg.Region = "eu"
+	pub := &recordedMessages{}
+	cfg.Recording.EventTopic = "recordings"
+	cfg.Recording.Publisher = pub
+	cfg.Recording.Store = failedArchive{err: fs.ErrExist}
+	s := server.New(t.Context())
+	defer s.Close()
+	p := newPool(testGame(), nil)
+	check(t, cfg.openRecording(t.Context(), s, p))
+	w := p.newWorker("worker", 1)
+	check(t, w.Allocate("room", "session", 4))
+	r := p.rooms["room"]
+	p.startRecording(r)
+	peer := &peer{room: r, Player: "user", player: &participant{Camera: "camera"}}
+	peer.recordPacket("camera", false, &rtp.Packet{Header: rtp.Header{SSRC: 1}, Payload: []byte{0xf8, 0xff, 0xfe}})
+	r.capture.drop()
+	s.Close()
+	stages := map[string]string{"upload": "write-failed", "capture": "capture-gap", "history": "write-failed"}
+	for _, b := range pub.calls {
+		var m contract.RecordingFailed
+		check(t, json.Unmarshal(b, &m))
+		if m.Type != contract.MessageTypeRecordingFailed || m.RegionID != "eu" || m.Data.Reason != stages[m.Data.Stage] ||
+			(m.Data.ObjectKey == nil) != (m.Data.Stage == "capture") {
+			t.Fatal(m)
+		}
+		delete(stages, m.Data.Stage)
+	}
+	if len(stages) != 0 {
+		t.Fatalf("missing notifications: %v", stages)
+	}
+}
+
+func TestRecordingPublisherLifecycle(t *testing.T) {
+	t.Setenv("PUBSUB_EMULATOR_HOST", "localhost:12345")
+	cfg, _ := recordingFixture(t)
+	cfg.Region = "us"
+	cfg.Backends.QueueConfig.Driver = "pubsub"
+	cfg.Backends.QueueConfig.Project = "test-project"
+	cfg.Recording.EventTopic = "events"
+	s := server.New(t.Context())
+	check(t, cfg.openRecording(t.Context(), s, &pool{}))
+	s.Close()
 }

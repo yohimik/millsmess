@@ -1,0 +1,19 @@
+---
+{
+  "id": "RecordingTopic",
+  "name": "Recording outcomes",
+  "protocols": [
+    "stream"
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Private regional output for API integrations. Engine publishes by session key. No subscription or consumer is installed. Deduplicate retries by message ID.
+
+Delivery uses [Service queues](/docs/containers/ServiceStreams/1.0.0).
+
+<NodeGraph />

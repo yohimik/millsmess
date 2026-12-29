@@ -1,0 +1,69 @@
+---
+{
+  "id": "RecordingReady",
+  "name": "v1:recording.ready",
+  "version": "1.0.0",
+  "summary": "Announce a stored media file.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Announce a stored media file.
+
+Wire name `v1:recording.ready`
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | api | RecordingTopic |
+
+## Handling
+
+Emit after encrypted object creation succeeds, including an identical retry. Native tracks produce separate events. With FFmpeg only the final output qualifies. Size and SHA-256 describe ciphertext. No playback grant is implied.
+
+Delivery can repeat or arrive out of order. Check expiry, the authoritative record and any applicable fence before acting. Reuse the message ID for retries.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "v1:recording.ready",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "us",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "sessionId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "data": {
+    "roomId": "00ABCDEFGH",
+    "sessionId": "sessionId-example",
+    "recordingId": "recordingId-example",
+    "playerId": "playerId-example",
+    "startedAt": "2026-09-08T12:00:10.000Z",
+    "kind": "audio",
+    "container": "container-example",
+    "transcoded": false,
+    "objectKey": "/00ABCDEFGH/session/player/player-1788868800000000000.ogg",
+    "sizeBytes": "1",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Media
+
+- [Save a recording file](/docs/flows/ArchiveMedia/1.0.0) — Engine publishes a ready event for each final media object.

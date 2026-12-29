@@ -429,6 +429,21 @@ const play: Flow[] = [
 ];
 const media: Flow[] = [
   {
+    id:'ArchiveMedia', name:'Save a recording file',
+    summary:'Engine publishes a ready event for each final media object.',
+    description:'The worker optionally transcodes before encryption. Acknowledged storage precedes publication on the private API topic.',
+    steps:[
+      ['Engine','RecordingObjects',null,'Save encrypted final media'],
+      ['Engine','api','RecordingReady']
+    ]
+  },
+  {
+    id:'RecordingFailure', name:'Report a recording failure',
+    summary:'Engine reports a terminal failure to the API topic.',
+    description:'A worker reports the failed stage and a bounded reason code. The session continues.',
+    steps:[['Engine','api','RecordingFailed']]
+  },
+  {
     id:'MediaSignaling', name:'Negotiate a WebRTC connection',
     summary:'Socket relays signaling while the Engine authorizes the peer.',
     description:'An invalid first ticket stops negotiation. Later candidates belong to the same signaling stream. Socket never logs descriptions or candidate addresses. Media packets flow between the client and the Engine.',

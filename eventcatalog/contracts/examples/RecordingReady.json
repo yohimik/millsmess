@@ -1,0 +1,26 @@
+{
+  "messageId": "messageId-example",
+  "type": "v1:recording.ready",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "us",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "sessionId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "data": {
+    "roomId": "00ABCDEFGH",
+    "sessionId": "sessionId-example",
+    "recordingId": "recordingId-example",
+    "playerId": "playerId-example",
+    "startedAt": "2026-09-08T12:00:10.000Z",
+    "kind": "audio",
+    "container": "container-example",
+    "transcoded": false,
+    "objectKey": "/00ABCDEFGH/session/player/player-1788868800000000000.ogg",
+    "sizeBytes": "1",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

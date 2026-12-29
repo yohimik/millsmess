@@ -19,3 +19,19 @@ func TestSeparateInboxes(t *testing.T) {
 		t.Fatal(cfg)
 	}
 }
+
+func TestPublisherOnly(t *testing.T) {
+	t.Setenv("PUBSUB_EMULATOR_HOST", "localhost:12345")
+	cfg := Config{Driver: "pubsub", Project: "test"}
+	q, err := cfg.OpenPublisher(t.Context(), "recordings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer q.Close()
+	if err := q.Consume(t.Context(), nil); err == nil {
+		t.Fatal("unexpected subscription")
+	}
+	if _, err := (Config{}).OpenPublisher(t.Context(), "recordings"); err == nil {
+		t.Fatal("missing Kafka broker")
+	}
+}

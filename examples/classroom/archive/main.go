@@ -3,6 +3,8 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
@@ -10,6 +12,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"time"
 
 	"github.com/yohimik/millsmess/pkg/adapters/objectstore"
 )
@@ -26,23 +30,7 @@ func run(args []string, out, diagnostics io.Writer) int {
 
 func read(args []string, out io.Writer) error {
 	if len(args) != 3 {
-		return errors.New("usage: archive PRIVATE.pem ROOT /object/key")
-	}
-	b, err := os.ReadFile(args[0])
-	if err != nil {
-		return err
-	}
-	block, _ := pem.Decode(b)
-	if block == nil {
-		return errors.New("expected PEM private key")
-	}
-	key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
-	if err != nil {
-		return err
-	}
-	priv, ok := key.(*rsa.PrivateKey)
-	if !ok {
-		return errors.New("expected PKCS#8 RSA key")
+		return errors.New("usage: archive PRIVATE.pem|kms:us|kms:eu ROOT /object/key")
 	}
 	root, err := os.OpenRoot(args[1])
 	if err != nil {
@@ -61,10 +49,43 @@ func read(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	data, err := objectstore.Open(priv, args[2], encrypted)
+	data, err := decrypt(args[0], args[2], encrypted)
 	if err != nil {
 		return err
 	}
 	_, err = out.Write(data)
 	return err
+}
+
+func decrypt(source, path string, encrypted []byte) ([]byte, error) {
+	if location := map[string]string{"kms:us": "us-central1", "kms:eu": "europe-west1"}[source]; location != "" {
+		return objectstore.OpenWith(path, encrypted, func(wrapped []byte) ([]byte, error) {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, "gcloud", "kms", "asymmetric-decrypt", "--project=millsmess", "--location="+location, "--keyring=classroom-recordings", "--key=archive", "--version=1", "--ciphertext-file=-", "--plaintext-file=-")
+			cmd.Stdin = bytes.NewReader(wrapped)
+			key, err := cmd.Output()
+			if err != nil {
+				return nil, errors.New("KMS unwrap failed, check gcloud access and recording region")
+			}
+			return key, nil
+		})
+	}
+	b, err := os.ReadFile(source)
+	if err != nil {
+		return nil, err
+	}
+	block, _ := pem.Decode(b)
+	if block == nil {
+		return nil, errors.New("expected PEM private key")
+	}
+	key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		return nil, err
+	}
+	priv, ok := key.(*rsa.PrivateKey)
+	if !ok {
+		return nil, errors.New("expected PKCS#8 RSA key")
+	}
+	return objectstore.Open(priv, path, encrypted)
 }

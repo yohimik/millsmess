@@ -60,6 +60,7 @@ export const identifiers = {
   ProducerID: label,
   ProfileID: label,
   QueueKey: label,
+  RecordingID: label,
   RegionID: label,
   RoomID: label,
   SagaID: label,
@@ -156,6 +157,8 @@ export const names = {
   RoomMemberChanged: 'v1:room.memberChanged',
   PresenceChanged: 'v1:presence.changed',
   AttachRedirect: 'v1:session.attachRedirect',
+  RecordingReady: 'v1:recording.ready',
+  RecordingFailed: 'v1:recording.failed',
   DeliverProjection: 'v1:projection.deliver',
   PingSession: 'v1:session.ping',
   Attach: 'v1:session.attach',
@@ -196,7 +199,7 @@ const common = { version:literal('1.0.0'), occurredAt:time, correlationId:identi
 const queue = { regionId:identifier('RegionID'), producerId:identifier('ProducerID'), producerIncarnation:counter, key:identifier('QueueKey'), hop:int(0,3), expiresAt:time };
 const saga = { sagaId:identifier('SagaID'), fence:counter };
 const frame = { generation:counter, sequence:counter, tick:counter };
-const work = ['EngineInbox','InspectorWork','Fleet','SocketTopic'];
+const work = ['EngineInbox','InspectorWork','Fleet','SocketTopic','RecordingTopic'];
 const routes = {
   public: [['client','Socket','Control']],
   inspector: [['client','Socket','Control'],['Socket','Inspector','Placement']],
@@ -332,6 +335,16 @@ event('AttachRedirect','projections',{ ...room, ...owner, claimId:identifier('Cl
   'Send a fresh ticket to one player after a move.', 'Scope the projection to the player. Reattach at the new epoch or use GetSessionTicket if the redirect is lost. Never log the secret.');
 // Only DeliverProjection goes on the queue. Its inner payload keeps the control envelope.
 export const projections: (keyof typeof names)[] = ['RoomState','RoomMemberChanged','PresenceChanged','AttachRedirect'];
+const recording = { ...room, ...session, recordingId:identifier('RecordingID') };
+event('RecordingReady',[['Engine','api','RecordingTopic']],{
+  ...recording, ...player, startedAt:time, kind:choice('audio','video','media'), container:label, transcoded:flag,
+  objectKey:str(1025), 'bucket?':str(222), sizeBytes:counter, sha256:str(64,'^[0-9a-f]{64}$')
+},'Announce a stored media file.', 'Emit after encrypted object creation succeeds, including an identical retry. Native tracks produce separate events. With FFmpeg only the final output qualifies. Size and SHA-256 describe ciphertext. No playback grant is implied.');
+event('RecordingFailed',[['Engine','api','RecordingTopic']],{
+  ...recording, 'playerId?':identifier('PlayerID'), 'startedAt?':time, 'objectKey?':str(1025),
+  stage:choice('capture','transcode','upload','history'),
+  reason:choice('key-wrap','capture-gap','queue-full','empty-track','encode-failed','invalid-path','write-failed')
+},'Report a terminal recording failure.', 'Report a failed capture, transcode, media write or history write once retries end. A partial recording can also have ready files. The event excludes credentials, raw errors and media.');
 event('DeliverProjection',[['Inspector','Socket','SocketTopic']],{
   socketId:identifier('SocketID'), ...room, 'playerId?':identifier('PlayerID'), projectionType:choice(...projections.map(id => names[id])), ...revision, body:bytes
 },'Deliver an encoded room projection to one Socket.', 'Check the producer and destination before decoding the body. Deliver only to matching local room participants and honor any narrower player target.');

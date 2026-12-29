@@ -24,6 +24,9 @@ func TestArchive(t *testing.T) {
 			t.Fatal(a)
 		}
 	}
+	if err := os.WriteFile(root+"/track", []byte("invalid"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	fail(nil)
 	fail(args)
 	write := func(b []byte) {
@@ -56,6 +59,12 @@ func TestArchive(t *testing.T) {
 	if err := os.WriteFile(root+"/track", e.Seal("/track", []byte("verified")), 0600); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("PATH", root)
+	fail([]string{"kms:us", root, "/track"})
+	if err := os.WriteFile(root+"/gcloud", []byte("#!/bin/sh\nprintf bad"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	fail([]string{"kms:eu", root, "/track"})
 	if run(args, &out, io.Discard) != 0 || out.String() != "verified" {
 		t.Fatal(out.String())
 	}

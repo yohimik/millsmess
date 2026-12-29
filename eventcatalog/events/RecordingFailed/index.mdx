@@ -1,0 +1,63 @@
+---
+{
+  "id": "RecordingFailed",
+  "name": "v1:recording.failed",
+  "version": "1.0.0",
+  "summary": "Report a terminal recording failure.",
+  "schemaPath": "schema.json",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Report a terminal recording failure.
+
+Wire name `v1:recording.failed`
+
+## Route
+
+| Sender | Receiver | Channel |
+| --- | --- | --- |
+| Engine | api | RecordingTopic |
+
+## Handling
+
+Report a failed capture, transcode, media write or history write once retries end. A partial recording can also have ready files. The event excludes credentials, raw errors and media.
+
+Delivery can repeat or arrive out of order. Check expiry, the authoritative record and any applicable fence before acting. Reuse the message ID for retries.
+
+## Example
+
+```json
+{
+  "messageId": "messageId-example",
+  "type": "v1:recording.failed",
+  "version": "1.0.0",
+  "occurredAt": "2026-09-08T12:00:00.000Z",
+  "correlationId": "correlationId-example",
+  "regionId": "us",
+  "producerId": "producerId-example",
+  "producerIncarnation": "1",
+  "key": "sessionId-example",
+  "hop": 0,
+  "expiresAt": "2026-09-08T12:00:10.000Z",
+  "data": {
+    "roomId": "00ABCDEFGH",
+    "sessionId": "sessionId-example",
+    "recordingId": "recordingId-example",
+    "stage": "capture",
+    "reason": "key-wrap"
+  }
+}
+```
+
+<SchemaViewer />
+
+<NodeGraph />
+
+## Sequence diagrams
+
+### Media
+
+- [Report a recording failure](/docs/flows/RecordingFailure/1.0.0) — Engine reports a terminal failure to the API topic.

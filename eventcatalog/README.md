@@ -113,7 +113,7 @@ if (validateSocketPacket(packet) && packet[0] === 'v1:media.candidates' && 'cand
 
 ## Scope
 
-Each message has a sender and a receiver in the four-service deployment, including its clients and operators. The catalog excludes events that require an external consumer. Engine reads `recording.enabled` only at startup. When recording is enabled, Engine can save encrypted audio, video and gameplay event files. History and playback queries require Statistics and are outside this catalog. Experiments, optional service integrations, game extensions and process-local operator and handoff protocols are outside these flows.
+The four services exchange messages with each other, clients and operators. The private [recording topic](channels/RecordingTopic/index.mdx) exports `v1:recording.ready` and `v1:recording.failed` to API integrations. Neither event has a built-in consumer. Engine reads `recording.enabled` only at startup. When recording is enabled, Engine can save encrypted audio, video and gameplay event files. History and playback queries require Statistics and are outside this catalog. Experiments, optional service integrations, game extensions and process-local operator and handoff protocols are outside these flows.
 
 Bindings cover the guest token request and result, control messages, queued work and simulation frames with a JSON representation. The [Engine transport notes](content/Engine.md) describe binary media packets. Transport adapters handle packet limits and WebRTC.
 

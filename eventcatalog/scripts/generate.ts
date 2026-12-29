@@ -263,6 +263,7 @@ for (const { id, name, summary, description, steps } of flows) {
   const labels: Record<string, string> = {
     client: 'Client',
     operator: 'Operator',
+    api: 'External API topic',
     Source: 'Source Engine',
     Target: 'Target Engine',
     ...Object.fromEntries(stores.map((s) => [s.id, s.name])),

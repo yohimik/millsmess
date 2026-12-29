@@ -151,6 +151,9 @@ func TestEnvelope(t *testing.T) {
 	if _, err := Open(key, "/b", b); err == nil {
 		t.Fatal("relocation")
 	}
+	if _, err := OpenWith("/a", b, func([]byte) ([]byte, error) { return []byte("bad"), nil }); err == nil {
+		t.Fatal("wrong key size")
+	}
 	b[7] ^= 1
 	for _, bad := range [][]byte{nil, b[:6], b} {
 		if _, err := Open(key, "/a", bad); err == nil {

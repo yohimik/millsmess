@@ -65,6 +65,26 @@
       ]
     },
     {
+      "id": "RecordingReady",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "RecordingTopic",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
+      "id": "RecordingFailed",
+      "version": "1.0.0",
+      "to": [
+        {
+          "id": "RecordingTopic",
+          "version": "1.0.0"
+        }
+      ]
+    },
+    {
       "id": "AttachAck",
       "version": "1.0.0",
       "to": [
@@ -585,6 +605,8 @@ Each session queues authorized RTP packets for Pion capture. Classroom records a
 
 The upload queue sends encrypted parts to Google Cloud Storage or a private directory. The default template produces `/roomid/sessionid/userid/playerid-startTime.container`. Engine uses UTC Unix nanoseconds for startTime. Retries reuse the same ciphertext. The encrypted `/roomid/sessionid/history.json` lists successful parts and a bounded join, leave and move timeline. Lost packets or failed uploads mark the session partial. Neither queue crosses a service boundary.
 
+When `recording.eventTopic` is set, a separate bounded queue publishes `v1:recording.ready` for each saved media object and `v1:recording.failed` for terminal failures. This private API topic has no bundled consumer. A history file never triggers a ready event.
+
 Engine has no history database. The recovery database expires with the session. The four-service deployment offers no match listing, playback grants or recording management API.
 
 
@@ -634,6 +656,8 @@ Engine has no history database. The recovery database expires with the session. 
 
 ### Media
 
+- [Save a recording file](/docs/flows/ArchiveMedia/1.0.0) — Engine publishes a ready event for each final media object.
+- [Report a recording failure](/docs/flows/RecordingFailure/1.0.0) — Engine reports a terminal failure to the API topic.
 - [Negotiate a WebRTC connection](/docs/flows/MediaSignaling/1.0.0) — Socket relays signaling while the Engine authorizes the peer.
 - [Publish, subscribe and remove a track](/docs/flows/TrackLifecycle/1.0.0) — The Engine filters subscriptions against visibility, mute and bandwidth rules.
 - [Recover video after packet loss](/docs/flows/MediaLoss/1.0.0) — A receiver requests a fresh keyframe through the Engine.

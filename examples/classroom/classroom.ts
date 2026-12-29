@@ -12,6 +12,10 @@ const button = (id: string) => el(id) as HTMLButtonElement;
 const visit = el('visit') as HTMLSelectElement;
 const dialog = el('newRoom') as HTMLDialogElement;
 const url = new URL(location.href);
+if (url.hostname === 'classroom.millsmess.dev' || url.hostname.startsWith('classroom-notary-')) {
+  el('recording').hidden = el('recordingStatus').hidden = false;
+  input('acceptRecording').required = true;
+}
 const invite = url.searchParams.get('room');
 const servers = el('servers') as HTMLFieldSetElement;
 const discovery = listRegions().catch(() => undefined);

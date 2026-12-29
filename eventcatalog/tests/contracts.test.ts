@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { buildSchema, graphql } from 'graphql';
-import { actors, flows, messages, readJSON, schema } from '../scripts/model.ts';
+import { actors, consumers, flows, messages, readJSON, schema } from '../scripts/model.ts';
 import { validateSocketPacket, validateMessage, parseMessage, messageTypes, routes } from '../generated/js/index.js';
 
 type Example<K extends string> = K extends keyof MessageByID ? MessageByID[K] : never;
@@ -95,7 +95,7 @@ test('global player channels isolate admissions from targeted disconnects', asyn
 });
 
 test('temporary token issuance goes directly to Notary and verification stays private', async () => {
-  assert.deepEqual(actors, ['client', 'operator']);
+  assert.deepEqual(actors, ['client', 'operator', 'api']);
   const operations = routes.filter((r) => r.channel === 'GraphQL');
   assert.deepEqual(
     operations.map((r) => r.id),
@@ -296,7 +296,13 @@ test('recording is local to Engine startup and leaves the session protocol uncha
       Reflect.deleteProperty(settings, key);
     }
   }
-  assert(!messages.some((m) => /recording|playback|history/i.test(m.id)));
+  const outcomes = messages.filter(m => /recording|playback|history/i.test(m.id));
+  assert.deepEqual(outcomes.map(m => m.name).sort(), ['v1:recording.failed', 'v1:recording.ready']);
+  for (const m of outcomes) {
+    assert.deepEqual(m.hops, [['Engine','api','RecordingTopic']]);
+    assert.deepEqual(consumers(m), []);
+    assert.equal(m.delivery, 'queue');
+  }
   const stores = await readJSON<Store[]>('contracts/stores.json');
   const owned = stores.filter((s) => s.owner === 'Engine');
   assert.deepEqual(

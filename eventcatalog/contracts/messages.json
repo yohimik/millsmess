@@ -771,6 +771,38 @@
     "semantics": "Scope the projection to the player. Reattach at the new epoch or use GetSessionTicket if the redirect is lost. Never log the secret."
   },
   {
+    "id": "RecordingReady",
+    "name": "v1:recording.ready",
+    "kind": "events",
+    "version": "1.0.0",
+    "hops": [
+      [
+        "Engine",
+        "api",
+        "RecordingTopic"
+      ]
+    ],
+    "delivery": "queue",
+    "summary": "Announce a stored media file.",
+    "semantics": "Emit after encrypted object creation succeeds, including an identical retry. Native tracks produce separate events. With FFmpeg only the final output qualifies. Size and SHA-256 describe ciphertext. No playback grant is implied."
+  },
+  {
+    "id": "RecordingFailed",
+    "name": "v1:recording.failed",
+    "kind": "events",
+    "version": "1.0.0",
+    "hops": [
+      [
+        "Engine",
+        "api",
+        "RecordingTopic"
+      ]
+    ],
+    "delivery": "queue",
+    "summary": "Report a terminal recording failure.",
+    "semantics": "Report a failed capture, transcode, media write or history write once retries end. A partial recording can also have ready files. The event excludes credentials, raw errors and media."
+  },
+  {
     "id": "DeliverProjection",
     "name": "v1:projection.deliver",
     "kind": "events",

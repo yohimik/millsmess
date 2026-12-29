@@ -25,6 +25,9 @@
         <label><input type="radio" name="region" id="us" value="us" checked>US</label>
         <label><input type="radio" name="region" id="eu" value="eu">Europe</label>
       </fieldset>
+      <label id="recording" hidden><input type="checkbox" id="acceptRecording">
+        <span>I agree to recording of my main-room camera and microphone when on, and my join and leave times. Breakout media stays private.</span>
+      </label>
       <button class="primary" id="submit"><span id="verb">Create classroom</span><span>→</span></button>
     </form>
     <div id="hint">You’ll join as the teacher.</div>
@@ -57,6 +60,7 @@
       <div class="canvasArea"><canvas width="1600" height="1000" aria-label="Room whiteboard"></canvas></div>
     </div>
     <div class="controls">
+      <strong id="recordingStatus" hidden>Main room recorded</strong>
       <button id="mic">Mic off</button>
       <button id="video">Camera off</button>
       <button id="listen" hidden>Play audio</button>

@@ -37,17 +37,32 @@ func (e Envelope) Seal(path string, data []byte) []byte {
 
 // Open verifies an archived object offline. Never install priv on Engine.
 func Open(priv *rsa.PrivateKey, path string, b []byte) ([]byte, error) {
-	if len(b) < 6 || string(b[:4]) != "MME1" || int(binary.BigEndian.Uint16(b[4:])) != priv.Size() || len(b) < 6+priv.Size() {
+	return OpenWith(path, b, func(wrapped []byte) ([]byte, error) {
+		if len(wrapped) != priv.Size() {
+			return nil, errors.New("invalid wrapped key length")
+		}
+		return rsa.DecryptOAEP(sha256.New(), rand.Reader, priv, wrapped, nil)
+	})
+}
+
+// OpenWith authenticates the object locally. Only the wrapped key goes to
+// the RSA-OAEP SHA-256 decryptor, which can use a non-exportable KMS key.
+func OpenWith(path string, b []byte, unwrap func([]byte) ([]byte, error)) ([]byte, error) {
+	if len(b) < 6 || string(b[:4]) != "MME1" {
 		return nil, errors.New("invalid recording envelope")
 	}
-	key, err := rsa.DecryptOAEP(sha256.New(), rand.Reader, priv, b[6:6+priv.Size()], nil)
+	size := int(binary.BigEndian.Uint16(b[4:]))
+	if size < 256 || len(b) < 6+size+28 {
+		return nil, errors.New("invalid recording envelope")
+	}
+	key, err := unwrap(b[6 : 6+size])
 	if err != nil {
 		return nil, err
 	}
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return nil, err
+	if len(key) != 32 {
+		return nil, errors.New("invalid recording key length")
 	}
+	block, _ := aes.NewCipher(key)
 	aead, _ := cipher.NewGCMWithRandomNonce(block)
-	return aead.Open(nil, nil, b[6+priv.Size():], []byte(path))
+	return aead.Open(nil, nil, b[6+size:], []byte(path))
 }

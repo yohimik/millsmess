@@ -9,9 +9,9 @@ export const schema = { ...serviceSchema, definitions: socketTuples };
 export { messages, summaries, entities };
 export { flows } from '../contracts/flows.ts';
 export const services = Object.keys(summaries);
-export const actors = ['client', 'operator'];
+export const actors = ['client', 'operator', 'api'];
 export const producers = (message: Message) => [...new Set(message.hops.map(([from]) => from))];
-export const consumers = (message: Message) => [...new Set(message.hops.map(([, to]) => to))];
+export const consumers = (message: Message) => [...new Set(message.hops.map(([, to]) => to).filter(to => to !== 'api'))];
 export const component = (id: string) =>
   ['Source', 'Target'].includes(id) ? 'Engine' : ['Owner', 'Player', 'Peer'].includes(id) ? 'client' : id;
 export const pointer = (id: string) => ({ id, version: '1.0.0' });
@@ -78,6 +78,8 @@ export function example(node: Schema, key = ''): Example {
     if (name === 'SessionPlayer') object(value).seat = 0;
     return value;
   }
+  if (key === 'sha256') return 'a'.repeat(64);
+  if (key === 'objectKey') return '/00ABCDEFGH/session/player/player-1788868800000000000.ogg';
   if (node === label) return key + '-example';
   if (key === 'token') return 'synthetic-token';
   if ('const' in node && node.const !== undefined) return node.const;
@@ -87,7 +89,7 @@ export function example(node: Schema, key = ''): Example {
     if (value.sagaId) value.sagaId = value.messageId;
     if (value.key) {
       const data = object(value.data);
-      value.key = data.playerId ?? data.sessionId ?? data.roomId ?? data.engineId;
+      value.key = data.recordingId ? data.sessionId : data.playerId ?? data.sessionId ?? data.roomId ?? data.engineId;
     }
     if (value.type === names.SessionPressure) value.messageId = object(value.data).offerId;
     if (value.type === names.DeliverProjection) {

@@ -873,6 +873,64 @@ type ProfileID string
 
 type QueueKey string
 
+type RecordingFailed struct {
+	MessageID           MessageID           `json:"messageId" gq:"messageId,id"`
+	Type                string              `json:"type" gq:"type"`
+	Version             string              `json:"version" gq:"version"`
+	OccurredAt          Timestamp           `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID       `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID            `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID          `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter             `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey            `json:"key" gq:"key"`
+	Hop                 int64               `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp           `json:"expiresAt" gq:"expiresAt"`
+	Data                RecordingFailedData `json:"data" gq:"data"`
+}
+
+type RecordingFailedData struct {
+	RoomID      RoomID      `json:"roomId" gq:"roomId,id"`
+	SessionID   SessionID   `json:"sessionId" gq:"sessionId,id"`
+	RecordingID RecordingID `json:"recordingId" gq:"recordingId,id"`
+	PlayerID    *PlayerID   `json:"playerId,omitempty" gq:"playerId,id"`
+	StartedAt   *Timestamp  `json:"startedAt,omitempty" gq:"startedAt"`
+	ObjectKey   *string     `json:"objectKey,omitempty" gq:"objectKey"`
+	Stage       string      `json:"stage" gq:"stage"`
+	Reason      string      `json:"reason" gq:"reason"`
+}
+
+type RecordingID string
+
+type RecordingReady struct {
+	MessageID           MessageID          `json:"messageId" gq:"messageId,id"`
+	Type                string             `json:"type" gq:"type"`
+	Version             string             `json:"version" gq:"version"`
+	OccurredAt          Timestamp          `json:"occurredAt" gq:"occurredAt"`
+	CorrelationID       CorrelationID      `json:"correlationId" gq:"correlationId,id"`
+	RegionID            RegionID           `json:"regionId" gq:"regionId,id"`
+	ProducerID          ProducerID         `json:"producerId" gq:"producerId,id"`
+	ProducerIncarnation Counter            `json:"producerIncarnation" gq:"producerIncarnation"`
+	Key                 QueueKey           `json:"key" gq:"key"`
+	Hop                 int64              `json:"hop" gq:"hop"`
+	ExpiresAt           Timestamp          `json:"expiresAt" gq:"expiresAt"`
+	Data                RecordingReadyData `json:"data" gq:"data"`
+}
+
+type RecordingReadyData struct {
+	RoomID      RoomID      `json:"roomId" gq:"roomId,id"`
+	SessionID   SessionID   `json:"sessionId" gq:"sessionId,id"`
+	RecordingID RecordingID `json:"recordingId" gq:"recordingId,id"`
+	PlayerID    PlayerID    `json:"playerId" gq:"playerId,id"`
+	StartedAt   Timestamp   `json:"startedAt" gq:"startedAt"`
+	Kind        string      `json:"kind" gq:"kind"`
+	Container   string      `json:"container" gq:"container"`
+	Transcoded  bool        `json:"transcoded" gq:"transcoded"`
+	ObjectKey   string      `json:"objectKey" gq:"objectKey"`
+	Bucket      *string     `json:"bucket,omitempty" gq:"bucket"`
+	SizeBytes   Counter     `json:"sizeBytes" gq:"sizeBytes"`
+	Sha256      string      `json:"sha256" gq:"sha256"`
+}
+
 type RegionID string
 
 type ReportPresence struct {
@@ -1481,6 +1539,11 @@ type FleetMessage interface{ inFleet() }
 func (*SessionPressure) inFleet()   {}
 func (*CapacityAvailable) inFleet() {}
 
+type RecordingTopicMessage interface{ inRecordingTopic() }
+
+func (*RecordingReady) inRecordingTopic()  {}
+func (*RecordingFailed) inRecordingTopic() {}
+
 type SocketTopicMessage interface{ inSocketTopic() }
 
 func (*DeliverProjection) inSocketTopic() {}
@@ -1530,6 +1593,8 @@ const (
 	MessageTypeRoomMemberChanged    = "v1:room.memberChanged"
 	MessageTypePresenceChanged      = "v1:presence.changed"
 	MessageTypeAttachRedirect       = "v1:session.attachRedirect"
+	MessageTypeRecordingReady       = "v1:recording.ready"
+	MessageTypeRecordingFailed      = "v1:recording.failed"
 	MessageTypeDeliverProjection    = "v1:projection.deliver"
 	MessageTypePingSession          = "v1:session.ping"
 	MessageTypeAttach               = "v1:session.attach"
@@ -1653,6 +1718,10 @@ func MessageSchemaID(name string) string {
 		return "PresenceChanged"
 	case MessageTypeAttachRedirect:
 		return "AttachRedirect"
+	case MessageTypeRecordingReady:
+		return "RecordingReady"
+	case MessageTypeRecordingFailed:
+		return "RecordingFailed"
 	case MessageTypeDeliverProjection:
 		return "DeliverProjection"
 	case MessageTypePingSession:

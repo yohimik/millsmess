@@ -43,6 +43,14 @@ func FromEnv() Config {
 	return Config{Namespace: os.Getenv("MILLSMESS_NAMESPACE"), Kafka: os.Getenv("KAFKA_ADDR"), Driver: os.Getenv("QUEUE_DRIVER"), Project: os.Getenv("GOOGLE_CLOUD_PROJECT")}
 }
 
+// OpenPublisher opens the outbound transport without provisioning an inbox.
+func (cfg Config) OpenPublisher(ctx context.Context, topic string) (ports.Queue, error) {
+	if cfg.Driver == "pubsub" {
+		return gcpubsub.Open(ctx, cfg.Project, "", topic)
+	}
+	return cfg.Open(ctx, "")
+}
+
 func (cfg Config) Open(ctx context.Context, inbox string) (ports.Queue, error) {
 	switch cfg.Driver {
 	case "", "kafka":

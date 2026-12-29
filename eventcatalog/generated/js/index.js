@@ -1013,6 +1013,44 @@ export const routes = Object.freeze([
     ]
   },
   {
+    "id": "RecordingReady",
+    "name": "v1:recording.ready",
+    "version": "1.0.0",
+    "kind": "events",
+    "producers": [
+      "Engine"
+    ],
+    "consumers": [],
+    "channel": "RecordingTopic",
+    "delivery": "queue",
+    "hops": [
+      [
+        "Engine",
+        "api",
+        "RecordingTopic"
+      ]
+    ]
+  },
+  {
+    "id": "RecordingFailed",
+    "name": "v1:recording.failed",
+    "version": "1.0.0",
+    "kind": "events",
+    "producers": [
+      "Engine"
+    ],
+    "consumers": [],
+    "channel": "RecordingTopic",
+    "delivery": "queue",
+    "hops": [
+      [
+        "Engine",
+        "api",
+        "RecordingTopic"
+      ]
+    ]
+  },
+  {
     "id": "DeliverProjection",
     "name": "v1:projection.deliver",
     "version": "1.0.0",

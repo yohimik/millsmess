@@ -23,4 +23,6 @@ Each session queues authorized RTP packets for Pion capture. Classroom records a
 
 The upload queue sends encrypted parts to Google Cloud Storage or a private directory. The default template produces `/roomid/sessionid/userid/playerid-startTime.container`. Engine uses UTC Unix nanoseconds for startTime. Retries reuse the same ciphertext. The encrypted `/roomid/sessionid/history.json` lists successful parts and a bounded join, leave and move timeline. Lost packets or failed uploads mark the session partial. Neither queue crosses a service boundary.
 
+When `recording.eventTopic` is set, a separate bounded queue publishes `v1:recording.ready` for each saved media object and `v1:recording.failed` for terminal failures. This private API topic has no bundled consumer. A history file never triggers a ready event.
+
 Engine has no history database. The recovery database expires with the session. The four-service deployment offers no match listing, playback grants or recording management API.

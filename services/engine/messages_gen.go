@@ -336,6 +336,27 @@ func (m Outbound) SubscribeEngineInbox(handler func(context.Context, contracts.E
 		m.SubscribeMigrationClaimed(func(ctx context.Context, v *contracts.MigrationClaimed) error { return handler(ctx, v) })
 }
 
+// PublishRecordingTopic accepts only the Engine routes for this queue.
+func (m *Messages) PublishRecordingTopic(message contracts.RecordingTopicMessage, ctx context.Context) error {
+	switch v := message.(type) {
+	case nil:
+		return bus.ErrPayload
+	case *contracts.RecordingReady:
+		return m.PublishRecordingReady(ctx, v)
+	case *contracts.RecordingFailed:
+		return m.PublishRecordingFailed(ctx, v)
+	default:
+		return bus.ErrRoute
+	}
+}
+
+// SubscribeRecordingTopic registers a single handler for every allowed queue member.
+func (m Outbound) SubscribeRecordingTopic(handler func(context.Context, contracts.RecordingTopicMessage) error) bool {
+	return handler != nil &&
+		m.SubscribeRecordingReady(func(ctx context.Context, v *contracts.RecordingReady) error { return handler(ctx, v) }) &&
+		m.SubscribeRecordingFailed(func(ctx context.Context, v *contracts.RecordingFailed) error { return handler(ctx, v) })
+}
+
 type publishedPlacementReply struct{}
 
 // PublishPlacementReply dispatches to local adapters for Inspector via InspectorWork.
@@ -385,6 +406,32 @@ func (m *Messages) PublishSessionMoved(ctx context.Context, event *contracts.Ses
 func (out Outbound) SubscribeSessionMoved(handler func(context.Context, *contracts.SessionMoved) error) bool {
 	return out.pool.Listen(contracts.MessageTypeSessionMoved, func(ctx context.Context) (context.Context, error) {
 		return ctx, handler(ctx, ctx.Value(publishedSessionMoved{}).(*contracts.SessionMoved))
+	})
+}
+
+type publishedRecordingReady struct{}
+
+// PublishRecordingReady dispatches to local adapters for api via RecordingTopic.
+func (m *Messages) PublishRecordingReady(ctx context.Context, event *contracts.RecordingReady) error {
+	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedRecordingReady{}, event), contracts.MessageTypeRecordingReady, event != nil)
+}
+
+func (out Outbound) SubscribeRecordingReady(handler func(context.Context, *contracts.RecordingReady) error) bool {
+	return out.pool.Listen(contracts.MessageTypeRecordingReady, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedRecordingReady{}).(*contracts.RecordingReady))
+	})
+}
+
+type publishedRecordingFailed struct{}
+
+// PublishRecordingFailed dispatches to local adapters for api via RecordingTopic.
+func (m *Messages) PublishRecordingFailed(ctx context.Context, event *contracts.RecordingFailed) error {
+	return m.Outbound.pool.Emit(context.WithValue(ctx, publishedRecordingFailed{}, event), contracts.MessageTypeRecordingFailed, event != nil)
+}
+
+func (out Outbound) SubscribeRecordingFailed(handler func(context.Context, *contracts.RecordingFailed) error) bool {
+	return out.pool.Listen(contracts.MessageTypeRecordingFailed, func(ctx context.Context) (context.Context, error) {
+		return ctx, handler(ctx, ctx.Value(publishedRecordingFailed{}).(*contracts.RecordingFailed))
 	})
 }
 

@@ -15,11 +15,11 @@ Open [Chalkroom](http://127.0.0.1:8092/), enter a name, select **US** or **Europ
 - Microphones and cameras start off. Click **Lock mic** or **Lock camera** to stop a student's stream and prevent reactivation. Unlocking leaves capture off until that student turns it on.
 - Choose **New room**, name the room and use a student's room selector to move them. The teacher visits one room at a time using the top selector. Teachers retain administrative controls for all students.
 - Each room has a separate board. The teacher can draw, clear that board and grant or revoke drawing access for individual students. Choose a color and marker width, then drag with a mouse, pen or finger.
-- The teacher leaving ends the lesson. The operator can enable [session recording](#record-a-lesson).
+- The teacher leaving ends the lesson. The deployed sample uses [session recording](#record-a-lesson).
 
 ## Record a lesson
 
-Recording is off by default. Inform participants and obtain the necessary permission before enabling it. Only Engine reads `MILLSMESS_RECORDING_CONFIG`, a path to a JSON file. Restart Engine to apply changes. Traceless mode refuses enabled recording. Library users can pass `engine.Config.Recording` directly.
+The deployed Classroom asks participants to acknowledge recording before entering. Local recording is off by default. Inform participants and obtain the necessary permission before enabling it. Only Engine reads `MILLSMESS_RECORDING_CONFIG`, a path to a JSON file. Restart Engine to apply changes. Traceless mode refuses enabled recording. Library users can pass `engine.Config.Recording` directly.
 
 A recording includes active main-room cameras and microphones, subject to the classroom locks. Breakout media, whiteboards, display names, raw commands and private events stay out of the archive. The teacher leaving stops media capture. Engine finalizes history after the session closes and its last connection detaches, or when Engine drains. The encrypted `/roomid/sessionid/history.json` records joins, departures, Engine moves, timestamps, checksums and successful media keys. A lesson without media still has history.
 
@@ -46,7 +46,9 @@ docker compose -f examples/classroom/compose.yaml -f examples/classroom/compose.
 
 ### Cloud storage and formats
 
-Use [the Google Cloud Storage example](recording.gcs.example.json) for a private regional bucket. Replace the bucket name and set `wrapKey` to the mounted public key. Supply Application Default Credentials through the Engine workload identity with object creation and read access for retry verification. Use separate buckets per region and set lifecycle policies for media and metadata. No storage credentials belong in the browser. The sample deployment leaves recording disabled until configured.
+Use [the Google Cloud Storage example](recording.gcs.example.json) for a private regional bucket. Replace the bucket name and set `wrapKey` to the mounted public key. Supply Application Default Credentials through the Engine workload identity with object creation and read access for retry verification. Use separate buckets per region and set lifecycle policies for media and metadata. No storage credentials belong in the browser. The [deployed configuration](../../infra/recordings.tf) uses regional private buckets and Cloud KMS, with lifecycle deletion of MP4 files after seven days and history after 30 days.
+
+Set `eventTopic` to a private topic on the configured Engine queue driver to publish [ready](../../eventcatalog/events/RecordingReady/index.mdx) and [failed](../../eventcatalog/events/RecordingFailed/index.mdx) notifications. A successful save publishes one ready event per final media file. Failure reports include a stage and a reason code. The API topic is optional and has no built-in subscriber. Delivery is best effort with two retries and a stable message ID.
 
 The default key is `/{roomid}/{sessionid}/{userid}/{playerid}-{startTime}.{container}`. The current credential maps both IDs to the authenticated player. `startTime` is Unix time in nanoseconds. Use `{kind}` for `audio`, `video` or combined `media`. A custom path must include `{startTime}` and `{container}`. For example, `/lessons/{sessionid}/{kind}/{playerid}-{startTime}.{container}` groups files by type. The leading slash refers to the bucket or directory root.
 
@@ -62,6 +64,16 @@ Choose codecs that participants can offer and receive. The native writers store 
 Each session queues up to 1,024 packets by default. Two workers share a 16-part upload queue. Parts rotate after 60 seconds or 16 MiB of incoming RTP. Engine bounds staged RTP at 512 MiB and retries uploads with identical ciphertext up to twice. Lost work marks the history partial. In-memory staging cannot survive a crash. The sample has no recovery sweeper, history database or public playback endpoint.
 
 ### Inspect an archive
+
+For the deployed site, an authorized operator with object read and KMS decrypt access can use `kms:us` or `kms:eu` with the [reader](archive/main.go). The reader passes only the wrapped recording key to gcloud. Use a private working directory and remove plaintext when finished.
+
+```sh
+umask 077
+mkdir -p "$RECORDING_DIR/ROOM/SESSION"
+gcloud storage cp -r gs://millsmess-classroom-recordings-us/ROOM/SESSION "$RECORDING_DIR/ROOM/"
+go run ./examples/classroom/archive kms:us "$RECORDING_DIR" /ROOM/SESSION/history.json | jq
+go run ./examples/classroom/archive kms:us "$RECORDING_DIR" /ROOM/SESSION/USER/PLAYER-START.mp4 > lesson.mp4
+```
 
 Use the offline [reader](archive/main.go) on a trusted machine. Supply a PKCS#8 RSA private key, a local directory and the exact logical key including its leading slash. For cloud storage, download the objects into that directory preserving their relative paths. The reader authenticates the key and ciphertext before writing plaintext to stdout. Replace the sample IDs and use a `Parts[].Key` from the manifest for media.
 

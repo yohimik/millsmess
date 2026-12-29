@@ -17,6 +17,7 @@ import (
 
 	"github.com/yohimik/millsmess/pkg/adapters/objectstore"
 	"github.com/yohimik/millsmess/pkg/adapters/pion"
+	"github.com/yohimik/millsmess/pkg/ports"
 	"github.com/yohimik/millsmess/pkg/server"
 )
 
@@ -26,7 +27,8 @@ const DefaultRecordingPath = "/{roomid}/{sessionid}/{userid}/{playerid}-{startTi
 // on successful startup. Only the public wrapping key belongs on Engine.
 type RecordingConfig struct {
 	Enabled                                           bool
-	Driver, Bucket, Root, WrapKey                     string
+	Publisher                                         ports.Publisher `json:"-"`
+	Driver, Bucket, Root, WrapKey, EventTopic         string
 	Store                                             objectstore.Store `json:"-"`
 	Path                                              string
 	Audio, Video                                      pion.Format
@@ -135,7 +137,21 @@ func (cfg Config) openRecording(ctx context.Context, s *server.Server, p *pool) 
 			return err
 		}
 	}
+	var events *outcomes
+	if c.EventTopic != "" {
+		events, err = cfg.openOutcomes(ctx, s, c)
+		if err != nil {
+			if cfg.Recording.Store == nil {
+				c.Store.Close()
+			}
+			return err
+		}
+	}
 	p.recorder = newRecorder(c, key)
+	p.recorder.events = events
+	if events != nil {
+		go events.drain(p.recorder.ctx)
+	}
 	s.OnClose(p.stopRecording)
 	return nil
 }

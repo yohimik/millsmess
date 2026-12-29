@@ -44,6 +44,8 @@ var exampleTypes = map[string]any{
 	"RoomMemberChanged":    new(RoomMemberChanged),
 	"PresenceChanged":      new(PresenceChanged),
 	"AttachRedirect":       new(AttachRedirect),
+	"RecordingReady":       new(RecordingReady),
+	"RecordingFailed":      new(RecordingFailed),
 	"DeliverProjection":    new(DeliverProjection),
 	"PingSession":          new(PingSession),
 	"Attach":               new(Attach),

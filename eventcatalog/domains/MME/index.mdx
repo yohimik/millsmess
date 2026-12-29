@@ -165,6 +165,14 @@
       "version": "1.0.0"
     },
     {
+      "id": "ArchiveMedia",
+      "version": "1.0.0"
+    },
+    {
+      "id": "RecordingFailure",
+      "version": "1.0.0"
+    },
+    {
       "id": "MediaSignaling",
       "version": "1.0.0"
     },
@@ -376,6 +384,8 @@ sequenceDiagram
 
 ### Media
 
+- [Save a recording file](/docs/flows/ArchiveMedia/1.0.0) — Engine publishes a ready event for each final media object.
+- [Report a recording failure](/docs/flows/RecordingFailure/1.0.0) — Engine reports a terminal failure to the API topic.
 - [Negotiate a WebRTC connection](/docs/flows/MediaSignaling/1.0.0) — Socket relays signaling while the Engine authorizes the peer.
 - [Publish, subscribe and remove a track](/docs/flows/TrackLifecycle/1.0.0) — The Engine filters subscriptions against visibility, mute and bandwidth rules.
 - [Recover video after packet loss](/docs/flows/MediaLoss/1.0.0) — A receiver requests a fresh keyframe through the Engine.

@@ -26,6 +26,7 @@ import (
 // The process-wide queue bounds parallel FFmpeg processes and storage calls.
 type recorder struct {
 	RecordingConfig
+	events            *outcomes
 	pub               *rsa.PublicKey
 	jobs              chan func()
 	sessions, workers sync.WaitGroup
@@ -71,6 +72,7 @@ type capture struct {
 	history
 	packets  chan frame
 	envelope objectstore.Envelope
+	dropped  atomic.Bool
 	gaps     atomic.Int64
 	uploads  sync.WaitGroup
 	mu       sync.Mutex // protects completed parts
@@ -110,6 +112,10 @@ func (p *pool) stopRecording() {
 	rec.sessions.Wait()
 	close(rec.jobs)
 	rec.workers.Wait()
+	if rec.events != nil {
+		close(rec.events.queue)
+		<-rec.events.done
+	}
 	rec.cancel()
 	rec.Store.Close()
 }
@@ -138,7 +144,7 @@ func (r *room) record(kind string, id c.PlayerID) {
 		if len(h.Events) < 8192 {
 			h.Events = append(h.Events, event{time.Now().UTC(), r.epoch, r.game.Tick(), kind, id})
 		} else {
-			h.gaps.Add(1)
+			h.drop()
 		}
 	}
 }
@@ -160,7 +166,7 @@ func (p *peer) recordPacket(camera string, video bool, pkt *rtp.Packet) {
 		}
 	}
 	if len(h.packets) == cap(h.packets) {
-		h.gaps.Add(1)
+		h.drop()
 		return
 	}
 	f := frame{event: event{At: time.Now().UTC(), Epoch: r.epoch, Player: p.Player}, camera: camera, video: video, packet: pkt.Clone()}
@@ -168,11 +174,17 @@ func (p *peer) recordPacket(camera string, video bool, pkt *rtp.Packet) {
 	h.packets <- f
 }
 
+func (h *capture) drop() {
+	h.gaps.Add(1)
+	h.dropped.Store(true)
+}
+
 func (h *capture) run() {
 	defer h.pending.Add(-1)
 	var err error
 	h.envelope, err = objectstore.NewEnvelope(h.pub)
 	if err != nil {
+		h.failed(nil, "capture", "key-wrap", "")
 		log.Print("recording key wrap failed")
 		return
 	}
@@ -208,7 +220,7 @@ captureLoop:
 		size := f.packet.MarshalSize()
 		if h.buffered.Add(int64(size)) > 512<<20 {
 			h.buffered.Add(-int64(size))
-			h.gaps.Add(1)
+			h.drop()
 			continue
 		}
 		if s == nil {
@@ -232,7 +244,7 @@ captureLoop:
 			s.Tracks = append(s.Tracks, track{Start: f.At, Codec: format.Codec, Container: format.Container, writer: writer})
 		}
 		if writer.Add(f.At, f.packet) != nil {
-			h.gaps.Add(1)
+			h.drop()
 		}
 	}
 	h.EndedAt = time.Now().UTC()
@@ -240,6 +252,9 @@ captureLoop:
 		h.flush(s)
 	}
 	h.uploads.Wait()
+	if h.dropped.Load() {
+		h.failed(nil, "capture", "capture-gap", "")
+	}
 	slices.SortFunc(h.Parts, func(a, b segment) int { return a.Start.Compare(b.Start) })
 	h.Gaps = h.gaps.Load()
 	h.State = "sealed"
@@ -253,6 +268,7 @@ captureLoop:
 	h.jobs <- func() {
 		defer close(done)
 		if !h.put(key, h.envelope.Seal(key, data)) {
+			h.failed(nil, "history", "write-failed", key)
 			log.Print("recording history upload failed")
 		}
 	}
@@ -270,6 +286,7 @@ func (h *capture) flush(s *segment) {
 			t.data = t.writer.Finish()
 			t.writer = nil
 			if len(t.data) == 0 {
+				h.failed(s, "capture", "empty-track", "")
 				h.gaps.Add(1)
 				continue
 			}
@@ -283,6 +300,7 @@ func (h *capture) flush(s *segment) {
 			data, err := h.FFmpeg.run(h.ctx, tracks)
 			if err != nil || len(data) == 0 {
 				h.gaps.Add(1)
+				h.failed(s, "transcode", "encode-failed", "")
 				log.Print("recording transcode failed")
 				return
 			}
@@ -312,6 +330,7 @@ func (h *capture) flush(s *segment) {
 	default:
 		h.uploads.Done()
 		h.buffered.Add(-size)
+		h.failed(s, "capture", "queue-full", "")
 		h.gaps.Add(1)
 	}
 }
@@ -319,12 +338,14 @@ func (h *capture) flush(s *segment) {
 func (h *capture) save(s segment, kind, container string, data []byte) {
 	id := string(s.Player)
 	if !objectstore.Valid(id) || strings.Contains(id, "/") {
+		h.failed(nil, "capture", "invalid-path", "")
 		h.gaps.Add(1)
 		return
 	}
 	s.Key = h.key(h.RoomID, h.SessionID, id, id, kind, container, s.Start)
 	sealed := h.envelope.Seal(s.Key, data)
 	if !h.put(s.Key, sealed) {
+		h.failed(&s, "upload", "write-failed", s.Key)
 		h.gaps.Add(1)
 		return
 	}
@@ -336,6 +357,7 @@ func (h *capture) save(s segment, kind, container string, data []byte) {
 	h.mu.Lock()
 	h.Parts = append(h.Parts, s)
 	h.mu.Unlock()
+	h.ready(s, kind, container)
 }
 
 func (h *capture) put(key string, data []byte) bool {

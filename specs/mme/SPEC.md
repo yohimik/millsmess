@@ -7650,6 +7650,15 @@ Failures remain within the failed scope, publisher or recording. Unsupported med
 
 Workers write under recording, epoch and segment identities, and publish manifest entries only after complete upload and verification. A killed worker leaves retryable sealed output or an unlisted orphan, never a half-published playable part. No normalization job, rendering attempt, rendition retry queue or recording-specific sink consumer exists.
 
+#### Private recording notifications
+
+When `recording.eventTopic` is set, Engine publishes two v1 events on that regional API topic. They use the queue envelope with sessionId as key, recordingId as correlationId, a unique messageId and a 24-hour expiry. No core service consumes them. They are independent of the Statistics manifest lifecycle, game event sequence and public session protocol.
+
+* `v1:recording.ready` follows successful storage of one encrypted media object. With FFmpeg disabled this means one native file per track. With FFmpeg enabled only the saved final output qualifies. The event carries roomId, sessionId, recordingId, playerId, startedAt, kind, container, transcoded, objectKey, optional bucket, sizeBytes and SHA-256 of the stored ciphertext. A history write, intermediate output or failed upload never produces ready.
+* `v1:recording.failed` reports a terminal capture, transcode, upload or history failure with roomId, sessionId, recordingId, stage and reason. Include playerId, startedAt and objectKey when known. Aggregate dropped packets into a capture gap at finalization. A failed part does not invalidate another part's ready event. Neither event contains media, credentials, playback grants or raw errors.
+
+The sample uses a bounded in-memory publisher queue and up to three attempts per event with the same messageId. Consumers must tolerate duplicates, gaps and reordering. An exhausted queue or delivery failure is logged and does not change the stored recording. No subscription is provisioned.
+
 ### 21.11 Retention and erasure
 
 Default media retention is 7 days and metadata retention 30 days, each from 1 to 3650, with metadata retention at least media retention. Engine configuration sets both limits. Stored events expire with the manifest. With Statistics declared, neither expiry exceeds startedAt plus history.retentionDays. Expiries are fixed on sealing and never extended. Media expiry removes playable objects and denies playback; the remaining manifest may describe expired media until metadata expiry. Metadata expiry deletes event batches and removes the manifest after media deletion and publishes RecordingRemoved with reason retention.
@@ -14258,6 +14267,8 @@ Socket routes playback and recording management to Statistics. ReadHistory and R
 
 | Name | Kind | Sender | Receiver | Channel | Lane | Service | Section |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| v1:recording.ready | event | Engine | external API, no bundled consumer | RecordingTopic | queue | Engine | §21.10 |
+| v1:recording.failed | event | Engine | external API, no bundled consumer | RecordingTopic | queue | Engine | §21.10 |
 | AuthorizePlayback | query | client with a credential or recording token | Statistics, through Socket | control, then service | control | Statistics | "Recording" |
 | IssueRecordingToken | query | owner client | Statistics, through Socket | control, then service | control | Statistics | "Recording" |
 | DeleteRecording | query | client with a credential or recording token | Statistics, through Socket | control, then service | control | Statistics | "Recording" |
@@ -14730,6 +14741,7 @@ Only Engine reads the recording group. recording.enabled defaults to false and c
 | Key | Type | Default | Minimal anonymous deployment | Rule |
 | --- | --- | --- | --- | --- |
 | recording.enabled | boolean | false | unset | Engine startup only. Restart to change. Saves permitted media and gameplay events as match history in standard mode. |
+| recording.eventTopic | topic name | unset | unset | Private regional API notifications after storage or failure (§21.10) |
 | recording.path | template | see §21.5 | unset | Media key relative to the storage root |
 | recording.audio, recording.video | codec and container | opus/ogg, vp8/ivf | unset | Select supported Pion formats in §21.8 |
 | recording.ffmpeg | structured | absent | unset | Optional binary, audioCodec, videoCodec, container (mp4, webm, mkv), width and height |

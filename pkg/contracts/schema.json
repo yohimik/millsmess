@@ -180,6 +180,12 @@
       "maxLength": 128,
       "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
     },
+    "RecordingID": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+    },
     "RegionID": {
       "type": "string",
       "minLength": 1,
@@ -3395,6 +3401,250 @@
         "version",
         "occurredAt",
         "correlationId",
+        "data"
+      ]
+    },
+    "RecordingReadyData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roomId": {
+          "$ref": "#/$defs/RoomID"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/SessionID"
+        },
+        "recordingId": {
+          "$ref": "#/$defs/RecordingID"
+        },
+        "playerId": {
+          "$ref": "#/$defs/PlayerID"
+        },
+        "startedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "audio",
+            "video",
+            "media"
+          ]
+        },
+        "container": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*$"
+        },
+        "transcoded": {
+          "type": "boolean"
+        },
+        "objectKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1025
+        },
+        "bucket": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 222
+        },
+        "sizeBytes": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "roomId",
+        "sessionId",
+        "recordingId",
+        "playerId",
+        "startedAt",
+        "kind",
+        "container",
+        "transcoded",
+        "objectKey",
+        "sizeBytes",
+        "sha256"
+      ]
+    },
+    "RecordingReady": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/MessageID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:recording.ready"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/CorrelationID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/RegionID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ProducerID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/QueueKey"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "data": {
+          "$ref": "#/$defs/RecordingReadyData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
+        "data"
+      ]
+    },
+    "RecordingFailedData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roomId": {
+          "$ref": "#/$defs/RoomID"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/SessionID"
+        },
+        "recordingId": {
+          "$ref": "#/$defs/RecordingID"
+        },
+        "playerId": {
+          "$ref": "#/$defs/PlayerID"
+        },
+        "startedAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "objectKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1025
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "capture",
+            "transcode",
+            "upload",
+            "history"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "key-wrap",
+            "capture-gap",
+            "queue-full",
+            "empty-track",
+            "encode-failed",
+            "invalid-path",
+            "write-failed"
+          ]
+        }
+      },
+      "required": [
+        "roomId",
+        "sessionId",
+        "recordingId",
+        "stage",
+        "reason"
+      ]
+    },
+    "RecordingFailed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageId": {
+          "$ref": "#/$defs/MessageID"
+        },
+        "type": {
+          "type": "string",
+          "const": "v1:recording.failed"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "occurredAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "correlationId": {
+          "$ref": "#/$defs/CorrelationID"
+        },
+        "regionId": {
+          "$ref": "#/$defs/RegionID"
+        },
+        "producerId": {
+          "$ref": "#/$defs/ProducerID"
+        },
+        "producerIncarnation": {
+          "$ref": "#/$defs/Counter"
+        },
+        "key": {
+          "$ref": "#/$defs/QueueKey"
+        },
+        "hop": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "data": {
+          "$ref": "#/$defs/RecordingFailedData"
+        }
+      },
+      "required": [
+        "messageId",
+        "type",
+        "version",
+        "occurredAt",
+        "correlationId",
+        "regionId",
+        "producerId",
+        "producerIncarnation",
+        "key",
+        "hop",
+        "expiresAt",
         "data"
       ]
     },

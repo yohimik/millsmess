@@ -23,6 +23,9 @@ em:after{content:"";position:absolute;inset:auto 0 -.19em -3%;height:.13em;borde
 p,#hint{color:#536760}
 #intro{max-width:405px;font-size:19px;line-height:1.55;margin:32px 0}
 form{display:grid;gap:10px}
+#recording{display:flex;align-items:flex-start;gap:9px;margin:15px 0;font-size:14px;font-weight:500}
+#acceptRecording{accent-color:var(--pine);margin:4px 0;flex:none}
+#recordingStatus{color:#963923;font-size:13px}
 #enter{max-width:min(95%,390px)}
 label{font-weight:600;font-size:15px}
 form input{padding:16px;font-size:17px}

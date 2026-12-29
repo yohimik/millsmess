@@ -1,0 +1,35 @@
+---
+{
+  "id": "RecordingFailure",
+  "name": "Report a recording failure",
+  "summary": "Engine reports a terminal failure to the API topic.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "v1:recording.failed",
+      "message": {
+        "id": "RecordingFailed",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Engine reports a terminal failure to the API topic.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Engine as Engine
+    participant api as External API topic
+    Engine-)api: v1:recording.failed
+```
+
+A worker reports the failed stage and a bounded reason code. The session continues.
+
+<NodeGraph />

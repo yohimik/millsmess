@@ -1,0 +1,48 @@
+---
+{
+  "id": "ArchiveMedia",
+  "name": "Save a recording file",
+  "summary": "Engine publishes a ready event for each final media object.",
+  "steps": [
+    {
+      "id": "1",
+      "title": "Save encrypted final media",
+      "container": {
+        "id": "RecordingObjects",
+        "version": "1.0.0"
+      },
+      "next_step": {
+        "id": "2"
+      }
+    },
+    {
+      "id": "2",
+      "title": "v1:recording.ready",
+      "message": {
+        "id": "RecordingReady",
+        "version": "1.0.0"
+      }
+    }
+  ],
+  "version": "1.0.0",
+  "owners": [
+    "platform"
+  ]
+}
+---
+
+Engine publishes a ready event for each final media object.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Engine as Engine
+    participant RecordingObjects as Recording files
+    participant api as External API topic
+    Engine-->>RecordingObjects: Save encrypted final media
+    Engine-)api: v1:recording.ready
+```
+
+The worker optionally transcodes before encryption. Acknowledged storage precedes publication on the private API topic.
+
+<NodeGraph />
