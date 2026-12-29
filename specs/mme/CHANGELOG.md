@@ -1,5 +1,12 @@
 # Changelog
 
+## specs/mme/v1.0.0-rc.2 (2026-12-29)
+
+### Features
+
+- define recording queues, configurable media paths and output formats
+
+
 ## specs/mme/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
