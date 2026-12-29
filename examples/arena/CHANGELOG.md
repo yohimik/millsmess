@@ -1,5 +1,20 @@
 # Changelog
 
+## star-skiff/v1.0.0-rc.3 (2026-12-29)
+
+### Fixes
+
+- smooth steering across display rates and show regional round trips
+
+### Dependencies
+
+- engine: 1.0.0-rc.0 -> 1.0.0-rc.1
+- native: 1.0.0-rc.1 -> 1.0.0-rc.2
+- socket: 1.0.0-rc.0 -> 1.0.0-rc.1
+- typescript: 1.0.0-rc.1 -> 1.0.0-rc.2
+- wasm: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## star-skiff/v1.0.0-rc.2 (2026-12-29)
 
 ### Fixes
