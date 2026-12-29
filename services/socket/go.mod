@@ -4,12 +4,12 @@ go 1.27.5
 
 require (
 	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1
-	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.4
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.4
-	github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.3
-	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.3
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2
-	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.2
+	github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.4
+	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.4
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0
 	golang.org/x/time v0.16.0
 )
