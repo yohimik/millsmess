@@ -140,8 +140,8 @@ github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.1 h1:G81HUCFtX19mItM12
 github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.1/go.mod h1:VuHvxbumerVXq+4Ui17CI2Lhbgxzq84Vk5VJOYZ+ySE=
 github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.3 h1:qynXK7Dsdi60cM7fqivBdh4sG/nb+/g/wFXbCfwomi4=
 github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.3/go.mod h1:Zv//UW2SXaCieycU8OOSfu1W9Fd20GTFl7vs6uAj4vM=
-github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.2 h1:N2pth5cD1GDS91NvXhV9BIST5hpDBPzMl8P01jpHBQs=
-github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.2/go.mod h1:/dl38GXj6SPHKJyaqsrTtnnmfWZyM3S8EbIut6me2M0=
+github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.3 h1:b+qqdDLvpoqG1cX0D1ChISG54XR1VJMORz18FLOFwsg=
+github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.3/go.mod h1:apszPgdK3Igx8ftJQB8qD2j2n7omjrt58NtXurSj9UQ=
 github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2 h1:HB0wAZIVoGIaKvtbBrCtq6se1H6miFGsJ2PckheX9RU=
 github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
 github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.2 h1:bWiuqUYTv+8wYwGHLYGWDBHIJROv6YfHlbVB3QAYbFc=
