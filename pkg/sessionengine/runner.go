@@ -91,3 +91,9 @@ func (r *Runner) End() {
 	r.inputs = nil
 	r.game = nil
 }
+
+// Channels returns the game's optional per-seat callbacks while the session is live.
+func (r *Runner) Channels() session.Channels {
+	channels, _ := r.game.(session.Channels)
+	return channels
+}
