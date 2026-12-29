@@ -13,6 +13,7 @@ const canvas = document.querySelector('canvas')!,
 const palette = ['#93ffbf', '#ff89b9', '#8bb1ff', '#eb9dff', '#ff9e74', '#8ff3ff'];
 const labels = ['Lime', 'Rose', 'Cobalt', 'Iris', 'Ember', 'Ice'];
 let pickups: Pickups, bonus = 0;
+let lastSteering = 0;
 let ws: MillsClient, ship: LocalShip, me: string, room: string, state: Snapshot;
 let attached = false,
   ticket: string,
@@ -168,7 +169,10 @@ async function start() {
       clearInterval(timer);
       answers.get(65535)?.close();
       stopVideo();
-      if (attached || $('status').textContent === 'Connecting') failed('Connection closed');
+      if (attached || $('status').textContent === 'Connecting') {
+        failed(attached && performance.now() - lastSteering >= 120_000
+          ? 'Disconnected after 2 minutes without steering.' : 'Connection closed');
+      }
     },
     onError: videoError,
     onDescription(description, stream) {
@@ -240,6 +244,7 @@ async function start() {
   timer=setInterval(probe,1000);
   void probe();
   joining = false;
+  lastSteering = performance.now();
   attached = true;
   document.body.classList.add('playing');
   if (matchMedia('(pointer:coarse)').matches) window.scrollTo(0,0);
@@ -328,7 +333,10 @@ function simulate() {
   if (!attached || !state || !ws.connected) return;
   const input = ship.advance(keys.sample(), target ?? undefined);
   target = null;
-  if (input) pending = {sequence: ship.sequence, bytes: destination(...input), sent: -Infinity};
+  if (input) {
+    lastSteering = performance.now();
+    pending = {sequence: ship.sequence, bytes: destination(...input), sent: -Infinity};
+  }
   // An isolated tap must still reach the server if one datagram is lost.
   if (!pending || performance.now() - pending.sent < 150) return;
   pending.sent = performance.now();

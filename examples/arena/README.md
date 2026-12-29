@@ -1,6 +1,6 @@
 # Star Skiff
 
-Collect stars in a six-player room. Steer with the arrow keys, WASD, or by dragging across the arena. Each star adds one to the current game score. Leaving clears the score. No account or persistent points are created.
+Collect stars in a six-player room. Steer with the arrow keys, WASD, or by dragging across the arena. Each star adds one to the current game score. After two minutes without new steering input, Engine disconnects that player. Pings and voice chat do not extend the timer. Leaving clears the score. No account or persistent points are created.
 
 [Play online](https://arena.millsmess.dev/). Choose US or Europe, select a gameplay transport and join. A cold regional server can take a minute to start. Choose **Cancel** in the browser or press **Esc** on desktop to leave while connecting. Players waiting in the same region share one VM. When the last player cancels before startup completes, Inspector requests shutdown immediately. Send a friend the invite link to play in the same room.
 

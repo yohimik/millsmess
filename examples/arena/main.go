@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	engine.Main(engine.Register(session.Profile{SimulationEncoding: "binary", SessionTransport: true,
+	engine.Main(engine.Register(session.Profile{SimulationEncoding: "binary", SessionTransport: true, InputIdleSeconds: 120,
 		GameID: "skiff", GameBuild: "v2", SchemaHash: "39a2e8b3eaf34c9aba49c874038f6302",
 		MaxPlayers: 6, TickRate: 30,
 	}, func() session.Session { return &skiff{} }))

@@ -2,7 +2,7 @@
 
 # Mills Mess Engine
 
-[![Combined coverage](https://img.shields.io/badge/coverage-96.94%25-brightgreen)](services/README.md#test-and-measure-coverage)
+[![Combined coverage](https://img.shields.io/badge/coverage-96.85%25-brightgreen)](services/README.md#test-and-measure-coverage)
 
 This repository contains the [draft specification](specs/mme/README.md), [EventCatalog documentation](eventcatalog/domains/MME/index.mdx) and generated wire types. The catalog covers guest play with Notary, Socket, Inspector and Engine. The [Go service packages](services/README.md) use Kit and generated subscribers. [Star Skiff](examples/arena/README.md) runs all four services in Docker or in one local process.
 
@@ -31,7 +31,7 @@ Implement [session.Session](pkg/session/session.go) and register a profile and f
 
 ## Play Star Skiff
 
-[Open Arena](https://arena.millsmess.dev/), [download the desktop clients](https://github.com/yohimik/millsmess/releases/tag/star-skiff/v1.0.0-rc.5) or [build the native terminal client](examples/arena/README.md#desktop). Choose the US or Europe and compare transport ping in your room. Browser voice starts muted.
+[Open Arena](https://arena.millsmess.dev/), [download the desktop clients](https://github.com/yohimik/millsmess/releases/tag/star-skiff/v1.0.0-rc.6) or [build the native terminal client](examples/arena/README.md#desktop). Choose the US or Europe and compare transport ping in your room. Browser voice starts muted.
 
 Each game has an independent Dockerfile and Compose project. Compose builds just the game and pulls the stock Notary, Inspector and Socket images from Artifact Registry. Authenticate Docker for `us-central1-docker.pkg.dev` with access to the millsmess project.
 

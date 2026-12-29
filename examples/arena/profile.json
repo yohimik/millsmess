@@ -1,5 +1,6 @@
 {
   "sessionTransport": true,
+  "inputIdleSeconds": 120,
   "simulationEncoding": "binary",
   "gameId": "skiff",
   "gameBuild": "v2",
