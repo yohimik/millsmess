@@ -103,7 +103,7 @@ func (a *runtime) ReportPresence(ctx context.Context, msg *c.ReportPresence) err
 	defer a.mu.Unlock()
 	peers := a.byPlayer[p.Player]
 	if msg.Data.State == "connected" {
-		if a.online[p.connection] != nil || len(a.online) >= len(a.workers)*a.budget {
+		if a.online[p.connection] != nil || a.profile.MaxPlayers > 0 && len(a.online) >= len(a.workers)*a.budget {
 			return capacity
 		}
 		a.serial++
@@ -145,7 +145,7 @@ func (a *runtime) release(ctx context.Context, p *peer) {
 	}
 	if p.joined {
 		r.players = slices.DeleteFunc(r.players, func(x *peer) bool { return x == p })
-		if !a.reserve {
+		if !a.reserve || r.limit == 0 {
 			r.node.load--
 		}
 		if len(r.players) == 0 {
@@ -195,7 +195,7 @@ func (a *runtime) CreateRoom(ctx context.Context, q *c.CreateRoom) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	d := q.Data
-	if p.room != nil || string(d.GameID) != a.profile.GameID || d.RegionID != a.region || d.Settings.MaxPlayers < 1 || d.Settings.MaxPlayers > int64(a.profile.MaxPlayers) {
+	if p.room != nil || string(d.GameID) != a.profile.GameID || d.RegionID != a.region || !a.profile.AllowsLimit(d.Settings.MaxPlayers) {
 		return invalid
 	}
 	if a.fleet != nil && !a.fleet.ready(ctx, p, time.Now()) {
@@ -252,7 +252,7 @@ func (a *runtime) available(ctx context.Context, cost int) *target {
 	var best *target
 	bestPressure := 101
 	for _, w := range a.workers {
-		if w.load+cost > a.budget {
+		if a.profile.MaxPlayers > 0 && w.load+cost > a.budget {
 			continue
 		}
 		var limit, pressure int
@@ -292,7 +292,7 @@ func (a *runtime) StartSession(ctx context.Context, q *c.StartSession) error {
 
 func (a *runtime) start(ctx context.Context, p *peer, r *room, correlation c.CorrelationID) error {
 	cost := 2
-	if a.reserve {
+	if a.reserve && r.limit > 0 {
 		cost = r.limit + 1
 	}
 	w := a.choose(ctx, cost)
@@ -348,7 +348,7 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 		return denied
 	}
 
-	if len(r.players) >= r.limit || r.sealed || r.paired && r.owner != p.Player && r.reserved != "" && r.reserved != p.Player {
+	if (r.limit > 0 && len(r.players) >= r.limit) || r.sealed || r.paired && r.owner != p.Player && r.reserved != "" && r.reserved != p.Player {
 		return errors.New("room-full")
 	}
 	if a.fleet != nil && !a.fleet.ready(ctx, p, time.Now()) {
@@ -356,7 +356,7 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	}
 	w, epoch := r.node, r.epoch
 	cost := 1 + len(r.players)
-	if !a.reserve && w.load+1 > a.budget {
+	if r.limit > 0 && !a.reserve && w.load+1 > a.budget {
 		w = a.choose(ctx, cost+1)
 		if w == nil {
 			return capacity
@@ -383,7 +383,7 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	if r.paired && p.Player != r.owner {
 		r.reserved = p.Player
 	}
-	if !a.reserve {
+	if !a.reserve || r.limit == 0 {
 		w.load++
 	}
 	p.output = map[string]any{"ticket": rand.Text(), "sessionId": r.session, "schemaHash": a.profile.SchemaHash, "video": a.video, "roomId": r.code}
@@ -403,7 +403,7 @@ func (g *runtime) presence(ctx context.Context, state string) error {
 }
 
 // Codes stay stable across directory reordering and default changes.
-// The single-process developer build simulates the first shard.
+// An unsharded local developer build uses the first prefix.
 func (a *runtime) roomID() c.RoomID {
 	prefix := "00"
 	if a.region == "eu" {

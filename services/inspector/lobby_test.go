@@ -262,3 +262,36 @@ func TestReserveGrowingRoomAndSpillNewRooms(t *testing.T) {
 		t.Fatal("reservation leak")
 	}
 }
+
+func TestOpenClassroomReservesActualSeats(t *testing.T) {
+	for _, reserve := range []bool{false, true} {
+		a := testRuntime(t)
+		a.reserve = reserve
+		host, ctx := newParticipant(t, a)
+		create := &c.CreateRoom{Data: c.CreateRoomData{GameID: "counter", RegionID: "local", Settings: c.RoomSettings{MaxPlayers: 0}}}
+		if a.CreateRoom(ctx, create) != invalid {
+			t.Fatal("finite profile allowed an open room")
+		}
+		a.profile.MaxPlayers = 0
+		check(t, a.CreateRoom(ctx, create))
+		r := host.room
+		check(t, a.StartSession(ctx, &c.StartSession{Data: c.StartSessionData{RoomID: r.code}}))
+		join := &c.JoinRoom{Data: c.JoinRoomData{RoomID: r.code, Role: "player", SimulationEncodings: &[]c.SimulationEncoding{"json"}}}
+		check(t, a.JoinRoom(ctx, join))
+		for range 300 {
+			_, student := newParticipant(t, a)
+			check(t, a.JoinRoom(student, join))
+		}
+		if r.limit != 0 || len(r.players) != 301 || r.node.load != 302 {
+			t.Fatal("open admission", len(r.players), r.node.load)
+		}
+		node := r.node
+		for len(r.players) > 0 {
+			p := r.players[len(r.players)-1]
+			check(t, a.presence(context.WithValue(t.Context(), peerKey{}, p), "closed"))
+		}
+		if len(a.rooms) != 0 || node.load != 0 || node.sessions != 0 {
+			t.Fatal("open session leaked")
+		}
+	}
+}
