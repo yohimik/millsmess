@@ -63,7 +63,7 @@ services:
     ports:
       - "127.0.0.1:42400:42400/tcp"
       - "127.0.0.1:42400:42400/udp"
-    image: millsmess/classroom:1.0.0-rc.1
+    image: millsmess/classroom:1.0.0-rc.2
     build: { context: ../.., dockerfile: examples/classroom/Dockerfile }
     environment:
       <<: &backends
@@ -84,7 +84,7 @@ services:
     ports:
       - "127.0.0.1:42500:42500/tcp"
       - "127.0.0.1:42500:42500/udp"
-    image: millsmess/classroom:1.0.0-rc.1
+    image: millsmess/classroom:1.0.0-rc.2
     networks: [default, redis-eu]
     depends_on:
       <<: *storage

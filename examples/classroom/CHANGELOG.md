@@ -1,5 +1,15 @@
 # Changelog
 
+## classroom/v1.0.0-rc.2 (2026-12-29)
+
+### Dependencies
+
+- engine: 1.0.0-rc.5 -> 1.0.0-rc.6
+- inspector: 1.0.0-rc.4 -> 1.0.0-rc.5
+- socket: 1.0.0-rc.5 -> 1.0.0-rc.6
+- notary: 1.0.0-rc.4 -> 1.0.0-rc.5
+
+
 ## classroom/v1.0.0-rc.1 (2026-12-29)
 
 ### Fixes
