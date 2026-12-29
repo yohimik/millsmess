@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/adapters/native/v1.0.0-rc.2 (2026-12-29)
+
+### Fixes
+
+- carry unordered game datagrams over KCP and support older clients
+
+
 ## pkg/adapters/native/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
