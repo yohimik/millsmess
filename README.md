@@ -31,7 +31,7 @@ Implement [session.Session](pkg/session/session.go) and register a profile and f
 
 ## Play Star Skiff
 
-[Open Arena](https://arena.millsmess.dev/), [download the desktop clients](https://github.com/yohimik/millsmess/releases/tag/star-skiff/v1.0.0-rc.6) or [build the native terminal client](examples/arena/README.md#desktop). Choose the US or Europe and compare transport ping in your room. Browser voice starts muted.
+[Open Arena](https://arena.millsmess.dev/), [download the desktop clients](https://github.com/yohimik/millsmess/releases/tag/star-skiff/v1.0.0-rc.7) or [build the native terminal client](examples/arena/README.md#desktop). Choose the US or Europe and compare transport ping in your room. Browser voice starts muted.
 
 Each game has an independent Dockerfile and Compose project. Compose builds just the game and pulls the stock Notary, Inspector and Socket images from Artifact Registry. Authenticate Docker for `us-central1-docker.pkg.dev` with access to the millsmess project.
 
