@@ -42,7 +42,7 @@ func printAt(screen tcell.Screen, x, y int, color tcell.Color, text string) {
 func (l *lobby) menu(s tcell.Screen) {
 	s.Clear()
 	printAt(s, 3, 1, tcell.ColorAquaMarine, "✦  STAR SKIFF    /    ORBITAL ARENA")
-	printAt(s, 3, 3, tcell.ColorSilver, "Notary  "+l.latency["notary"])
+	printAt(s, 3, 3, tcell.ColorSilver, "Notary  "+l.latency["notary"]+"    Round trip · 1s refresh")
 	for i, region := range []string{"us", "eu"} {
 		color := tcell.ColorGray
 		if region == l.region {
@@ -157,25 +157,38 @@ func choose(ctx context.Context, s tcell.Screen, events <-chan tcell.Event, cfg 
 	l := lobby{cfg.Region, cfg.Protocol, map[string]string{}}
 	type result struct{ region, value string }
 	probes := make(chan result, 3)
-	go func() {
-		check, stop := context.WithTimeout(ctx, 10*time.Second)
-		defer stop()
-		d, _ := client.Ping(check, cfg.BaseURL)
-		probes <- result{"notary", latency(d)}
-		dir, _ := client.Directory(check, cfg.BaseURL)
-		for _, e := range dir.Regions {
-			if len(e.Sockets) == 0 {
-				continue
-			}
-			url := client.SocketURL(cfg.BaseURL, e.Sockets[0])
-			d, err := client.Probe(check, url)
+	check, stop := context.WithCancel(ctx)
+	defer stop()
+	probe := func(id, url string, measure func(context.Context, string) (time.Duration, error)) {
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		for check.Err() == nil {
+			call, cancel := context.WithTimeout(check, 5*time.Second)
+			d, err := measure(call, url)
+			cancel()
 			if err != nil {
 				d = 0
 			}
 			select {
-			case probes <- result{e.ID, latency(d)}:
-			case <-ctx.Done():
+			case probes <- result{id, latency(d)}:
+			case <-check.Done():
 				return
+			}
+			select {
+			case <-ticker.C:
+			case <-check.Done():
+				return
+			}
+		}
+	}
+	go probe("notary", cfg.BaseURL, client.Ping)
+	go func() {
+		call, cancel := context.WithTimeout(check, 10*time.Second)
+		defer cancel()
+		dir, _ := client.Directory(call, cfg.BaseURL)
+		for _, e := range dir.Regions {
+			if len(e.Sockets) != 0 {
+				go probe(e.ID, client.SocketURL(cfg.BaseURL, e.Sockets[0]), client.Probe)
 			}
 		}
 	}()

@@ -36,9 +36,35 @@ function display(id: string, value: number) {
   $(id).textContent = label;
   if (id === link?.protocol) $('network').textContent = label + ' ▾';
 }
+// Skip slow or hidden lobby probes. The session has its own persistent links.
+function monitor(id: string, sample: () => Promise<number>) {
+  let busy = false;
+  const refresh = async () => {
+    if (busy || document.hidden || !$(id).getClientRects().length) return;
+    busy = true;
+    try { display(id, await sample()); }
+    catch { display(id, NaN); }
+    finally { busy = false; }
+  };
+  void refresh();
+  const interval = setInterval(refresh, 1000);
+  window.addEventListener('pagehide', () => clearInterval(interval), {once:true});
+}
+function socketSetup(url: URL): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const before = performance.now();
+    const probe = new WebSocket(url, 'mme.v1');
+    const timeout = setTimeout(() => { reject(); probe.close(); }, 5000);
+    probe.onopen = () => { clearTimeout(timeout); resolve(performance.now()-before); probe.close(); };
+    probe.onerror = () => { clearTimeout(timeout); reject(); };
+  });
+}
 async function choose() {
-  const started = performance.now();
-  fetch('/ping', {cache:'no-store',signal:AbortSignal.timeout(6000)}).then(r => display('notary', r.ok ? performance.now()-started : NaN),()=>display('notary',NaN));
+  monitor('notary', async () => {
+    const started = performance.now();
+    const response = await fetch('/ping', {cache:'no-store',signal:AbortSignal.timeout(5000)});
+    return response.ok ? performance.now()-started : NaN;
+  });
   const directory = await listRegions();
   const region = invite ? roomRegion(invite) : params.get('region') || directory.defaultId;
   for (const { regionId: id } of directory.regions) {
@@ -52,11 +78,7 @@ async function choose() {
     $('servers').append(row);
     const url = new URL(regionSocket(directory, id), location.href);
     url.protocol = url.protocol.replace('http','ws');
-    const before = performance.now();
-    const probe = new WebSocket(url,'mme.v1');
-    const timeout = setTimeout(()=>{probe.close(); display('ping-'+id,NaN)},7000);
-    probe.onopen=()=>{clearTimeout(timeout); display('ping-'+id,performance.now()-before); probe.close()};
-    probe.onerror=()=>{clearTimeout(timeout);display('ping-'+id,NaN)};
+    monitor('ping-'+id, () => socketSetup(url));
   }
   $('region').textContent = invite || 'US + EU';
   if (params.get('mode')) {
@@ -157,7 +179,14 @@ async function start() {
     ticket,
   });
   link = new SessionLink(mode,ws,(tick,ack,payload)=>snapshot(tick,ack,unpack(payload)),display,true);
-  const probe=()=>link.ping().catch(()=>display('websocket',NaN));
+  let probing = false;
+  const probe = async () => {
+    if (probing || !ws.connected) return;
+    probing = true;
+    try { await link.ping(); }
+    catch { display('websocket',NaN); }
+    finally { probing = false; }
+  };
   const pc=new RTCPeerConnection({iceServers:[]});
   answers.set(65535,pc);
   for (const kind of ['webrtc-ordered','webrtc-unordered'] as const) {
@@ -169,7 +198,7 @@ async function start() {
   }
   await pc.setLocalDescription(await pc.createOffer());
   ws.offer(pc,ticket,65535);
-  timer=setInterval(probe,2500);
+  timer=setInterval(probe,1000);
   void probe();
   attached = true;
   document.body.classList.add('playing');

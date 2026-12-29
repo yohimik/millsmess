@@ -12,11 +12,13 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/gobwas/ws"
 	"github.com/pion/webrtc/v4"
 	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
 	"github.com/yohimik/millsmess/pkg/adapters/native"
@@ -121,10 +123,15 @@ func Directory(ctx context.Context, base string) (regions.Directory, error) {
 	return d, err
 }
 
+// Ping excludes DNS, TCP and TLS setup, even for the first Notary request.
 func Ping(ctx context.Context, base string) (time.Duration, error) {
 	start := time.Now()
-	err := request(ctx, base, "/ping", "", nil)
-	return time.Since(start), err
+	trace := &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { start = time.Now() }}
+	err := request(httptrace.WithClientTrace(ctx, trace), base, "/ping", "", nil)
+	if err != nil {
+		return 0, err
+	}
+	return time.Since(start), nil
 }
 
 func SocketURL(base, path string) string {
@@ -134,13 +141,38 @@ func SocketURL(base, path string) string {
 	return strings.Replace(path, "http", "ws", 1)
 }
 
+// Probe uses control frames on a single upgraded connection. It never signs
+// in, occupies a player slot, or includes connection setup in the samples.
 func Probe(ctx context.Context, endpoint string) (time.Duration, error) {
-	start := time.Now()
-	ws, err := (dgrrws.Transport{Text: true}).Dial(ctx, endpoint, nil)
-	if err == nil {
-		ws.Close()
+	ctx, cancel := context.WithTimeout(ctx, 7*time.Second)
+	defer cancel()
+	conn, buffered, handshake, err := (ws.Dialer{Protocols: []string{"mme.v1"}}).Dial(ctx, endpoint)
+	if err != nil {
+		return 0, err
 	}
-	return time.Since(start), err
+	defer conn.Close()
+	if handshake.Protocol != "mme.v1" {
+		return 0, errors.New("invalid socket protocol")
+	}
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
+	var reader io.Reader = conn
+	if buffered != nil {
+		reader = buffered
+		defer ws.PutReader(buffered)
+	}
+	start := time.Now()
+	if err := ws.WriteFrame(conn, ws.MaskFrame(ws.NewPingFrame(nil))); err != nil {
+		return 0, err
+	}
+	h, err := ws.ReadHeader(reader)
+	if err != nil {
+		return 0, err
+	}
+	if h.OpCode != ws.OpPong || !h.Fin || h.Masked || h.Rsv != 0 || h.Length != 0 {
+		return 0, errors.New("invalid socket pong")
+	}
+	return time.Since(start), nil
 }
 
 func (s *Session) send(name string, data object) error {
@@ -534,9 +566,16 @@ func (s *Session) pong(mode Protocol, id, tick uint32) {
 }
 
 func (s *Session) measure() {
-	ticker := time.NewTicker(2 * time.Second)
+	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+	// Each direct link already sent its first probe when it opened.
+	s.ping(WebSocket, nil)
 	for {
+		select {
+		case <-ticker.C:
+		case <-s.ctx.Done():
+			return
+		}
 		s.mu.Lock()
 		paths := map[Protocol]func([]byte) error{WebSocket: nil}
 		for k, v := range s.links {
@@ -548,11 +587,6 @@ func (s *Session) measure() {
 		s.mu.Unlock()
 		for mode, send := range paths {
 			s.ping(mode, send)
-		}
-		select {
-		case <-ticker.C:
-		case <-s.ctx.Done():
-			return
 		}
 	}
 }

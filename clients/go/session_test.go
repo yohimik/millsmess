@@ -1,9 +1,15 @@
 package client
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
+	"github.com/yohimik/millsmess/pkg/ports"
 	"github.com/yohimik/millsmess/pkg/session"
 )
 
@@ -50,5 +56,34 @@ func TestDeltaGapAndRecovery(t *testing.T) {
 	s.update(State{Tick: 13, Payload: delta})
 	if requests != 3 {
 		t.Fatal("second gap did not request a fresh baseline")
+	}
+}
+
+func TestLobbyProbes(t *testing.T) {
+	var applications atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ping", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("GET /socket", (dgrrws.Transport{Text: true}).Accept(t.Context(), func(ctx context.Context, s ports.Stream) {
+		defer s.Close()
+		if _, _, err := s.Read(ctx); err == nil {
+			applications.Add(1)
+		}
+	}))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	if d, err := Ping(t.Context(), srv.URL); err != nil || d <= 0 {
+		t.Fatal(d, err)
+	}
+	if d, err := Probe(t.Context(), SocketURL(srv.URL, "/socket")); err != nil || d <= 0 {
+		t.Fatal(d, err)
+	}
+	if applications.Load() != 0 {
+		t.Fatal("probe sent application data")
+	}
+	if d, err := Probe(t.Context(), SocketURL(srv.URL, "/offline")); err == nil || d != 0 {
+		t.Fatal("unavailable socket appeared live")
+	}
+	if d, err := Ping(t.Context(), srv.URL+"/offline"); err == nil || d != 0 {
+		t.Fatal("unavailable notary appeared live")
 	}
 }

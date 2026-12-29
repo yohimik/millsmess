@@ -28,7 +28,7 @@ Choose U or E and keys 1–5, then Enter. Steer with WASD, arrows or a click. Es
 
 The terminal advances the local ship at 30 Hz with the same Go movement rules as Engine and the browser Wasm build. It keeps up to 32 predicted steps. When a snapshot arrives, the client matches the acknowledged destination and position, then replays the remaining steps. Scores and membership always come from Engine. Rendering runs on the simulation clock so delayed packets do not trigger extra draws.
 
-The transport figures show round trips to the game session. TCP and UDP follow the operating system's route. WebRTC can select a different local address through ICE, so its latency can differ even when all paths reach the same Engine.
+Ping displays refresh every second. The desktop lobby times Notary HTTP responses and Socket control frames after connection setup. The browser labels regional WebSocket setup time separately because its WebSocket API does not expose control frames. In a room, the transport figures show round trips to the game session. TCP and UDP follow the operating system's route. WebRTC can select a different local address through ICE, so its latency can differ even when all paths reach the same Engine.
 
 ## One-file backend
 
