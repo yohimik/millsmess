@@ -15,10 +15,10 @@ require (
 	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
 	github.com/rs/zerolog v1.35.1 // indirect
 	github.com/yohimik/kit/pkg/clock v1.0.0-rc.2 // indirect
-	github.com/yohimik/kit/pkg/config v1.0.0-rc.2 // indirect
+	github.com/yohimik/kit/pkg/config v1.0.0-rc.3 // indirect
 	github.com/yohimik/kit/pkg/flags v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/graceful v1.0.0-rc.2 // indirect
-	github.com/yohimik/kit/pkg/logger v1.0.0-rc.2 // indirect
+	github.com/yohimik/kit/pkg/logger v1.0.0-rc.3 // indirect
 	golang.org/x/sys v0.47.0 // indirect
 	golang.org/x/text v0.14.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect

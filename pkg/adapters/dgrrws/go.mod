@@ -21,10 +21,10 @@ require (
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.84.0 // indirect
 	github.com/yohimik/kit/pkg/clock v1.0.0-rc.2 // indirect
-	github.com/yohimik/kit/pkg/config v1.0.0-rc.2 // indirect
+	github.com/yohimik/kit/pkg/config v1.0.0-rc.3 // indirect
 	github.com/yohimik/kit/pkg/flags v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/graceful v1.0.0-rc.2 // indirect
-	github.com/yohimik/kit/pkg/logger v1.0.0-rc.2 // indirect
+	github.com/yohimik/kit/pkg/logger v1.0.0-rc.3 // indirect
 	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/service v1.0.0-rc.3 // indirect
 	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2 // indirect
