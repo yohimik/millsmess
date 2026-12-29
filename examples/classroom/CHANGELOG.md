@@ -1,5 +1,12 @@
 # Changelog
 
+## classroom/v1.0.0-rc.1 (2026-12-29)
+
+### Fixes
+
+- align WebRTC media IDs when students resume video
+
+
 ## classroom/v1.0.0-rc.0 (2026-12-29)
 
 ### Features
