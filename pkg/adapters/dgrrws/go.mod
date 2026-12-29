@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/dgrr/websocket v0.1.1
 	github.com/gobwas/ws v1.6.1
-	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.2
+	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.2
 )
 

@@ -82,8 +82,8 @@ github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 h1:lHP+0xzG4UVOrtlfVqeEOE1xBm+7qOY
 github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1/go.mod h1:cggCQU22SdJqgJeZsxHO8RJFmjWxzcgkwmqIs4XkXOA=
 github.com/yohimik/kit/pkg/service v1.0.0-rc.3 h1:qBK0tXFkAslRo/HgaMJNyD4DbtVvYAg+ittt1np0ook=
 github.com/yohimik/kit/pkg/service v1.0.0-rc.3/go.mod h1:O+gMLQAqtXmRicWVHU97p+jXapx/SIjNR1hwwMgdLtU=
-github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.2 h1:N2pth5cD1GDS91NvXhV9BIST5hpDBPzMl8P01jpHBQs=
-github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.2/go.mod h1:/dl38GXj6SPHKJyaqsrTtnnmfWZyM3S8EbIut6me2M0=
+github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.3 h1:b+qqdDLvpoqG1cX0D1ChISG54XR1VJMORz18FLOFwsg=
+github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.3/go.mod h1:apszPgdK3Igx8ftJQB8qD2j2n7omjrt58NtXurSj9UQ=
 github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2 h1:HB0wAZIVoGIaKvtbBrCtq6se1H6miFGsJ2PckheX9RU=
 github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
 github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.2 h1:bWiuqUYTv+8wYwGHLYGWDBHIJROv6YfHlbVB3QAYbFc=
