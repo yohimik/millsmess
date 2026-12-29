@@ -1,5 +1,12 @@
 # Changelog
 
+## eventcatalog/v1.0.0-rc.4 (2026-12-29)
+
+### Features
+
+- define private v1 recording outcomes for API integrations
+
+
 ## eventcatalog/v1.0.0-rc.3 (2026-12-29)
 
 ### Features
