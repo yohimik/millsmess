@@ -1,5 +1,12 @@
 # Changelog
 
+## generator-js/v1.0.0-rc.4 (2026-12-29)
+
+### Dependencies
+
+- eventcatalog: 1.0.0-rc.3 -> 1.0.0-rc.4
+
+
 ## generator-js/v1.0.0-rc.3 (2026-12-29)
 
 ### Dependencies
