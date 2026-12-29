@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/yohimik/millsmess/pkg/adapters/gcpubsub"
@@ -14,21 +15,28 @@ import (
 func Topic(region string) string { return "mme." + region + ".engine.node-1" }
 
 type Config struct {
+	Node                              int
 	Kafka, Driver, Project, Namespace string
 }
 
 func (cfg Config) Topic(region string) string {
+	name := "mme." + region + ".engine.node-" + strconv.Itoa(max(1, cfg.Node))
 	if cfg.Namespace != "" {
-		return cfg.Namespace + "." + Topic(region)
+		return cfg.Namespace + "." + name
 	}
-	return Topic(region)
+	return name
 }
 
 func (cfg Config) Group(region string) string {
-	if cfg.Namespace != "" {
-		return cfg.Namespace + "-" + region
+	game := cfg.Namespace
+	if game == "" {
+		game = "stare"
 	}
-	return "stare-" + region
+	group := game + "-" + region
+	if cfg.Node > 1 {
+		group += "-" + strconv.Itoa(cfg.Node)
+	}
+	return group
 }
 
 func FromEnv() Config {

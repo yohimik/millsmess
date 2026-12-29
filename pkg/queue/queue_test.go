@@ -12,3 +12,10 @@ func TestDeploymentNamespace(t *testing.T) {
 		t.Fatal("default changed")
 	}
 }
+
+func TestSeparateInboxes(t *testing.T) {
+	cfg := Config{Namespace: "arena", Node: 2}
+	if cfg.Topic("us") != "arena.mme.us.engine.node-2" || cfg.Group("us") != "arena-us-2" {
+		t.Fatal(cfg)
+	}
+}
