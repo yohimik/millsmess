@@ -1,5 +1,17 @@
 # Changelog
 
+## services/engine/v1.0.0-rc.1 (2026-12-29)
+
+### Fixes
+
+- negotiate KCP with native clients on the existing UDP port
+
+### Dependencies
+
+- native: 1.0.0-rc.1 -> 1.0.0-rc.2
+- socket: 1.0.0-rc.0 -> 1.0.0-rc.1
+
+
 ## services/engine/v1.0.0-rc.0 (2026-12-29)
 
 ### Features
