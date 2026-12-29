@@ -1,5 +1,19 @@
 # Changelog
 
+## services/inspector/v1.0.0-rc.3 (2026-12-29)
+
+### Fixes
+
+- reserve growing rooms and route placements to available nodes
+
+### Dependencies
+
+- gce: 1.0.0-rc.3 -> 1.0.0-rc.4
+- placement: 1.0.0-rc.1 -> 1.0.0-rc.2
+- queue: 1.0.0-rc.0 -> 1.0.0-rc.1
+- session: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## services/inspector/v1.0.0-rc.2 (2026-12-29)
 
 ### Fixes
