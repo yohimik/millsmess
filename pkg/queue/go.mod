@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/yohimik/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.1
 	github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.1
-	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.1
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.2
 )
 
 require (
@@ -27,7 +27,7 @@ require (
 	github.com/pierrec/lz4/v4 v4.1.34 // indirect
 	github.com/twmb/franz-go v1.22.5 // indirect
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3 // indirect
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.1 // indirect
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2 // indirect
 	go.opencensus.io v0.24.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.72.0 // indirect
