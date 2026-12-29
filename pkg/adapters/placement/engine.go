@@ -27,21 +27,28 @@ func NewEngine(endpoint, region string, client *http.Client) (*Engine, error) {
 }
 
 func (e *Engine) Limit(ctx context.Context) (int, error) {
+	limit, _, err := e.Capacity(ctx)
+	return limit, err
+}
+
+// Capacity returns the hard room limit and recent CPU or RAM pressure.
+func (e *Engine) Capacity(ctx context.Context) (int, int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, e.base+"/capacity", nil)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	resp, err := e.client.Do(req)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(http.MaxBytesReader(nil, resp.Body, 20))
 	n, parseErr := strconv.Atoi(string(raw))
 	if resp.StatusCode != http.StatusOK || err != nil || parseErr != nil || n < 1 {
-		return 0, errors.New("regional capacity unavailable")
+		return 0, 0, errors.New("regional capacity unavailable")
 	}
-	return n, nil
+	pressure, _ := strconv.Atoi(resp.Header.Get("X-Mme-Pressure"))
+	return n, pressure, nil
 }
 
 func (e *Engine) WaitPlaced(ctx context.Context, message c.MessageID) error {
