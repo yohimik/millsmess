@@ -4,23 +4,23 @@ go 1.27.5
 
 require (
 	github.com/pion/rtp v1.10.6
-	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.4
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.4
-	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.4
 	github.com/yohimik/millsmess/pkg/adapters/objectstore v1.0.0-rc.0
-	github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.2
-	github.com/yohimik/millsmess/pkg/adapters/redisstore v1.0.0-rc.3
-	github.com/yohimik/millsmess/pkg/adapters/tcpserver v1.0.0-rc.2
-	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.3
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2
-	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.2
-	github.com/yohimik/millsmess/pkg/queue v1.0.0-rc.2
+	github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/adapters/redisstore v1.0.0-rc.4
+	github.com/yohimik/millsmess/pkg/adapters/tcpserver v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.4
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/queue v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/session v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/sessionengine v1.0.0-rc.3
-	github.com/yohimik/millsmess/services/inspector v1.0.0-rc.5
-	github.com/yohimik/millsmess/services/notary v1.0.0-rc.5
-	github.com/yohimik/millsmess/services/socket v1.0.0-rc.6
+	github.com/yohimik/millsmess/services/inspector v1.0.0-rc.6
+	github.com/yohimik/millsmess/services/notary v1.0.0-rc.6
+	github.com/yohimik/millsmess/services/socket v1.0.0-rc.7
 	golang.org/x/time v0.16.0
 )
 
@@ -94,9 +94,9 @@ require (
 	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/service v1.0.0-rc.3 // indirect
 	github.com/yohimik/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.1 // indirect
-	github.com/yohimik/millsmess/pkg/adapters/guestapi v1.0.0-rc.2 // indirect
+	github.com/yohimik/millsmess/pkg/adapters/guestapi v1.0.0-rc.3 // indirect
 	github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.1 // indirect
-	github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.3 // indirect
+	github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.4 // indirect
 	github.com/yohimik/millsmess/pkg/regions v1.0.0-rc.0 // indirect
 	go.opencensus.io v0.24.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect

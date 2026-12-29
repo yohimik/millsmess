@@ -1,5 +1,28 @@
 # Changelog
 
+## services/engine/v1.0.0-rc.7 (2026-12-29)
+
+### Features
+
+- queue and encrypt session history with optional FFmpeg transcoding
+
+### Dependencies
+
+- objectstore: 0.0.0 -> 1.0.0-rc.0
+- pion: 1.0.0-rc.2 -> 1.0.0-rc.3
+- notary: 1.0.0-rc.5 -> 1.0.0-rc.6
+- inspector: 1.0.0-rc.5 -> 1.0.0-rc.6
+- socket: 1.0.0-rc.6 -> 1.0.0-rc.7
+- contracts: 1.0.0-rc.2 -> 1.0.0-rc.3
+- bus: 1.0.0-rc.3 -> 1.0.0-rc.4
+- ports: 1.0.0-rc.2 -> 1.0.0-rc.3
+- queue: 1.0.0-rc.2 -> 1.0.0-rc.3
+- redisstore: 1.0.0-rc.3 -> 1.0.0-rc.4
+- dgrrws: 1.0.0-rc.3 -> 1.0.0-rc.4
+- native: 1.0.0-rc.3 -> 1.0.0-rc.4
+- tcpserver: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## services/engine/v1.0.0-rc.6 (2026-12-29)
 
 ### Dependencies
