@@ -35,7 +35,7 @@ func fixture(t *testing.T, inputs chan<- string, scenario string) string {
 			defer func() { inputs <- "closed" }()
 		}
 		send := func(name string, v any) { b, _ := json.Marshal([2]any{name, v}); s.Write(ctx, 0, b) }
-		payload := append([]byte{0}, game.Pack(game.Board{Players: []game.Pilot{{ID: "other"}, {ID: "me", Seat: 1}}, Stars: [][2]int{{50, 50}}})...)
+		payload := append([]byte{0}, game.Pack(game.Board{Players: []game.Pilot{{ID: "other"}, {ID: "me", Seat: 1, X: 360, Y: 200}}, Stars: [][2]int{{50, 50}}})...)
 		state := func(tick int, seq string) {
 			send(c.MessageTypeStateUpdate, map[string]any{"tick": fmt.Sprint(tick), "ack": map[string]string{"ackInputSequence": seq}, "payload": payload})
 		}
@@ -135,7 +135,7 @@ func (s *terminal) ChannelEvents(events chan<- tcell.Event, quit <-chan struct{}
 		case <-quit:
 			return
 		}
-		for _, r := range "wasdz" {
+		for _, r := range "wwasdz " {
 			events <- tcell.NewEventKey(tcell.KeyRune, r, 0)
 		}
 		events <- tcell.NewEventMouse(5, 10, tcell.Button1, 0)
@@ -151,7 +151,7 @@ func TestTerminal(t *testing.T) {
 	if err := command([]string{"-server", base}, newScreen); err != nil {
 		t.Fatal(err)
 	}
-	for i := 1; i <= 5; i++ {
+	for i := 1; i <= 6; i++ {
 		select {
 		case seq := <-inputs:
 			if seq != fmt.Sprint(i) {
@@ -283,25 +283,28 @@ func TestPredictLocalOnly(t *testing.T) {
 
 func TestTwoSecondDelayAndTurn(t *testing.T) {
 	var p prediction
-	var k keyboard
-	now := time.Now()
 	p.reconcile(1, 0, 100, 100)
 	for i := range 75 {
-		if i == 0 || i >= 12 {
-			p.steer(k.aim(now.Add(time.Duration(i)*time.Second/30), &p, 1, 0))
+		if i == 0 {
+			p.steer(course(&p, 1, 0))
 		}
 		p.advance()
 		if i >= 60 {
-			p.reconcile(uint32(i-58), uint32(max(1, i-70)), 100+(i-59)*8, 100)
+			p.reconcile(uint32(i-58), 1, 100+(i-59)*8, 100)
 		}
 		if p.x != 108+i*8 {
 			t.Fatalf("tick %d, x %d", i, p.x)
 		}
 	}
-	p.steer(k.aim(now.Add(2500*time.Millisecond), &p, -1, 0))
+	p.steer(course(&p, -1, 0))
 	p.advance()
 	if p.x != 692 {
 		t.Fatal(p.x)
+	}
+	p.steer(course(&p, 0, 0))
+	p.advance()
+	if p.x != 692 {
+		t.Fatal("brake failed")
 	}
 }
 
@@ -351,7 +354,9 @@ func TestQuitDuringStartup(t *testing.T) {
 	done := make(chan error, 1)
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
-	go func() { done <- play(ctx, nil, events, client.Config{BaseURL: base, Region: "us", Protocol: client.WebSocket}) }()
+	go func() {
+		done <- play(ctx, nil, events, client.Config{BaseURL: base, Region: "us", Protocol: client.WebSocket})
+	}()
 	for _, want := range []string{"waiting", "closed"} {
 		select {
 		case got := <-status:

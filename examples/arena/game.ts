@@ -1,5 +1,5 @@
-import { LocalShip, Steering } from './steering.ts';
-import { BinaryView, SessionLink, type WebTransport, MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken, WasmSessionRunner } from '@millsmess/client/browser';
+import { LocalShip, Steering, Pickups } from './steering.ts';
+import { BinaryView, SessionLink, type WebTransport, MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken, loadGameWasm, WasmSessionRunner } from '@millsmess/client/browser';
 import { destination, unpack, type Snapshot } from './wire.ts';
 const baseline = new BinaryView();
 let pending: {sequence: number; bytes: Uint8Array; sent: number} | undefined;
@@ -12,6 +12,7 @@ const canvas = document.querySelector('canvas')!,
   ctx = canvas.getContext('2d')!;
 const palette = ['#93ffbf', '#ff89b9', '#8bb1ff', '#eb9dff', '#ff9e74', '#8ff3ff'];
 const labels = ['Lime', 'Rose', 'Cobalt', 'Iris', 'Ember', 'Ice'];
+let pickups: Pickups, bonus = 0;
 let ws: MillsClient, ship: LocalShip, me: string, room: string, state: Snapshot;
 let attached = false,
   ticket: string,
@@ -126,6 +127,14 @@ function snapshot(tick:number,ack:number,next:Snapshot) {
   if (pending && ack >= pending.sequence) pending = undefined;
   const self = state.Players.find(p=>p.ID===me);
   if (self) ship.reconcile(tick, ack, [self.X, self.Y]);
+  predictPickups(performance.now(), true);
+}
+function predictPickups(now: number, refresh = false) {
+  const local = ship.sample(1);
+  if (local) pickups.update(state.Stars, [Math.round(local.x), Math.round(local.y)], now);
+  const next = pickups.bonus(now);
+  if (!refresh && bonus === next) return;
+  bonus = next;
   updateBoard();
 }
 async function wake<T>(call:()=>Promise<T>) {
@@ -143,10 +152,14 @@ async function start() {
   const mode=protocol(), selected=setup.querySelector<HTMLInputElement>('input[name=server]:checked')!.value;
   const [guest, session, directory] = await Promise.all([
     issueGuestToken(),
-    WasmSessionRunner.load('/skiff.wasm'),
+    loadGameWasm<{
+      step(x: number, y: number, tx: number, ty: number): number;
+      hit(x: number, y: number, sx: number, sy: number): number;
+    }>('/skiff.wasm', {step: 4, hit: 4}),
     listRegions(),
   ]);
-  ship = new LocalShip(session);
+  ship = new LocalShip(new WasmSessionRunner(session.step));
+  pickups = new Pickups(session.hit);
   room = params.get('room') ?? '';
   me = guest.playerId;
   ws = await MillsClient.connect(guest.token, {
@@ -268,7 +281,7 @@ $('invite').onclick = async () => {
   }
 };
 function updateBoard() {
-  const list = state.Players.toSorted((a, b) => b.Score - a.Score);
+  const list = state.Players.map(p => p.ID === me ? {...p, Score: p.Score + bonus} : p).toSorted((a, b) => b.Score - a.Score);
   const key = JSON.stringify(list.map((p) => [p.ID, p.Seat, p.Score, p.Camera])) + state.Node;
   if (key === lastBoard) return;
   lastBoard = key;
@@ -380,7 +393,9 @@ function draw(t: number) {
   const blend = 1 - Math.exp(-elapsed / 30);
   ctx.drawImage(sky, 0, 0, 960, 540);
   if (!state) return;
-  for (const [x, y] of state.Stars) {
+  predictPickups(t);
+  for (const [i, [x, y]] of state.Stars.entries()) {
+    if (pickups.hidden(i, t)) continue;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(0.16 * Math.sin(t * 0.002 + x));

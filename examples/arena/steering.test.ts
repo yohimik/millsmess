@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { loadGameWasm, WasmSessionRunner } from '@millsmess/client/browser';
-import { LocalShip, Steering } from './steering.ts';
+import { LocalShip, Steering, Pickups } from './steering.ts';
 
 test('the most recent direction wins even when the previous key repeats', () => {
   const keys = new Steering();
@@ -96,4 +96,23 @@ test('edge targets are identical to the packed destination and stop generating i
   assert.equal(ship.advance([-1, 0]), undefined);
   assert.equal(ship.sequence, 1);
   assert.equal(ship.sample(1)!.x, 20);
+});
+
+test('Wasm pickup previews once, then reconciles replacement and rejected pickups', async () => {
+  const wasm = await readFile(new URL('./public/skiff.wasm', import.meta.url));
+  const {hit} = await loadGameWasm<{hit(x:number,y:number,sx:number,sy:number):number}>(
+    Uint8Array.from(wasm).buffer, {hit:4});
+  const p = new Pickups(hit);
+  p.update([[100,100]], [75,100], 0);
+  assert.equal(p.bonus(0),0);
+  p.update([[100,100]], [76,100], 1);
+  assert.equal(p.hidden(0,1),true);
+  p.update([[100,100]], [160,100], 400);
+  assert.equal(p.bonus(400),1);
+  p.update([[320,320]], [160,100], 500);
+  assert.equal(p.bonus(500),0);
+  p.update([[320,320]], [320,320], 600);
+  p.update([[320,320]], [320,320], 1700);
+  assert.equal(p.hidden(0,1700),false);
+  assert.equal(p.bonus(1700),0);
 });

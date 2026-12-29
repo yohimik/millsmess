@@ -255,6 +255,16 @@ func Connect(ctx context.Context, cfg Config) (*Session, error) {
 			cfg.Region = "eu"
 		}
 	}
+	// Guest issuance and regional discovery are independent HTTP requests.
+	var guest struct {
+		Data struct{ IssueGuestToken c.GuestAccess }
+	}
+	auth, stop := context.WithCancel(ctx)
+	defer stop()
+	issued := make(chan error, 1)
+	go func() {
+		issued <- request(auth, cfg.BaseURL, "/graphql", `{"query":"mutation { issueGuestToken { playerId token expiresAt } }"}`, &guest)
+	}()
 	if cfg.SocketURL == "" {
 		d, err := Directory(ctx, cfg.BaseURL)
 		if err != nil {
@@ -269,10 +279,7 @@ func Connect(ctx context.Context, cfg Config) (*Session, error) {
 			}
 		}
 	}
-	var guest struct {
-		Data struct{ IssueGuestToken c.GuestAccess }
-	}
-	if err := request(ctx, cfg.BaseURL, "/graphql", `{"query":"mutation { issueGuestToken { playerId token expiresAt } }"}`, &guest); err != nil {
+	if err := <-issued; err != nil {
 		return nil, err
 	}
 	if guest.Data.IssueGuestToken.Token == "" {
@@ -323,22 +330,36 @@ func (s *Session) attach(cfg Config, token string) error {
 	if err != nil {
 		return err
 	}
-	for _, mode := range []Protocol{TCP, UDP} {
-		if !cfg.Compare && mode != s.mode {
-			continue
-		}
-		if err = s.openNative(ack, mode); err != nil && mode == s.mode {
+	if s.mode == TCP || s.mode == UDP {
+		if err = s.openNative(ack, s.mode); err != nil {
 			return err
 		}
 	}
-	var pc *webrtc.PeerConnection
-	if cfg.Compare || s.mode == OrderedRTC || s.mode == UnorderedRTC {
-		pc, err = s.offer(ticket)
-		if err != nil && (s.mode == OrderedRTC || s.mode == UnorderedRTC) {
-			return err
+	// Start the selected path first. A blocked comparison port must never
+	// hold up admission or delay the first frame from the selected transport.
+	if cfg.Compare {
+		for _, mode := range []Protocol{TCP, UDP} {
+			if mode != s.mode {
+				go s.openNative(ack, mode)
+			}
 		}
 	}
-	go s.receive(pc)
+	answer := make(chan *webrtc.PeerConnection, 1)
+	if s.mode == OrderedRTC || s.mode == UnorderedRTC {
+		pc, err := s.offer(ticket)
+		if err != nil {
+			return err
+		}
+		answer <- pc
+	} else if cfg.Compare {
+		go func() {
+			pc, _ := s.offer(ticket)
+			answer <- pc
+		}()
+	} else {
+		close(answer)
+	}
+	go s.receive(answer)
 	go s.measure()
 	return nil
 }
@@ -356,7 +377,9 @@ func (s *Session) openNative(ack response, mode Protocol) error {
 		return errors.New("native transport unavailable")
 	}
 	codec := native.NewRecords(secret, string(mode), true)
-	if mode == UDP && ack.Options == native.KCPOptions {
+	// Compact game frames and probes share the listener's direct datagram
+	// path. Avoid KCP's initial stream setup and OOB transmit queue.
+	if mode == UDP && ack.Options == native.KCPOptions && !s.compact {
 		send, err := native.DialGame(s.ctx, ack.NativeAddress, codec.ID, func(data []byte) {
 			s.packet(UDP, codec.Open(data))
 		})
@@ -452,7 +475,8 @@ func (s *Session) offer(ticket string) (*webrtc.PeerConnection, error) {
 	return pc, s.send(c.MessageTypeMediaDescription, object{"stream": 65535, "ticket": ticket, "description": object{"type": "offer", "sdp": pc.LocalDescription().SDP}})
 }
 
-func (s *Session) receive(pc *webrtc.PeerConnection) {
+func (s *Session) receive(answered <-chan *webrtc.PeerConnection) {
+	var pc *webrtc.PeerConnection
 	defer s.cancel()
 	for {
 		name, body, err := s.read()
@@ -461,6 +485,14 @@ func (s *Session) receive(pc *webrtc.PeerConnection) {
 		}
 		switch name {
 		case c.MessageTypeMediaDescription:
+			if answered != nil {
+				select {
+				case pc = <-answered:
+					answered = nil
+				case <-s.ctx.Done():
+					return
+				}
+			}
 			var answer c.MediaDescriptionData
 			if pc != nil && json.Unmarshal(body, &answer) == nil {
 				pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: answer.Description.Sdp})

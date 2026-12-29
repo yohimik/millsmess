@@ -140,3 +140,33 @@ export class LocalShip {
 function between(start: number, end: number, value: number) {
   return Math.max(Math.min(start, end), Math.min(Math.max(start, end), value));
 }
+
+// Hide a collected star on the predicted step. Keep server state immutable
+// so a rival winning the race or a missed input can undo the preview.
+export class Pickups {
+  private contacts = new Map<number, {star: Point; until: number}>();
+  private readonly hit: (x: number, y: number, sx: number, sy: number) => number;
+  constructor(hit: Pickups['hit']) { this.hit = hit; }
+
+  update(stars: readonly Point[], position: Point, now: number) {
+    for (const [i, contact] of this.contacts) {
+      if (!stars[i] || !same(contact.star, stars[i])) this.contacts.delete(i);
+    }
+    for (let i = 0; i < stars.length; i++) {
+      const star = stars[i], contact = this.contacts.get(i);
+      if (this.hit(...position, ...star)) {
+        if (!contact) this.contacts.set(i, {star, until: now + 1000});
+      } else if (contact && contact.until <= now) this.contacts.delete(i);
+    }
+  }
+
+  hidden(index: number, now: number) {
+    return (this.contacts.get(index)?.until ?? 0) > now;
+  }
+
+  bonus(now: number) {
+    let count = 0;
+    for (const contact of this.contacts.values()) if (contact.until > now) count++;
+    return count;
+  }
+}

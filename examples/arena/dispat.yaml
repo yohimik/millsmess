@@ -34,7 +34,9 @@ scripts:
   test:coverage:
     - dispat exec coverage --in root
     - dispat exec coverage-badge --in root
-  smoke: node ../../tests/integration/smoke.ts
+  smoke:
+    - node ../../tests/integration/smoke.ts
+    - go run ./desktop -smoke -protocol udp -server "http://127.0.0.1:${MME_NOTARY_PORT:-8082}" -socket "ws://127.0.0.1:${MME_US_PORT:-8080}/"
   desktop: |
     set -eu
     export CGO_ENABLED=0

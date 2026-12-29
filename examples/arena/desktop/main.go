@@ -124,7 +124,7 @@ func (b *board) draw(s tcell.Screen, room, me string, mode client.Protocol, ping
 		}
 		printAt(s, p.Seat*12, h-2, color, fmt.Sprintf("%s P%d · %d", ship, p.Seat+1, p.Score))
 	}
-	printAt(s, 0, h-1, tcell.ColorSilver, "Arrows / WASD  Steer    Click  Set course    Esc  Quit")
+	printAt(s, 0, h-1, tcell.ColorSilver, "Arrows / WASD  Cruise    Space  Stop    Click  Aim    Esc  Quit")
 	s.Show()
 }
 
@@ -281,12 +281,15 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 	var local prediction
 	var screen display
 	var retry time.Time
-	var keys keyboard
 	var presented board
 	var nextStep time.Time
 	draw := time.NewTicker(time.Second / 60)
 	defer draw.Stop()
 	send := func(x, y int) error {
+		x, y = game.Target(x, y)
+		if local.seq != 0 && x == local.tx && y == local.ty {
+			return nil
+		}
 		local.steer(x, y)
 		retry = time.Now().Add(150 * time.Millisecond)
 		return link.Input(local.seq, game.Point(local.tx, local.ty))
@@ -315,6 +318,8 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 						dy = -1
 					case e.Key() == tcell.KeyDown || e.Rune() == 's':
 						dy = 1
+					case e.Rune() == ' ':
+						// Brake at the predicted position.
 					default:
 						continue
 					}
@@ -322,13 +327,12 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 					if time.Since(e.When()) > 150*time.Millisecond {
 						continue
 					}
-					if err := send(keys.aim(e.When(), &local, dx, dy)); err != nil {
+					if err := send(course(&local, dx, dy)); err != nil {
 						return err
 					}
 				}
 			case *tcell.EventMouse:
 				if local.tick != 0 && e.Buttons() == tcell.Button1 {
-					keys = keyboard{}
 					x, y := e.Position()
 					w, h := s.Size()
 					if err := send(x*960/max(1, w-1), (y-5)*540/max(1, h-9)); err != nil {

@@ -2,25 +2,14 @@ package main
 
 import (
 	"math"
-	"time"
 
 	"github.com/yohimik/millsmess/examples/arena/game"
 )
 
-// Terminals report presses and repeats, but generally no releases. Bridge
-// the initial repeat delay, then keep the coast short when repeats end.
-type keyboard struct {
-	dx, dy int
-	last   time.Time
-}
-
-func (k *keyboard) aim(now time.Time, p *prediction, dx, dy int) (int, int) {
-	distance := 96
-	if dx == k.dx && dy == k.dy && now.Sub(k.last) < 550*time.Millisecond {
-		distance = 24
-	}
-	k.dx, k.dy, k.last = dx, dy, now
-	return p.x + dx*distance, p.y + dy*distance
+// Terminal key-up events are unreliable. An arrow sets a persistent course,
+// and Space brakes. Repeats never shorten or extend the same destination.
+func course(p *prediction, dx, dy int) (int, int) {
+	return game.Target(p.x+dx*960, p.y+dy*540)
 }
 
 // A destination persists across simulation ticks. Its sequence acknowledges
