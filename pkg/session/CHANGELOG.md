@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/session/v1.0.0-rc.3 (2026-12-29)
+
+### Features
+
+- support open rooms and predicted collection state
+
+
 ## pkg/session/v1.0.0-rc.2 (2026-12-29)
 
 ### Features
