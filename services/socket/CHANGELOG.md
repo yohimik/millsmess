@@ -1,5 +1,20 @@
 # Changelog
 
+## services/socket/v1.0.0-rc.5 (2026-12-29)
+
+### Features
+
+- honor the configured local game region
+
+### Dependencies
+
+- ports: 1.0.0-rc.1 -> 1.0.0-rc.2
+- contracts: 1.0.0-rc.1 -> 1.0.0-rc.2
+- bus: 1.0.0-rc.1 -> 1.0.0-rc.2
+- dgrrws: 1.0.0-rc.1 -> 1.0.0-rc.2
+- placement: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## services/socket/v1.0.0-rc.4 (2026-12-29)
 
 ### Fixes
