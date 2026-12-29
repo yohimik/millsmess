@@ -375,6 +375,24 @@ const play: Flow[] = [
     ]
   },
   {
+    id:'PrivateSessionEvents', name:'Deliver private player and team events',
+    summary:'The Engine sends a personal view to one attachment and shares live events only with the current team.',
+    description:'Classroom uses a team per breakout room. Engine checks the sender’s drawing grant and board generation. Reliable player-specific updates repair missing strokes and carry the authorized roster. The ten-video page is independent of audio within a team. Neither the teacher nor students receive media outside their current team. These game packets use WebRTC after attachment.',
+    steps:[
+      ['Engine','Player','AttachAck','Own seat in an open session'],
+      ['Player','Engine',null,'Join the lesson on the ordered data channel'],
+      ['Engine','Player',null,'Private roster and current whiteboard'],
+      ['Owner','Engine',null,'Grant drawing access to this player'],
+      ['Player','Engine',null,'Unordered marker segment'],
+      ['Engine','Engine',null,'Validate permission and resolve the current team'],
+      ['Engine','Peer',null,'Live ink for a teammate'],
+      ['Owner','Engine',null,'Move the player to another team'],
+      ['Engine','Engine',null,'Revoke old media and discard queued old-room data'],
+      ['Engine','Player',null,'New private roster and board history'],
+      ['Engine','Peer',null,'Updated roster without the moved player']
+    ]
+  },
+  {
     id:'SimulationRepair', name:'Recover a missing state baseline',
     summary:'A client requests a full update when a delta cannot be applied.',
     description:'On reconnect, an invalid patch or a missing baseline the client requests a fresh view. Only that client receives a full response. In Staring Contest the ordered WebRTC state channel carries the one-byte request and eight-byte reply. The standard envelope uses InputFrame.resync.',

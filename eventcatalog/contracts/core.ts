@@ -8,9 +8,9 @@ export const services: Record<string, string> = {
   Engine: 'Runs the authoritative simulation, manages attachments and media, and moves whole sessions under pressure.'
 };
 export const entities = {
-  Room: 'Inspector keeps the lobby, its owner and membership across successive sessions. Membership alone does not grant a seat.',
-  Session: 'One run in a room. Exactly one Engine may advance the tick under the current lease and epoch.',
-  SessionPlayer: 'An admitted player or viewer. A reconnect replaces the attachment generation while preserving the seat.',
+  Room: 'Inspector keeps the lobby, its owner and membership across successive sessions. Membership alone does not grant a seat. A zero maxPlayers means no fixed cap when the game allows it.',
+  Session: 'One run in a room. Exactly one Engine may advance the tick under the current lease and epoch. Private game events target one player or members of one team. The server resolves membership before sending.',
+  SessionPlayer: 'An admitted player or viewer. Open sessions page membership outside the attachment acknowledgement. A reconnect replaces the attachment generation while preserving the seat.',
   GameProfile: 'Admission uses the declared simulation encoding, tick and send rates, capacity and move policy.',
 };
 
@@ -72,7 +72,7 @@ const identifier = (name: keyof typeof identifiers) => ref(name);
 const counter = ref('Counter'), time = ref('Timestamp'), digest = ref('Digest');
 const bytes = ref('Bytes'), flag: Schema = { type: 'boolean' }, token = str(4096);
 const role = ref('Role'), encoding = ref('SimulationEncoding'), rate = int(1,128);
-const seat = int(0,255), byte = int(0,255), revision = { revision: counter };
+const seat = int(0,4294967295), byte = int(0,255), revision = { revision: counter };
 const session = { sessionId: identifier('SessionID') }, room = { roomId: identifier('RoomID') }, player = { playerId: identifier('PlayerID') };
 const owner = { ...session, engineId: identifier('EngineID'), ownerEpoch: counter };
 const write = { idempotencyKey: identifier('IdempotencyKey') }, change = { ...write, ...room };
@@ -95,9 +95,9 @@ const definitions: Fields = {
   Role: choice('player','spectator','observer'),
   SimulationEncoding: choice('binary','json'),
   Lane: choice('reliable-ordered','reliable-unordered','unreliable-sequenced'),
-  RoomSettings: closed({ visibility: choice('public','unlisted'), maxPlayers: int(1,256), maxSpectators: int(0,256) }),
+  RoomSettings: closed({ visibility: choice('public','unlisted'), maxPlayers: int(0,4294967295), maxSpectators: int(0,256) }),
   Room: closed({ ...room, profileId:identifier('ProfileID'), ownerProfileId:identifier('ProfileID'), regionId:identifier('RegionID'), gameId:identifier('GameID'), settings:ref('RoomSettings'), state:choice('open','locked','closed'), ...revision, 'sessionId?':identifier('SessionID') }),
-  GameProfile: closed({ ...build, simulationEncoding:encoding, tickRate:rate, sendRate:rate, migratable:flag, maxPlayers:int(1,256) }),
+  GameProfile: closed({ ...build, simulationEncoding:encoding, tickRate:rate, sendRate:rate, migratable:flag, maxPlayers: int(0,4294967295) }),
   Session: closed({ ...owner, ...room, ...build, tick:counter, state:choice('allocating','loading','active','suspended','moving','ending','ended','failed','faulted') }),
   SessionPlayer: closed({ ...player, role, host:flag, 'seat?':seat, 'viewerIndex?':seat, generation:counter, joinedAtTick:counter }),
   SessionTransport: choice('websocket','tcp','udp','webrtc-ordered','webrtc-unordered'),
@@ -347,10 +347,10 @@ event('AttachAck',outbound,{ 'transportKey?':bytes, 'nativeAddress?':str(256), r
   syncModel:choice('server-authoritative','lockstep'), role:literal('predicted'), seed:counter, roster:list(ref('SessionPlayer'),576), options:bytes, resumeToken:token },
   'Establish a generation, clock and recovery token.', 'A native attachment receives a fresh confidential transportKey over the authenticated control link. Never log it. Drop frames from earlier generations. Keep the token secret and reset per-lane sequences, preserving the input sequence. For compact games verify the layout hash and request the initial baseline on the negotiated state channel. sendRate limits how often changes can arrive.');
 event('Detach',both(routes.attachment),{ reason:label },'Close one attachment.', 'A transport loss can retain a seat for the resume window. A committed leave is terminal.');
-event('HostEvents',outbound,{ tick:counter, events:list(ref('HostEvent'),256,1) },'Deliver visible host decisions before a state update.', 'Replay events at their authoritative ticks. Respect group visibility and apply rate changes before prediction.');
+event('HostEvents',outbound,{ tick:counter, events:list(ref('HostEvent'),256,1) },'Deliver visible host decisions before a state update.', 'Replay events at their authoritative ticks. Engine filters private events by player ID or current team before delivery. Recheck membership on retry. Never include a private event in a public snapshot. Apply rate changes before prediction.');
 event('Desync',outbound,{ tick:counter, digest },'Report a lockstep digest mismatch.', 'Pause divergent prediction and restore from an authoritative SessionSnapshot.');
 event('SessionMoving',outbound,{ ...session, claimId:identifier('ClaimID'), freezeTick:counter },'Pause attachments for a whole-session move.', 'Freeze at the final snapshot tick. A client missing its redirect can request GetSessionTicket after five seconds.');
-event('SessionRoster',outbound,{ ...session, ...revision, players:list(ref('SessionPlayer'),576) },'Publish the visible roster to an attachment.', 'Omit hidden observers and filter by visibility. Receiving a roster never grants host rights.');
+event('SessionRoster',outbound,{ ...session, ...revision, players:list(ref('SessionPlayer'),576) },'Publish the visible roster to an attachment.', 'Omit hidden observers and filter by visibility. The list bound applies to each message. Open sessions can stream private roster chunks. Receiving a roster never grants host rights.');
 event('SessionEnded',outbound,result,'Share the accepted final result with live attachments.', 'Emit only after Inspector accepts ReportSessionResult. Drain the reliable queue before closing attachments.');
 const signal = both([['client','Socket','Session'],['Socket','Engine','Session']]);
 event('MediaDescription',signal,{ description:ref('MediaSDP'), 'ticket?':token },

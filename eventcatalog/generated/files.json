@@ -235,6 +235,7 @@
   "flows/MediaSignaling/index.mdx",
   "flows/MoveAborted/index.mdx",
   "flows/PlacementRefused/index.mdx",
+  "flows/PrivateSessionEvents/index.mdx",
   "flows/ResumeSeat/index.mdx",
   "flows/RoomBlock/index.mdx",
   "flows/RoomDiscovery/index.mdx",

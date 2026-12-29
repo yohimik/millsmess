@@ -23,7 +23,7 @@ Wire name `v1:session.roster`
 
 ## Handling
 
-Omit hidden observers and filter by visibility. Receiving a roster never grants host rights.
+Omit hidden observers and filter by visibility. The list bound applies to each message. Open sessions can stream private roster chunks. Receiving a roster never grants host rights.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 

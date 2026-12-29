@@ -282,8 +282,8 @@
         },
         "maxPlayers": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 256
+          "minimum": 0,
+          "maximum": 4294967295
         },
         "maxSpectators": {
           "type": "integer",
@@ -373,8 +373,8 @@
         },
         "maxPlayers": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 256
+          "minimum": 0,
+          "maximum": 4294967295
         }
       },
       "required": [
@@ -454,12 +454,12 @@
         "seat": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 255
+          "maximum": 4294967295
         },
         "viewerIndex": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 255
+          "maximum": 4294967295
         },
         "generation": {
           "$ref": "#/$defs/Counter"

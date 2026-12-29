@@ -23,7 +23,7 @@ Wire name `v1:host.events`
 
 ## Handling
 
-Replay events at their authoritative ticks. Respect group visibility and apply rate changes before prediction.
+Replay events at their authoritative ticks. Engine filters private events by player ID or current team before delivery. Recheck membership on retry. Never include a private event in a public snapshot. Apply rate changes before prediction.
 
 Reject unknown fields or versions before dispatch. Correlate replies with the request message ID. Never derive authority from client payloads.
 

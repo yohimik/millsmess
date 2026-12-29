@@ -870,7 +870,7 @@
     ],
     "delivery": "control",
     "summary": "Deliver visible host decisions before a state update.",
-    "semantics": "Replay events at their authoritative ticks. Respect group visibility and apply rate changes before prediction."
+    "semantics": "Replay events at their authoritative ticks. Engine filters private events by player ID or current team before delivery. Recheck membership on retry. Never include a private event in a public snapshot. Apply rate changes before prediction."
   },
   {
     "id": "Desync",
@@ -918,7 +918,7 @@
     ],
     "delivery": "control",
     "summary": "Publish the visible roster to an attachment.",
-    "semantics": "Omit hidden observers and filter by visibility. Receiving a roster never grants host rights."
+    "semantics": "Omit hidden observers and filter by visibility. The list bound applies to each message. Open sessions can stream private roster chunks. Receiving a roster never grants host rights."
   },
   {
     "id": "SessionEnded",

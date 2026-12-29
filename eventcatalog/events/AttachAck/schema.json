@@ -357,12 +357,12 @@
         "seat": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 255
+          "maximum": 4294967295
         },
         "viewerIndex": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 255
+          "maximum": 4294967295
         },
         "generation": {
           "$ref": "#/$defs/Counter"
