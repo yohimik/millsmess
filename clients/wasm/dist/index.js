@@ -36,6 +36,7 @@ export class WasmSessionRunner {
     target;
     sequence = 0;
     tick = -1;
+    acknowledged = 0;
     current;
     constructor(step) {
         this.step = step;
@@ -59,18 +60,31 @@ export class WasmSessionRunner {
         }
         if (!this.target)
             return;
-        this.history.push({ sequence: this.sequence, target: this.target });
-        if (this.history.length > 32)
-            this.history.shift();
+        const before = this.current;
         this.advance(this.target);
+        if (!target && before[0] === this.current[0] && before[1] === this.current[1])
+            return;
+        this.history.push({ sequence: this.sequence, target: this.target, position: this.current });
+        if (this.history.length > 96)
+            this.history.shift();
     }
     reconcile(tick, acknowledged, authoritative) {
-        if (tick <= this.tick)
+        if (tick <= this.tick || acknowledged < this.acknowledged)
             return;
         this.tick = tick;
+        this.acknowledged = acknowledged;
+        // A destination can drive many ticks. An ack confirms the command,
+        // while the matching position identifies the last confirmed step.
+        while (this.history.length && this.history[0].sequence <= acknowledged) {
+            const confirmed = this.history.shift();
+            if (confirmed.sequence === acknowledged && confirmed.position[0] === authoritative[0] &&
+                confirmed.position[1] === authoritative[1])
+                return;
+        }
         this.current = authoritative;
-        this.history = this.history.filter(input => input.sequence > acknowledged);
-        for (const input of this.history)
+        for (const input of this.history) {
             this.advance(input.target);
+            input.position = this.current;
+        }
     }
 }

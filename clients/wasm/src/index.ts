@@ -38,10 +38,11 @@ type Step = (x: number, y: number, tx: number, ty: number) => number;
  * The server owns the tick, roster and score. Only local movement is replayed.
  */
 export class WasmSessionRunner {
-  private history: { sequence: number; target: Position }[] = [];
+  private history: { sequence: number; target: Position; position: Position }[] = [];
   private target?: Position;
   private sequence = 0;
   private tick = -1;
+  private acknowledged = 0;
   private current?: Position;
 
   constructor(private readonly step: Step) {}
@@ -66,16 +67,28 @@ export class WasmSessionRunner {
       this.target = target;
     }
     if (!this.target) return;
-    this.history.push({ sequence: this.sequence, target: this.target });
-    if (this.history.length > 32) this.history.shift();
+    const before = this.current;
     this.advance(this.target);
+    if (!target && before[0] === this.current[0] && before[1] === this.current[1]) return;
+    this.history.push({ sequence: this.sequence, target: this.target, position: this.current });
+    if (this.history.length > 96) this.history.shift();
   }
 
   reconcile(tick: number, acknowledged: number, authoritative: Position) {
-    if (tick <= this.tick) return;
+    if (tick <= this.tick || acknowledged < this.acknowledged) return;
     this.tick = tick;
+    this.acknowledged = acknowledged;
+    // A destination can drive many ticks. An ack confirms the command,
+    // while the matching position identifies the last confirmed step.
+    while (this.history.length && this.history[0].sequence <= acknowledged) {
+      const confirmed = this.history.shift()!;
+      if (confirmed.sequence === acknowledged && confirmed.position[0] === authoritative[0] &&
+          confirmed.position[1] === authoritative[1]) return;
+    }
     this.current = authoritative;
-    this.history = this.history.filter(input => input.sequence > acknowledged);
-    for (const input of this.history) this.advance(input.target);
+    for (const input of this.history) {
+      this.advance(input.target);
+      input.position = this.current;
+    }
   }
 }

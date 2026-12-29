@@ -15,6 +15,7 @@ export declare class WasmSessionRunner {
     private target?;
     private sequence;
     private tick;
+    private acknowledged;
     private current?;
     constructor(step: Step);
     static load(url: string | URL): Promise<WasmSessionRunner>;
