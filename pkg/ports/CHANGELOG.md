@@ -1,5 +1,16 @@
 # Changelog
 
+## pkg/ports/v1.0.0-rc.2 (2026-12-29)
+
+### Features
+
+- support filtered media subscriptions
+
+### Dependencies
+
+- contracts: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## pkg/ports/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
