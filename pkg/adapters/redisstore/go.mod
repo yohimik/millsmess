@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/alicebob/miniredis/v2 v2.35.0
 	github.com/redis/go-redis/v9 v9.17.3
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3
 )
 
 require (
