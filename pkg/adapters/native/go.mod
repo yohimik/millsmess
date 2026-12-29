@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/panjf2000/gnet/v2 v2.10.1
-	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.1
 )
 
 require (

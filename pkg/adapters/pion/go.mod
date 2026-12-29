@@ -3,10 +3,10 @@ module github.com/yohimik/millsmess/pkg/adapters/pion
 go 1.27.5
 
 require (
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.1
 	github.com/pion/rtcp v1.2.21
 	github.com/pion/webrtc/v4 v4.2.31
-	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.1
 )
 
 require (

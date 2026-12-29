@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/maurice2k/tcpserver v1.2.0
-	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.0
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.1
 )
 
 require (
