@@ -65,7 +65,7 @@ services:
       - "127.0.0.1:42200:42200/udp"
       - "127.0.0.1:42201:42201/tcp"
       - "127.0.0.1:42201:42201/udp"
-    image: millsmess/star-skiff:1.0.0-rc.5
+    image: millsmess/star-skiff:1.0.0-rc.6
     build: { context: ../.., dockerfile: examples/arena/Dockerfile }
     environment:
       <<: &backends
@@ -89,7 +89,7 @@ services:
       - "127.0.0.1:42100:42100/udp"
       - "127.0.0.1:42101:42101/tcp"
       - "127.0.0.1:42101:42101/udp"
-    image: millsmess/star-skiff:1.0.0-rc.5
+    image: millsmess/star-skiff:1.0.0-rc.6
     networks: [default, redis-eu]
     depends_on:
       <<: *storage
