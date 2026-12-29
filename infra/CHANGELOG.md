@@ -1,5 +1,12 @@
 # Changelog
 
+## infra/v1.0.0-rc.3 (2026-12-29)
+
+### Fixes
+
+- disable COS Docker live restore before Swarm init and join
+
+
 ## infra/v1.0.0-rc.2 (2026-12-29)
 
 ### Fixes
