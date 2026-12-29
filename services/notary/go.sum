@@ -73,8 +73,8 @@ github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 h1:lHP+0xzG4UVOrtlfVqeEOE1xBm+7qOY
 github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1/go.mod h1:cggCQU22SdJqgJeZsxHO8RJFmjWxzcgkwmqIs4XkXOA=
 github.com/yohimik/kit/pkg/service v1.0.0-rc.3 h1:qBK0tXFkAslRo/HgaMJNyD4DbtVvYAg+ittt1np0ook=
 github.com/yohimik/kit/pkg/service v1.0.0-rc.3/go.mod h1:O+gMLQAqtXmRicWVHU97p+jXapx/SIjNR1hwwMgdLtU=
-github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.3 h1:TCJrBJemOV0p0wRIldhMLGrCyImJiNlB6WEYHq4Qy5U=
-github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.3/go.mod h1:5XIzXcB6OAptuTGkBtnvgWVa7Sm7PY8cWkjJeFqPJnk=
+github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.4 h1:gRRYJ3MIyAfM0WmaI1qtVDUZfks957mMjEFZUxb5CIg=
+github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.4/go.mod h1:5XIzXcB6OAptuTGkBtnvgWVa7Sm7PY8cWkjJeFqPJnk=
 github.com/yohimik/millsmess/pkg/adapters/guestapi v1.0.0-rc.1 h1:ucx18r2ioeHtlGIe2uz4123JWcwIjU/kj71rQZVY6XI=
 github.com/yohimik/millsmess/pkg/adapters/guestapi v1.0.0-rc.1/go.mod h1:WCYfOPgGU+jD/1TlL1fldTJvJeoxAGXF/+qzkyzucSs=
 github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.1 h1:nrCaH0hJ/A4yxMib1cLiXsKL4AIoGIKRnJsxGIFL43s=
