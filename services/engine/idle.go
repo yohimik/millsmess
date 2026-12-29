@@ -31,6 +31,9 @@ func (p *pool) manageIdle(ctx context.Context, group Power) {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
+			if p.scaling != nil && p.scaling.refresh(ctx, p, now) {
+				continue
+			}
 			p.checkIdle(ctx, group, now)
 		}
 	}

@@ -12,8 +12,9 @@ import (
 )
 
 type BackendConfig struct {
-	QueueConfig queue.Config
-	Redis       string
+	QueueConfig   queue.Config
+	Redis         string
+	RedisPassword string
 	// Repositories supplied by the caller remain caller-owned.
 	Repositories ports.EngineRepositories
 }
@@ -38,7 +39,7 @@ func (cfg BackendConfig) Open(s *server.Server, inbox string) (Backends, error) 
 	}
 	s.OnClose(q.Close)
 	if cfg.Repositories == nil {
-		repositories := redisstore.Open(addr)
+		repositories := redisstore.OpenAuthenticated(addr, cfg.RedisPassword)
 		s.OnClose(repositories.Close)
 		cfg.Repositories = repositories
 	}

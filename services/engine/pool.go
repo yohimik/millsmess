@@ -26,6 +26,8 @@ func now() c.Timestamp { return stamp(time.Now()) }
 // pool holds live games that can move between workers in one process.
 // Operations acquire the pool lock before a room lock. Ticks only lock the room.
 type pool struct {
+	pressure   atomic.Int32
+	scaling    *scaler
 	paths      gamePaths
 	module     sessionengine.Module
 	profile    session.Profile

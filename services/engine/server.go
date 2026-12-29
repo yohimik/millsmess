@@ -50,6 +50,7 @@ func run(ctx context.Context, args []string, module sessionengine.Module) error 
 }
 
 type Config struct {
+	Fleet                           FleetConfig
 	Power                           Power
 	Hooks                           []RegisterHooks
 	Zone                            string
@@ -125,10 +126,12 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 		return nil, err
 	}
 	s := server.New(ctx)
+	slot := max(1, cfg.Fleet.Node)
+	cfg.Backends.QueueConfig.Node = slot
 	inbox := cfg.Backends.QueueConfig.Topic(region)
 	var b Backends
 	group := cfg.Power
-	n := newPool(module, nil).newWorker(c.EngineID(region+"-1"), limit)
+	n := newPool(module, nil).newWorker(c.EngineID(region+"-"+strconv.Itoa(slot)), limit)
 	n.region = c.RegionID(region)
 	n.open = func(ctx context.Context) error {
 		var err error
@@ -142,6 +145,11 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 			check, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()
 			if err := group.CheckRunning(check); err != nil {
+				return err
+			}
+		}
+		if cfg.Fleet.Count > 1 {
+			if err := n.configureFleet(ctx, cfg); err != nil {
 				return err
 			}
 		}
@@ -199,10 +207,14 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 	})
 	// Only this Engine can consume its regional handoffs.
 	s.HandleFunc("GET /"+region+"/capacity", func(out http.ResponseWriter, r *http.Request) {
-		if stopped.Load() || b.Repositories.Ping(r.Context()) != nil {
+		n.mu.Lock()
+		draining := n.draining
+		n.mu.Unlock()
+		if draining || stopped.Load() || b.Repositories.Ping(r.Context()) != nil {
 			out.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
+		out.Header().Set("X-Mme-Pressure", strconv.Itoa(int(n.pressure.Load())))
 		_, _ = out.Write([]byte(strconv.Itoa(limit)))
 	})
 	s.HandleFunc("POST /"+region+"/placements/{message}", func(out http.ResponseWriter, r *http.Request) {
@@ -220,6 +232,7 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 			out.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
+		out.Header().Set("X-Mme-Pressure", strconv.Itoa(int(n.pressure.Load())))
 		if !n.occupied() {
 			out.WriteHeader(http.StatusNoContent)
 		}
