@@ -12,13 +12,26 @@ import (
 	c "github.com/yohimik/millsmess/pkg/contracts"
 )
 
-type fakePower struct{ calls []bool }
-
-func (p *fakePower) SetRunning(_ context.Context, want bool) error {
-	p.calls = append(p.calls, want)
-	return nil
+type fakePower struct {
+	wakes, cancels, busy int
+	running              bool
 }
-func TestConcurrentColdStart(t *testing.T) {
+
+func (p *fakePower) StartIfStopped(context.Context) (bool, error) {
+	p.wakes++
+	return !p.running, nil
+}
+
+func (p *fakePower) CancelStart(ctx context.Context) error {
+	p.cancels++
+	if p.cancels <= p.busy {
+		return context.DeadlineExceeded
+	}
+	return ctx.Err()
+}
+
+func coldLobby(t *testing.T) (*runtime, *fakePower, *atomic.Bool) {
+	t.Helper()
 	var online atomic.Bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if online.Load() {
@@ -27,30 +40,102 @@ func TestConcurrentColdStart(t *testing.T) {
 			w.WriteHeader(503)
 		}
 	}))
-	defer srv.Close()
+	t.Cleanup(srv.Close)
 	a := testRuntime(t)
-	a.budget = 100
 	p := &fakePower{}
 	a.fleet = &fleet{power: p, endpoint: srv.URL}
+	return a, p, &online
+}
+
+func coldRequest() *c.CreateRoom {
+	return &c.CreateRoom{Data: c.CreateRoomData{GameID: "counter", RegionID: "local", Settings: c.RoomSettings{MaxPlayers: 2}}}
+}
+
+func TestConcurrentColdStart(t *testing.T) {
+	a, power, _ := coldLobby(t)
+	a.budget = 100
+	var players [64]context.Context
 	var wg sync.WaitGroup
-	for range 64 {
+	for i := range players {
 		_, ctx := newParticipant(t, a)
+		players[i] = ctx
 		wg.Go(func() {
-			err := a.CreateRoom(ctx, &c.CreateRoom{})
+			err := a.CreateRoom(ctx, coldRequest())
 			if err == nil || err.Error() != "engine-starting" {
 				t.Errorf("unexpected readiness: %v", err)
 			}
 		})
 	}
 	wg.Wait()
-	if len(p.calls) != 1 || !p.calls[0] {
-		t.Fatal(p.calls)
+	// A repeated placement on the next probe is still one waiting socket.
+	last := players[0]
+	a.fleet.next = time.Time{}
+	if a.CreateRoom(last, coldRequest()) == nil || power.wakes != 1 || len(a.fleet.waiting) != len(players) {
+		t.Fatal(power, len(a.fleet.waiting))
 	}
-	online.Store(true)
-	if !a.fleet.ready(t.Context(), time.Now().Add(5*time.Second)) || len(p.calls) != 1 {
-		t.Fatal("failed to observe running instance")
+	for _, ctx := range players[1:] {
+		wg.Go(func() {
+			if err := a.presence(ctx, "closed"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	stale := c.Counter("0")
+	check(t, a.ReportPresence(last, &c.ReportPresence{Data: c.ReportPresenceData{State: "closed", Generation: &stale}}))
+	if power.cancels != 0 || len(a.fleet.waiting) != 1 {
+		t.Fatal("canceled with a player waiting")
+	}
+	check(t, a.presence(last, "closed"))
+	check(t, a.presence(last, "closed"))
+	if power.cancels != 1 || len(a.fleet.waiting) != 0 {
+		t.Fatal("last departure should cancel once", power)
+	}
+	_, next := newParticipant(t, a)
+	if a.CreateRoom(next, coldRequest()) == nil || power.wakes != 2 {
+		t.Fatal("a new arrival must bypass the old cooldown")
 	}
 }
+
+func TestColdStartOwnership(t *testing.T) {
+	a, power, online := coldLobby(t)
+	_, host := newParticipant(t, a)
+	if a.CreateRoom(host, &c.CreateRoom{}) != invalid || a.JoinRoom(host, &c.JoinRoom{}) == nil || power.wakes != 0 {
+		t.Fatal("invalid placements must not wake the Engine")
+	}
+	_ = a.CreateRoom(host, coldRequest())
+	online.Store(true)
+	a.fleet.next = time.Time{}
+	check(t, a.CreateRoom(host, coldRequest()))
+	code := current(host).room.code
+	check(t, a.StartSession(host, &c.StartSession{Data: c.StartSessionData{RoomID: code}}))
+	// An existing Engine can temporarily fail a probe without granting
+	// Inspector ownership of the running game.
+	power.running = true
+	online.Store(false)
+	_, visitor := newParticipant(t, a)
+	join := &c.JoinRoom{Data: c.JoinRoomData{RoomID: code, Role: "player", SimulationEncodings: &[]c.SimulationEncoding{"json"}}}
+	if err := a.JoinRoom(visitor, join); err == nil || err.Error() != "engine-starting" {
+		t.Fatal(err)
+	}
+	check(t, a.presence(visitor, "closed"))
+	check(t, a.presence(host, "closed"))
+	if power.cancels != 0 || power.wakes != 2 || len(a.fleet.waiting) != 0 {
+		t.Fatal(power)
+	}
+}
+
+func TestCancelWhileResizeBusy(t *testing.T) {
+	a, power, _ := coldLobby(t)
+	power.busy = 1
+	_, ctx := newParticipant(t, a)
+	_ = a.CreateRoom(ctx, coldRequest())
+	check(t, a.presence(ctx, "closed"))
+	if power.cancels != 2 {
+		t.Fatal("missing resize retry")
+	}
+}
+
 func TestPublicPairs(t *testing.T) {
 	a := testRuntime(t)
 	a.profile.MatchPairs = true

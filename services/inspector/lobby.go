@@ -115,6 +115,9 @@ func (a *runtime) ReportPresence(ctx context.Context, msg *c.ReportPresence) err
 		} else {
 			a.byPlayer[p.Player] = slices.DeleteFunc(peers, func(other *peer) bool { return other == p })
 		}
+		if a.fleet != nil {
+			a.fleet.leave(ctx, p)
+		}
 		a.release(ctx, p)
 	}
 	return nil
@@ -184,12 +187,12 @@ func (a *runtime) CreateRoom(ctx context.Context, q *c.CreateRoom) error {
 	p := current(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.fleet != nil && !a.fleet.ready(ctx, time.Now()) {
-		return errors.New("engine-starting")
-	}
 	d := q.Data
 	if p.room != nil || string(d.GameID) != a.profile.GameID || d.RegionID != a.region || d.Settings.MaxPlayers < 1 || d.Settings.MaxPlayers > int64(a.profile.MaxPlayers) {
 		return invalid
+	}
+	if a.fleet != nil && !a.fleet.ready(ctx, p, time.Now()) {
+		return errors.New("engine-starting")
 	}
 	// Pair creation and placement under the same lock so that simultaneous
 	// seekers cannot both become hosts. Never refill a completed pair.
@@ -303,9 +306,6 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	p := current(ctx)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.fleet != nil && !a.fleet.ready(ctx, time.Now()) {
-		return errors.New("engine-starting")
-	}
 	r := a.rooms[q.Data.RoomID]
 	a.expireEmpty(ctx, r, time.Now())
 	if r == nil || r.session == "" {
@@ -320,6 +320,9 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 
 	if len(r.players) >= r.limit || r.sealed || r.paired && r.owner != p.Player && r.reserved != "" && r.reserved != p.Player {
 		return errors.New("room-full")
+	}
+	if a.fleet != nil && !a.fleet.ready(ctx, p, time.Now()) {
+		return errors.New("engine-starting")
 	}
 	w, epoch := r.node, r.epoch
 	cost := 1 + len(r.players)
