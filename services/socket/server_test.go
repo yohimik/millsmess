@@ -72,11 +72,30 @@ func TestWebSocketPath(t *testing.T) {
 	}
 	for _, route := range []string{"", "/game/play"} {
 		cfg.WSPath = route
+		cfg.AllowedOrigin = "https://arena.example"
 		app, err := NewServer(t.Context(), cfg)
 		check(t, err)
 		defer app.Close()
 		srv := httptest.NewServer(app)
 		defer srv.Close()
+		for _, origin := range []string{"", cfg.AllowedOrigin, "https://other.example"} {
+			req, err := http.NewRequest(http.MethodHead, srv.URL+route, nil)
+			check(t, err)
+			if origin != "" {
+				req.Header.Set("Origin", origin)
+			}
+			res, err := srv.Client().Do(req)
+			check(t, err)
+			res.Body.Close()
+			want := ""
+			if origin == cfg.AllowedOrigin {
+				want = origin
+			}
+			if res.StatusCode != 204 || res.Header.Get("Cache-Control") != "no-store" ||
+				res.Header.Get("Timing-Allow-Origin") != want || res.Header.Get("Access-Control-Allow-Origin") != want {
+				t.Fatal(origin, res.Status, res.Header)
+			}
+		}
 		t.Setenv("WS_PATH", route)
 		check(t, run(t.Context(), []string{"-healthcheck", "-listen", srv.Listener.Addr().String()}))
 		for _, p := range []string{route + "/other", "/healthz", "/ws", "/graphql", "/regions", "/"} {

@@ -118,11 +118,24 @@ func start(ctx context.Context, cfg Config, ws ports.Acceptor, p *proxy, session
 		pattern = "/{$}"
 	}
 	s.HandleFunc("GET "+pattern, func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.EscapedPath() != route {
+		if r.URL.EscapedPath() != route {
 			http.NotFound(w, r)
 			return
 		}
-		if cfg.AllowedOrigin != "" && len(r.Header.Values("Origin")) == 1 && r.Header.Get("Origin") == cfg.AllowedOrigin {
+		allowed := cfg.AllowedOrigin != "" && len(r.Header.Values("Origin")) == 1 && r.Header.Get("Origin") == cfg.AllowedOrigin
+		// ServeMux also dispatches HEAD to GET. Browsers cannot issue WS
+		// control pings. A bodyless probe never starts a player connection.
+		if r.Method == http.MethodHead {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Vary", "Origin")
+			if allowed {
+				w.Header().Set("Access-Control-Allow-Origin", cfg.AllowedOrigin)
+				w.Header().Set("Timing-Allow-Origin", cfg.AllowedOrigin)
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if allowed {
 			r = r.Clone(r.Context())
 			r.Header.Del("Origin")
 		}
