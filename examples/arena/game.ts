@@ -129,11 +129,12 @@ function snapshot(tick:number,ack:number,next:Snapshot) {
   updateBoard();
 }
 async function wake<T>(call:()=>Promise<T>) {
-  for(let tries=0;;tries++) {
+  const started = Date.now();
+  for(;;) {
     try{return await call()}
     catch(e){
-      if(!(e instanceof Error)||e.message!=='engine-starting'||tries>=55)throw e;
-      $('overlay').textContent='Starting regional server… '+(tries*3)+' s';
+      if(!(e instanceof Error)||e.message!=='engine-starting'||Date.now()-started>=300000)throw e;
+      $('overlay').textContent='Starting regional server… '+Math.floor((Date.now()-started)/1000)+' s';
       await new Promise(resolve=>setTimeout(resolve,3000));
     }
   }

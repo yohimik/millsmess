@@ -247,7 +247,7 @@ func choose(ctx context.Context, s tcell.Screen, events <-chan tcell.Event, cfg 
 func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg client.Config) error {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
-	timeout := time.AfterFunc(180*time.Second, cancel)
+	timeout := time.AfterFunc(5*time.Minute, cancel)
 	defer timeout.Stop()
 	// Keep handling quit events while Connect retries a cold placement.
 	type result struct {
