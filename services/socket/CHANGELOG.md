@@ -1,5 +1,12 @@
 # Changelog
 
+## services/socket/v1.0.0-rc.1 (2026-12-29)
+
+### Fixes
+
+- measure regional latency without opening a player connection
+
+
 ## services/socket/v1.0.0-rc.0 (2026-12-29)
 
 ### Features
