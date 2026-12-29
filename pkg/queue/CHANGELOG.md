@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/queue/v1.0.0-rc.1 (2026-12-29)
+
+### Fixes
+
+- address each Engine slot by its own inbox and group
+
+
 ## pkg/queue/v1.0.0-rc.0 (2026-12-29)
 
 ### Features
