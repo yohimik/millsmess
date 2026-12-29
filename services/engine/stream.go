@@ -33,6 +33,7 @@ func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, t
 		}
 	}()
 	ctx, cancel := context.WithCancel(context.WithValue(parent, peerKey{}, p))
+	p.disconnect = cancel
 	defer cancel()
 	simulation := rate.NewLimiter(60, 60)
 	for {

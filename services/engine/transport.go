@@ -151,10 +151,10 @@ func (p *peer) receiveGame(ctx context.Context, mode c.SessionTransport, data []
 		} else if p.path.compact && data[0] == 4 {
 			seq, n := binary.Uvarint(data[1:])
 			if n > 0 && seq > 0 && seq <= 1<<32-1 && len(data) > n+1 {
-				r.game.Input(p.player.Seat, int64(seq), data[n+1:])
+				p.submit(int64(seq), data[n+1:])
 			}
 		} else if !p.path.compact && data[0] == 1 && len(data) > 5 {
-			r.game.Input(p.player.Seat, int64(binary.BigEndian.Uint32(data[1:])), data[5:])
+			p.submit(int64(binary.BigEndian.Uint32(data[1:])), data[5:])
 		}
 	}
 	tick := p.lastSent

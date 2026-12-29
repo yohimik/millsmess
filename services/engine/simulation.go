@@ -122,6 +122,7 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 	}
 	p.admission = nil
 	p.attached = true
+	p.lastInput = time.Now()
 	r.game.Join(p.player.member())
 	var roster []c.SessionPlayer
 	for _, pl := range r.players {
@@ -173,8 +174,30 @@ func (w *worker) InputFrame(ctx context.Context, m *c.InputFrame) error {
 	if m.Data.Resync {
 		p.lastView = nil
 	}
-	p.room.game.Input(p.player.Seat, seq, payload)
+	p.submit(seq, payload)
 	return nil
+}
+
+// All gameplay transports submit under the room lock. Retransmissions,
+// old sequences, pings and baseline requests cannot extend a player's stay.
+func (p *peer) submit(seq int64, payload []byte) {
+	game, seat := p.room.game, p.player.Seat
+	if seq > game.Sequence(seat) {
+		game.Input(seat, seq, payload)
+		p.lastInput = time.Now()
+	}
+}
+
+// Cancel the stream and let Serve perform the normal leave exactly once.
+// No transport I/O or roster edits occur under the simulation lock here.
+func (r *room) expireInputs(now time.Time, timeout time.Duration) {
+	for _, player := range r.players {
+		p := player.peer
+		if p.disconnect != nil && now.Sub(p.lastInput) >= timeout {
+			p.disconnect()
+			p.disconnect = nil
+		}
+	}
 }
 
 func (r *room) step(w *worker) {
@@ -182,6 +205,9 @@ func (r *room) step(w *worker) {
 	defer r.mu.Unlock()
 	if r.node.Load() != w || r.game == nil {
 		return
+	}
+	if seconds := w.profile.InputIdleSeconds; seconds > 0 {
+		r.expireInputs(time.Now(), time.Duration(seconds)*time.Second)
 	}
 	view := session.View{Node: string(w.id), Epoch: r.epoch}
 	for _, p := range r.players {

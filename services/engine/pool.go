@@ -81,6 +81,8 @@ type peer struct {
 	ticket       string
 	deadline     time.Time
 	attached     bool
+	lastInput    time.Time
+	disconnect   func()
 	verified     bool
 	stream       uint16
 	signalStream uint16
