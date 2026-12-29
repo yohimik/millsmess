@@ -50,6 +50,8 @@ Descriptions are objects for both offers and answers. Candidates are a batch of 
 
 ## Release order
 
+Scope a game fix to its Dispat package, for example `fix(arena)`. Use `chore` for repository tooling. A bumping scope of `*` requests a new version of every package. Check the full plan with `dispat status --strict`. To correct pending release metadata without rewriting Git history, add an `Edits: <commit SHA>` footer to a correction commit covering the affected scopes.
+
 Keep `isBuildWaitingPublish: true` on providers. Each publish flow writes the package changelog and runs `dispat commit --tag --push` before dependent packages start. Keep archive creation and any deployment before those two steps. The GitHub release pages are verified against every new tag since the workflow's starting commit.
 
 Go modules use `autoVersion.syncLock: [go-mod-tidy]` and run their release tests with `GOWORK=off` and an empty `GOFLAGS`. This checks the published dependency graph independently of the local workspace. Include the resulting `go.mod` and `go.sum` in the package commit. Use `dispat run tests:release --package engine --since all` to check a module against its pinned versions.
