@@ -1,5 +1,19 @@
 # Changelog
 
+## star-skiff/v1.0.0-rc.5 (2026-12-29)
+
+### Fixes
+
+- allow reconnect during replacement and display elapsed wait time
+
+### Dependencies
+
+- engine: 1.0.0-rc.2 -> 1.0.0-rc.3
+- inspector: 1.0.0-rc.1 -> 1.0.0-rc.2
+- notary: 1.0.0-rc.1 -> 1.0.0-rc.2
+- socket: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## star-skiff/v1.0.0-rc.4 (2026-12-29)
 
 ### Fixes
