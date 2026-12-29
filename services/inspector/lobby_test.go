@@ -225,3 +225,40 @@ func TestOneSeatPerPlayerAcrossConnections(t *testing.T) {
 		t.Fatal("presence or seat leaked")
 	}
 }
+
+func TestReserveGrowingRoomAndSpillNewRooms(t *testing.T) {
+	a := testRuntime(t)
+	a.reserve = true
+	pressure := 0
+	a.workers[0].Capacity = func(context.Context) (int, int, error) { return 8, pressure, nil }
+	a.workers[1].Capacity = func(context.Context) (int, int, error) { return 8, 10, nil }
+	create := func() (context.Context, *room) {
+		p, ctx := newParticipant(t, a)
+		check(t, a.CreateRoom(ctx, coldRequest()))
+		check(t, a.StartSession(ctx, &c.StartSession{Data: c.StartSessionData{RoomID: p.room.code}}))
+		return ctx, p.room
+	}
+	host, first := create()
+	_, second := create()
+	if first.node != second.node || first.node.load != 6 {
+		t.Fatal("rooms failed to share VM")
+	}
+	pressure = 70
+	_, third := create()
+	if third.node == first.node {
+		t.Fatal("new room ignored worker")
+	}
+	join := &c.JoinRoom{Data: c.JoinRoomData{RoomID: first.code, Role: "player", SimulationEncodings: &[]c.SimulationEncoding{"json"}}}
+	check(t, a.JoinRoom(host, join))
+	visitor, v := newParticipant(t, a)
+	pressure = 100
+	check(t, a.JoinRoom(v, join))
+	if visitor.output["engineNode"] != "a" || first.node.load != 6 || first.epoch != 1 {
+		t.Fatal("lost reservation", visitor.output)
+	}
+	check(t, a.presence(host, "closed"))
+	check(t, a.presence(v, "closed"))
+	if first.node != nil || second.node.load != 3 {
+		t.Fatal("reservation leak")
+	}
+}

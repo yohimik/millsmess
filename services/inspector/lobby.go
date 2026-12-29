@@ -29,6 +29,7 @@ type Commands interface {
 }
 
 type Target struct {
+	Capacity func(context.Context) (int, int, error)
 	ID       c.EngineID
 	Commands Commands
 	Limit    func(context.Context) (int, error)
@@ -47,6 +48,7 @@ type runtime struct {
 	hooks    []RegisterHooks
 	workers  []*target
 	budget   int
+	reserve  bool
 	fleet    *fleet
 	video    bool
 	mu       sync.Mutex
@@ -143,7 +145,9 @@ func (a *runtime) release(ctx context.Context, p *peer) {
 	}
 	if p.joined {
 		r.players = slices.DeleteFunc(r.players, func(x *peer) bool { return x == p })
-		r.node.load--
+		if !a.reserve {
+			r.node.load--
+		}
 		if len(r.players) == 0 {
 			r.pendingUntil = time.Now().Add(10 * time.Minute)
 		}
@@ -163,6 +167,9 @@ func (a *runtime) release(ctx context.Context, p *peer) {
 
 func (a *runtime) end(ctx context.Context, r *room, p *peer) {
 	r.node.load--
+	if a.reserve {
+		r.node.load -= r.limit
+	}
 	r.node.sessions--
 	reason := "left"
 	msg := a.membership(p, r, r.epoch, c.CorrelationID(rand.Text()))
@@ -243,13 +250,29 @@ func (a *runtime) choose(ctx context.Context, cost int) *target {
 
 func (a *runtime) available(ctx context.Context, cost int) *target {
 	var best *target
+	bestPressure := 101
 	for _, w := range a.workers {
-		if w.load+cost > a.budget || (best != nil && w.load >= best.load) {
+		if w.load+cost > a.budget {
 			continue
 		}
-		limit, err := w.Limit(ctx)
-		if err == nil && w.sessions < limit {
-			best = w
+		var limit, pressure int
+		var err error
+		if w.Capacity != nil {
+			call, cancel := context.WithTimeout(ctx, 350*time.Millisecond)
+			limit, pressure, err = w.Capacity(call)
+			cancel()
+		} else {
+			limit, err = w.Limit(ctx)
+		}
+		if err != nil || w.sessions >= limit || (pressure >= 95 && w.sessions > 0) {
+			continue
+		}
+		if best == nil || pressure < bestPressure || pressure == bestPressure && w.load < best.load {
+			best, bestPressure = w, pressure
+		}
+		// Prefer a cool manager and avoid probing stopped workers.
+		if a.reserve && pressure < 60 && (w.sessions+1)*100 <= limit*60 {
+			break
 		}
 	}
 	return best
@@ -268,7 +291,11 @@ func (a *runtime) StartSession(ctx context.Context, q *c.StartSession) error {
 }
 
 func (a *runtime) start(ctx context.Context, p *peer, r *room, correlation c.CorrelationID) error {
-	w := a.choose(ctx, 2)
+	cost := 2
+	if a.reserve {
+		cost = r.limit + 1
+	}
+	w := a.choose(ctx, cost)
 	if w == nil {
 		return capacity
 	}
@@ -282,6 +309,9 @@ func (a *runtime) start(ctx context.Context, p *peer, r *room, correlation c.Cor
 	}
 	w.sessions++
 	w.load++
+	if a.reserve {
+		w.load += r.limit
+	}
 	r.node, r.session, r.epoch = w, session, 1
 	r.pendingUntil = time.Now().Add(10 * time.Minute)
 	p.output = map[string]any{"sessionId": session, "engineId": w.ID}
@@ -326,7 +356,7 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	}
 	w, epoch := r.node, r.epoch
 	cost := 1 + len(r.players)
-	if w.load+1 > a.budget {
+	if !a.reserve && w.load+1 > a.budget {
 		w = a.choose(ctx, cost+1)
 		if w == nil {
 			return capacity
@@ -353,8 +383,13 @@ func (a *runtime) JoinRoom(ctx context.Context, q *c.JoinRoom) error {
 	if r.paired && p.Player != r.owner {
 		r.reserved = p.Player
 	}
-	w.load++
+	if !a.reserve {
+		w.load++
+	}
 	p.output = map[string]any{"ticket": rand.Text(), "sessionId": r.session, "schemaHash": a.profile.SchemaHash, "video": a.video, "roomId": r.code}
+	if a.reserve {
+		p.output["engineNode"] = string(w.ID)
+	}
 	return nil
 }
 

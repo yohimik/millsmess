@@ -12,14 +12,26 @@ import (
 
 // queuedCommands directs room operations through the same generated queue
 // publishers as other producers. The broker adapter subscribes before Start.
-type queuedCommands struct{ *Messages }
+type queuedCommands struct {
+	*Messages
+	transport *EngineCommands
+}
+type routeKey struct{}
+
+func sendToNode(ctx context.Context, m c.EngineInboxMessage) error {
+	node, ok := ctx.Value(routeKey{}).(*EngineCommands)
+	if !ok {
+		return bus.ErrRoute
+	}
+	return node.send(ctx, m)
+}
 
 func (q queuedCommands) PlaceSession(ctx context.Context, m *c.PlaceSession) error {
-	return q.PublishEngineInbox(m, ctx)
+	return q.PublishEngineInbox(m, context.WithValue(ctx, routeKey{}, q.transport))
 }
 
 func (q queuedCommands) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) error {
-	return q.PublishEngineInbox(m, ctx)
+	return q.PublishEngineInbox(m, context.WithValue(ctx, routeKey{}, q.transport))
 }
 
 // EngineCommands sends an Engine's work in session order. The transport key

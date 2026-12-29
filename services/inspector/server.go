@@ -7,6 +7,8 @@ import (
 	"flag"
 	"net/http"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
@@ -52,29 +54,36 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config, options
 	}
 	endpoint, zone := os.Getenv("ENGINE_HTTP"), os.Getenv("ENGINE_ZONE")
 	s := server.New(ctx)
-	var broker ports.Queue
+	var brokers []ports.Queue
+	endpoints := strings.Split(endpoint, ",")
 	setup := func(a *runtime) {
 		a.hooks = append(a.hooks, func(svc *Service) {
-			transport := &EngineCommands{Topic: cfg.Topic(region)}
-			svc.Outbound.SubscribeEngineInbox(transport.send)
+			svc.Outbound.SubscribeEngineInbox(sendToNode)
 			svc.OnStart(func(ctx context.Context) (context.Context, error) {
-				client, err := placementclient.NewEngine(endpoint, region, &http.Client{Timeout: 5 * time.Second})
-				if err != nil {
-					return ctx, err
+				for i, addr := range endpoints {
+					client, err := placementclient.NewEngine(addr, region, &http.Client{Timeout: 5 * time.Second})
+					if err != nil {
+						return ctx, err
+					}
+					node := cfg
+					node.Node = i + 1
+					broker, err := node.Open(ctx, "")
+					if err != nil {
+						return ctx, err
+					}
+					brokers = append(brokers, broker)
+					s.OnClose(broker.Close)
+					transport := &EngineCommands{Topic: node.Topic(region), Publisher: broker, Confirmations: client}
+					id := c.EngineID(region + "-" + strconv.Itoa(i+1))
+					a.workers = append(a.workers, &target{Target: Target{ID: id, Commands: queuedCommands{svc.Messages, transport}, Limit: client.Limit, Capacity: client.Capacity}})
 				}
-				broker, err = cfg.Open(ctx, "")
-				if err != nil {
-					return ctx, err
-				}
-				s.OnClose(broker.Close)
-				transport.Publisher, transport.Confirmations = broker, client
-				a.workers = append(a.workers, &target{Target: Target{ID: c.EngineID(region + "-1"), Commands: queuedCommands{svc.Messages}, Limit: client.Limit}})
+				a.reserve = len(endpoints) > 1
 				if zone != "" {
 					vm, err := gce.New(ctx, cfg.Project, zone, cfg.Group(region))
 					if err != nil {
 						return ctx, err
 					}
-					a.fleet = &fleet{power: vm, endpoint: endpoint}
+					a.fleet = &fleet{power: vm, endpoint: endpoints[0]}
 				}
 				return ctx, nil
 			})
@@ -87,7 +96,14 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config, options
 	}
 	s.HTTPRouter = lobby.Service().HTTP
 	s.Manage(lobby.Service())
-	s.Health(func(ctx context.Context) bool { return broker.Ping(ctx) == nil })
+	s.Health(func(ctx context.Context) bool {
+		for _, b := range brokers {
+			if b.Ping(ctx) != nil {
+				return false
+			}
+		}
+		return true
+	})
 	return s.Ready()
 }
 
