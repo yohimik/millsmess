@@ -5,8 +5,8 @@ go 1.27.5
 require (
 	github.com/mjarkk/yarql v0.9.0
 	github.com/valyala/fasthttp v1.84.0
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2
-	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.2
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0
 )
 
