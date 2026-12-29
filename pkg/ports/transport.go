@@ -74,6 +74,13 @@ type Publication interface {
 	Subscribe(context.Context, string) (MediaPeer, string, error)
 }
 
+// FilteredPublication checks session visibility at delivery, including on
+// connections negotiated before a permission or room change.
+type FilteredPublication interface {
+	Publication
+	SubscribeFiltered(context.Context, string, func(video bool) bool) (MediaPeer, string, error)
+}
+
 // Binding identifies one verified connection. Socket supplies all fields.
 type Binding struct {
 	Player     c.PlayerID
