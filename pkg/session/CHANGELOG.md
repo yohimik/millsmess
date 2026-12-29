@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/session/v1.0.0-rc.2 (2026-12-29)
+
+### Features
+
+- let games declare a per-player input idle limit
+
+
 ## pkg/session/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
