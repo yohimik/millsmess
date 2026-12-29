@@ -3,22 +3,22 @@ module github.com/yohimik/millsmess/services/engine
 go 1.27.5
 
 require (
-	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.2
+	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.4
 	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.2
 	github.com/yohimik/millsmess/pkg/adapters/redisstore v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/adapters/tcpserver v1.0.0-rc.2
-	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.2
+	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.2
 	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.2
 	github.com/yohimik/millsmess/pkg/queue v1.0.0-rc.2
 	github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/session v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/sessionengine v1.0.0-rc.3
-	github.com/yohimik/millsmess/services/inspector v1.0.0-rc.4
-	github.com/yohimik/millsmess/services/notary v1.0.0-rc.4
-	github.com/yohimik/millsmess/services/socket v1.0.0-rc.5
+	github.com/yohimik/millsmess/services/inspector v1.0.0-rc.5
+	github.com/yohimik/millsmess/services/notary v1.0.0-rc.5
+	github.com/yohimik/millsmess/services/socket v1.0.0-rc.6
 	golang.org/x/time v0.16.0
 )
 
