@@ -112,7 +112,7 @@ resource "google_project_iam_member" "create_game_vm" {
 }
 
 # Compute validates both a prospective VM and its boot disk during a rollout.
-# Only the two Arena groups may use these additional permissions.
+# Retain the original role ID. Each game has a separate conditional binding.
 resource "google_project_iam_custom_role" "arena_boot" {
   role_id = "millsmessArenaBoot"
   title   = "Configure regional Arena VMs and create their boot disks"
@@ -136,6 +136,23 @@ resource "google_project_iam_member" "arena_boot" {
         "us-central1-a/disks/arena-us-",
         "europe-west1-b/instances/arena-eu-",
         "europe-west1-b/disks/arena-eu-",
+      ] : "resource.name.startsWith('projects/millsmess/zones/${prefix}')"
+    ])
+  }
+}
+
+resource "google_project_iam_member" "stare_boot" {
+  project = "millsmess"
+  role    = google_project_iam_custom_role.arena_boot.name
+  member  = local.member
+  condition {
+    title = "stare-regional-boot-resources"
+    expression = join(" || ", [
+      for prefix in [
+        "us-central1-a/instances/stare-us-",
+        "us-central1-a/disks/stare-us-",
+        "europe-west1-b/instances/stare-eu-",
+        "europe-west1-b/disks/stare-eu-",
       ] : "resource.name.startsWith('projects/millsmess/zones/${prefix}')"
     ])
   }
