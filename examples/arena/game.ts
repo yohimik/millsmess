@@ -206,6 +206,8 @@ async function start() {
   }));
   ticket = result.ticket;
   $('mic').hidden = $('camera').hidden = !result.video;
+  // Engine starts the idle window at attachment, before ICE negotiation.
+  lastSteering = performance.now();
   await ws.attach({
     protocol: 1,
     supported: [1],
@@ -244,7 +246,6 @@ async function start() {
   timer=setInterval(probe,1000);
   void probe();
   joining = false;
-  lastSteering = performance.now();
   attached = true;
   document.body.classList.add('playing');
   if (matchMedia('(pointer:coarse)').matches) window.scrollTo(0,0);
