@@ -1,5 +1,12 @@
 # Changelog
 
+## eventcatalog/v1.0.0-rc.3 (2026-12-29)
+
+### Features
+
+- define recording queues, configurable media paths and output formats
+
+
 ## eventcatalog/v1.0.0-rc.2 (2026-12-29)
 
 ### Features
