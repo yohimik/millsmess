@@ -1,5 +1,12 @@
 # Changelog
 
+## specs/mme/v1.0.0-rc.1 (2026-12-29)
+
+### Features
+
+- define open sessions and private player and team events
+
+
 ## specs/mme/v1.0.0-rc.0 (2026-12-29)
 
 ### Features

@@ -1,9 +1,9 @@
 # Mills Mess Engine specification
 
-**Version:** 1.0.0-rc.0 **Status:** Draft for review **Versioning model:** Semantic Versioning 2.0.0
+**Version:** 1.0.0-rc.1 **Status:** Draft for review **Versioning model:** Semantic Versioning 2.0.0
 **License:** GPL-3.0-or-later. See [LICENSE](./LICENSE).
 
-This document is Mills Mess Engine specification **1.0.0-rc.0**. It is the normative architecture of a clustered, session-based multiplayer game engine whose mandatory services are Notary, Socket, Inspector and Engine and whose other services are optional. Draft assembled 2026-10-30; headings are numbered by the assembly step and cross-references use section titles.
+This document is Mills Mess Engine specification **1.0.0-rc.1**. It is the normative architecture of a clustered, session-based multiplayer game engine whose mandatory services are Notary, Socket, Inspector and Engine and whose other services are optional. Draft assembled 2026-10-30; headings are numbered by the assembly step and cross-references use section titles.
 
 ## Table of contents
 
