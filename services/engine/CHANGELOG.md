@@ -1,5 +1,19 @@
 # Changelog
 
+## services/engine/v1.0.0-rc.3 (2026-12-29)
+
+### Fixes
+
+- check the regional target before opening adapters during boot
+
+### Dependencies
+
+- gce: 1.0.0-rc.2 -> 1.0.0-rc.3
+- inspector: 1.0.0-rc.1 -> 1.0.0-rc.2
+- notary: 1.0.0-rc.1 -> 1.0.0-rc.2
+- socket: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## services/engine/v1.0.0-rc.2 (2026-12-29)
 
 ### Dependencies
