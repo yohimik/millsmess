@@ -1,16 +1,12 @@
 package native
 
 import (
-	"context"
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/hkdf"
 	"crypto/sha256"
 	"encoding/binary"
-	"net"
 	"sync"
-
-	"github.com/yohimik/millsmess/pkg/ports"
 )
 
 // One key per verified attachment. TCP and UDP and both directions use
@@ -62,30 +58,4 @@ func (r *Records) Open(frame []byte) []byte {
 	}
 	r.received = n
 	return body
-}
-
-// A persistent UDP socket permits server push between incoming datagrams.
-func (Native) ListenGame(ctx context.Context, addr string, receive ports.GamePacket) (net.Addr, error) {
-	conn, err := net.ListenPacket("udp", addr)
-	if err != nil {
-		return nil, err
-	}
-	context.AfterFunc(ctx, func() { conn.Close() })
-	go func() {
-		var buf [1201]byte
-		for {
-			n, remote, err := conn.ReadFrom(buf[:])
-			if err != nil {
-				return
-			}
-			if n > 1200 {
-				continue
-			}
-			receive(remote.String(), buf[:n], func(data []byte) bool {
-				_, err := conn.WriteTo(data, remote)
-				return err == nil
-			})
-		}
-	}()
-	return conn.LocalAddr(), nil
 }

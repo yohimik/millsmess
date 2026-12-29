@@ -14,7 +14,7 @@ func TestGameRecords(t *testing.T) {
 	if string(server.Open(frame)) != "input" || server.Open(frame) != nil || string(client.Open(server.Seal([]byte("state")))) != "state" {
 		t.Fatal("delivery or replay")
 	}
-	if _, err := (Native{}).ListenGame(t.Context(), "invalid", nil); err == nil {
+	if _, err := (UDP{}).ListenGame(t.Context(), "invalid", nil); err == nil {
 		t.Fatal("invalid address")
 	}
 }
