@@ -78,6 +78,7 @@ type Session struct {
 	probes       map[Protocol]probe
 	times        map[Protocol]time.Duration
 	latest       uint32
+	nextResync   time.Time
 	compact      bool
 	view         []byte
 }
@@ -466,27 +467,43 @@ func (s *Session) packet(mode Protocol, data []byte) {
 }
 func (s *Session) update(state State) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if state.Tick <= s.latest {
+		s.mu.Unlock()
 		return
 	}
 	if s.compact {
 		view := session.ApplyDelta(s.view, state.Payload, state.Tick-s.latest)
 		if view == nil {
-			if send := s.links[s.mode]; send != nil {
-				send([]byte{255})
-			}
+			s.mu.Unlock()
+			s.resync(state.Tick)
 			return
 		}
 		s.view = view
 		state.Payload = append([]byte(nil), view...)
 	}
 	s.latest = state.Tick
+	s.nextResync = time.Time{}
 	select {
 	case <-s.states:
 	default:
 	}
 	s.states <- state
+	s.mu.Unlock()
+}
+
+// A lost delta invalidates its successors too. Allow a baseline to arrive
+// before retrying instead of sending a request for every frame in the gap.
+func (s *Session) resync(tick uint32) {
+	s.mu.Lock()
+	send := s.links[s.mode]
+	now := time.Now()
+	if send == nil || tick <= s.latest || now.Before(s.nextResync) {
+		s.mu.Unlock()
+		return
+	}
+	s.nextResync = now.Add(max(200*time.Millisecond, 2*s.times[s.mode]))
+	s.mu.Unlock()
+	send([]byte{255})
 }
 
 func (s *Session) ping(mode Protocol, send func([]byte) error) {
@@ -510,11 +527,9 @@ func (s *Session) pong(mode Protocol, id, tick uint32) {
 	}
 	delete(s.probes, mode)
 	s.times[mode] = time.Since(p.start)
-	send := s.links[mode]
-	latest := s.latest
 	s.mu.Unlock()
-	if mode == s.mode && tick > latest && send != nil {
-		send([]byte{255})
+	if mode == s.mode && tick > 0 {
+		s.resync(tick)
 	}
 }
 

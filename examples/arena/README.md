@@ -26,6 +26,10 @@ dispat run desktop --since all --package arena
 
 Choose U or E and keys 1–5, then Enter. Steer with WASD, arrows or a click. Esc quits. Pass `-room ID` to join a friend. Use `-smoke` to exit after a confirmed input and RTT. For local Compose, add `-server http://127.0.0.1:5173` with Vite running. Room voice and video are browser features.
 
+The terminal advances the local ship at 30 Hz with the same Go movement rules as Engine and the browser Wasm build. It keeps up to 32 predicted steps. When a snapshot arrives, the client matches the acknowledged destination and position, then replays the remaining steps. Scores and membership always come from Engine. Rendering runs on the simulation clock so delayed packets do not trigger extra draws.
+
+The transport figures show round trips to the game session. TCP and UDP follow the operating system's route. WebRTC can select a different local address through ICE, so its latency can differ even when all paths reach the same Engine.
+
 ## One-file backend
 
 [main.go](main.go) implements the [session interface](../../pkg/session/session.go) and registers a new session factory with [Engine](../../services/engine/server.go). Each room has its own ships and stars. [game/game.go](game/game.go) contains the deterministic rules shared with the Wasm prediction build.

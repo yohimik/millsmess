@@ -186,10 +186,88 @@ func TestUnexpectedEnd(t *testing.T) {
 	}
 }
 
+func TestDelayedMovement(t *testing.T) {
+	// Six ticks in flight at 30 Hz is a 200 ms round trip. The same target
+	// can stay active for many ticks after its sequence was acknowledged.
+	for _, repeat := range []bool{false, true} {
+		var p prediction
+		p.reconcile(1, 0, 100, 100)
+		p.steer(500, 100)
+		for n := 1; n <= 40; n++ {
+			if repeat && n > 1 {
+				p.steer(p.x+55, 100)
+			}
+			if n > 6 && n%5 != 0 {
+				seq := uint32(1)
+				if repeat {
+					seq = uint32(n - 6)
+				}
+				p.reconcile(uint32(n-6+1), seq, 100+(n-6)*8, 100)
+				p.reconcile(uint32(n-6), seq, 300, 300) // delayed duplicate
+			}
+			p.advance()
+			if p.x != 100+8*n || p.y != 100 {
+				t.Fatalf("tick %d, repeat %v: got %d,%d", n, repeat, p.x, p.y)
+			}
+		}
+		p.reconcile(80, p.seq, p.tx, 100)
+		if len(p.history) != 0 || p.x != p.tx {
+			t.Fatal(p)
+		}
+	}
+}
+
+func TestTurnAndCorrection(t *testing.T) {
+	var p prediction
+	p.reconcile(1, 0, 40, 60)
+	p.steer(100, 60)
+	p.advance()
+	p.advance()
+	p.steer(56, 180)
+	p.advance()
+	p.reconcile(2, 1, 48, 60)
+	if p.x != 56 || p.y != 68 {
+		t.Fatal(p)
+	}
+	p.reconcile(3, 1, 53, 60) // authoritative correction, replay the turn
+	if p.x != 53 || p.y != 68 {
+		t.Fatal(p)
+	}
+	p.reconcile(4, 2, 53, 68)
+	p.reconcile(5, 1, 20, 20)
+	if p.ack != 2 || p.x != 53 || p.y != 68 {
+		t.Fatal(p)
+	}
+	p.steer(2000, -10)
+	for range 200 {
+		p.advance()
+	}
+	if p.x != 940 || p.y != 20 || len(p.history) != 32 {
+		t.Fatal(p)
+	}
+}
+
 func TestPredictLocalOnly(t *testing.T) {
-	b := board{Players: []game.Pilot{{ID: "other", X: 60, Y: 60}, {ID: "me", X: 40, Y: 60}}}
-	b.predict("me", 100, 60)
-	if b.Players[0].X != 60 || b.Players[1].X != 48 {
-		t.Fatal(b)
+	b := board{Players: []game.Pilot{{ID: "other", X: 60, Y: 60, Seat: 1}, {ID: "me", X: 40, Y: 60}}}
+	var p prediction
+	var screen display
+	p.reconcile(1, 0, 40, 60)
+	p.steer(100, 60)
+	p.advance()
+	f := screen.frame(b, "me", &p)
+	if f.Players[0].X != 60 || f.Players[1].X != 48 || b.Players[1].X != 40 {
+		t.Fatal(f)
+	}
+	p.reconcile(2, 1, 120, 60)
+	b.Players[0].X = 100
+	b.Players[1].Score = 3
+	f = screen.frame(b, "me", &p)
+	if f.Players[0].X != 70 || f.Players[1].X != 58 || f.Players[1].Score != 3 {
+		t.Fatal(f)
+	}
+	b.Players[0].ID = "replacement"
+	f = screen.frame(b, "me", &p)
+	if f.Players[0].X != 100 {
+		t.Fatal(f)
 	}
 }

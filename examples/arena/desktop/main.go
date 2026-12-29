@@ -205,17 +205,6 @@ func choose(ctx context.Context, s tcell.Screen, events <-chan tcell.Event, cfg 
 	}
 }
 
-// The terminal client links the same Go step as the browser's Wasm build.
-func (b *board) predict(player string, x, y int) {
-	for i := range b.Players {
-		p := &b.Players[i]
-		if p.ID == player {
-			p.X, p.Y = game.Step(p.X, p.Y, x, y)
-			return
-		}
-	}
-}
-
 func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg client.Config) error {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
@@ -227,16 +216,15 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 	}
 	defer link.Close()
 	var b board
-	var seq, ack uint32
-	var tx, ty int
+	var local prediction
+	var screen display
 	var retry time.Time
 	draw := time.NewTicker(time.Second / 30)
 	defer draw.Stop()
 	send := func(x, y int) error {
-		tx, ty = game.Target(x, y)
-		seq++
+		local.steer(x, y)
 		retry = time.Now().Add(150 * time.Millisecond)
-		return link.Input(seq, game.Point(tx, ty))
+		return link.Input(local.seq, game.Point(local.tx, local.ty))
 	}
 	for {
 		select {
@@ -251,11 +239,8 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 				if e.Key() == tcell.KeyEscape || e.Key() == tcell.KeyCtrlC {
 					return nil
 				}
-				for _, p := range b.Players {
-					if p.ID != link.Player {
-						continue
-					}
-					x, y := p.X, p.Y
+				if local.tick != 0 {
+					x, y := local.x, local.y
 					switch {
 					case e.Key() == tcell.KeyLeft || e.Rune() == 'a':
 						x -= 55
@@ -273,7 +258,7 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 					}
 				}
 			case *tcell.EventMouse:
-				if e.Buttons() == tcell.Button1 {
+				if local.tick != 0 && e.Buttons() == tcell.Button1 {
 					x, y := e.Position()
 					w, h := s.Size()
 					if err := send(x*960/max(1, w-1), (y-5)*540/max(1, h-9)); err != nil {
@@ -287,9 +272,14 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 				return fmt.Errorf("invalid board")
 			}
 			b = board(view)
-			ack = frame.Ack
+			for _, pilot := range b.Players {
+				if pilot.ID == link.Player {
+					local.reconcile(frame.Tick, frame.Ack, pilot.X, pilot.Y)
+					break
+				}
+			}
 			if s == nil {
-				if seq == 0 {
+				if local.seq == 0 {
 					if err := send(90, 90); err != nil {
 						return err
 					}
@@ -302,17 +292,15 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 			}
 			timeout.Stop()
 		case now := <-draw.C:
-			if seq > ack && now.After(retry) {
+			if local.seq > local.ack && now.After(retry) {
 				retry = now.Add(150 * time.Millisecond)
-				_ = link.Input(seq, game.Point(tx, ty))
+				_ = link.Input(local.seq, game.Point(local.tx, local.ty))
 			}
-			if seq > 0 {
-				b.predict(link.Player, tx, ty)
-			}
-			if s == nil {
-				continue
+			if s != nil && local.tick != 0 {
+				local.advance()
+				frame := screen.frame(b, link.Player, &local)
+				frame.draw(s, link.Room, link.Player, cfg.Protocol, link.Latency)
 			}
 		}
-		b.draw(s, link.Room, link.Player, cfg.Protocol, link.Latency)
 	}
 }
