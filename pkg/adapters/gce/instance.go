@@ -62,7 +62,7 @@ func (i Instance) SetRunning(ctx context.Context, want bool) error {
 // A canceled VM may keep its private address and finish booting while
 // Compute deletes it. Neither Engine nor Inspector may use it for a session.
 func (i Instance) CheckRunning(ctx context.Context) error {
-	size, err := i.size(ctx)
+	size, err := i.TargetSize(ctx)
 	if err != nil {
 		return err
 	}
@@ -72,7 +72,9 @@ func (i Instance) CheckRunning(ctx context.Context) error {
 	return nil
 }
 
-func (i Instance) size(ctx context.Context) (int, error) {
+// TargetSize reports the desired size. During deletion, callers must wait
+// before retiring the parent or reusing this node's private address.
+func (i Instance) TargetSize(ctx context.Context) (int, error) {
 	var group struct {
 		TargetSize     int
 		CurrentActions struct{ Creating, Deleting, None int }
@@ -89,7 +91,7 @@ func (i Instance) size(ctx context.Context) (int, error) {
 
 // Use an absolute target so concurrent requests can only ask for one VM.
 func (i Instance) resize(ctx context.Context, size int) (bool, error) {
-	current, err := i.size(ctx)
+	current, err := i.TargetSize(ctx)
 	if err != nil {
 		return false, err
 	}
