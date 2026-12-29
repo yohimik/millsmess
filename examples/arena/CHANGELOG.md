@@ -1,5 +1,14 @@
 # Changelog
 
+## star-skiff/v1.0.0-rc.2 (2026-12-29)
+
+### Fixes
+
+- refresh lobby and transport latency every second and isolate setup time
+
+- smooth desktop prediction, verify all client builds and keep arrows in game
+
+
 ## star-skiff/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
