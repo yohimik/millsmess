@@ -51,6 +51,13 @@ resource "google_compute_instance_template" "engine" {
          export HOME=/var/lib/${var.game}
          mkdir -p "$HOME"
          meta=http://metadata.google.internal/computeMetadata/v1
+         # COS enables live restore. Docker refuses Swarm init and join with
+         # that setting. Preserve the image's other daemon options.
+         if [ "$(docker info --format '{{.LiveRestoreEnabled}}')" = true ]; then
+           sed -i -E 's/("live-restore"[[:space:]]*:[[:space:]]*)true/\1false/' /etc/docker/daemon.json
+           systemctl restart docker.service
+         fi
+         test "$(docker info --format '{{.LiveRestoreEnabled}}')" = false
          public=$(curl -fsS -H "Metadata-Flavor: Google" "$meta/instance/network-interfaces/0/access-configs/0/external-ip")
          printf '{"Node":${each.value.node},"Count":${var.engine_nodes},"PublicIP":"%s","Cores":0.25,"Previous":"${each.value.previous}"}\n' "$public" > /run/engine-node.json
          chmod 0444 /run/engine-node.json
