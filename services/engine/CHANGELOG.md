@@ -1,5 +1,15 @@
 # Changelog
 
+## services/engine/v1.0.0-rc.2 (2026-12-29)
+
+### Dependencies
+
+- gce: 1.0.0-rc.1 -> 1.0.0-rc.2
+- inspector: 1.0.0-rc.0 -> 1.0.0-rc.1
+- notary: 1.0.0-rc.0 -> 1.0.0-rc.1
+- socket: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## services/engine/v1.0.0-rc.1 (2026-12-29)
 
 ### Fixes
