@@ -198,6 +198,7 @@ func (a *pool) release(p *peer) {
 	r := p.room
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	p.player.Camera = ""
 	if p.attached {
 		r.game.Leave(p.player.Seat)
 	}

@@ -22,12 +22,13 @@ type gamePaths struct {
 	seats   sync.Map
 }
 type gamePath struct {
-	compact bool
-	mode    c.SessionTransport
-	send    ports.GameSend // guarded by room.mu
-	rtc     ports.MediaPeer
-	limit   *rate.Limiter
-	cancel  func()
+	ordered, unordered ports.GameSend
+	compact            bool
+	mode               c.SessionTransport
+	send               ports.GameSend // guarded by room.mu
+	rtc                ports.MediaPeer
+	limit              *rate.Limiter
+	cancel             func()
 }
 type binding struct {
 	ctx     context.Context
@@ -138,6 +139,20 @@ func (p *peer) receiveGame(ctx context.Context, mode c.SessionTransport, data []
 	r := p.room
 	r.mu.Lock()
 	if ctx.Err() != nil || r.game == nil {
+		r.mu.Unlock()
+		return
+	}
+	if channels := r.game.Channels(); channels != nil {
+		switch mode {
+		case c.SessionTransportWebrtcOrdered:
+			p.path.ordered = send
+		case c.SessionTransportWebrtcUnordered:
+			p.path.unordered = send
+		default:
+			r.mu.Unlock()
+			return
+		}
+		channels.Packet(p.player.Seat, mode == c.SessionTransportWebrtcOrdered, data)
 		r.mu.Unlock()
 		return
 	}

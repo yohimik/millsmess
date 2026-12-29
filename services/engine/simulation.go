@@ -31,7 +31,7 @@ func (p *participant) member() session.Player {
 
 func (w *worker) seat(p *peer, m *c.SyncRoomMember) error {
 	r := p.room
-	if r.closing || len(r.players) >= r.limit || m.OwnerEpoch != count(r.epoch) || m.Fence != p.generation || m.Data.SessionID != r.session || m.Data.PlayerID != p.Player || r.node.Load() != w {
+	if r.closing || r.limit > 0 && len(r.players) >= r.limit || m.OwnerEpoch != count(r.epoch) || m.Fence != p.generation || m.Data.SessionID != r.session || m.Data.PlayerID != p.Player || r.node.Load() != w {
 		return denied
 	}
 	reserveSeat(r, p)
@@ -40,7 +40,7 @@ func (w *worker) seat(p *peer, m *c.SyncRoomMember) error {
 
 func reserveSeat(r *room, p *peer) {
 	seat := 0
-	for slices.ContainsFunc(r.players, func(x *participant) bool { return x.Seat == seat }) {
+	for seat < len(r.players) && r.players[seat].Seat == seat {
 		seat++
 	}
 	p.player = &participant{ID: p.Player, Seat: seat, peer: p}
@@ -114,6 +114,9 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 	p.room = r
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.game.Channels() != nil && p.path.mode != c.SessionTransportWebrtcUnordered {
+		return invalid
+	}
 	if err := r.node.Load().seat(p, p.admission); err != nil {
 		return err
 	}
@@ -126,6 +129,10 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 	r.game.Join(p.player.member())
 	var roster []c.SessionPlayer
 	for _, pl := range r.players {
+		// An open session supplies a paged roster over its own channel.
+		if (r.limit == 0 || r.limit > 576) && pl != p.player {
+			continue
+		}
 		seat := int64(pl.Seat)
 		roster = append(roster, c.SessionPlayer{PlayerID: pl.ID, Seat: &seat, Role: "player", Host: pl.ID == r.owner, Generation: "1", JoinedAtTick: "0"})
 	}
@@ -200,6 +207,54 @@ func (r *room) expireInputs(now time.Time, timeout time.Duration) {
 	}
 }
 
+type recipients struct {
+	members  []*participant
+	channels session.Channels
+	players  map[string]*peer
+	teams    map[session.TeamID][]string
+}
+
+func (r *recipients) Player(id string, ordered bool, data []byte) bool {
+	if r.players == nil {
+		r.players = make(map[string]*peer, len(r.members))
+		for _, p := range r.members {
+			if p.peer.attached {
+				r.players[string(p.ID)] = p.peer
+			}
+		}
+	}
+	p := r.players[id]
+	if p == nil {
+		return false
+	}
+	send := p.path.unordered
+	if ordered {
+		send = p.path.ordered
+	}
+	return send != nil && send(data)
+}
+
+func (r *recipients) Team(id session.TeamID, ordered bool, data []byte) int {
+	if r.teams == nil {
+		r.teams = make(map[session.TeamID][]string)
+		for _, p := range r.members {
+			if !p.peer.attached {
+				continue
+			}
+			if team := r.channels.Team(p.Seat); team != "" {
+				r.teams[team] = append(r.teams[team], string(p.ID))
+			}
+		}
+	}
+	count := 0
+	for _, player := range r.teams[id] {
+		if r.Player(player, ordered, data) {
+			count++
+		}
+	}
+	return count
+}
+
 func (r *room) step(w *worker) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -217,6 +272,10 @@ func (r *room) step(w *worker) {
 		view.Players = append(view.Players, p.member())
 	}
 	payload := r.game.Step(view)
+	if channels := r.game.Channels(); channels != nil {
+		channels.Flush(&recipients{members: r.players, channels: channels})
+		return
+	}
 	if len(view.Players) == 0 {
 		return
 	}

@@ -24,7 +24,10 @@ import (
 func configure(flags *flag.FlagSet, ctx context.Context, module sessionengine.Module) func() (*server.Server, error) {
 	nodes := flags.Int("engines", 2, "independent in-process Engine workers")
 	video := flags.Bool("video", false, "allow optional WebRTC video chat")
-	return func() (*server.Server, error) { return Local(ctx, module, *nodes, *video, FromEnv(), socket.FromEnv()) }
+	regional := flags.Bool("regional", false, "split local web game workers between US and Europe")
+	return func() (*server.Server, error) {
+		return localGame(ctx, module, *nodes, *video, FromEnv(), socket.FromEnv(), *regional)
+	}
 }
 
 type admission struct {
@@ -70,6 +73,14 @@ func (q localCommands) SyncRoomMember(ctx context.Context, m *c.SyncRoomMember) 
 
 // Local is compiled only for the in-process developer build.
 func Local(ctx context.Context, module sessionengine.Module, n int, video bool, cfg Config, web socket.Config) (*server.Server, error) {
+	return localGame(ctx, module, n, video, cfg, web, false)
+}
+
+func localGame(ctx context.Context, module sessionengine.Module, n int, video bool, cfg Config, web socket.Config, regional bool) (*server.Server, error) {
+	dir := os.Getenv("WEB_DIR")
+	if regional && (dir == "" || n < 2) {
+		return nil, errors.New("regional mode needs WEB_DIR and at least two engines")
+	}
 	if n < 1 || n > 64 {
 		return nil, errors.New("engines must be between 1 and 64")
 	}
@@ -114,32 +125,49 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 		return nil, err
 	}
 	s.Manage(authority.Service())
-	lobby, err := inspector.NewLobby(s.Context, module.Describe(), "local", video, 12, targets)
-	if err != nil {
-		s.Close()
-		return nil, err
-	}
-	s.Manage(lobby.Service())
-	edge, err := socket.Local(s.Context, web, lobby, authority, func(ctx context.Context, conn ports.Stream, key, ticket string) {
+	s.Handle("GET /ping", authority.GraphQL())
+	s.Handle("POST /graphql", authority.GraphQL())
+	serve := func(ctx context.Context, conn ports.Stream, key, ticket string) {
 		if v, ok := pending.LoadAndDelete(key); ok {
 			record := v.(*admission)
 			pool.Serve(ctx, record.receiver, conn, ticket, record.message)
 		}
-	})
-	if err != nil {
-		s.Close()
-		return nil, err
 	}
-	s.Manage(edge)
-	s.Handle("GET /ping", authority.GraphQL())
-	s.Handle("POST /graphql", authority.GraphQL())
-	if dir := os.Getenv("WEB_DIR"); dir != "" {
-		s.Handle("GET /regions", authority.LocalDirectory("/us/"))
-		s.Handle("GET /us/", http.StripPrefix("/us", edge))
+	type shard struct {
+		region, path string
+		workers      []inspector.Target
+	}
+	shards := []shard{{"local", "/", targets}}
+	if dir != "" {
+		shards[0].path = "/us/"
 		s.Handle("GET /", http.FileServer(http.Dir(dir)))
+	}
+	if regional {
+		// Keep separate placement and room state behind the shared Notary.
+		shards = []shard{{"us", "/us/", targets[:n/2]}, {"eu", "/eu/", targets[n/2:]}}
+		s.Handle("GET /regions", authority.LocalRegions())
 	} else {
-		s.Handle("GET /regions", authority.LocalDirectory("/"))
-		s.Handle("/", edge)
+		s.Handle("GET /regions", authority.LocalDirectory(shards[0].path))
+	}
+	for _, shard := range shards {
+		lobby, err := inspector.NewLobby(s.Context, module.Describe(), shard.region, video, 12, shard.workers)
+		if err != nil {
+			s.Close()
+			return nil, err
+		}
+		s.Manage(lobby.Service())
+		web.Region = shard.region
+		edge, err := socket.Local(s.Context, web, lobby, authority, serve)
+		if err != nil {
+			s.Close()
+			return nil, err
+		}
+		s.Manage(edge)
+		if shard.path == "/" {
+			s.Handle("/", edge)
+		} else {
+			s.Handle("GET "+shard.path, http.StripPrefix(shard.path[:len(shard.path)-1], edge))
+		}
 	}
 	return s.Ready()
 }

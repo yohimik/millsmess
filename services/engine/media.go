@@ -57,7 +57,18 @@ func (w *worker) StopMedia(ctx context.Context, msg *c.StopMedia) error {
 		return denied
 	}
 	m := &p.media
+	for key, existing := range m.feeds {
+		if existing.stream == p.signalStream {
+			delete(m.feeds, key)
+			existing.Close()
+			return nil
+		}
+	}
 	p.room.mu.Lock()
+	if p.room.game != nil && p.room.game.Channels() != nil && p.signalStream != m.publishStream {
+		p.room.mu.Unlock()
+		return nil
+	}
 	p.player.Camera = ""
 	if p.outputState != nil {
 		p.outputState.stop()
@@ -157,9 +168,15 @@ func (w *worker) MediaDescription(ctx context.Context, msg *c.MediaDescription) 
 		}
 	} else {
 		var source ports.Publication
+		var sender *participant
 		p.room.mu.Lock()
+		channels := p.room.game.Channels()
 		for _, player := range p.room.players {
 			if player != p.player && (player.Camera == key || (key == "opponent" && w.profile.MatchPairs && player.Camera != "")) {
+				if channels != nil && !channels.AllowMedia(p.player.Seat, player.Seat, false) && !channels.AllowMedia(p.player.Seat, player.Seat, true) {
+					break
+				}
+				sender = player
 				source = player.peer.media.publisher
 			}
 		}
@@ -167,7 +184,27 @@ func (w *worker) MediaDescription(ctx context.Context, msg *c.MediaDescription) 
 		if source == nil {
 			return invalid
 		}
-		pc, answer, err := source.Subscribe(ctx, d.Description.Sdp)
+		var pc ports.MediaPeer
+		var answer string
+		var err error
+		if channels != nil {
+			filtered, ok := source.(ports.FilteredPublication)
+			if !ok {
+				return denied
+			}
+			if old, ok := m.feeds[key]; ok {
+				delete(m.feeds, key)
+				old.Close()
+			}
+			pc, answer, err = filtered.SubscribeFiltered(ctx, d.Description.Sdp, func(video bool) bool {
+				p.room.mu.Lock()
+				defer p.room.mu.Unlock()
+				return ctx.Err() == nil && p.room.game != nil && sender.Camera == key &&
+					channels.AllowMedia(p.player.Seat, sender.Seat, video)
+			})
+		} else {
+			pc, answer, err = source.Subscribe(ctx, d.Description.Sdp)
+		}
 		if err != nil {
 			return invalid
 		}
