@@ -1,5 +1,12 @@
 # Changelog
 
+## services/notary/v1.0.0-rc.5 (2026-12-29)
+
+### Dependencies
+
+- bus: 1.0.0-rc.2 -> 1.0.0-rc.3
+
+
 ## services/notary/v1.0.0-rc.4 (2026-12-29)
 
 ### Features
