@@ -1,5 +1,15 @@
 # Changelog
 
+## staring-contest/v1.0.0-rc.2 (2026-12-29)
+
+### Dependencies
+
+- engine: 1.0.0-rc.0 -> 1.0.0-rc.1
+- socket: 1.0.0-rc.0 -> 1.0.0-rc.1
+- typescript: 1.0.0-rc.1 -> 1.0.0-rc.2
+- wasm: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## v1.0.0-rc.1 (2026-12-29)
 
 ### Features
