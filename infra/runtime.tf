@@ -20,11 +20,11 @@ locals {
 
 # Container-Optimized OS runs cloud-init at boot, including after a cold start.
 resource "google_compute_instance_template" "engine" {
-  for_each    = local.regions
+  for_each    = local.slots
   name_prefix = "${var.game}-${each.key}-"
   region      = each.value.region
   lifecycle { create_before_destroy = true }
-  machine_type = "e2-small"
+  machine_type = "e2-micro"
   tags         = ["${var.game}-engine"]
   disk {
     boot         = true
@@ -33,7 +33,7 @@ resource "google_compute_instance_template" "engine" {
     disk_size_gb = 10
   }
   network_interface {
-    subnetwork = google_compute_subnetwork.game[each.key].id
+    subnetwork = google_compute_subnetwork.game[each.value.id].id
     network_ip = each.value.ip
     access_config {}
   }
@@ -42,61 +42,61 @@ resource "google_compute_instance_template" "engine" {
     scopes = ["cloud-platform"]
   }
   metadata = {
+    # Cloud-init runs on each fresh, disposable node. The manager runs rooms
+    # too. There is one Redis service and one global Engine task per node.
     user-data = "#cloud-config\n${yamlencode({
-      write_files = [{
-        path    = "/etc/systemd/system/${var.game}-redis.service"
-        content = <<-UNIT
-        [Unit]
-        After=docker.service network-online.target
-        Requires=docker.service
-        [Service]
-        Environment=HOME=/var/lib/${var.game}-redis
-        StateDirectory=${var.game}-redis
-        StandardOutput=journal+console
-        StandardError=journal+console
-        ExecStartPre=-/usr/bin/docker rm -f ${var.game}-redis
-        ExecStart=/usr/bin/docker run --rm --name ${var.game}-redis --network host --read-only --tmpfs /data:rw,noexec,nosuid,size=1m --user 65532:65532 --cap-drop ALL --security-opt no-new-privileges --entrypoint redis-server redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe --bind 127.0.0.1 --protected-mode yes --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction
-        ExecStop=/usr/bin/docker stop ${var.game}-redis
-        Restart=always
-        RestartSec=5
-        UNIT
-        }, {
-        path    = "/etc/systemd/system/${var.game}.service"
-        content = <<-UNIT
-        [Unit]
-        After=docker.service network-online.target ${var.game}-redis.service
-        Requires=docker.service
-        Wants=${var.game}-redis.service
-        [Service]
-        Environment=HOME=/var/lib/${var.game}
-        StateDirectory=${var.game}
-        StandardOutput=journal+console
-        StandardError=journal+console
-        ExecStartPre=/bin/sh -ec 'ip=$$(curl -fsS -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip); echo MILLSMESS_ICE_IP=$$ip > /run/${var.game}.env'
-        ExecStartPre=/usr/bin/docker exec ${var.game}-redis redis-cli -e ping
-        ExecStartPre=/usr/bin/docker-credential-gcr configure-docker --registries=us-central1-docker.pkg.dev
-        ExecStartPre=-/usr/bin/docker rm -f ${var.game}
-        ExecStart=/usr/bin/docker run --rm --name ${var.game} --pull always --network host --read-only --cap-drop ALL --security-opt no-new-privileges -e REGION=${each.key} -e REDIS_ADDR=127.0.0.1:6379 -e QUEUE_DRIVER=pubsub -e GOOGLE_CLOUD_PROJECT=${var.project_id} -e MILLSMESS_ICE_ADDR=:42000 --env-file /run/${var.game}.env ${local.arena ? "-e MILLSMESS_GAME_ADDR=:42001 -e MILLSMESS_NAMESPACE=arena " : ""}-e ENGINE_ZONE=${each.value.zone} -e MILLSMESS_ENGINE_MAX_SESSIONS=32 ${local.registry}/engine:${var.image_version}
-        ExecStop=/usr/bin/docker stop ${var.game}
-        Restart=always
-        RestartSec=5
-        UNIT
-      }]
-      # Host networking bypasses Docker's port forwarding. COS also filters
-      # inbound packets locally, so mirror the VPC allowlist on every boot.
-      runcmd = concat(
-        [for region in local.regions : ["iptables", "-A", "INPUT", "-p", "tcp", "-s", region.cidr, "--dport", "8080", "-j", "ACCEPT"]],
-        [for protocol in ["tcp", "udp"] : ["iptables", "-A", "INPUT", "-p", protocol, "--dport", "42000", "-j", "ACCEPT"]],
-        local.arena ? [for protocol in ["tcp", "udp"] : ["iptables", "-A", "INPUT", "-p", protocol, "--dport", "42001", "-j", "ACCEPT"]] : [],
-        [["systemctl", "daemon-reload"], ["systemctl", "start", "${var.game}.service"]]
-      )
+      runcmd = [
+        ["bash", "-ec", <<-BOOT
+         set -o pipefail
+         export HOME=/var/lib/${var.game}
+         mkdir -p "$HOME"
+         meta=http://metadata.google.internal/computeMetadata/v1
+         public=$(curl -fsS -H "Metadata-Flavor: Google" "$meta/instance/network-interfaces/0/access-configs/0/external-ip")
+         printf '{"Node":${each.value.node},"Count":${var.engine_nodes},"PublicIP":"%s","Cores":0.25,"Previous":"${each.value.previous}"}\n' "$public" > /run/engine-node.json
+         chmod 0444 /run/engine-node.json
+         for subnet in ${join(" ", [for r in local.regions : r.cidr])}; do
+           iptables -A INPUT -s "$subnet" -p tcp --dport 8080 -j ACCEPT
+         done
+         for protocol in tcp udp; do
+           for port in ${local.arena ? "42000 42001" : "42000"}; do
+             iptables -A INPUT -p "$protocol" --dport "$port" -j ACCEPT
+           done
+         done
+         iptables -A INPUT -s ${each.value.cidr} -p tcp -m multiport --dports 2377,7946,6379 -j ACCEPT
+         iptables -A INPUT -s ${each.value.cidr} -p udp -m multiport --dports 7946,4789 -j ACCEPT
+         docker-credential-gcr configure-docker --registries=us-central1-docker.pkg.dev
+         image=${local.registry}/engine:${var.image_version}
+         docker pull "$image"
+         auth=$(curl -fsS -H "Metadata-Flavor: Google" "$meta/instance/service-accounts/default/token" | sed -E 's/.*"access_token"[ ]*:[ ]*"([^"]+)".*/\1/')
+         object="https://storage.googleapis.com/${var.project_id}-${var.game}-swarm/${each.value.id}"
+         if [ ${each.value.node} -eq 1 ]; then
+           docker swarm init --advertise-addr ${each.value.ip} --listen-addr ${each.value.ip}:2377 --default-addr-pool 172.30.0.0/16 >/dev/null
+           head -c 36 /dev/urandom | base64 | docker secret create redis-auth - >/dev/null
+           docker service create --detach --name redis --network host --constraint 'node.role==manager' --secret redis-auth \
+             --user 65532:65532 --read-only --mount type=tmpfs,destination=/data,tmpfs-size=1048576 \
+             --entrypoint sh redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe \
+             -ec 'exec redis-server --bind 127.0.0.1 ${each.value.ip} --requirepass "$(cat /run/secrets/redis-auth)" --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction'
+           docker service create --detach --name engine --mode global --network host --read-only --cap-drop ALL \
+             --no-resolve-image --secret redis-auth --mount type=bind,src=/run/engine-node.json,dst=/node.json,readonly \
+             -e MILLSMESS_FLEET_FILE=/node.json -e REGION=${each.value.id} -e REDIS_ADDR=${each.value.manager}:6379 -e REDIS_PASSWORD_FILE=/run/secrets/redis-auth \
+             -e QUEUE_DRIVER=pubsub -e GOOGLE_CLOUD_PROJECT=${var.project_id} -e MILLSMESS_ICE_ADDR=:42000 \
+             ${local.arena ? "-e MILLSMESS_GAME_ADDR=:42001 -e MILLSMESS_NAMESPACE=arena" : ""} \
+             -e ENGINE_ZONE=${each.value.zone} -e MILLSMESS_ENGINE_MAX_SESSIONS=32 "$image"
+           docker swarm join-token -q worker | curl -fsS -H "Authorization: Bearer $auth" -X PUT -H "Content-Type: text/plain" --data-binary @- "$object"
+         else
+           token=$(curl -fsS -H "Authorization: Bearer $auth" "$object")
+           docker swarm join --advertise-addr ${each.value.ip} --token "$token" ${each.value.manager}:2377
+         fi
+         BOOT
+        ]
+      ]
     })}"
     block-project-ssh-keys = "TRUE"
   }
   depends_on = [google_artifact_registry_repository_iam_member.pull, google_pubsub_subscription_iam_member.consume]
 }
 resource "google_compute_instance_group_manager" "engine" {
-  for_each           = local.regions
+  for_each           = local.slots
   name               = "${var.game}-${each.key}"
   base_instance_name = "${var.game}-${each.key}"
   zone               = each.value.zone
@@ -230,7 +230,7 @@ resource "google_cloud_run_v2_service" "inspector" {
           MILLSMESS_PROFILE = file("${path.module}/../examples/${local.game_dir}/profile.json")
           REGION            = each.key
           ENGINE_ZONE       = each.value.zone
-          ENGINE_HTTP       = "http://${each.value.ip}:8080"
+          ENGINE_HTTP       = join(",", formatlist("http://%s", local.engines[each.key]))
         })
         content {
           name  = env.key
@@ -268,7 +268,7 @@ resource "google_cloud_run_v2_service" "socket" {
           INSPECTOR_AUDIENCE = local.inspector_urls[each.key]
           NOTARY_URL         = local.notary_url
           NOTARY_AUDIENCE    = local.notary_url
-          ENGINE_URL         = "ws://${each.value.ip}:8080"
+          ENGINE_URL         = join(",", formatlist("ws://%s", local.engines[each.key]))
         }
         content {
           name  = env.key
@@ -293,4 +293,15 @@ resource "google_cloud_run_v2_service_iam_member" "placement" {
   location = each.value.location
   role     = "roles/run.invoker"
   member   = "serviceAccount:${google_service_account.runtime["socket"].email}"
+}
+
+resource "google_project_iam_member" "worker_power" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.power.name
+  member  = "serviceAccount:${google_service_account.runtime["engine"].email}"
+  condition {
+    title      = "${var.game}-engine-worker-groups"
+    expression = join(" || ", [for id, r in local.slots : "resource.name.endsWith('/zones/${r.zone}/instanceGroupManagers/${var.game}-${id}')" if r.node > 1])
+  }
+  count = var.engine_nodes > 1 ? 1 : 0
 }

@@ -245,3 +245,33 @@ resource "google_storage_bucket_iam_member" "arena_state" {
 
 output "provider_name" { value = google_iam_workload_identity_pool_provider.github.name }
 output "account" { value = google_service_account.release.email }
+
+# Runtime-only enrollment objects. No Swarm token is stored in Terraform,
+# VM metadata, release artifacts or either game's public website bucket.
+resource "google_storage_bucket" "swarm" {
+  for_each                    = toset(["arena", "stare"])
+  project                     = "millsmess"
+  name                        = "millsmess-${each.key}-swarm"
+  location                    = "US"
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  soft_delete_policy { retention_duration_seconds = 0 }
+}
+resource "google_storage_bucket_iam_member" "swarm" {
+  for_each = google_storage_bucket.swarm
+  bucket   = each.value.name
+  role     = "roles/storage.objectUser"
+  member   = "serviceAccount:${each.key}-engine@millsmess.iam.gserviceaccount.com"
+}
+resource "google_project_iam_member" "worker_rollouts" {
+  project = "millsmess"
+  member  = local.member
+  role    = google_project_iam_custom_role.rollout.name
+  condition {
+    title = "regional-engine-worker-rollouts"
+    expression = join(" || ", flatten([for game in ["arena", "stare"] : [
+      for id, zone in { us = "us-central1-a", eu = "europe-west1-b" } :
+      "resource.name.endsWith('/zones/${zone}/instanceGroupManagers/${game}-${id}-2')"
+    ]]))
+  }
+}
