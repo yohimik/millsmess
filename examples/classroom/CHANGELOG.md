@@ -1,5 +1,22 @@
 # Changelog
 
+## classroom/v1.0.0-rc.3 (2026-12-29)
+
+### Features
+
+- archive unlocked main-room media and inspect lesson history offline
+
+### Dependencies
+
+- engine: 1.0.0-rc.6 -> 1.0.0-rc.7
+- objectstore: 0.0.0 -> 1.0.0-rc.0
+- pion: 1.0.0-rc.2 -> 1.0.0-rc.3
+- inspector: 1.0.0-rc.5 -> 1.0.0-rc.6
+- socket: 1.0.0-rc.6 -> 1.0.0-rc.7
+- notary: 1.0.0-rc.5 -> 1.0.0-rc.6
+- typescript: 1.0.0-rc.3 -> 1.0.0-rc.4
+
+
 ## classroom/v1.0.0-rc.2 (2026-12-29)
 
 ### Dependencies
