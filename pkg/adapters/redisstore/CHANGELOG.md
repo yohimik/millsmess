@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/adapters/redisstore/v1.0.0-rc.2 (2026-12-29)
+
+### Fixes
+
+- support password authentication for regional handoffs
+
+
 ## pkg/adapters/redisstore/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
