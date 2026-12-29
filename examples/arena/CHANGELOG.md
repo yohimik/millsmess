@@ -1,5 +1,20 @@
 # Changelog
 
+## star-skiff/v1.0.0-rc.10 (2026-12-29)
+
+### Dependencies
+
+- engine: 1.0.0-rc.6 -> 1.0.0-rc.7
+- pion: 1.0.0-rc.2 -> 1.0.0-rc.3
+- tcpserver: 1.0.0-rc.2 -> 1.0.0-rc.3
+- native: 1.0.0-rc.3 -> 1.0.0-rc.4
+- dgrrws: 1.0.0-rc.3 -> 1.0.0-rc.4
+- notary: 1.0.0-rc.5 -> 1.0.0-rc.6
+- inspector: 1.0.0-rc.5 -> 1.0.0-rc.6
+- socket: 1.0.0-rc.6 -> 1.0.0-rc.7
+- typescript: 1.0.0-rc.3 -> 1.0.0-rc.4
+
+
 ## star-skiff/v1.0.0-rc.9 (2026-12-29)
 
 ### Dependencies
