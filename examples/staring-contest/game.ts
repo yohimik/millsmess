@@ -260,7 +260,7 @@ async function join(region: 'us' | 'eu', roomId?: string) {
         for (const candidate of candidates) void peers.get(stream)?.addIceCandidate(candidate).catch(fail);
       },
     });
-    const deadline = Date.now() + 180000;
+    const deadline = Date.now() + 300000;
     const createKey = id();
     const joinKey = id();
     while (!stopped) {
