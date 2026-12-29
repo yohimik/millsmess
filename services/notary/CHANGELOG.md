@@ -1,5 +1,12 @@
 # Changelog
 
+## services/notary/v1.0.0-rc.1 (2026-12-29)
+
+### Dependencies
+
+- gce: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## services/notary/v1.0.0-rc.0 (2026-12-29)
 
 ### Features
