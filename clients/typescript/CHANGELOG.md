@@ -1,5 +1,16 @@
 # Changelog
 
+## typescript-client/v1.0.0-rc.2 (2026-12-29)
+
+### Fixes
+
+- isolate transport pings and limit repeated recovery requests
+
+### Dependencies
+
+- wasm: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## typescript-client/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
