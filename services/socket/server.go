@@ -90,7 +90,9 @@ func Local(ctx context.Context, cfg Config, placement ports.Placement, authority
 	if err != nil {
 		return nil, err
 	}
-	cfg.Region = "local"
+	if cfg.Region == "" {
+		cfg.Region = "local"
+	}
 	return start(ctx, cfg, ws, &proxy{inspector: placement, notary: authority}, session)
 }
 
