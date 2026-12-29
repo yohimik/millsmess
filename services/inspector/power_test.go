@@ -17,6 +17,13 @@ type fakePower struct {
 	running              bool
 }
 
+func (p *fakePower) CheckRunning(context.Context) error {
+	if p.running {
+		return nil
+	}
+	return context.Canceled
+}
+
 func (p *fakePower) StartIfStopped(context.Context) (bool, error) {
 	p.wakes++
 	return !p.running, nil
@@ -176,5 +183,31 @@ func TestPublicPairs(t *testing.T) {
 	_, z := newParticipant(t, a)
 	if a.CreateRoom(z, req) != capacity {
 		t.Fatal("unexpected session")
+	}
+}
+
+func TestIgnoreCanceledEngineStillAnswering(t *testing.T) {
+	a, power, online := coldLobby(t)
+	_, first := newParticipant(t, a)
+	_ = a.CreateRoom(first, coldRequest())
+	check(t, a.presence(first, "closed"))
+	online.Store(true)
+	_, next := newParticipant(t, a)
+	if err := a.CreateRoom(next, coldRequest()); err == nil || err.Error() != "engine-starting" || current(next).room != nil || power.wakes != 1 {
+		t.Fatal("canceled VM accepted a returning player", err)
+	}
+	online.Store(false)
+	a.fleet.next = time.Time{}
+	if a.CreateRoom(next, coldRequest()) == nil || power.wakes != 2 {
+		t.Fatal("missing replacement wake")
+	}
+	power.running = true
+	online.Store(true)
+	a.fleet.next = time.Time{}
+	check(t, a.CreateRoom(next, coldRequest()))
+	_, third := newParticipant(t, a)
+	check(t, a.CreateRoom(third, coldRequest()))
+	if power.wakes != 2 {
+		t.Fatal("duplicate replacement wake")
 	}
 }

@@ -8,6 +8,7 @@ import (
 )
 
 type power interface {
+	CheckRunning(context.Context) error
 	StartIfStopped(context.Context) (bool, error)
 	CancelStart(context.Context) error
 }
@@ -39,7 +40,17 @@ func (f *fleet) ready(ctx context.Context, p *peer, now time.Time) bool {
 	res, err := http.DefaultClient.Do(req)
 	if err == nil {
 		res.Body.Close()
-		if res.StatusCode == 200 || res.StatusCode == 204 {
+		// During asynchronous deletion the old private endpoint may still
+		// answer. Validate an idle Engine before giving it the first seat.
+		if res.StatusCode == http.StatusNoContent && !f.starting {
+			check, stop := context.WithTimeout(ctx, 4*time.Second)
+			defer stop()
+			if f.power.CheckRunning(check) != nil {
+				f.next = time.Now().Add(3 * time.Second)
+				return false
+			}
+		}
+		if res.StatusCode == http.StatusOK || res.StatusCode == http.StatusNoContent {
 			f.waiting, f.starting = nil, false
 			return true
 		}
