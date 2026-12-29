@@ -1,5 +1,12 @@
 # Changelog
 
+## infra/v1.0.0-rc.4 (2026-12-29)
+
+### Features
+
+- deploy Classroom with regional on-demand Swarm groups
+
+
 ## infra/v1.0.0-rc.3 (2026-12-29)
 
 ### Fixes
