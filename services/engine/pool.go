@@ -83,7 +83,8 @@ type peer struct {
 	stream       uint16
 	signalStream uint16
 	updates      chan []byte
-	lastJSON     []byte
+	lastView     []byte
+	lastAck      uint32
 	path         gamePath
 	lastSent     uint32
 	output       any

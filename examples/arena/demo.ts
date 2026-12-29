@@ -1,4 +1,5 @@
-import { MillsClient, listRegions, regionSocket, issueGuestToken } from '@millsmess/client/browser';
+import { unpack } from './wire.ts';
+import { BinaryView, MillsClient, listRegions, regionSocket, issueGuestToken } from '@millsmess/client/browser';
 function get(id: 'start' | 'leave'): HTMLButtonElement;
 function get(id: 'open'): HTMLAnchorElement;
 function get(id: 'status'): HTMLOutputElement;
@@ -11,12 +12,15 @@ get('start').onclick = async () => {
   get('start').disabled = true;
   get('status').textContent = 'Connecting…';
   let roomId: string;
+  const baseline = new BinaryView();
   try {
     const { token } = await issueGuestToken();
     client = await MillsClient.connect(token, {
       socketURL: regionSocket(await listRegions(), new URL(location.href).searchParams.get('region') ?? undefined),
       onState({ tick, data }) {
-        const { Node, Players } = JSON.parse(atob(data.payload));
+        const view = baseline.apply(+tick, Uint8Array.from(atob(data.payload), c => c.charCodeAt(0)));
+        if (!view) return;
+        const { Node, Players } = unpack(view);
         get('status').textContent =
           'Room  ' + roomId + '\nEngine  ' + Node + '\nPlayers  ' + Players.length + '\nTick  ' + tick;
       },
@@ -38,15 +42,15 @@ get('start').onclick = async () => {
       roomId,
       idempotencyKey: key(),
       role: 'player',
-      simulationEncodings: ['json'],
+      simulationEncodings: ['binary'],
     });
     await client.attach({
       ticket,
       schemaHash,
       protocol: 1,
       supported: [1],
-      clientBuild: 'web',
-      simulationEncodings: ['json'],
+      clientBuild: 'web', transport: 'websocket',
+      simulationEncodings: ['binary'],
       nextInputSequence: '1',
     });
     get('leave').disabled = false;

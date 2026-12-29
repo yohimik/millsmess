@@ -80,5 +80,5 @@ export declare class MillsClient {
     private request;
     private receive;
 }
-export { SessionLink, sessionTransport, type WebTransport, type GameProtocol } from './session.js';
+export { BinaryView, SessionLink, sessionTransport, type WebTransport, type GameProtocol } from './session.js';
 export { loadGameWasm, WasmSessionRunner, type Position } from '@millsmess/wasm-engine';

@@ -234,5 +234,5 @@ export class MillsClient {
         }
     }
 }
-export { SessionLink, sessionTransport } from './session.js';
+export { BinaryView, SessionLink, sessionTransport } from './session.js';
 export { loadGameWasm, WasmSessionRunner } from '@millsmess/wasm-engine';

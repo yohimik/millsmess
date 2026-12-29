@@ -3,8 +3,7 @@ package main
 
 import (
 	"context"
-	"encoding/binary"
-	"encoding/json"
+
 	"flag"
 	"fmt"
 	"os"
@@ -18,15 +17,7 @@ import (
 
 const site = "https://arena.millsmess.dev"
 
-type pilot struct {
-	ID                string
-	Seat, X, Y, Score int
-}
-type board struct {
-	Players []pilot
-	Stars   [][2]int
-	Node    string
-}
+type board game.Board
 type lobby struct {
 	region   string
 	protocol client.Protocol
@@ -123,14 +114,14 @@ func command(args []string, newScreen func() (tcell.Screen, error)) error {
 
 	base := flags.String("server", site, "Notary origin")
 	region := flags.String("region", "us", "us or eu")
-	mode := flags.String("protocol", "tcp", "websocket, tcp, udp, webrtc-ordered, webrtc-unordered")
+	mode := flags.String("protocol", "udp", "websocket, tcp, udp, webrtc-ordered, webrtc-unordered")
 	room := flags.String("room", "", "join a room by ID")
 	socket := flags.String("socket", "", "override the regional Socket URL for local Compose")
 	smoke := flags.Bool("smoke", false, "verify input, state and ping without a terminal")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	cfg := client.Config{BaseURL: *base, Region: *region, Protocol: client.Protocol(*mode), Room: *room, SocketURL: *socket, GameID: "skiff", MaxPlayers: 6, Compare: true}
+	cfg := client.Config{BaseURL: *base, Region: *region, Protocol: client.Protocol(*mode), Room: *room, SocketURL: *socket, GameID: "skiff", MaxPlayers: 6, Compare: true, Compact: true}
 	return run(cfg, *smoke, newScreen)
 }
 
@@ -214,6 +205,17 @@ func choose(ctx context.Context, s tcell.Screen, events <-chan tcell.Event, cfg 
 	}
 }
 
+// The terminal client links the same Go step as the browser's Wasm build.
+func (b *board) predict(player string, x, y int) {
+	for i := range b.Players {
+		p := &b.Players[i]
+		if p.ID == player {
+			p.X, p.Y = game.Step(p.X, p.Y, x, y)
+			return
+		}
+	}
+}
+
 func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg client.Config) error {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
@@ -225,14 +227,16 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 	}
 	defer link.Close()
 	var b board
-	var seq uint32
-	draw := time.NewTicker(250 * time.Millisecond)
+	var seq, ack uint32
+	var tx, ty int
+	var retry time.Time
+	draw := time.NewTicker(time.Second / 30)
 	defer draw.Stop()
 	send := func(x, y int) error {
-		x, y = game.Target(x, y)
-		buf := binary.BigEndian.AppendUint16(nil, uint16(x))
+		tx, ty = game.Target(x, y)
 		seq++
-		return link.Input(seq, binary.BigEndian.AppendUint16(buf, uint16(y)))
+		retry = time.Now().Add(150 * time.Millisecond)
+		return link.Input(seq, game.Point(tx, ty))
 	}
 	for {
 		select {
@@ -278,9 +282,12 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 				}
 			}
 		case frame := <-link.Updates:
-			if err := json.Unmarshal(frame.Payload, &b); err != nil {
-				return err
+			view, ok := game.Unpack(frame.Payload)
+			if !ok {
+				return fmt.Errorf("invalid board")
 			}
+			b = board(view)
+			ack = frame.Ack
 			if s == nil {
 				if seq == 0 {
 					if err := send(90, 90); err != nil {
@@ -294,7 +301,14 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 				continue
 			}
 			timeout.Stop()
-		case <-draw.C:
+		case now := <-draw.C:
+			if seq > ack && now.After(retry) {
+				retry = now.Add(150 * time.Millisecond)
+				_ = link.Input(seq, game.Point(tx, ty))
+			}
+			if seq > 0 {
+				b.predict(link.Player, tx, ty)
+			}
 			if s == nil {
 				continue
 			}

@@ -1,8 +1,9 @@
 {
-  "simulationEncoding": "json",
+  "sessionTransport": true,
+  "simulationEncoding": "binary",
   "gameId": "skiff",
-  "gameBuild": "v1",
-  "schemaHash": "34adc980baff17247afb09a277f4d480",
+  "gameBuild": "v2",
+  "schemaHash": "39a2e8b3eaf34c9aba49c874038f6302",
   "maxPlayers": 6,
   "tickRate": 30
 }

@@ -8,6 +8,8 @@ import (
 
 // Profile binds the game build to its wire layout. Games default to binary.
 type Profile struct {
+	// SessionTransport negotiates a gameplay path independently of media.
+	SessionTransport   bool   `json:"sessionTransport,omitempty"`
 	MatchPairs         bool   `json:"matchPairs,omitempty"`
 	SimulationEncoding string `json:"simulationEncoding,omitempty"`
 	GameID             string `json:"gameId"`

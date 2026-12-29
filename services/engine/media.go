@@ -132,7 +132,7 @@ func (w *worker) MediaDescription(ctx context.Context, msg *c.MediaDescription) 
 	} else if key == "" {
 		camera := rand.Text()
 		var receive func([]byte)
-		if w.profile.Encoding() == "binary" {
+		if w.profile.Encoding() == "binary" && !w.profile.SessionTransport {
 			receive = p.receiver(ctx, camera)
 		}
 		pub, answer, err := w.media.Publish(ctx, d.Description.Sdp, receive)

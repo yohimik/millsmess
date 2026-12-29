@@ -1,6 +1,6 @@
 import test, { type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { SessionLink, sessionTransport, type InputFrame, MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken } from '../dist/index.js';
+import { BinaryView, SessionLink, sessionTransport, type InputFrame, MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken } from '../dist/index.js';
 
 const baseURL = 'https://skiff.example';
 const options = { baseURL, timeoutMs: 200 };
@@ -294,4 +294,27 @@ test('session transport choices, probes, state recovery and input',async t=>{
   wsLink.input(3,5,Uint8Array.of(1));
   assert.equal(ws.sent.at(-1)![0],'v1:simulation.input');
   c.disconnect();
+});
+
+test('binary state rejects reordered packets and requests a baseline on a gap', () => {
+  const view = new BinaryView();
+  assert.throws(() => view.apply(1, Uint8Array.of(128)), /unsigned/);
+  assert.equal(view.apply(1, Uint8Array.of(1)), null);
+  view.apply(1, Uint8Array.of(0, 5));
+  for (const bad of [[1, 0], [1, 4, 9]]) assert.throws(() => view.apply(2, Uint8Array.from(bad)), /run/);
+  const sent:number[][] = [], accepted:number[][] = [];
+  let receive:(m:{data:ArrayBuffer})=>void;
+  const link = new SessionLink('webrtc-unordered', {ping:async()=>0,input(){}},
+    (tick,ack,data)=>accepted.push([tick,ack,...data]),()=>{},true);
+  link.bind('webrtc-unordered',{readyState:'open', addEventListener(_,h){receive=h},
+    send(data){sent.push(Array.from(new Uint8Array(data)))}});
+  const send = (...v:number[])=>receive({data:Uint8Array.of(...v).buffer});
+  send(3,126,0,0,1,2,3);
+  send(3,127,1,1,5,8,7);
+  send(3,126,0,0,4);
+  send(3,129,1,3,1,0,4);
+  send(3,130,1,3,0,9);
+  assert.deepEqual(accepted, [[126,0,1,2,3],[127,1,1,8,7],[130,3,9]]);
+  link.input(129,130,Uint8Array.of(7,8,9));
+  assert.deepEqual(sent, [[255],[4,129,1,7,8,9]]);
 });

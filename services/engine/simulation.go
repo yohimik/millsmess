@@ -84,8 +84,11 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 	if !p.verified || p.attached {
 		return denied
 	}
+	if w.profile.SessionTransport && m.Data.Transport == nil {
+		return invalid
+	}
 	if mode := m.Data.Transport; mode != nil {
-		if w.profile.Encoding() != "json" {
+		if w.profile.Encoding() != "json" && !w.profile.SessionTransport {
 			return invalid
 		}
 		switch *mode {
@@ -102,6 +105,7 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 			return invalid
 		}
 		p.path.mode = *mode
+		p.path.compact = w.profile.SessionTransport
 	}
 	r := w.pool.rooms[p.admission.Data.RoomID]
 	if r == nil || w.draining {
@@ -133,7 +137,7 @@ func (w *worker) Attach(ctx context.Context, m *c.Attach) error {
 			transport = "webrtc-datachannel"
 		}
 	}
-	if w.profile.Encoding() == "binary" {
+	if w.profile.Encoding() == "binary" && !w.profile.SessionTransport {
 		transport = "webrtc-datachannel"
 	}
 	for _, lane := range []c.Lane{"reliable-ordered", "reliable-unordered", "unreliable-sequenced"} {
@@ -151,7 +155,7 @@ func (w *worker) InputFrame(ctx context.Context, m *c.InputFrame) error {
 	if len(m.Data.Entries) == 0 {
 		if m.Data.Resync {
 			p.room.mu.Lock()
-			p.lastJSON = nil
+			p.lastView = nil
 			p.room.mu.Unlock()
 		}
 		return nil
@@ -167,7 +171,7 @@ func (w *worker) InputFrame(ctx context.Context, m *c.InputFrame) error {
 	p.room.mu.Lock()
 	defer p.room.mu.Unlock()
 	if m.Data.Resync {
-		p.lastJSON = nil
+		p.lastView = nil
 	}
 	p.room.game.Input(p.player.Seat, seq, payload)
 	return nil
@@ -190,7 +194,7 @@ func (r *room) step(w *worker) {
 	if len(view.Players) == 0 {
 		return
 	}
-	if w.profile.Encoding() == "binary" {
+	if w.profile.Encoding() == "binary" && !w.profile.SessionTransport {
 		for _, p := range r.players {
 			if p.peer.attached && p.peer.outputState != nil {
 				p.peer.outputState.offer(payload)
@@ -198,33 +202,38 @@ func (r *room) step(w *worker) {
 		}
 		return
 	}
-	tick := count(r.game.Tick())
-	frame := c.StateUpdate{Lane: "reliable-unordered", Kind: c.MessageTypeStateUpdate, Generation: "1", Sequence: tick, Tick: tick, Data: c.StateUpdateData{PartCount: 1, Payload: c.Bytes(base64.StdEncoding.EncodeToString(payload))}}
-	for _, p := range r.players {
-		if !p.peer.attached || bytes.Equal(p.peer.lastJSON, payload) {
+	tick := uint32(r.game.Tick())
+	for _, player := range r.players {
+		p := player.peer
+		ack := uint32(r.game.Sequence(player.Seat))
+		compact := w.profile.SessionTransport
+		if !p.attached || (p.direct() && p.path.send == nil) || (bytes.Equal(p.lastView, payload) && (!compact || ack == p.lastAck)) {
 			continue
 		}
-		if p.peer.direct() {
-			if p.peer.path.send != nil {
-				buf := binary.BigEndian.AppendUint32([]byte{2}, uint32(r.game.Tick()))
-				buf = binary.BigEndian.AppendUint32(buf, uint32(r.game.Sequence(p.Seat)))
-				select {
-				case p.peer.updates <- append(buf, payload...):
-					p.peer.lastJSON = payload
-					p.peer.lastSent = uint32(r.game.Tick())
-				default:
-				}
+		body := payload
+		if compact {
+			body = session.Delta(p.lastView, payload, tick-p.lastSent)
+		}
+		var raw []byte
+		if p.direct() {
+			if compact {
+				raw = binary.AppendUvarint([]byte{3}, uint64(tick))
+				raw = binary.AppendUvarint(raw, uint64(ack))
+			} else {
+				raw = binary.BigEndian.AppendUint32([]byte{2}, tick)
+				raw = binary.BigEndian.AppendUint32(raw, ack)
 			}
-			continue
+			raw = append(raw, body...)
+		} else {
+			t, a := count(r.game.Tick()), count(r.game.Sequence(player.Seat))
+			frame := c.StateUpdate{Lane: "reliable-unordered", Kind: c.MessageTypeStateUpdate, Generation: "1", Sequence: t, Tick: t, Ack: c.StateAck{AckSequence: a, AckInputSequence: a}, Data: c.StateUpdateData{PartCount: 1, Payload: c.Bytes(base64.StdEncoding.EncodeToString(body))}}
+			raw, _ = json.Marshal(frame)
 		}
-		ack := count(r.game.Sequence(p.Seat))
-		frame.Ack = c.StateAck{AckSequence: ack, AckInputSequence: ack}
-		raw, _ := json.Marshal(frame)
 		select {
-		case p.peer.updates <- raw:
-			p.peer.lastJSON = payload
-		default:
-		} // slow peers cannot stall the tick
+		case p.updates <- raw:
+			p.lastView, p.lastSent, p.lastAck = payload, tick, ack
+		default: // The next delta still references the last enqueued view.
+		}
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/yohimik/millsmess/examples/arena/game"
 	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
@@ -30,7 +31,7 @@ func fixture(t *testing.T, inputs chan<- string, scenario string) string {
 	mux.HandleFunc("/ws", (dgrrws.Transport{Text: true}).Accept(t.Context(), func(ctx context.Context, s ports.Stream) {
 		defer s.Close()
 		send := func(name string, v any) { b, _ := json.Marshal([2]any{name, v}); s.Write(ctx, 0, b) }
-		payload, _ := json.Marshal(board{Players: []pilot{{ID: "other"}, {ID: "me", Seat: 1}}, Stars: [][2]int{{50, 50}}})
+		payload := append([]byte{0}, game.Pack(game.Board{Players: []game.Pilot{{ID: "other"}, {ID: "me", Seat: 1}}, Stars: [][2]int{{50, 50}}})...)
 		state := func(tick int, seq string) {
 			send(c.MessageTypeStateUpdate, map[string]any{"tick": fmt.Sprint(tick), "ack": map[string]string{"ackInputSequence": seq}, "payload": payload})
 		}
@@ -61,7 +62,7 @@ func fixture(t *testing.T, inputs chan<- string, scenario string) string {
 				case "slow":
 					time.Sleep(350 * time.Millisecond)
 				case "broken":
-					payload = []byte("{")
+					payload = []byte{0, 123}
 				case "disconnect":
 					return
 				}
@@ -69,6 +70,10 @@ func fixture(t *testing.T, inputs chan<- string, scenario string) string {
 				send(name, map[string]string{"requestId": data.MessageID})
 				state(1, "0")
 			case c.MessageTypeInputFrame:
+				if scenario == "slow" && len(inputs) == 0 {
+					inputs <- data.Sequence
+					continue
+				}
 				inputs <- data.Sequence
 				state(2, data.Sequence)
 			}
@@ -154,7 +159,7 @@ func TestSmoke(t *testing.T) {
 	defer func() { os.Args = before }()
 	os.Args = []string{"arena", "-server", fixture(t, inputs, "slow"), "-protocol", "websocket", "-smoke"}
 	main()
-	if <-inputs != "1" {
+	if <-inputs != "1" || <-inputs != "1" {
 		t.Fatal("missing smoke input")
 	}
 }
@@ -178,5 +183,13 @@ func TestUnexpectedEnd(t *testing.T) {
 		if err := command([]string{"-smoke", "-protocol", "websocket", "-server", fixture(t, nil, scenario)}, nil); err == nil {
 			t.Fatal(scenario)
 		}
+	}
+}
+
+func TestPredictLocalOnly(t *testing.T) {
+	b := board{Players: []game.Pilot{{ID: "other", X: 60, Y: 60}, {ID: "me", X: 40, Y: 60}}}
+	b.predict("me", 100, 60)
+	if b.Players[0].X != 60 || b.Players[1].X != 48 {
+		t.Fatal(b)
 	}
 }

@@ -21,11 +21,12 @@ type gamePaths struct {
 	seats   sync.Map
 }
 type gamePath struct {
-	mode   c.SessionTransport
-	send   ports.GameSend // guarded by room.mu
-	rtc    ports.MediaPeer
-	limit  *rate.Limiter
-	cancel func()
+	compact bool
+	mode    c.SessionTransport
+	send    ports.GameSend // guarded by room.mu
+	rtc     ports.MediaPeer
+	limit   *rate.Limiter
+	cancel  func()
 }
 type binding struct {
 	ctx     context.Context
@@ -137,9 +138,14 @@ func (p *peer) receiveGame(ctx context.Context, mode c.SessionTransport, data []
 		if probe || data[0] == 255 && len(data) == 1 {
 			p.path.send = send
 			if !probe {
-				p.lastJSON = nil
+				p.lastView = nil
 			}
-		} else if data[0] == 1 && len(data) > 5 {
+		} else if p.path.compact && data[0] == 4 {
+			seq, n := binary.Uvarint(data[1:])
+			if n > 0 && seq > 0 && seq <= 1<<32-1 && len(data) > n+1 {
+				r.game.Input(p.player.Seat, int64(seq), data[n+1:])
+			}
+		} else if !p.path.compact && data[0] == 1 && len(data) > 5 {
 			r.game.Input(p.player.Seat, int64(binary.BigEndian.Uint32(data[1:])), data[5:])
 		}
 	}
@@ -161,7 +167,7 @@ func (p *peer) sendUpdate(ctx context.Context, conn ports.Stream, frame []byte) 
 	p.room.mu.Unlock()
 	if !send(frame) {
 		p.room.mu.Lock()
-		p.lastJSON = nil
+		p.lastView = nil
 		p.room.mu.Unlock()
 	}
 	return true

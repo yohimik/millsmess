@@ -11,16 +11,23 @@ interface Channel {
         data: ArrayBuffer;
     }) => void): void;
 }
+export declare class BinaryView {
+    private latest;
+    private view;
+    apply(tick: number, data: Uint8Array): Uint8Array<ArrayBuffer> | null | undefined;
+}
 export declare class SessionLink {
     readonly protocol: WebTransport;
     private client;
     private state;
     private latency;
+    private compact;
+    private view;
     private channels;
     private latest;
     private probes;
     private id;
-    constructor(protocol: WebTransport, client: Pick<MillsClient, 'ping' | 'input'>, state: (tick: number, ack: number, payload: Uint8Array) => void, latency: (transport: WebTransport, ms: number) => void);
+    constructor(protocol: WebTransport, client: Pick<MillsClient, 'ping' | 'input'>, state: (tick: number, ack: number, payload: Uint8Array) => void, latency: (transport: WebTransport, ms: number) => void, compact?: boolean);
     bind(mode: Exclude<WebTransport, 'websocket'>, dc: Channel): void;
     ping(): Promise<void>;
     input(sequence: number, tick: number, payload: Uint8Array): void;

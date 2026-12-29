@@ -24,6 +24,7 @@ import (
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
 	"github.com/yohimik/millsmess/pkg/regions"
+	"github.com/yohimik/millsmess/pkg/session"
 )
 
 type Protocol = c.SessionTransport
@@ -55,6 +56,7 @@ func Select(platform string, ordered bool) (Protocol, error) {
 type Config struct {
 	BaseURL, Region, SocketURL, Room, GameID string
 	MaxPlayers                               int
+	Compact                                  bool
 	Protocol                                 Protocol
 	// Probe alternatives as well as the selected game path.
 	Compare bool
@@ -76,6 +78,8 @@ type Session struct {
 	probes       map[Protocol]probe
 	times        map[Protocol]time.Duration
 	latest       uint32
+	compact      bool
+	view         []byte
 }
 type probe struct {
 	id    uint32
@@ -247,7 +251,7 @@ func Connect(ctx context.Context, cfg Config) (*Session, error) {
 	}
 	live, cancel := context.WithCancel(ctx)
 	updates := make(chan State, 1)
-	s := &Session{ctx: live, cancel: cancel, mode: cfg.Protocol, ws: ws, states: updates, Updates: updates, links: make(map[Protocol]func([]byte) error), probes: make(map[Protocol]probe), times: make(map[Protocol]time.Duration)}
+	s := &Session{compact: cfg.Compact, ctx: live, cancel: cancel, mode: cfg.Protocol, ws: ws, states: updates, Updates: updates, links: make(map[Protocol]func([]byte) error), probes: make(map[Protocol]probe), times: make(map[Protocol]time.Duration)}
 	context.AfterFunc(live, ws.Close)
 	if err = s.attach(cfg, guest.Data.IssueGuestToken.Token); err != nil {
 		cancel()
@@ -257,6 +261,10 @@ func Connect(ctx context.Context, cfg Config) (*Session, error) {
 }
 
 func (s *Session) attach(cfg Config, token string) error {
+	encoding := "json"
+	if cfg.Compact {
+		encoding = "binary"
+	}
 	p, err := s.call(c.MessageTypeConnect, object{"token": token})
 	if err != nil {
 		return err
@@ -273,12 +281,12 @@ func (s *Session) attach(cfg Config, token string) error {
 			return err
 		}
 	}
-	join, err := s.call(c.MessageTypeJoinRoom, object{"roomId": s.Room, "idempotencyKey": rand.Text(), "role": "player", "simulationEncodings": []string{"json"}})
+	join, err := s.call(c.MessageTypeJoinRoom, object{"roomId": s.Room, "idempotencyKey": rand.Text(), "role": "player", "simulationEncodings": []string{encoding}})
 	if err != nil {
 		return err
 	}
 	ticket := join.JoinedRoom.Ticket
-	ack, err := s.call(c.MessageTypeAttach, object{"ticket": ticket, "protocol": 1, "supported": []int{1}, "schemaHash": join.JoinedRoom.SchemaHash, "clientBuild": "native", "simulationEncodings": []string{"json"}, "nextInputSequence": "1", "stream": 1, "transport": s.mode})
+	ack, err := s.call(c.MessageTypeAttach, object{"ticket": ticket, "protocol": 1, "supported": []int{1}, "schemaHash": join.JoinedRoom.SchemaHash, "clientBuild": "native", "simulationEncodings": []string{encoding}, "nextInputSequence": "1", "stream": 1, "transport": s.mode})
 	if err != nil {
 		return err
 	}
@@ -433,6 +441,18 @@ func (s *Session) receive(pc *webrtc.PeerConnection) {
 	}
 }
 func (s *Session) packet(mode Protocol, data []byte) {
+	if len(data) > 0 && data[0] == 3 && mode == s.mode && s.compact {
+		tick, n := binary.Uvarint(data[1:])
+		if n <= 0 || tick > 1<<32-1 {
+			return
+		}
+		ack, m := binary.Uvarint(data[1+n:])
+		if m <= 0 || ack > 1<<32-1 {
+			return
+		}
+		s.update(State{uint32(tick), uint32(ack), data[1+n+m:]})
+		return
+	}
 	if len(data) < 9 {
 		return
 	}
@@ -440,7 +460,7 @@ func (s *Session) packet(mode Protocol, data []byte) {
 	if data[0] == 0 {
 		s.pong(mode, id, ack)
 	}
-	if data[0] == 2 && mode == s.mode {
+	if !s.compact && data[0] == 2 && mode == s.mode {
 		s.update(State{id, ack, append([]byte(nil), data[9:]...)})
 	}
 }
@@ -449,6 +469,17 @@ func (s *Session) update(state State) {
 	defer s.mu.Unlock()
 	if state.Tick <= s.latest {
 		return
+	}
+	if s.compact {
+		view := session.ApplyDelta(s.view, state.Payload, state.Tick-s.latest)
+		if view == nil {
+			if send := s.links[s.mode]; send != nil {
+				send([]byte{255})
+			}
+			return
+		}
+		s.view = view
+		state.Payload = append([]byte(nil), view...)
 	}
 	s.latest = state.Tick
 	select {
@@ -529,6 +560,9 @@ func (s *Session) Input(sequence uint32, data []byte) error {
 	}
 	if send == nil {
 		return errors.New("session channel not ready")
+	}
+	if s.compact {
+		return send(append(binary.AppendUvarint([]byte{4}, uint64(sequence)), data...))
 	}
 	return send(append(binary.BigEndian.AppendUint32([]byte{1}, sequence), data...))
 }

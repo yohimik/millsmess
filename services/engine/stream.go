@@ -61,7 +61,7 @@ func (a *pool) Serve(parent context.Context, node *Service, conn ports.Stream, t
 		if conn.Write(ctx, stream, buf) != nil {
 			return
 		}
-		if !attached && p.attached && a.profile.Encoding() == "json" {
+		if !attached && p.attached && (a.profile.Encoding() == "json" || a.profile.SessionTransport) {
 			go func() {
 				for {
 					select {
@@ -90,7 +90,7 @@ func (a *pool) dispatch(ctx context.Context, node *Service, p *peer, h header, s
 	if stream == p.stream && h.Type == c.MessageTypePingSession {
 		return node.Receive(ctx, "client", "Session", raw)
 	}
-	if stream == p.stream && !p.direct() && h.Kind == c.MessageTypeInputFrame && a.profile.Encoding() == "json" {
+	if stream == p.stream && !p.direct() && h.Kind == c.MessageTypeInputFrame && (a.profile.Encoding() == "json" || a.profile.SessionTransport) {
 		return node.Receive(ctx, "client", "Simulation", raw)
 	}
 	if stream != p.stream && a.media != nil && (h.Type == c.MessageTypeMediaDescription || h.Type == c.MessageTypeMediaCandidates || h.Type == c.MessageTypeStopMedia) {

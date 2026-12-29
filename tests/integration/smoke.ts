@@ -1,8 +1,9 @@
 // Run against a running Star Skiff Compose project.
 import { readFile } from 'node:fs/promises';
+import { unpack, destination } from '../../examples/arena/wire.ts';
 import assert from 'node:assert/strict';
 import {
-  type StateUpdate,
+  BinaryView, type StateUpdate,
   type MillsClient,
   connect,
   issueGuestToken,
@@ -34,7 +35,7 @@ const { token } = await issueGuestToken({ baseURL: notary });
 const join = (roomId: string): Parameters<MillsClient['joinRoom']>[0] => ({
   roomId,
   role: 'player',
-  simulationEncodings: ['json'],
+  simulationEncodings: ['binary'],
   idempotencyKey: key(),
 });
 for (const [region, baseURL, other] of [
@@ -43,7 +44,17 @@ for (const [region, baseURL, other] of [
 ]) {
   const wasm = await WasmSessionRunner.load('data:application/wasm;base64,' + binary.toString('base64'));
   const state = Promise.withResolvers<StateUpdate>();
-  const client = await connect(token, { baseURL, onState: (frame) => state.resolve(frame) });
+  const confirm = Promise.withResolvers<number>();
+  const baseline = new BinaryView();
+  const client = await connect(token, { baseURL, onState: frame => {
+    if (+frame.ack.ackInputSequence === 0) state.resolve(frame);
+    else {
+      const data = Buffer.from(frame.data.payload, 'base64');
+      assert.ok(data.length < 10 && data[0] !== 0, 'expected a small delta');
+      const view = baseline.apply(+frame.tick, data);
+      if (view) confirm.resolve(unpack(view).Players[0].X);
+    }
+  }});
   const foreign = await connect(token, { baseURL: other });
   try {
     const { roomId } = await client.createRoom({
@@ -63,8 +74,8 @@ for (const [region, baseURL, other] of [
       schemaHash,
       protocol: 1,
       supported: [1],
-      clientBuild: 'web',
-      simulationEncodings: ['json'],
+      clientBuild: 'web', transport: 'websocket',
+      simulationEncodings: ['binary'],
       nextInputSequence: '1',
     });
     const timer = setTimeout(() => state.reject(Error('No snapshot')), 5000);
@@ -73,11 +84,17 @@ for (const [region, baseURL, other] of [
     const {
       Node,
       Players: [pilot],
-    } = JSON.parse(atob(frame.data.payload));
+    } = unpack(baseline.apply(+frame.tick, Buffer.from(frame.data.payload, 'base64'))!);
     assert.equal(Node, engineId);
     wasm.reconcile(+frame.tick, 0, [pilot.X, pilot.Y]);
     wasm.predict(1, [pilot.X + 24, pilot.Y]);
     assert.equal(wasm.position?.[0], pilot.X + 8);
+    client.input({lane:'unreliable-sequenced',kind:'v1:simulation.input',generation:'1',
+      sequence:'1',tick:frame.tick,ack:{ackSequence:frame.tick,ackBits:0},
+      data:{entries:[{tickBack:0,payload:Buffer.from(destination(pilot.X+24,pilot.Y)).toString('base64')}],resync:false}});
+    const limit = setTimeout(()=>confirm.reject(Error('No input acknowledgement')),5000);
+    assert.equal(await confirm.promise, wasm.position?.[0]);
+    clearTimeout(limit);
     console.log(region, Node, 'guest, placement, isolation, attach, snapshot and prediction passed');
   } finally {
     client.disconnect();

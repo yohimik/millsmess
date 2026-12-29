@@ -1,17 +1,7 @@
-import { SessionLink, type WebTransport, MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken, WasmSessionRunner } from '@millsmess/client/browser';
-interface Pilot {
-  ID: string;
-  Seat: number;
-  X: number;
-  Y: number;
-  Score: number;
-  Camera: string;
-}
-interface Snapshot {
-  Players: Pilot[];
-  Stars: [number, number][];
-  Node: string;
-}
+import { BinaryView, SessionLink, type WebTransport, MillsClient, listRegions, regionSocket, roomRegion, issueGuestToken, WasmSessionRunner } from '@millsmess/client/browser';
+import { destination, unpack, type Snapshot } from './wire.ts';
+const baseline = new BinaryView();
+let pending: {sequence: number; bytes: Uint8Array; sent: number} | undefined;
 function $(id: 'camera' | 'invite' | 'mic' | 'play'): HTMLButtonElement;
 function $(id: string): HTMLElement;
 function $(id: string) {
@@ -33,11 +23,19 @@ const keys = new Set<string>();
 const positions = new Map<string, { x: number; y: number; a: number }>();
 const answers = new Map<number, RTCPeerConnection>();
 const setup = $('setup') as HTMLFormElement;
+$('network').onclick = () => {
+  const open = document.body.classList.toggle('show-network');
+  $('network').setAttribute('aria-expanded', String(open));
+};
 const params = new URL(location.href).searchParams;
 const invite = params.get('room');
 const protocol = () => setup.querySelector<HTMLInputElement>('input[name=mode]:checked')!.value as WebTransport;
 let link: SessionLink, timer: ReturnType<typeof setInterval>;
-const display = (id: string, value: number) => { $(id).textContent = Number.isFinite(value) ? Math.round(value) + ' ms' : 'Offline'; };
+function display(id: string, value: number) {
+  const label = Number.isFinite(value) ? Math.round(value) + ' ms' : 'Offline';
+  $(id).textContent = label;
+  if (id === link?.protocol) $('network').textContent = label + ' ▾';
+}
 async function choose() {
   const started = performance.now();
   fetch('/ping', {cache:'no-store',signal:AbortSignal.timeout(6000)}).then(r => display('notary', r.ok ? performance.now()-started : NaN),()=>display('notary',NaN));
@@ -84,6 +82,7 @@ setup.onsubmit = e => {
 function snapshot(tick:number,ack:number,next:Snapshot) {
   if(tick<=updated) return;
   updated=tick; state=next;
+  if (pending && ack >= pending.sequence) pending = undefined;
   const self = state.Players.find(p=>p.ID===me);
   if(self)runner.reconcile(updated,ack,[self.X,self.Y]);
   updateBoard();
@@ -123,7 +122,10 @@ async function start() {
     onCandidates(candidates, stream) {
       for (const candidate of candidates) answers.get(stream)?.addIceCandidate(candidate).catch(videoError);
     },
-    onState({tick,data,ack}) {snapshot(+tick,+ack.ackInputSequence,JSON.parse(atob(data.payload)))},
+    onState({tick,data,ack}) {
+      const view = baseline.apply(+tick, Uint8Array.from(atob(data.payload), ch => ch.charCodeAt(0)));
+      if (view) snapshot(+tick, +ack.ackInputSequence, unpack(view));
+    },
   });
   const region = ws.region;
   $('region').textContent = region.toUpperCase() + ' / WASM';
@@ -140,7 +142,7 @@ async function start() {
   const result = await wake(()=>ws.joinRoom({
     roomId: room,
     role: 'player',
-    simulationEncodings: ['json'],
+    simulationEncodings: ['binary'],
     idempotencyKey: ids(),
   }));
   ticket = result.ticket;
@@ -150,11 +152,11 @@ async function start() {
     supported: [1],
     schemaHash: result.schemaHash,
     clientBuild: 'web', transport:mode,
-    simulationEncodings: ['json'],
+    simulationEncodings: ['binary'],
     nextInputSequence: '1',
     ticket,
   });
-  link = new SessionLink(mode,ws,(tick,ack,payload)=>snapshot(tick,ack,JSON.parse(new TextDecoder().decode(payload))),display);
+  link = new SessionLink(mode,ws,(tick,ack,payload)=>snapshot(tick,ack,unpack(payload)),display,true);
   const probe=()=>link.ping().catch(()=>display('websocket',NaN));
   const pc=new RTCPeerConnection({iceServers:[]});
   answers.set(65535,pc);
@@ -170,6 +172,8 @@ async function start() {
   timer=setInterval(probe,2500);
   void probe();
   attached = true;
+  document.body.classList.add('playing');
+  if (matchMedia('(pointer:coarse)').matches) window.scrollTo(0,0);
   if (state) syncVideo();
   $('hint').textContent = 'Playing via '+mode+' · Apply starts a new room';
   $('play').textContent='Apply →';
@@ -181,6 +185,7 @@ async function start() {
 }
 function failed(reason: string) {
   attached = false;
+  document.body.classList.remove('playing');
   clearInterval(timer);
   $('status').textContent = 'Offline';
   $('overlay').hidden = false;
@@ -228,9 +233,13 @@ function move(e: PointerEvent) {
     Math.round(((e.clientY - r.top) * 540) / r.height),
   ];
 }
-canvas.onpointerdown = move;
-canvas.onpointermove = (e) => {
-  if (e.buttons) move(e);
+canvas.onpointerdown = e => {
+  if (!e.isPrimary || !attached) return;
+  canvas.setPointerCapture(e.pointerId);
+  move(e);
+};
+canvas.onpointermove = e => {
+  if (e.isPrimary && canvas.hasPointerCapture(e.pointerId)) move(e);
 };
 window.onkeydown = (e) => keys.add(e.key.toLowerCase());
 window.onkeyup = (e) => keys.delete(e.key.toLowerCase());
@@ -244,16 +253,17 @@ setInterval(() => {
     y = axis('s', 'w') || axis('arrowdown', 'arrowup');
   const [px, py] = runner.position || [self.X, self.Y];
   if (x || y) target = [px + x * 24, py + y * 24];
-  if (!target) {
+  if (target) {
+    runner.predict(++seq, target);
+    pending = {sequence: seq, bytes: destination(...target), sent: -Infinity};
+    target = null;
+  } else {
     runner.predict(seq);
-    return;
   }
-  runner.predict(++seq, target);
-  const bytes = new Uint8Array(4),
-    view = new DataView(bytes.buffer);
-  target.forEach((v, i) => view.setUint16(i * 2, Math.max(0, v)));
-  try { link.input(seq,updated,bytes); } catch { failed('Game channel closed'); }
-  target = null;
+  // An isolated tap must still reach the server if one datagram is lost.
+  if (!pending || performance.now() - pending.sent < 150) return;
+  pending.sent = performance.now();
+  try { link.input(pending.sequence, updated, pending.bytes); } catch { failed('Game channel closed'); }
 }, 1000 / 30);
 const sky = document.createElement('canvas');
 sky.width = 1440;
@@ -422,7 +432,7 @@ function stopVideo() {
   for (const close of receivers.values()) close();
   $('mic').textContent='Unmute';
   $('mic').setAttribute('aria-pressed','false');
-  $('camera').textContent='Start video chat';
+  $('camera').textContent='Camera';
 }
 // Listen to the room without capturing anything. Only a deliberate click
 // creates a local track. A second click stops and releases the device.
@@ -455,7 +465,7 @@ async function toggle(kind:'audio'|'video') {
     const live=!!camera?.getAudioTracks().length;
     $('mic').textContent=live?'Mute':'Unmute';
     $('mic').setAttribute('aria-pressed',String(live));
-    $('camera').textContent=camera?.getVideoTracks().length?'Leave video chat':'Start video chat';
+    $('camera').textContent=camera?.getVideoTracks().length?'Camera off':'Camera';
     $('mic').disabled=$('camera').disabled=false;
   }
 }

@@ -3,25 +3,82 @@ export function sessionTransport(platform, ordered) {
         return ordered ? 'websocket' : 'webrtc-unordered';
     return ordered ? 'tcp' : 'udp';
 }
+function readUint(data, offset) {
+    let value = 0;
+    for (let shift = 0; shift <= 28 && offset < data.length; shift += 7) {
+        const b = data[offset++];
+        value += (b & 127) * 2 ** shift;
+        if (b < 128 && value <= 0xffffffff)
+            return [value, offset];
+    }
+    throw Error('Invalid unsigned integer');
+}
+// Accept a delta only against its exact predecessor. Decode into a copy so
+// malformed packets cannot corrupt the last accepted snapshot.
+export class BinaryView {
+    latest = 0;
+    view = new Uint8Array(0);
+    apply(tick, data) {
+        if (tick <= this.latest)
+            return;
+        let [base, offset] = readUint(data, 0);
+        if (base && (!this.latest || tick - this.latest !== base))
+            return null;
+        const view = base ? this.view.slice() : data.slice(offset);
+        let pos = 0;
+        while (base && offset < data.length) {
+            let run;
+            [run, offset] = readUint(data, offset);
+            pos += run >>> 2;
+            const size = (run & 3) + 1;
+            if (pos + size > view.length || offset + size > data.length)
+                throw Error('Invalid changed run');
+            view.set(data.subarray(offset, offset + size), pos);
+            pos += size;
+            offset += size;
+        }
+        this.latest = tick;
+        this.view = view;
+        return view.slice();
+    }
+}
 export class SessionLink {
     protocol;
     client;
     state;
     latency;
+    compact;
+    view = new BinaryView();
     channels = new Map();
     latest = 0;
     probes = new Map();
     id = 0;
-    constructor(protocol, client, state, latency) {
+    constructor(protocol, client, state, latency, compact = false) {
         this.protocol = protocol;
         this.client = client;
         this.state = state;
         this.latency = latency;
+        this.compact = compact;
     }
     bind(mode, dc) {
         this.channels.set(mode, dc);
         dc.addEventListener('message', ({ data }) => {
-            if (!(data instanceof ArrayBuffer) || data.byteLength < 9)
+            if (!(data instanceof ArrayBuffer))
+                return;
+            const packet = new Uint8Array(data);
+            if (this.compact && mode === this.protocol && packet[0] === 3) {
+                const [tick, offset] = readUint(packet, 1);
+                const [ack, start] = readUint(packet, offset);
+                const view = this.view.apply(tick, packet.subarray(start));
+                if (view === null)
+                    dc.send(Uint8Array.of(255).buffer);
+                if (view) {
+                    this.latest = tick;
+                    this.state(tick, ack, view);
+                }
+                return;
+            }
+            if (data.byteLength < 9)
                 return;
             const view = new DataView(data), id = view.getUint32(1), ack = view.getUint32(5);
             if (view.getUint8(0) === 0) {
@@ -33,7 +90,7 @@ export class SessionLink {
                 if (this.protocol === mode && ack > this.latest)
                     dc.send(Uint8Array.of(255).buffer);
             }
-            else if (mode === this.protocol && view.getUint8(0) === 2 && id > this.latest) {
+            else if (!this.compact && mode === this.protocol && view.getUint8(0) === 2 && id > this.latest) {
                 this.latest = id;
                 this.state(id, ack, new Uint8Array(data, 9));
             }
@@ -65,6 +122,16 @@ export class SessionLink {
         const channel = this.channels.get(this.protocol);
         if (channel?.readyState !== 'open')
             throw Error('Game channel closed');
+        if (this.compact) {
+            const prefix = [4];
+            let n = sequence >>> 0;
+            while (n >= 128) {
+                prefix.push((n & 127) | 128);
+                n >>>= 7;
+            }
+            channel.send(Uint8Array.of(...prefix, n, ...payload).buffer);
+            return;
+        }
         const buf = new ArrayBuffer(5 + payload.length);
         const view = new DataView(buf);
         view.setUint8(0, 1);

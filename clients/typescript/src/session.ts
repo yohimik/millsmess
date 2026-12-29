@@ -18,19 +18,71 @@ interface Channel {
   addEventListener(type: 'message', handler: (event: {data: ArrayBuffer}) => void): void;
 }
 
+function readUint(data: Uint8Array, offset: number): [number, number] {
+  let value = 0;
+  for (let shift = 0; shift <= 28 && offset < data.length; shift += 7) {
+    const b = data[offset++];
+    value += (b & 127) * 2 ** shift;
+    if (b < 128 && value <= 0xffffffff) return [value, offset];
+  }
+  throw Error('Invalid unsigned integer');
+}
+
+// Accept a delta only against its exact predecessor. Decode into a copy so
+// malformed packets cannot corrupt the last accepted snapshot.
+export class BinaryView {
+  private latest = 0;
+  private view = new Uint8Array(0);
+
+  apply(tick: number, data: Uint8Array) {
+    if (tick <= this.latest) return;
+    let [base, offset] = readUint(data, 0);
+    if (base && (!this.latest || tick - this.latest !== base)) return null;
+    const view = base ? this.view.slice() : data.slice(offset);
+    let pos = 0;
+    while (base && offset < data.length) {
+      let run;
+      [run, offset] = readUint(data, offset);
+      pos += run >>> 2;
+      const size = (run & 3) + 1;
+      if (pos + size > view.length || offset + size > data.length) throw Error('Invalid changed run');
+      view.set(data.subarray(offset, offset + size), pos);
+      pos += size;
+      offset += size;
+    }
+    this.latest = tick;
+    this.view = view;
+    return view.slice();
+  }
+}
+
 export class SessionLink {
+  private view = new BinaryView();
   private channels = new Map<string, Channel>();
   private latest = 0;
   private probes = new Map<string, { id: number; at: number }>();
   private id = 0;
   constructor(readonly protocol: WebTransport, private client: Pick<MillsClient, 'ping' | 'input'>,
     private state: (tick: number, ack: number, payload: Uint8Array) => void,
-    private latency: (transport: WebTransport, ms: number) => void) {}
+    private latency: (transport: WebTransport, ms: number) => void, private compact = false) {}
 
   bind(mode: Exclude<WebTransport, 'websocket'>, dc: Channel) {
     this.channels.set(mode, dc);
     dc.addEventListener('message', ({ data }) => {
-      if (!(data instanceof ArrayBuffer) || data.byteLength < 9) return;
+      if (!(data instanceof ArrayBuffer)) return;
+      const packet = new Uint8Array(data);
+      if (this.compact && mode === this.protocol && packet[0] === 3) {
+        const [tick, offset] = readUint(packet, 1);
+        const [ack, start] = readUint(packet, offset);
+        const view = this.view.apply(tick, packet.subarray(start));
+        if (view === null) dc.send(Uint8Array.of(255).buffer);
+        if (view) {
+          this.latest = tick;
+          this.state(tick, ack, view);
+        }
+        return;
+      }
+      if (data.byteLength < 9) return;
       const view = new DataView(data), id = view.getUint32(1), ack = view.getUint32(5);
       if (view.getUint8(0) === 0) {
         const probe = this.probes.get(mode);
@@ -38,7 +90,7 @@ export class SessionLink {
         this.probes.delete(mode);
         this.latency(mode, performance.now() - probe.at);
         if (this.protocol === mode && ack > this.latest) dc.send(Uint8Array.of(255).buffer);
-      } else if (mode === this.protocol && view.getUint8(0) === 2 && id > this.latest) {
+      } else if (!this.compact && mode === this.protocol && view.getUint8(0) === 2 && id > this.latest) {
         this.latest = id;
         this.state(id, ack, new Uint8Array(data, 9));
       }
@@ -69,6 +121,16 @@ export class SessionLink {
     }
     const channel = this.channels.get(this.protocol);
     if (channel?.readyState !== 'open') throw Error('Game channel closed');
+    if (this.compact) {
+      const prefix = [4];
+      let n = sequence >>> 0;
+      while (n >= 128) {
+        prefix.push((n & 127) | 128);
+        n >>>= 7;
+      }
+      channel.send(Uint8Array.of(...prefix, n, ...payload).buffer);
+      return;
+    }
     const buf = new ArrayBuffer(5 + payload.length);
     const view = new DataView(buf);
     view.setUint8(0, 1);

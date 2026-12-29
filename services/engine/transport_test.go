@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"github.com/yohimik/millsmess/pkg/adapters/native"
 	c "github.com/yohimik/millsmess/pkg/contracts"
+	"github.com/yohimik/millsmess/pkg/session"
 	"github.com/yohimik/millsmess/pkg/sessionengine"
 	"testing"
 )
@@ -55,5 +56,60 @@ func TestDirectPathLifetime(t *testing.T) {
 	receive("first", client.Seal(ping), write)
 	if sent != 1 {
 		t.Fatal("accepted packet after revocation")
+	}
+}
+
+func TestUnorderedCompactPath(t *testing.T) {
+	ctx := t.Context()
+	w := newPool(testGame(), nil).newWorker("node", 1)
+	w.profile.SessionTransport = true
+	w.profile.SimulationEncoding = "binary"
+	sim := &counter{}
+	r := &room{game: sessionengine.New(sim)}
+	r.node.Store(w)
+	p := &peer{room: r, attached: true, updates: make(chan []byte, 1), path: gamePath{mode: "webrtc-unordered", compact: true}}
+	p.player = &participant{peer: p}
+	r.players = []*participant{p.player}
+	r.game.Join(p.player.member())
+	w.paths.bind(ctx, p, &c.AttachAckData{})
+	send := func([]byte) bool { return true }
+	receive := func(packet ...byte) { p.receiveGame(ctx, p.path.mode, packet, send) }
+	take := func() []byte {
+		t.Helper()
+		select {
+		case b := <-p.updates:
+			return b
+		default:
+			t.Fatal("no state")
+			return nil
+		}
+	}
+	receive(0, 0, 0, 0, 1)
+	r.step(w)
+	first := take()
+	if first[0] != 3 || first[3] != 0 {
+		t.Fatal(first)
+	}
+	receive(4, 3, 7)
+	receive(4, 1, 1)
+	receive(4, 3, 8)
+	receive(4, 128)
+	p.receiveGame(ctx, "webrtc-ordered", []byte{4, 5, 9}, send)
+	r.step(w)
+	next := take()
+	if next[2] != 3 || sim.n != 7 || next[3] != 1 || len(next) > 8 {
+		t.Fatal(next, sim.n)
+	}
+	if session.ApplyDelta(first[4:], next[3:], 1) == nil {
+		t.Fatal("valid delta lost")
+	}
+	r.step(w)
+	if len(p.updates) != 0 {
+		t.Fatal("idle update")
+	}
+	receive(255)
+	r.step(w)
+	if take()[3] != 0 {
+		t.Fatal("missing full recovery")
 	}
 }

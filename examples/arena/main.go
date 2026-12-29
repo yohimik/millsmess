@@ -2,8 +2,7 @@
 package main
 
 import (
-	"encoding/binary"
-	"encoding/json"
+	"sort"
 
 	"github.com/yohimik/millsmess/examples/arena/game"
 	"github.com/yohimik/millsmess/pkg/session"
@@ -11,8 +10,8 @@ import (
 )
 
 func main() {
-	engine.Main(engine.Register(session.Profile{SimulationEncoding: "json",
-		GameID: "skiff", GameBuild: "v1", SchemaHash: "34adc980baff17247afb09a277f4d480",
+	engine.Main(engine.Register(session.Profile{SimulationEncoding: "binary", SessionTransport: true,
+		GameID: "skiff", GameBuild: "v2", SchemaHash: "39a2e8b3eaf34c9aba49c874038f6302",
 		MaxPlayers: 6, TickRate: 30,
 	}, func() session.Session { return &skiff{} }))
 }
@@ -39,11 +38,11 @@ func (s *skiff) OnJoin(p session.Player) {
 }
 func (s *skiff) OnLeave(seat int) { s.ships[seat] = nil }
 func (s *skiff) OnInput(seat int, _, _ int64, data []byte) {
-	if len(data) != 4 {
+	if len(data) != 3 || data[2] > 15 {
 		return
 	}
 	p := s.ships[seat]
-	p.tx, p.ty = game.Target(int(binary.BigEndian.Uint16(data)), int(binary.BigEndian.Uint16(data[2:])))
+	p.tx, p.ty = game.Target(game.XY(data))
 }
 func (s *skiff) Tick(tick int64) {
 	for _, p := range s.ships {
@@ -60,18 +59,15 @@ func (s *skiff) Tick(tick int64) {
 	}
 }
 func (s *skiff) Commit(v session.View) []byte {
-	players := make([]ship, 0, len(v.Players))
+	b := game.Board{Node: v.Node}
 	for _, member := range v.Players {
-		p := *s.ships[member.Seat]
-		p.Player = member
-		players = append(players, p)
+		p := s.ships[member.Seat]
+		b.Players = append(b.Players, game.Pilot{Seat: member.Seat, ID: member.ID, Camera: member.Camera, X: p.X, Y: p.Y, Score: p.Score})
 	}
-	data, _ := json.Marshal(struct {
-		Node    string
-		Epoch   int64
-		Players []ship
-		Stars   [10][2]int64
-	}{v.Node, v.Epoch, players, s.stars})
-	return data
+	sort.Slice(b.Players, func(i, j int) bool { return b.Players[i].Seat < b.Players[j].Seat })
+	for _, star := range s.stars {
+		b.Stars = append(b.Stars, [2]int{int(star[0]), int(star[1])})
+	}
+	return game.Pack(b)
 }
 func (s *skiff) End() {}

@@ -4,6 +4,8 @@ Collect stars in a six-player room. Steer with the arrow keys, WASD, or by dragg
 
 [Play online](https://arena.millsmess.dev/). Choose US or Europe, select a gameplay transport and join. A cold regional server can take a minute to start. Send a friend the invite link to play in the same room.
 
+On a phone, tap or drag to steer. Rotate to landscape for a wider field with controls beside the arena. Tap the latency button to show or hide server and protocol choices. Browsers start with unordered WebRTC and desktop terminals start with UDP.
+
 The lobby measures Notary HTTP and regional Socket handshake times. Once attached, the client displays round trips over each available gameplay transport. A dash means no reply yet. Only the selected transport carries gameplay. Socket stays open for authentication and room control.
 
 | Client | Ordered default | Unordered default | Other choices |
@@ -33,7 +35,7 @@ Choose U or E and keys 1–5, then Enter. Steer with WASD, arrows or a click. Es
 3. Decode the latest input for each seat in `OnInput`. Advance the game in `Tick`. Return a snapshot in `Commit`. Engine supplies the roster, camera IDs, worker ID and owner epoch to the [session runner](../../pkg/sessionengine/runner.go). The runner calls the game callbacks in order.
 4. Build the game image. Reuse the stock Notary, Inspector and Socket images across games. The [Compose file](compose.yaml) selects the game package through `GAME_DIR` and mounts the exported profile and browser files read-only.
 
-This example implements the native JSON session path and browser movement prediction. The full [game module contract](../../specs/mme/SPEC.md#1114-game-module-interface) also describes snapshot restore, upgrades and portable server runners.
+This example uses binary simulation with an explicitly negotiated gameplay path. The browser decodes the same board as the Go client. The first state contains packed positions, the roster, camera IDs and scores. Later packets identify the tick they depend on and only carry changed runs. A gap causes a baseline request. A duplicate or old input cannot override the latest target. Unacknowledged taps retry after 150 ms. WebSocket wraps the binary payload in the catalog envelope. TCP, UDP and WebRTC carry the direct binary frames documented in the [Arena profile](../../specs/mme/SPEC.md#arena-transport-selection). The full [game module contract](../../specs/mme/SPEC.md#1114-game-module-interface) also describes snapshot restore, upgrades and portable server runners.
 
 ## Regional Compose game
 
@@ -57,7 +59,7 @@ The shards simulate two regions on a single Docker host. Each has one Socket, on
 
 Each Engine reads `MILLSMESS_ENGINE_MAX_SESSIONS` at startup. For example, set it to `2` before starting Compose to allow two concurrent sessions **per region** in this topology. The example uses the small class, with a default and ceiling of 64. Recreate the Engine containers to apply a changed environment value. Inspector reads the declared limit from the regional Engine over private HTTP and skips full targets. Engine also enforces the limit locally. Existing sessions can still accept players within their seat and load budgets.
 
-Inspector publishes `PlaceSession` and `SyncRoomMember` to the regional Kafka topic in session order. Engine validates those messages and writes the placement index and temporary admission to Redis. The index expires ten minutes after placement or the last admission. The gateway opens a private Engine stream for that connection. The default WebSocket path carries inputs and snapshots. The smoke test uses Node 26 and checks both regional routes, cross-region guest verification, room isolation, attachment and prediction.
+Inspector publishes `PlaceSession` and `SyncRoomMember` to the regional Kafka topic in session order. Engine validates those messages and writes the placement index and temporary admission to Redis. The index expires ten minutes after placement or the last admission. The gateway opens a private Engine stream for that connection. The smoke test selects WebSocket explicitly. The smoke test uses Node 26 and checks both regional routes, cross-region guest verification, room isolation, attachment and prediction.
 
 This development topology uses plaintext internal transports and ephemeral state. It has no multi-host failover or durable recovery. Restarting Notary closes active admission streams. Use `dispat run stop --since all` to stop the game. Other games can define their own images, services and private networks beside their own source.
 
@@ -97,7 +99,7 @@ Run `dispat run generate --package star-skiff --since all` to type-check the fro
 
 ## Client prediction
 
-The compiled [game module](public/skiff.wasm), [Wasm session runner](../../clients/wasm/README.md) and [TypeScript client](../../clients/typescript/README.md) ship with the example. The native server and TinyGo module compile the same [movement, bounds, star and pickup rules](game/game.go). The client runs movement locally at 30 Hz. Each snapshot replaces the predicted position and the runner replays up to 32 unacknowledged movement steps. The server owns pickups and scores.
+The compiled [game module](public/skiff.wasm), [Wasm session runner](../../clients/wasm/README.md) and [TypeScript client](../../clients/typescript/README.md) ship with the example. The native server and TinyGo module compile the same [movement, bounds, star and pickup rules](game/game.go). The browser runs the compiled Wasm module at 30 Hz. The desktop client links the same step function directly. Each snapshot replaces the predicted position and the runner replays up to 32 unacknowledged movement steps. The server owns pickups and scores.
 
 From the repository root, `dispat run generate --package typescript-client --since all` rebuilds the browser client. `dispat run wasm --package star-skiff --since all` compiles the game with a pinned TinyGo Docker image on linux/amd64. Override `TINYGO_IMAGE` to choose another compatible image. Run `dispat run test:unit --package star-skiff --since all` with Node installed to compare 600 native and Wasm ticks. Regenerate Star Skiff after changing either dependency to refresh the Vite bundle.
 
@@ -111,7 +113,7 @@ dispat run video --since all
 
 1. Open [Star Skiff](http://127.0.0.1:8090). Notary issues a temporary guest token. The browser connects to Socket with that token, creates an unlisted room, starts a session and attaches to Engine.
 2. Select **Copy invite** and open the link in another browser tab. Each tab gets its own guest token.
-3. Select **Start video chat** in both tabs and grant camera access. Use **Unmute** for voice. **Leave video chat** keeps the game running. Omit `-video` at startup to disable signaling and hide the control.
+3. Select **Camera** in both tabs and grant camera access. Use **Unmute** for voice. **Camera off** keeps the game running. Omit `-video` at startup to disable signaling and hide the control.
 
 Media uses Pion WebRTC. Each participating player sends one VP8/Opus stream to Engine, which forwards packets to interested room peers. No recording is enabled. Use localhost for this demo. Remote browsers require HTTPS and secure WebSockets for camera access, and some networks need TURN. This example has no TURN configuration.
 
