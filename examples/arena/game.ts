@@ -99,6 +99,7 @@ async function choose() {
   $('play').disabled = false;
   if (invite || params.get('play')==='1') setup.requestSubmit();
 }
+let joining = false;
 setup.onsubmit = e => {
   e.preventDefault();
   if (attached) {
@@ -108,7 +109,13 @@ setup.onsubmit = e => {
     u.searchParams.set('mode',protocol()); u.searchParams.set('play','1');
     location.assign(u); return;
   }
-  $('play').disabled=true;
+  if (joining) {
+    ws?.disconnect();
+    location.replace('/');
+    return;
+  }
+  joining = true;
+  $('play').textContent='Cancel';
   $('status').textContent='Connecting';
   $('overlay').textContent='Connecting to the arena…';
   start().catch(e=>failed(e.message));
@@ -218,6 +225,7 @@ async function start() {
   ws.offer(pc,ticket,65535);
   timer=setInterval(probe,1000);
   void probe();
+  joining = false;
   attached = true;
   document.body.classList.add('playing');
   if (matchMedia('(pointer:coarse)').matches) window.scrollTo(0,0);
@@ -236,6 +244,10 @@ function failed(reason: string) {
   document.body.classList.remove('playing');
   clearInterval(timer);
   $('status').textContent = 'Offline';
+  joining = false;
+  $('play').disabled = true;
+  $('play').textContent = 'Play →';
+  ws?.disconnect();
   $('overlay').hidden = false;
   $('overlay').textContent = reason;
   const b = document.createElement('button');

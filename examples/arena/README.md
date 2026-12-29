@@ -2,7 +2,7 @@
 
 Collect stars in a six-player room. Steer with the arrow keys, WASD, or by dragging across the arena. Each star adds one to the current game score. Leaving clears the score. No account or persistent points are created.
 
-[Play online](https://arena.millsmess.dev/). Choose US or Europe, select a gameplay transport and join. A cold regional server can take a minute to start. Send a friend the invite link to play in the same room.
+[Play online](https://arena.millsmess.dev/). Choose US or Europe, select a gameplay transport and join. A cold regional server can take a minute to start. Choose **Cancel** in the browser or press **Esc** on desktop to leave while connecting. Players waiting in the same region share one VM. When the last player cancels before startup completes, Inspector requests shutdown immediately. Send a friend the invite link to play in the same room.
 
 On a phone, tap or drag to steer. Rotate to landscape for a wider field with controls beside the arena. Tap the latency button to show or hide server and protocol choices. Browsers start with unordered WebRTC and desktop terminals start with UDP.
 

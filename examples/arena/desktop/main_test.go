@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v2"
+	client "github.com/yohimik/millsmess/clients/go"
 	"github.com/yohimik/millsmess/examples/arena/game"
 	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
 	c "github.com/yohimik/millsmess/pkg/contracts"
@@ -30,6 +31,9 @@ func fixture(t *testing.T, inputs chan<- string, scenario string) string {
 	})
 	mux.HandleFunc("/ws", (dgrrws.Transport{Text: true}).Accept(t.Context(), func(ctx context.Context, s ports.Stream) {
 		defer s.Close()
+		if scenario == "warming" {
+			defer func() { inputs <- "closed" }()
+		}
 		send := func(name string, v any) { b, _ := json.Marshal([2]any{name, v}); s.Write(ctx, 0, b) }
 		payload := append([]byte{0}, game.Pack(game.Board{Players: []game.Pilot{{ID: "other"}, {ID: "me", Seat: 1}}, Stars: [][2]int{{50, 50}}})...)
 		state := func(tick int, seq string) {
@@ -50,6 +54,11 @@ func fixture(t *testing.T, inputs chan<- string, scenario string) string {
 			case c.MessageTypeConnect:
 				send(c.MessageTypePlayerConnected, map[string]any{"region": "us", "player": map[string]string{"playerId": "me"}})
 			case c.MessageTypeCreateRoom:
+				if scenario == "warming" {
+					send(name, map[string]any{"error": map[string]string{"code": "engine-starting"}})
+					inputs <- "waiting"
+					continue
+				}
 				send(name, map[string]any{"createdRoom": map[string]string{"roomId": "00ABCDEFGH"}})
 			case c.MessageTypeStartSession:
 				send(name, struct{}{})
@@ -332,5 +341,31 @@ func TestNoRewindAtStop(t *testing.T) {
 	p.reconcile(6, 1, 110, 100)
 	if p.x != 110 {
 		t.Fatal("missed correction", p)
+	}
+}
+
+func TestQuitDuringStartup(t *testing.T) {
+	status := make(chan string, 2)
+	base := fixture(t, status, "warming")
+	events := make(chan tcell.Event, 1)
+	done := make(chan error, 1)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	go func() { done <- play(ctx, nil, events, client.Config{BaseURL: base, Region: "us", Protocol: client.WebSocket}) }()
+	for _, want := range []string{"waiting", "closed"} {
+		select {
+		case got := <-status:
+			if got != want {
+				t.Fatal(got)
+			}
+		case <-ctx.Done():
+			t.Fatal("timeout waiting for", want)
+		}
+		if want == "waiting" {
+			events <- tcell.NewEventKey(tcell.KeyEscape, 0, 0)
+		}
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }

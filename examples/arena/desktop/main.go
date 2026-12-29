@@ -234,7 +234,7 @@ func choose(ctx context.Context, s tcell.Screen, events <-chan tcell.Event, cfg 
 				case tcell.KeyEnter:
 					cfg.Region, cfg.Protocol = l.region, l.protocol
 					s.Clear()
-					printAt(s, 2, 2, tcell.ColorAquaMarine, "Joining regional server…")
+					printAt(s, 2, 2, tcell.ColorAquaMarine, "Joining regional server…    Esc  Cancel")
 					s.Show()
 					return true
 				}
@@ -249,9 +249,32 @@ func play(parent context.Context, s tcell.Screen, events <-chan tcell.Event, cfg
 	defer cancel()
 	timeout := time.AfterFunc(180*time.Second, cancel)
 	defer timeout.Stop()
-	link, err := client.Connect(ctx, cfg)
-	if err != nil {
-		return err
+	// Keep handling quit events while Connect retries a cold placement.
+	type result struct {
+		session *client.Session
+		err     error
+	}
+	connected := make(chan result, 1)
+	go func() {
+		session, err := client.Connect(ctx, cfg)
+		connected <- result{session, err}
+	}()
+	var link *client.Session
+	for link == nil {
+		select {
+		case ev, open := <-events:
+			key, ok := ev.(*tcell.EventKey)
+			if !open || ok && (key.Key() == tcell.KeyEscape || key.Key() == tcell.KeyCtrlC) {
+				cancel()
+				<-connected
+				return nil
+			}
+		case r := <-connected:
+			if r.err != nil {
+				return r.err
+			}
+			link = r.session
+		}
 	}
 	defer link.Close()
 	var b board
