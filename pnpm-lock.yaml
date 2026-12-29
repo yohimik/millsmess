@@ -18,10 +18,10 @@ importers:
   clients/typescript:
     dependencies:
       '@millsmess/contracts':
-        specifier: 1.0.0-rc.0
+        specifier: 1.0.0-rc.1
         version: link:../../eventcatalog/generated/js
       '@millsmess/wasm-engine':
-        specifier: 1.0.0-rc.0
+        specifier: 1.0.0-rc.1
         version: link:../wasm
     devDependencies:
       typescript:
@@ -74,7 +74,7 @@ importers:
   examples/arena:
     dependencies:
       '@millsmess/client':
-        specifier: 1.0.0-rc.0
+        specifier: 1.0.0-rc.1
         version: link:../../clients/typescript
     devDependencies:
       '@types/node':
@@ -96,7 +96,7 @@ importers:
         specifier: 1.5.0
         version: 1.5.0
       '@millsmess/client':
-        specifier: 1.0.0-rc.0
+        specifier: 1.0.0-rc.1
         version: link:../../clients/typescript
     devDependencies:
       '@types/node':
