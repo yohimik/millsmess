@@ -1,5 +1,29 @@
 # Changelog
 
+## services/engine/v1.0.0-rc.5 (2026-12-29)
+
+### Features
+
+- deliver private game events and enforce per-player media rules
+
+### Dependencies
+
+- inspector: 1.0.0-rc.3 -> 1.0.0-rc.4
+- notary: 1.0.0-rc.3 -> 1.0.0-rc.4
+- pion: 1.0.0-rc.1 -> 1.0.0-rc.2
+- ports: 1.0.0-rc.1 -> 1.0.0-rc.2
+- session: 1.0.0-rc.2 -> 1.0.0-rc.3
+- sessionengine: 1.0.0-rc.2 -> 1.0.0-rc.3
+- socket: 1.0.0-rc.4 -> 1.0.0-rc.5
+- contracts: 1.0.0-rc.1 -> 1.0.0-rc.2
+- bus: 1.0.0-rc.1 -> 1.0.0-rc.2
+- queue: 1.0.0-rc.1 -> 1.0.0-rc.2
+- redisstore: 1.0.0-rc.2 -> 1.0.0-rc.3
+- dgrrws: 1.0.0-rc.1 -> 1.0.0-rc.2
+- native: 1.0.0-rc.2 -> 1.0.0-rc.3
+- tcpserver: 1.0.0-rc.1 -> 1.0.0-rc.2
+
+
 ## services/engine/v1.0.0-rc.4 (2026-12-29)
 
 ### Fixes
