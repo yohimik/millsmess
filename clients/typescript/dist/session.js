@@ -53,6 +53,16 @@ export class SessionLink {
     latest = 0;
     probes = new Map();
     id = 0;
+    waitingForSocket = false;
+    nextResync = 0;
+    retryMs = 200;
+    resync(dc) {
+        const now = performance.now();
+        if (now < this.nextResync)
+            return;
+        this.nextResync = now + this.retryMs;
+        dc.send(Uint8Array.of(255).buffer);
+    }
     constructor(protocol, client, state, latency, compact = false) {
         this.protocol = protocol;
         this.client = client;
@@ -71,8 +81,9 @@ export class SessionLink {
                 const [ack, start] = readUint(packet, offset);
                 const view = this.view.apply(tick, packet.subarray(start));
                 if (view === null)
-                    dc.send(Uint8Array.of(255).buffer);
+                    this.resync(dc);
                 if (view) {
+                    this.nextResync = 0;
                     this.latest = tick;
                     this.state(tick, ack, view);
                 }
@@ -86,9 +97,13 @@ export class SessionLink {
                 if (probe?.id !== id)
                     return;
                 this.probes.delete(mode);
-                this.latency(mode, performance.now() - probe.at);
-                if (this.protocol === mode && ack > this.latest)
-                    dc.send(Uint8Array.of(255).buffer);
+                const rtt = performance.now() - probe.at;
+                this.latency(mode, rtt);
+                if (this.protocol === mode) {
+                    this.retryMs = Math.max(200, 2 * rtt);
+                    if (ack > this.latest)
+                        this.resync(dc);
+                }
             }
             else if (!this.compact && mode === this.protocol && view.getUint8(0) === 2 && id > this.latest) {
                 this.latest = id;
@@ -101,12 +116,22 @@ export class SessionLink {
             const dc = this.channels.get(mode);
             if (dc?.readyState !== 'open')
                 continue;
+            if (this.probes.has(mode))
+                this.latency(mode, NaN);
             const buf = new ArrayBuffer(5);
             new DataView(buf).setUint32(1, ++this.id);
             this.probes.set(mode, { id: this.id, at: performance.now() });
             dc.send(buf);
         }
-        this.latency('websocket', await this.client.ping());
+        if (this.waitingForSocket)
+            return;
+        this.waitingForSocket = true;
+        try {
+            this.latency('websocket', await this.client.ping());
+        }
+        finally {
+            this.waitingForSocket = false;
+        }
     }
     input(sequence, tick, payload) {
         if (!payload.length || payload.length > 1151)

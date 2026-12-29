@@ -27,6 +27,10 @@ export declare class SessionLink {
     private latest;
     private probes;
     private id;
+    private waitingForSocket;
+    private nextResync;
+    private retryMs;
+    private resync;
     constructor(protocol: WebTransport, client: Pick<MillsClient, 'ping' | 'input'>, state: (tick: number, ack: number, payload: Uint8Array) => void, latency: (transport: WebTransport, ms: number) => void, compact?: boolean);
     bind(mode: Exclude<WebTransport, 'websocket'>, dc: Channel): void;
     ping(): Promise<void>;

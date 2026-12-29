@@ -62,6 +62,16 @@ export class SessionLink {
   private latest = 0;
   private probes = new Map<string, { id: number; at: number }>();
   private id = 0;
+  private waitingForSocket = false;
+  private nextResync = 0;
+  private retryMs = 200;
+
+  private resync(dc: Channel) {
+    const now = performance.now();
+    if (now < this.nextResync) return;
+    this.nextResync = now + this.retryMs;
+    dc.send(Uint8Array.of(255).buffer);
+  }
   constructor(readonly protocol: WebTransport, private client: Pick<MillsClient, 'ping' | 'input'>,
     private state: (tick: number, ack: number, payload: Uint8Array) => void,
     private latency: (transport: WebTransport, ms: number) => void, private compact = false) {}
@@ -75,8 +85,9 @@ export class SessionLink {
         const [tick, offset] = readUint(packet, 1);
         const [ack, start] = readUint(packet, offset);
         const view = this.view.apply(tick, packet.subarray(start));
-        if (view === null) dc.send(Uint8Array.of(255).buffer);
+        if (view === null) this.resync(dc);
         if (view) {
+          this.nextResync = 0;
           this.latest = tick;
           this.state(tick, ack, view);
         }
@@ -88,8 +99,12 @@ export class SessionLink {
         const probe = this.probes.get(mode);
         if (probe?.id !== id) return;
         this.probes.delete(mode);
-        this.latency(mode, performance.now() - probe.at);
-        if (this.protocol === mode && ack > this.latest) dc.send(Uint8Array.of(255).buffer);
+        const rtt = performance.now() - probe.at;
+        this.latency(mode, rtt);
+        if (this.protocol === mode) {
+          this.retryMs = Math.max(200, 2 * rtt);
+          if (ack > this.latest) this.resync(dc);
+        }
       } else if (!this.compact && mode === this.protocol && view.getUint8(0) === 2 && id > this.latest) {
         this.latest = id;
         this.state(id, ack, new Uint8Array(data, 9));
@@ -101,12 +116,19 @@ export class SessionLink {
     for (const mode of ['webrtc-ordered', 'webrtc-unordered'] as const) {
       const dc = this.channels.get(mode);
       if (dc?.readyState !== 'open') continue;
+      if (this.probes.has(mode)) this.latency(mode, NaN);
       const buf = new ArrayBuffer(5);
       new DataView(buf).setUint32(1, ++this.id);
       this.probes.set(mode, { id: this.id, at: performance.now() });
       dc.send(buf);
     }
-    this.latency('websocket', await this.client.ping());
+    if (this.waitingForSocket) return;
+    this.waitingForSocket = true;
+    try {
+      this.latency('websocket', await this.client.ping());
+    } finally {
+      this.waitingForSocket = false;
+    }
   }
 
   input(sequence: number, tick: number, payload: Uint8Array) {

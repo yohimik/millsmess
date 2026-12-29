@@ -313,8 +313,28 @@ test('binary state rejects reordered packets and requests a baseline on a gap', 
   send(3,127,1,1,5,8,7);
   send(3,126,0,0,4);
   send(3,129,1,3,1,0,4);
+  send(3,129,1,3,1,0,4); // no extra requests while a full update is in flight
   send(3,130,1,3,0,9);
   assert.deepEqual(accepted, [[126,0,1,2,3],[127,1,1,8,7],[130,3,9]]);
   link.input(129,130,Uint8Array.of(7,8,9));
   assert.deepEqual(sent, [[255],[4,129,1,7,8,9]]);
+});
+
+test('an outstanding WebSocket request does not stall RTC probes', async () => {
+  const wait = Promise.withResolvers<number>();
+  const times: number[] = [];
+  let sent = 0, calls = 0;
+  const link = new SessionLink('webrtc-unordered', {
+    ping() { calls++; return wait.promise; }, input() {},
+  }, () => {}, (_, ms) => times.push(ms));
+  link.bind('webrtc-unordered', {
+    readyState: 'open', send() { sent++; }, addEventListener() {},
+  });
+  const first = link.ping();
+  await link.ping();
+  assert.equal(sent, 2);
+  assert.equal(calls, 1);
+  wait.resolve(1200);
+  await first;
+  assert.deepEqual(times, [NaN, 1200]);
 });
