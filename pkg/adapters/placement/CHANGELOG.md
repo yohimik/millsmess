@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/adapters/placement/v1.0.0-rc.2 (2026-12-29)
+
+### Fixes
+
+- read CPU and memory pressure from Engine capacity
+
+
 ## pkg/adapters/placement/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
