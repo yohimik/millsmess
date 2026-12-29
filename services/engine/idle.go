@@ -6,7 +6,9 @@ import (
 	"time"
 )
 
-type power interface {
+// Power verifies a regional boot and controls the idle shutdown target.
+type Power interface {
+	CheckRunning(context.Context) error
 	SetRunning(context.Context, bool) error
 }
 
@@ -21,7 +23,7 @@ func (p *pool) occupied() bool {
 }
 
 // Engine owns the idle timer because Inspector may already have scaled to zero.
-func (p *pool) manageIdle(ctx context.Context, group power) {
+func (p *pool) manageIdle(ctx context.Context, group Power) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -34,7 +36,7 @@ func (p *pool) manageIdle(ctx context.Context, group power) {
 	}
 }
 
-func (p *pool) checkIdle(ctx context.Context, group power, now time.Time) {
+func (p *pool) checkIdle(ctx context.Context, group Power, now time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.lastActive.IsZero() || p.occupied() {

@@ -12,6 +12,20 @@ type testPower struct {
 	fail  bool
 }
 
+func (g *testPower) CheckRunning(ctx context.Context) error {
+	if g.fail {
+		return context.Canceled
+	}
+	return nil
+}
+
+func TestCanceledBootRejectsBeforeOpeningBackends(t *testing.T) {
+	cfg := Config{Region: "us", Power: &testPower{fail: true}}
+	if _, err := NewServer(t.Context(), testGame(), cfg); !errors.Is(err, context.Canceled) {
+		t.Fatal("canceled boot reached backend setup", err)
+	}
+}
+
 func (g *testPower) SetRunning(_ context.Context, want bool) error {
 	if want {
 		panic("unexpected wake")

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
@@ -49,6 +50,7 @@ func run(ctx context.Context, args []string, module sessionengine.Module) error 
 }
 
 type Config struct {
+	Power                           Power
 	Hooks                           []RegisterHooks
 	Zone                            string
 	TCP, UDP                        ports.GameListener
@@ -125,11 +127,24 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 	s := server.New(ctx)
 	inbox := cfg.Backends.QueueConfig.Topic(region)
 	var b Backends
-	var group power
+	group := cfg.Power
 	n := newPool(module, nil).newWorker(c.EngineID(region+"-1"), limit)
 	n.region = c.RegionID(region)
 	n.open = func(ctx context.Context) error {
 		var err error
+		if group == nil && cfg.Zone != "" {
+			group, err = gce.New(ctx, cfg.Backends.QueueConfig.Project, cfg.Zone, cfg.Backends.QueueConfig.Group(region))
+			if err != nil {
+				return err
+			}
+		}
+		if group != nil {
+			check, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			if err := group.CheckRunning(check); err != nil {
+				return err
+			}
+		}
 		b, err = cfg.Backends.Open(s, inbox)
 		if err != nil {
 			return err
@@ -149,10 +164,7 @@ func NewServer(ctx context.Context, module sessionengine.Module, cfg Config) (*s
 				return err
 			}
 		}
-		if cfg.Zone != "" {
-			group, err = gce.New(ctx, cfg.Backends.QueueConfig.Project, cfg.Zone, cfg.Backends.QueueConfig.Group(region))
-		}
-		return err
+		return nil
 	}
 	var stopped atomic.Bool
 	register := func(svc *Service) {
