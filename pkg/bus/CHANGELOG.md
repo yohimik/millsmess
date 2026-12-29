@@ -1,5 +1,13 @@
 # Changelog
 
+## pkg/bus/v1.0.0-rc.3 (2026-12-29)
+
+### Fixes
+
+- update Kit config and logger to v1.0.0-rc.3
+  Pin both dependencies across the WebSocket adapter, all four services and the root module. This picks up safe config error formatting and avoids allocations for disabled log levels.
+
+
 ## pkg/bus/v1.0.0-rc.2 (2026-12-29)
 
 ### Dependencies
