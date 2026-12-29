@@ -59,15 +59,43 @@ func (i Instance) SetRunning(ctx context.Context, want bool) error {
 	return err
 }
 
+// A canceled VM may keep its private address and finish booting while
+// Compute deletes it. Neither Engine nor Inspector may use it for a session.
+func (i Instance) CheckRunning(ctx context.Context) error {
+	size, err := i.size(ctx)
+	if err != nil {
+		return err
+	}
+	if size != 1 {
+		return fmt.Errorf("engine group target is %d", size)
+	}
+	return nil
+}
+
+func (i Instance) size(ctx context.Context) (int, error) {
+	var group struct {
+		TargetSize     int
+		CurrentActions struct{ Creating, Deleting, None int }
+	}
+	if err := i.request(ctx, http.MethodGet, "", &group); err != nil {
+		return 0, err
+	}
+	a := group.CurrentActions
+	if a.Deleting != 0 || (group.TargetSize == 0 && (a.Creating != 0 || a.None != 0)) {
+		return 0, fmt.Errorf("previous engine is still being removed")
+	}
+	return group.TargetSize, nil
+}
+
 // Use an absolute target so concurrent requests can only ask for one VM.
 func (i Instance) resize(ctx context.Context, size int) (bool, error) {
-	var group struct{ TargetSize int }
-	if err := i.request(ctx, http.MethodGet, "", &group); err != nil {
+	current, err := i.size(ctx)
+	if err != nil {
 		return false, err
 	}
-	if group.TargetSize == size {
+	if current == size {
 		return false, nil
 	}
-	err := i.request(ctx, http.MethodPost, fmt.Sprintf("/resize?size=%d", size), nil)
+	err = i.request(ctx, http.MethodPost, fmt.Sprintf("/resize?size=%d", size), nil)
 	return err == nil, err
 }

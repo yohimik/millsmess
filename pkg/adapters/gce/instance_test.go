@@ -118,3 +118,32 @@ func TestCancelPendingStart(t *testing.T) {
 		t.Fatal("pending start retained", err)
 	}
 }
+
+func TestNoAdmissionOrRestartIntoDeletingVM(t *testing.T) {
+	for _, state := range []string{
+		`{"targetSize":0,"currentActions":{"creating":1}}`,
+		`{"targetSize":0,"currentActions":{"none":1}}`,
+		`{"targetSize":0,"currentActions":{"deleting":1}}`,
+		`{"targetSize":1,"currentActions":{"deleting":1}}`,
+		`{"targetSize":1,"currentActions":{"none":1}}`,
+		`{"targetSize":0}`,
+	} {
+		api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet {
+				t.Error("unexpected resize", state)
+			}
+			w.Write([]byte(state))
+		}))
+		vm := Instance{URL: api.URL, Client: api.Client()}
+		ready := state == `{"targetSize":1,"currentActions":{"none":1}}`
+		if (vm.CheckRunning(t.Context()) == nil) != ready {
+			t.Error("readiness", state)
+		}
+		if !ready && state != `{"targetSize":0}` {
+			if started, err := vm.StartIfStopped(t.Context()); started || err == nil {
+				t.Error(state)
+			}
+		}
+		api.Close()
+	}
+}
