@@ -60,7 +60,7 @@ services:
 
   engine-us:
     <<: *service
-    image: millsmess/staring-contest:1.0.0-rc.13
+    image: millsmess/staring-contest:1.0.0-rc.14
     build: { context: ../.., dockerfile: examples/staring-contest/Dockerfile }
     environment:
       <<: &backends
@@ -79,7 +79,7 @@ services:
 
   engine-eu:
     <<: *service
-    image: millsmess/staring-contest:1.0.0-rc.13
+    image: millsmess/staring-contest:1.0.0-rc.14
     networks: [default, redis-eu]
     depends_on:
       <<: *storage
