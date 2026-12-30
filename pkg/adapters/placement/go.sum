@@ -1,4 +1,4 @@
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3 h1:0bQ5W8w/3cSjFRgCos1BSZszQa154HQuvTJ3WfB+DD8=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.3 h1:VYzomax4/z689gTUq3LEAr+7mOfBbY7P0qCZIItwCmo=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.3/go.mod h1:QYYdPgD7N2EdeDA1sxjkBy7X7qQPFjXB3dM22LUmp04=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4 h1:/BoQI/20p2FM4xrdmFP1gNDE36L1N9CVcjuielNybSQ=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4 h1:ABZFzjrQZl/Pt/EQhUYGsbJSxNkYz/cMRxkOQxhYT8s=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4/go.mod h1:6/0QEGlJJNltNVZloh91x83K7+x6b2j4apMgPoTJyYg=
