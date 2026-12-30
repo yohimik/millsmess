@@ -1,5 +1,12 @@
 # Changelog
 
+## services/engine/v1.0.0-rc.10 (2026-12-30)
+
+### Fixes
+
+- render black frames during camera gaps in transcoded recordings
+
+
 ## services/engine/v1.0.0-rc.9 (2026-12-30)
 
 ### Features
