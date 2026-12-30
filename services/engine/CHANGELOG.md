@@ -1,5 +1,28 @@
 # Changelog
 
+## services/engine/v1.0.0-rc.9 (2026-12-30)
+
+### Features
+
+- make recording encryption optional for media and history
+
+### Dependencies
+
+- objectstore: 1.0.0-rc.1 -> 1.0.0-rc.2
+- notary: 1.0.0-rc.7 -> 1.0.0-rc.8
+- inspector: 1.0.0-rc.7 -> 1.0.0-rc.8
+- socket: 1.0.0-rc.8 -> 1.0.0-rc.9
+- contracts: 1.0.0-rc.4 -> 1.0.0-rc.5
+- bus: 1.0.0-rc.5 -> 1.0.0-rc.6
+- ports: 1.0.0-rc.4 -> 1.0.0-rc.5
+- queue: 1.0.0-rc.4 -> 1.0.0-rc.5
+- redisstore: 1.0.0-rc.5 -> 1.0.0-rc.6
+- dgrrws: 1.0.0-rc.5 -> 1.0.0-rc.6
+- pion: 1.0.0-rc.4 -> 1.0.0-rc.5
+- native: 1.0.0-rc.5 -> 1.0.0-rc.6
+- tcpserver: 1.0.0-rc.4 -> 1.0.0-rc.5
+
+
 ## services/engine/v1.0.0-rc.8 (2026-12-30)
 
 ### Features
