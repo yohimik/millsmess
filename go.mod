@@ -14,7 +14,7 @@ require (
 	github.com/yohimik/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.1
 	github.com/yohimik/millsmess/pkg/adapters/guestapi v1.0.0-rc.5
 	github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.1
-	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.6
+	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.7
 	github.com/yohimik/millsmess/pkg/adapters/objectstore v1.0.0-rc.2
 	github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.6
@@ -28,7 +28,7 @@ require (
 	github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/session v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/sessionengine v1.0.0-rc.3
-	github.com/yohimik/millsmess/services/engine v1.0.0-rc.11
+	github.com/yohimik/millsmess/services/engine v1.0.0-rc.12
 	github.com/yohimik/millsmess/services/inspector v1.0.0-rc.8
 	github.com/yohimik/millsmess/services/notary v1.0.0-rc.8
 	github.com/yohimik/millsmess/services/socket v1.0.0-rc.9
@@ -43,7 +43,6 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/dgrr/websocket v0.1.1 // indirect
 	github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f // indirect
-	github.com/emmansun/gmsm v0.45.6 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/gdamore/encoding v1.0.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
@@ -54,10 +53,7 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/googleapis/enterprise-certificate-proxy v0.3.26 // indirect
 	github.com/googleapis/gax-go/v2 v2.27.1 // indirect
-	github.com/juju/ratelimit v1.0.2 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
-	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
-	github.com/klauspost/reedsolomon v1.14.2 // indirect
 	github.com/lucasb-eyer/go-colorful v1.3.0 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
@@ -83,8 +79,6 @@ require (
 	github.com/pion/stun/v4 v4.0.1 // indirect
 	github.com/pion/transport/v5 v5.1.7 // indirect
 	github.com/pion/turn/v5 v5.1.5 // indirect
-	github.com/pkg/errors v0.9.1 // indirect
-	github.com/puzpuzpuz/xsync/v4 v4.5.2 // indirect
 	github.com/redis/go-redis/v9 v9.17.3 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/rs/zerolog v1.35.1 // indirect
@@ -95,8 +89,6 @@ require (
 	github.com/valyala/fasthttp v1.84.0 // indirect
 	github.com/valyala/fastjson v1.6.3 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
-	github.com/xtaci/kcp-go/v5 v5.7.14 // indirect
-	github.com/xtaci/xlib-go v1.0.9 // indirect
 	github.com/yohimik/kit/pkg/clock v1.0.0-rc.2 // indirect
 	github.com/yohimik/kit/pkg/config v1.0.0-rc.3 // indirect
 	github.com/yohimik/kit/pkg/flags v1.0.0-rc.1 // indirect
