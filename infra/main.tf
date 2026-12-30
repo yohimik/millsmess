@@ -16,6 +16,7 @@ variable "engine_nodes" {
   }
 }
 locals {
+  runtime_accounts = toset(["inspector", "engine", "socket", "notary"])
   regions = {
     us = { region = "us-central1", zone = "us-central1-a", cidr = "10.10.0.0/24", ip = "10.10.0.11" }
     eu = { region = "europe-west1", zone = "europe-west1-b", cidr = "10.20.0.0/24", ip = "10.20.0.11" }
@@ -25,6 +26,9 @@ locals {
       id = id, node = n, manager = r.ip, ip = cidrhost(r.cidr, 10 + n), previous = n > 1 ? "http://${cidrhost(r.cidr, 9 + n)}:8080" : ""
     })
   }]...)
+  inboxes = { for key, slot in local.slots :
+    key => "${var.game == "stare" ? "" : "${var.game}."}mme.${slot.id}.engine.node-${slot.node}"
+  }
   engines  = { for id, r in local.regions : id => [for n in range(1, var.engine_nodes + 1) : "${cidrhost(r.cidr, 10 + n)}:8080"] }
   arena    = var.game == "arena"
   domain   = "${local.game_dir}.millsmess.dev"
@@ -48,12 +52,12 @@ resource "google_artifact_registry_repository" "game" {
   format        = "DOCKER"
 }
 resource "google_service_account" "runtime" {
-  for_each   = toset(["inspector", "engine", "socket", "notary"])
+  for_each   = local.runtime_accounts
   account_id = "${var.game}-${each.key}"
 }
 resource "google_pubsub_topic" "engine" {
   for_each = local.slots
-  name     = "${var.game == "stare" ? "" : "${var.game}."}mme.${each.value.id}.engine.node-${each.value.node}"
+  name     = local.inboxes[each.key]
 }
 resource "google_pubsub_subscription" "engine" {
   for_each                   = google_pubsub_topic.engine

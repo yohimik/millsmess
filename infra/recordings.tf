@@ -1,4 +1,4 @@
-# Only Classroom receives the recording configuration. The bootstrap state
+# Only Classroom receives the recording configuration. The administrator
 # owns the private buckets, API topics and non-exportable regional RSA keys.
 variable "classroom_recording_encryption" {
   type        = bool

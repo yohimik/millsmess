@@ -1,4 +1,4 @@
-# Each game builds its own Engine image and deploys to its own state prefix.
+# Each game builds its own Engine image and plans against its own live resources.
 versionGroup: millsmess
 ignore: [node_modules/**, dist/**]
 scripts:

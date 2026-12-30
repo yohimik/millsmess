@@ -1,9 +1,7 @@
-# Admin-only identity bootstrap. The release identity cannot write this state.
+# Administrator only. Never run this configuration as the game releaser.
 terraform {
-  backend "gcs" {
-    bucket = "millsmess-stare-tfstate"
-    prefix = "github-release"
-  }
+  required_version = ">= 1.12"
+  backend "local" {}
   required_providers {
     google = { source = "hashicorp/google", version = "~> 6.0" }
   }
@@ -71,7 +69,7 @@ resource "google_project_iam_custom_role" "deploy" {
     "pubsub.topics.get", "pubsub.topics.getIamPolicy", "pubsub.subscriptions.get", "pubsub.subscriptions.getIamPolicy",
     "resourcemanager.projects.get", "run.services.get", "run.services.getIamPolicy",
     "run.operations.get", "run.revisions.get", "serviceusage.services.use",
-    "storage.buckets.get", "storage.buckets.getIamPolicy", "storage.objects.list"
+    "storage.buckets.get", "storage.buckets.getIamPolicy"
   ]
 }
 
@@ -178,8 +176,22 @@ resource "google_project_iam_member" "arena_engine" {
   }
 }
 
+locals {
+  games = toset(["arena", "stare", "classroom"])
+  services = merge([for game in local.games : {
+    "${game}-notary"       = "us-central1"
+    "${game}-inspector"    = "us-central1"
+    "${game}-inspector-eu" = "europe-west1"
+    "${game}-socket-us"    = "us-central1"
+    "${game}-socket-eu"    = "europe-west1"
+  }]...)
+  accounts = toset(flatten([for game in local.games : [
+    for service in ["engine", "inspector", "socket", "notary"] : "${game}-${service}"
+  ]]))
+}
+
 resource "google_cloud_run_v2_service_iam_member" "runtime" {
-  for_each = { arena-notary = "us-central1", arena-inspector = "us-central1", arena-inspector-eu = "europe-west1", arena-socket-us = "us-central1", arena-socket-eu = "europe-west1", stare-notary = "us-central1", stare-inspector = "us-central1", stare-inspector-eu = "europe-west1", stare-socket-us = "us-central1", stare-socket-eu = "europe-west1" }
+  for_each = local.services
   name     = each.key
   location = each.value
   role     = google_project_iam_custom_role.rollout.name
@@ -187,60 +199,25 @@ resource "google_cloud_run_v2_service_iam_member" "runtime" {
 }
 
 resource "google_service_account_iam_member" "act_as" {
-  for_each           = toset(["engine", "inspector", "socket", "notary"])
-  service_account_id = "projects/millsmess/serviceAccounts/stare-${each.key}@millsmess.iam.gserviceaccount.com"
+  for_each           = local.accounts
+  service_account_id = "projects/millsmess/serviceAccounts/${each.key}@millsmess.iam.gserviceaccount.com"
   role               = "roles/iam.serviceAccountUser"
   member             = local.member
 }
 
 resource "google_artifact_registry_repository_iam_member" "images" {
+  for_each   = local.games
   location   = "us-central1"
-  repository = "stare"
+  repository = each.key
   role       = "roles/artifactregistry.writer"
   member     = local.member
 }
 
 resource "google_storage_bucket_iam_member" "site" {
-  bucket = "millsmess-stare-client"
-  role   = "roles/storage.objectAdmin"
-  member = local.member
-}
-
-resource "google_service_account_iam_member" "arena_runtime" {
-  for_each           = toset(["engine", "inspector", "socket", "notary"])
-  service_account_id = "projects/millsmess/serviceAccounts/arena-${each.key}@millsmess.iam.gserviceaccount.com"
-  role               = "roles/iam.serviceAccountUser"
-  member             = local.member
-}
-resource "google_artifact_registry_repository_iam_member" "arena_images" {
-  location   = "us-central1"
-  repository = "arena"
-  role       = "roles/artifactregistry.writer"
-  member     = local.member
-}
-resource "google_storage_bucket_iam_member" "arena_site" {
-  bucket = "millsmess-arena-client"
-  role   = "roles/storage.objectAdmin"
-  member = local.member
-}
-resource "google_storage_bucket_iam_member" "state" {
-  bucket = "millsmess-stare-tfstate"
-  role   = "roles/storage.objectAdmin"
-  member = local.member
-  condition {
-    title      = "game-state-only"
-    expression = "resource.name.startsWith('projects/_/buckets/millsmess-stare-tfstate/objects/staring-contest/')"
-  }
-}
-
-resource "google_storage_bucket_iam_member" "arena_state" {
-  bucket = "millsmess-stare-tfstate"
-  role   = "roles/storage.objectAdmin"
-  member = local.member
-  condition {
-    title      = "arena-state-only"
-    expression = "resource.name.startsWith('projects/_/buckets/millsmess-stare-tfstate/objects/arena/')"
-  }
+  for_each = local.games
+  bucket   = "millsmess-${each.key}-client"
+  role     = "roles/storage.objectAdmin"
+  member   = local.member
 }
 
 output "provider_name" { value = google_iam_workload_identity_pool_provider.github.name }
@@ -249,7 +226,7 @@ output "account" { value = google_service_account.release.email }
 # Runtime-only enrollment objects. No Swarm token is stored in Terraform,
 # VM metadata, release artifacts or any game's public website bucket.
 resource "google_storage_bucket" "swarm" {
-  for_each                    = toset(["arena", "stare", "classroom"])
+  for_each                    = local.games
   project                     = "millsmess"
   name                        = "millsmess-${each.key}-swarm"
   location                    = "US"

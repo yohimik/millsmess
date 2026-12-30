@@ -1,4 +1,4 @@
-# Validate infrastructure here. Each game deploys with its own Terraform state.
+# The games share one inventory. Each rollout imports into fresh local state.
 versionGroup: millsmess
 tagFormat: infra/v{version}
 scripts:
@@ -7,19 +7,62 @@ scripts:
     - dispat for . bootstrap --do 'TF_DATA_DIR="$PWD/.terraform/check-$DISPAT_INDEX" terraform -chdir="$DISPAT_ITEM" init -backend=false -input=false'
     - dispat for . bootstrap --do 'TF_DATA_DIR="$PWD/.terraform/check-$DISPAT_INDEX" terraform -chdir="$DISPAT_ITEM" validate'
 
+  tf-target: |
+    set -eu
+    export TARGET="${TF_VAR_game:-stare}/${GAME_DIR:-staring-contest}"
+    dispat if TARGET=stare/staring-contest --then true \
+      --elif TARGET=arena/arena --then true \
+      --elif TARGET=classroom/classroom --then true \
+      --else 'echo "Invalid TF_VAR_game and GAME_DIR pair" >&2; exit 1'
+
   tf-plan: |
     set -eu
-    export GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token --project=millsmess)"
-    terraform init -reconfigure -input=false -backend-config=bucket=millsmess-stare-tfstate -backend-config="prefix=${GAME_DIR:-staring-contest}"
-    terraform plan -input=false -out=tfplan -var=project_id=millsmess -var="image_version=${TF_VAR_image_version:-v$DISPAT_NEW_VERSION}"
+    dispat exec tf-target --for cwd
+    umask 077
+    export TF_DATA_DIR="$PWD/.terraform/rollout-${TF_VAR_game:-stare}" TF_WORKSPACE=default
+    mkdir -p .terraform
+    mkdir "$TF_DATA_DIR"
+    trap 'rm -rf "$TF_DATA_DIR"' EXIT
+    GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token --project=millsmess)
+    export GOOGLE_OAUTH_ACCESS_TOKEN
+    terraform init -input=false -lockfile=readonly -backend-config="path=$TF_DATA_DIR/rollout.tfstate"
+    terraform plan -input=false -out="$TF_DATA_DIR/tfplan" -var=project_id=millsmess \
+      -var="game=${TF_VAR_game:-stare}" -var="image_version=${TF_VAR_image_version:-v$DISPAT_NEW_VERSION}"
+    dispat exec tf-review --for cwd
+    trap - EXIT
 
-  tf-apply:
-    - dispat exec release-guard
-    - GOOGLE_OAUTH_ACCESS_TOKEN="$(gcloud auth print-access-token --project=millsmess)" terraform apply -input=false tfplan
+  # The releaser updates existing resources. Only immutable Engine templates
+  # may be replaced, and a new template must exist before the old one goes.
+  tf-review: |
+    set -eu
+    dispat exec tf-target --for cwd
+    export TF_DATA_DIR="$PWD/.terraform/rollout-${TF_VAR_game:-stare}" TF_WORKSPACE=default
+    terraform show -json "$TF_DATA_DIR/tfplan" |
+      jq -e --arg game "${TF_VAR_game:-stare}" --arg version "${TF_VAR_image_version:-v$DISPAT_NEW_VERSION}" '
+        .variables.project_id.value == "millsmess" and
+        .variables.game.value == $game and .variables.image_version.value == $version and
+        ([.resource_changes[] | select(.mode == "managed")] |
+          length > 0 and all(.[];
+            .change.importing.id != null and
+            (.change.actions == ["no-op"] or .change.actions == ["update"] or
+              (.type == "google_compute_instance_template" and .change.actions == ["create","delete"]))))
+      ' >/dev/null || { echo "Missing, mismatched or unsafe game plan" >&2; exit 1; }
+
+  tf-apply: |
+    set -eu
+    dispat exec release-guard
+    dispat exec tf-review --for cwd
+    export TF_DATA_DIR="$PWD/.terraform/rollout-${TF_VAR_game:-stare}" TF_WORKSPACE=default
+    mkdir "$TF_DATA_DIR/applying"
+    trap 'rm -rf "$TF_DATA_DIR"' EXIT
+    GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token --project=millsmess)
+    export GOOGLE_OAUTH_ACCESS_TOKEN
+    terraform apply -input=false "$TF_DATA_DIR/tfplan"
 
   images: |
     set -eu
     dispat exec release-guard
+    dispat exec tf-target --for cwd
     export REGISTRY=us-central1-docker.pkg.dev
     export GAME="${TF_VAR_game:-stare}"
     export GAME_DIR="${GAME_DIR:-staring-contest}"
@@ -44,6 +87,7 @@ scripts:
 
   site:
     - dispat exec release-guard
+    - dispat exec tf-target --for cwd
     - gcloud storage rsync --project=millsmess --recursive --cache-control=no-cache --exclude='^index[.]html$' ../examples/${GAME_DIR:-staring-contest}/dist gs://millsmess-${TF_VAR_game:-stare}-client
     - gcloud storage cp --project=millsmess --cache-control=no-cache ../examples/${GAME_DIR:-staring-contest}/dist/index.html gs://millsmess-${TF_VAR_game:-stare}-client/
 
@@ -52,6 +96,7 @@ scripts:
     - dispat exec deploy --for cwd
 
   deploy:
+    - dispat exec tf-review --for cwd
     - dispat exec images --for cwd
     - dispat exec tf-apply --for cwd
     - dispat exec site --for cwd

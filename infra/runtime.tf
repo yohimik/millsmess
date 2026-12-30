@@ -152,7 +152,8 @@ variable "directory_revision" {
 data "google_project" "game" {}
 locals {
   notary_url     = "https://${var.game}-notary-${data.google_project.game.number}.us-central1.run.app"
-  inspector_urls = { for id, r in local.regions : id => "https://${var.game}-inspector${id == "us" ? "" : "-${id}"}-${data.google_project.game.number}.${r.region}.run.app" }
+  inspectors     = { for id in keys(local.regions) : id => id == "us" ? "${var.game}-inspector" : "${var.game}-inspector-${id}" }
+  inspector_urls = { for id, r in local.regions : id => "https://${local.inspectors[id]}-${data.google_project.game.number}.${r.region}.run.app" }
   directory = jsonencode({
     defaultId         = var.default_region
     directoryRevision = var.directory_revision
@@ -161,10 +162,6 @@ locals {
       socketAddresses = ["wss://${var.game}-socket-${id}-${data.google_project.game.number}.${r.region}.run.app/"]
     }]
   })
-}
-moved {
-  from = google_cloud_run_v2_service.inspector
-  to   = google_cloud_run_v2_service.inspector["us"]
 }
 # All regions share one authority. Keep its hostname stable across directory changes.
 resource "google_cloud_run_v2_service" "notary" {
@@ -215,7 +212,7 @@ resource "google_cloud_run_v2_service" "notary" {
 
 resource "google_cloud_run_v2_service" "inspector" {
   for_each = local.regions
-  name     = each.key == "us" ? "${var.game}-inspector" : "${var.game}-inspector-${each.key}"
+  name     = local.inspectors[each.key]
   scaling { min_instance_count = 0 }
   location = each.value.region
   ingress  = "INGRESS_TRAFFIC_INTERNAL_ONLY"

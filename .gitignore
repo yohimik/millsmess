@@ -14,7 +14,7 @@ examples/staring-contest/dist/
 infra/**/.terraform/
 infra/bootstrap/tfplan
 gha-creds-*.json
-infra/*.tfstate*
+infra/**/*.tfstate*
 infra/*.tfvars*
 infra/tfplan
 examples/classroom/dist/

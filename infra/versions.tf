@@ -1,6 +1,6 @@
 terraform {
   required_version = ">= 1.12"
-  backend "gcs" { prefix = "staring-contest" }
+  backend "local" {}
   required_providers {
     google = {
       source  = "hashicorp/google"

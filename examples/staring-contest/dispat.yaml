@@ -15,7 +15,7 @@ ignore: [public/vision/**]
 scripts:
   archive:
     - echo "DISPAT_EXPORT_GITHUB=$PWD/public/blink.wasm" >> "$DISPAT_OUTPUT"
-    - TF_VAR_image_version="v$DISPAT_NEW_VERSION" dispat exec release-deploy --for pkg:infra --in pkg:infra
+    - GAME_DIR=staring-contest TF_VAR_game=stare TF_VAR_image_version="v$DISPAT_NEW_VERSION" dispat exec release-deploy --for pkg:infra --in pkg:infra
   sync-deps: pnpm --dir ../.. install --no-frozen-lockfile
   play: [node assets.ts, pnpm dev]
   blink: &blink-wasm node ../../clients/wasm/build.ts . public/blink.wasm classify predict
