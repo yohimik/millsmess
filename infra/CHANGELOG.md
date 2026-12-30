@@ -1,5 +1,17 @@
 # Changelog
 
+## infra/v1.0.0-rc.9 (2026-12-30)
+
+### Features
+
+- import live resources into fresh Terraform state for each rollout
+  Resolve active Engine templates from the managed groups and verify the saved plan before pushing images and applying changes. Keep administrator imports separate and document the cutover from GCS state.
+
+### Fixes
+
+- preserve imported domain mappings and bound game rollout changes
+
+
 ## infra/v1.0.0-rc.8 (2026-12-30)
 
 ### Fixes
