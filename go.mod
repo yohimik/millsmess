@@ -16,7 +16,7 @@ require (
 	github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.1
 	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/objectstore v1.0.0-rc.2
-	github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.5
+	github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/redisstore v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/tcpserver v1.0.0-rc.5
@@ -28,7 +28,7 @@ require (
 	github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/session v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/sessionengine v1.0.0-rc.3
-	github.com/yohimik/millsmess/services/engine v1.0.0-rc.10
+	github.com/yohimik/millsmess/services/engine v1.0.0-rc.11
 	github.com/yohimik/millsmess/services/inspector v1.0.0-rc.8
 	github.com/yohimik/millsmess/services/notary v1.0.0-rc.8
 	github.com/yohimik/millsmess/services/socket v1.0.0-rc.9
