@@ -6,7 +6,7 @@ require (
 	github.com/pion/rtp v1.10.6
 	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.4
-	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.6
+	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.7
 	github.com/yohimik/millsmess/pkg/adapters/objectstore v1.0.0-rc.2
 	github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/redisstore v1.0.0-rc.6
@@ -34,7 +34,6 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/dgrr/websocket v0.1.1 // indirect
 	github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f // indirect
-	github.com/emmansun/gmsm v0.45.6 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
@@ -44,10 +43,7 @@ require (
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/googleapis/enterprise-certificate-proxy v0.3.26 // indirect
 	github.com/googleapis/gax-go/v2 v2.27.1 // indirect
-	github.com/juju/ratelimit v1.0.2 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
-	github.com/klauspost/cpuid/v2 v2.4.2 // indirect
-	github.com/klauspost/reedsolomon v1.14.2 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
 	github.com/maurice2k/tcpserver v1.2.0 // indirect
@@ -73,8 +69,6 @@ require (
 	github.com/pion/transport/v5 v5.1.7 // indirect
 	github.com/pion/turn/v5 v5.1.5 // indirect
 	github.com/pion/webrtc/v4 v4.2.31 // indirect
-	github.com/pkg/errors v0.9.1 // indirect
-	github.com/puzpuzpuz/xsync/v4 v4.5.2 // indirect
 	github.com/redis/go-redis/v9 v9.17.3 // indirect
 	github.com/rs/zerolog v1.35.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
@@ -84,8 +78,6 @@ require (
 	github.com/valyala/fasthttp v1.84.0 // indirect
 	github.com/valyala/fastjson v1.6.3 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
-	github.com/xtaci/kcp-go/v5 v5.7.14 // indirect
-	github.com/xtaci/xlib-go v1.0.9 // indirect
 	github.com/yohimik/kit/pkg/clock v1.0.0-rc.2 // indirect
 	github.com/yohimik/kit/pkg/config v1.0.0-rc.3 // indirect
 	github.com/yohimik/kit/pkg/flags v1.0.0-rc.1 // indirect
@@ -120,6 +112,7 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb // indirect
 	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
+	gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c // indirect
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

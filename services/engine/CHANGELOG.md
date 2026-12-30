@@ -1,5 +1,16 @@
 # Changelog
 
+## services/engine/v1.0.0-rc.12 (2026-12-30)
+
+### Fixes
+
+- advertise direct UDP for both native game profiles
+
+### Dependencies
+
+- native: 1.0.0-rc.6 -> 1.0.0-rc.7
+
+
 ## services/engine/v1.0.0-rc.11 (2026-12-30)
 
 ### Fixes
