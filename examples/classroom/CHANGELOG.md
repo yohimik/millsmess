@@ -1,5 +1,18 @@
 # Changelog
 
+## classroom/v1.0.0-rc.4 (2026-12-30)
+
+### Features
+
+- disclose deployed recording and support operator playback with Cloud KMS
+
+### Dependencies
+
+- engine: 1.0.0-rc.7 -> 1.0.0-rc.8
+- infra: 1.0.0-rc.5 -> 1.0.0-rc.6
+- objectstore: 1.0.0-rc.0 -> 1.0.0-rc.1
+
+
 ## classroom/v1.0.0-rc.3 (2026-12-29)
 
 ### Features
