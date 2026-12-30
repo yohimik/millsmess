@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/adapters/native/v1.0.0-rc.6 (2026-12-30)
+
+### Dependencies
+
+- ports: 1.0.0-rc.4 -> 1.0.0-rc.5
+
+
 ## pkg/adapters/native/v1.0.0-rc.5 (2026-12-30)
 
 ### Dependencies

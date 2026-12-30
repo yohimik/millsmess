@@ -34,10 +34,10 @@ github.com/xtaci/lossyconn v1.1.1 h1:VpQcz358ck3I51bmgmT6d8RO55yDJm4tj60YycbB0ew
 github.com/xtaci/lossyconn v1.1.1/go.mod h1:HpMP7DB2CyokmAh4lp0EQnnWhmycP/TvwBGzvuie+H0=
 github.com/xtaci/xlib-go v1.0.9 h1:RbM3NGNywJJDDIeZYabuWVF/EJHeDYberxNP2Lu7SZQ=
 github.com/xtaci/xlib-go v1.0.9/go.mod h1:5J4vrn7sMuGy9N/uhR1R4Ig0VhyVHss0pdnyzDIKGKo=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4 h1:/BoQI/20p2FM4xrdmFP1gNDE36L1N9CVcjuielNybSQ=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4 h1:ABZFzjrQZl/Pt/EQhUYGsbJSxNkYz/cMRxkOQxhYT8s=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4/go.mod h1:6/0QEGlJJNltNVZloh91x83K7+x6b2j4apMgPoTJyYg=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.5 h1:9kQHA8HmCsgETdELDpeMKWSy7G7bC8NhZxhDEY81cV4=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.5/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.5 h1:POo2Dz8QyFNyTGkW1IddS6mJSM3KaANFwJ5Yw4poUfg=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.5/go.mod h1:en4Pa7FfPrXtw8++4b5nnbv/XClr66GB7s5neAYFzJU=
 go.uber.org/goleak v1.3.0 h1:2K3zAYmnTNqV73imy9J1T3WC+gmCePx2hEGkimedGto=
 go.uber.org/goleak v1.3.0/go.mod h1:CoHD4mav9JJNrW/WLlf7HGZPjdw8EucARQHekz1X6bE=
 go.uber.org/multierr v1.11.0 h1:blXXJkSxSSfBVBlC76pxqeO+LN3aDfLQo+309xJstO0=
