@@ -1,5 +1,15 @@
 # Changelog
 
+## services/notary/v1.0.0-rc.8 (2026-12-30)
+
+### Dependencies
+
+- contracts: 1.0.0-rc.4 -> 1.0.0-rc.5
+- bus: 1.0.0-rc.5 -> 1.0.0-rc.6
+- ports: 1.0.0-rc.4 -> 1.0.0-rc.5
+- guestapi: 1.0.0-rc.4 -> 1.0.0-rc.5
+
+
 ## services/notary/v1.0.0-rc.7 (2026-12-30)
 
 ### Dependencies
