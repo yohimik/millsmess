@@ -44,10 +44,10 @@ github.com/tidwall/evio v1.0.8/go.mod h1:MJhRp4iVVqx/n/5mJk77oKmSABVhC7yYykcJiKa
 github.com/valyala/bytebufferpool v1.0.0/go.mod h1:6bBcMArwyJ5K/AmCkWv1jt77kVWyCJ6HpOuEn7z0Csc=
 github.com/valyala/fasthttp v1.19.0/go.mod h1:jjraHZVbKOXftJfsOYoAjaeygpj5hr8ermTRJNroD7A=
 github.com/valyala/tcplisten v0.0.0-20161114210144-ceec8f93295a/go.mod h1:v3UYOV9WzVtRmSR+PDvWpU/qWl4Wa5LApYYX4ZtKbio=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4 h1:/BoQI/20p2FM4xrdmFP1gNDE36L1N9CVcjuielNybSQ=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4 h1:ABZFzjrQZl/Pt/EQhUYGsbJSxNkYz/cMRxkOQxhYT8s=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4/go.mod h1:6/0QEGlJJNltNVZloh91x83K7+x6b2j4apMgPoTJyYg=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.5 h1:9kQHA8HmCsgETdELDpeMKWSy7G7bC8NhZxhDEY81cV4=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.5/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.5 h1:POo2Dz8QyFNyTGkW1IddS6mJSM3KaANFwJ5Yw4poUfg=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.5/go.mod h1:en4Pa7FfPrXtw8++4b5nnbv/XClr66GB7s5neAYFzJU=
 go.uber.org/atomic v1.6.0/go.mod h1:sABNBOSYdrvTF6hTgEIbc7YasKWGhgEQZyfxyTvoXHQ=
 go.uber.org/atomic v1.7.0/go.mod h1:fEN4uk6kAWBTFdckzkM89CLk9XfWZrxpCo0nPH17wJc=
 go.uber.org/multierr v1.5.0/go.mod h1:FeouvMocqHpRaaGuG9EjoKcStLC43Zu/fmqdUMPcKYU=
