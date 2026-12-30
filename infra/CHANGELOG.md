@@ -1,5 +1,12 @@
 # Changelog
 
+## infra/v1.0.0-rc.7 (2026-12-30)
+
+### Features
+
+- enable direct Classroom downloads in the US and EU
+
+
 ## infra/v1.0.0-rc.6 (2026-12-30)
 
 ### Fixes
