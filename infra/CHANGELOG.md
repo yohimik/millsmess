@@ -1,5 +1,12 @@
 # Changelog
 
+## infra/v1.0.0-rc.6 (2026-12-30)
+
+### Fixes
+
+- allow the releaser to read Classroom KMS key metadata
+
+
 ## infra/v1.0.0-rc.5 (2026-12-29)
 
 ### Features
