@@ -1,5 +1,12 @@
 # Changelog
 
+## infra/v1.0.0-rc.8 (2026-12-30)
+
+### Fixes
+
+- enable black camera-off video in US and EU Classroom recordings
+
+
 ## infra/v1.0.0-rc.7 (2026-12-30)
 
 ### Features
