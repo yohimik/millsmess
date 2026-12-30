@@ -3,6 +3,7 @@ module github.com/yohimik/millsmess/services/socket
 go 1.27.5
 
 require (
+	github.com/yohimik/kit/pkg/config v1.0.0-rc.3
 	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1
 	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.4
@@ -38,7 +39,6 @@ require (
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
 	github.com/valyala/fasthttp v1.84.0 // indirect
 	github.com/yohimik/kit/pkg/clock v1.0.0-rc.2 // indirect
-	github.com/yohimik/kit/pkg/config v1.0.0-rc.3 // indirect
 	github.com/yohimik/kit/pkg/flags v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/graceful v1.0.0-rc.2 // indirect
 	github.com/yohimik/kit/pkg/logger v1.0.0-rc.3 // indirect

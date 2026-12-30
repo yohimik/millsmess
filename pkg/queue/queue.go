@@ -3,10 +3,10 @@ package queue
 import (
 	"context"
 	"errors"
-	"os"
 	"strconv"
 	"strings"
 
+	"github.com/yohimik/kit/pkg/config"
 	"github.com/yohimik/millsmess/pkg/adapters/gcpubsub"
 	"github.com/yohimik/millsmess/pkg/adapters/kafka"
 	"github.com/yohimik/millsmess/pkg/ports"
@@ -40,7 +40,19 @@ func (cfg Config) Group(region string) string {
 }
 
 func FromEnv() Config {
-	return Config{Namespace: os.Getenv("MILLSMESS_NAMESPACE"), Kafka: os.Getenv("KAFKA_ADDR"), Driver: os.Getenv("QUEUE_DRIVER"), Project: os.Getenv("GOOGLE_CLOUD_PROJECT")}
+	binding := config.EnvBinding{OverrideSettings: config.EnvBindingSettings{
+		Keys: []string{"MILLSMESS_NAMESPACE", "KAFKA_ADDR", "QUEUE_DRIVER", "GOOGLE_CLOUD_PROJECT"},
+	}}
+	values, err := binding.Overrides(context.Background())
+	if err != nil {
+		panic(err) // Only duplicate names in the fixed key list can fail.
+	}
+	return Config{
+		Namespace: config.WeakScalarString(values["MILLSMESS_NAMESPACE"]),
+		Kafka:     config.WeakScalarString(values["KAFKA_ADDR"]),
+		Driver:    config.WeakScalarString(values["QUEUE_DRIVER"]),
+		Project:   config.WeakScalarString(values["GOOGLE_CLOUD_PROJECT"]),
+	}
 }
 
 // OpenPublisher opens the outbound transport without provisioning an inbox.

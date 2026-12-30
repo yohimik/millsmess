@@ -6,6 +6,10 @@ Engine, Notary, Inspector and Socket each have their own `go.mod` and `go.sum`. 
 
 All public message methods use concrete Go types. For example, `ConnectTopic.Publish` takes a `*contracts.Connect`. The generator emits the decoder, topic, subscription callback and route registration for each inbound message. No type parameters are needed.
 
+## Environment configuration
+
+Service startup uses Kit’s `config.EnvBinding` to read the declared variables for each instance. The field names in `config.Fields` map to uppercase environment variables. An absent variable keeps its default. An explicitly empty connection or session limit fails validation. Both limits use decimal notation, so `08` means eight. Explicit Notary options take precedence over environment values.
+
 ## Send a Socket notice
 
 Notary limits active connections for each verified user across all regions combined. Configure `MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL` in the images or pass `notary.WithConnectionsPerPrincipal(n)` to the embedded Notary. The default is 2 and the supported range is 1–16. Each new connection at capacity displaces the oldest. Each Socket opens one private admission stream to Notary through `PlayerConnects`. A `PlayerDisconnects` event or a lost stream closes that specific connection. Keep a single active default admission authority.

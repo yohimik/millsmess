@@ -13,11 +13,13 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/yohimik/kit/pkg/config"
 	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	"github.com/yohimik/millsmess/pkg/adapters/pion"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
+	"github.com/yohimik/millsmess/pkg/queue"
 	"github.com/yohimik/millsmess/pkg/server"
 	"github.com/yohimik/millsmess/pkg/session"
 	"github.com/yohimik/millsmess/pkg/sessionengine"
@@ -65,14 +67,22 @@ type Config struct {
 }
 
 func FromEnv() Config {
-	cfg := Config{Mode: os.Getenv("MILLSMESS_MODE"), RecordingFile: os.Getenv("MILLSMESS_RECORDING_CONFIG"), NativeAddr: os.Getenv("MILLSMESS_GAME_ADDR"), NativePublic: os.Getenv("MILLSMESS_GAME_PUBLIC"), Zone: os.Getenv("ENGINE_ZONE"), ICEAddr: os.Getenv("MILLSMESS_ICE_ADDR"), ICEIP: os.Getenv("MILLSMESS_ICE_IP"), Region: os.Getenv("REGION"), WSDriver: os.Getenv("WS_DRIVER"), CapacityClass: os.Getenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS"), Backends: backendsFromEnv()}
-	if raw, set := os.LookupEnv("MILLSMESS_ENGINE_MAX_SESSIONS"); set {
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < 1 {
-			n = -1
-		}
-		cfg.MaxSessions = n
-	}
+	var cfg Config
+	cfg.Backends.QueueConfig = queue.FromEnv()
+	server.MustBindEnv(config.Fields{
+		"millsmess_mode":                     config.String(&cfg.Mode),
+		"millsmess_recording_config":         config.String(&cfg.RecordingFile),
+		"millsmess_game_addr":                config.String(&cfg.NativeAddr),
+		"millsmess_game_public":              config.String(&cfg.NativePublic),
+		"engine_zone":                        config.String(&cfg.Zone),
+		"millsmess_ice_addr":                 config.String(&cfg.ICEAddr),
+		"millsmess_ice_ip":                   config.String(&cfg.ICEIP),
+		"region":                             config.String(&cfg.Region),
+		"ws_driver":                          config.String(&cfg.WSDriver),
+		"millsmess_placement_capacity_class": config.String(&cfg.CapacityClass),
+		"redis_addr":                         config.String(&cfg.Backends.Redis),
+		"millsmess_engine_max_sessions":      server.PositiveLimit(&cfg.MaxSessions),
+	})
 	return cfg
 }
 

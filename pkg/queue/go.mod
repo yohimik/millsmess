@@ -3,6 +3,7 @@ module github.com/yohimik/millsmess/pkg/queue
 go 1.27.5
 
 require (
+	github.com/yohimik/kit/pkg/config v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.1
 	github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.1
 	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.5
@@ -24,9 +25,13 @@ require (
 	github.com/googleapis/enterprise-certificate-proxy v0.3.26 // indirect
 	github.com/googleapis/gax-go/v2 v2.27.1 // indirect
 	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/kr/text v0.2.0 // indirect
+	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
 	github.com/pierrec/lz4/v4 v4.1.34 // indirect
+	github.com/rogpeppe/go-internal v1.16.0 // indirect
 	github.com/twmb/franz-go v1.22.5 // indirect
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3 // indirect
+	github.com/yohimik/kit/pkg/clock v1.0.0-rc.2 // indirect
 	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.5 // indirect
 	go.opencensus.io v0.24.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
@@ -49,4 +54,5 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb // indirect
 	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
+	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

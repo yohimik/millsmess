@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/yohimik/kit/pkg/config"
 	"github.com/yohimik/millsmess/pkg/server"
 	"github.com/yohimik/millsmess/pkg/sessionengine"
 )
@@ -15,13 +16,18 @@ import (
 func configure(_ *flag.FlagSet, ctx context.Context, module sessionengine.Module) func() (*server.Server, error) {
 	return func() (*server.Server, error) {
 		cfg := FromEnv()
-		if path := os.Getenv("MILLSMESS_FLEET_FILE"); path != "" {
-			if err := cfg.loadFleet(path); err != nil {
+		var fleetFile, passwordFile string
+		server.MustBindEnv(config.Fields{
+			"millsmess_fleet_file": config.String(&fleetFile),
+			"redis_password_file":  config.String(&passwordFile),
+		})
+		if fleetFile != "" {
+			if err := cfg.loadFleet(fleetFile); err != nil {
 				return nil, err
 			}
 		}
-		if path := os.Getenv("REDIS_PASSWORD_FILE"); path != "" {
-			raw, err := os.ReadFile(path)
+		if passwordFile != "" {
+			raw, err := os.ReadFile(passwordFile)
 			if err != nil {
 				return nil, err
 			}

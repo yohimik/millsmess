@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"errors"
-	"os"
 
 	"github.com/yohimik/millsmess/pkg/adapters/redisstore"
 	"github.com/yohimik/millsmess/pkg/ports"
@@ -17,10 +16,6 @@ type BackendConfig struct {
 	RedisPassword string
 	// Repositories supplied by the caller remain caller-owned.
 	Repositories ports.EngineRepositories
-}
-
-func backendsFromEnv() BackendConfig {
-	return BackendConfig{QueueConfig: queue.FromEnv(), Redis: os.Getenv("REDIS_ADDR")}
 }
 
 type Backends struct {

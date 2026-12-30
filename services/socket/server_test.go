@@ -18,6 +18,19 @@ func check(t *testing.T, err error) {
 	}
 }
 
+func TestSocketEnvironment(t *testing.T) {
+	t.Setenv("NOTARY_AUDIENCE", "https://notary")
+	t.Setenv("INSPECTOR_AUDIENCE", "https://inspector")
+	t.Setenv("GAME_ORIGIN", "https://game")
+	t.Setenv("WS_PATH", "/game")
+	first := FromEnv()
+	t.Setenv("WS_PATH", "")
+	if first.NotaryAudience != "https://notary" || first.InspectorAudience != "https://inspector" ||
+		first.AllowedOrigin != "https://game" || first.WSPath != "/game" || FromEnv().WSPath != "" {
+		t.Fatal("incorrect Socket environment mapping")
+	}
+}
+
 func TestGatewayFailures(t *testing.T) {
 	h := httptest.NewServer(http.NotFoundHandler())
 	defer h.Close()

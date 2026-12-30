@@ -128,6 +128,10 @@ func TestGlobalConnectionLimits(t *testing.T) {
 			t.Fatalf("accepted %q", raw)
 		}
 	}
+	t.Setenv(key, "invalid")
+	if a := testRuntime(t, WithConnectionsPerPrincipal(3)); a.maxConnections != 3 {
+		t.Fatal("explicit limit must override the environment")
+	}
 	t.Setenv(key, "1")
 	one := testRuntime(t)
 	many := testRuntime(t, WithConnectionsPerPrincipal(16))

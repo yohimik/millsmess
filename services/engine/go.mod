@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/pion/rtp v1.10.6
+	github.com/yohimik/kit/pkg/config v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/adapters/dgrrws v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.4
 	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.7
@@ -79,7 +80,6 @@ require (
 	github.com/valyala/fastjson v1.6.3 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
 	github.com/yohimik/kit/pkg/clock v1.0.0-rc.2 // indirect
-	github.com/yohimik/kit/pkg/config v1.0.0-rc.3 // indirect
 	github.com/yohimik/kit/pkg/flags v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/graceful v1.0.0-rc.2 // indirect
 	github.com/yohimik/kit/pkg/logger v1.0.0-rc.3 // indirect

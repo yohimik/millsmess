@@ -2,6 +2,24 @@ package queue
 
 import "testing"
 
+func TestQueueEnvironment(t *testing.T) {
+	t.Setenv("MILLSMESS_NAMESPACE", "arena")
+	t.Setenv("KAFKA_ADDR", "broker:9092,broker:9093")
+	t.Setenv("QUEUE_DRIVER", "kafka")
+	t.Setenv("GOOGLE_CLOUD_PROJECT", "project")
+	t.Setenv("NODE", "2")
+	want := Config{Namespace: "arena", Kafka: "broker:9092,broker:9093", Driver: "kafka", Project: "project"}
+	if got := FromEnv(); got != want {
+		t.Fatal(got)
+	}
+	t.Setenv("KAFKA_ADDR", "")
+	t.Setenv("QUEUE_DRIVER", "pubsub")
+	want.Kafka, want.Driver = "", "pubsub"
+	if got := FromEnv(); got != want {
+		t.Fatal(got)
+	}
+}
+
 func TestDeploymentNamespace(t *testing.T) {
 	t.Setenv("MILLSMESS_NAMESPACE", "arena")
 	cfg := FromEnv()

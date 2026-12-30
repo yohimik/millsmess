@@ -9,11 +9,10 @@ import (
 	"flag"
 	"net/http"
 	"net/url"
-	"os"
-	"strconv"
 	"strings"
 	"time"
 
+	"github.com/yohimik/kit/pkg/config"
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	"github.com/yohimik/millsmess/pkg/adapters/guestapi"
 	c "github.com/yohimik/millsmess/pkg/contracts"
@@ -61,9 +60,9 @@ func NewAuthority(ctx context.Context, key [32]byte, options ...Option) (*Author
 
 func newAuthority(ctx context.Context, key [32]byte, options ...Option) (*Authority, error) {
 	a := &Authority{Guests: NewGuests(key), maxConnections: 2}
-	if raw, set := os.LookupEnv("MILLSMESS_NOTARY_CONNECTIONS_PER_PRINCIPAL"); set {
-		a.maxConnections, _ = strconv.Atoi(raw)
-	}
+	server.MustBindEnv(config.Fields{
+		"millsmess_notary_connections_per_principal": server.PositiveLimit(&a.maxConnections),
+	})
 	for _, option := range options {
 		option(a)
 	}
@@ -133,16 +132,23 @@ func run(ctx context.Context, args []string) error {
 }
 
 func NewServer(ctx context.Context, options ...Option) (*server.Server, error) {
-	directory, err := regions.ParseDirectory(os.Getenv("REGION_DIRECTORY"))
+	var regionsJSON, signingKey, bucket, caller, audience string
+	server.MustBindEnv(config.Fields{
+		"region_directory":       config.String(&regionsJSON),
+		"auth_signing_key":       config.String(&signingKey),
+		"site_bucket":            config.String(&bucket),
+		"socket_service_account": config.String(&caller),
+		"notary_audience":        config.String(&audience),
+	})
+	directory, err := regions.ParseDirectory(regionsJSON)
 	if err != nil {
 		return nil, err
 	}
-	key, err := hex.DecodeString(os.Getenv("AUTH_SIGNING_KEY"))
+	key, err := hex.DecodeString(signingKey)
 	if err != nil || len(key) != 32 || [32]byte(key) == [32]byte{} {
 		return nil, errors.New("AUTH_SIGNING_KEY must be 32 nonzero random bytes in hex")
 	}
 	private := func(h http.Handler) http.Handler { return h }
-	bucket, caller, audience := os.Getenv("SITE_BUCKET"), os.Getenv("SOCKET_SERVICE_ACCOUNT"), os.Getenv("NOTARY_AUDIENCE")
 	if bucket != "" || caller != "" || audience != "" {
 		if caller == "" || !strings.HasPrefix(audience, "https://") {
 			return nil, errors.New("public Notary requires its own audience and a Socket service account")

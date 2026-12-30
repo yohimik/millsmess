@@ -8,10 +8,10 @@ import (
 	"flag"
 	"fmt"
 	"net/http"
-	"os"
 	"sync"
 	"time"
 
+	"github.com/yohimik/kit/pkg/config"
 	c "github.com/yohimik/millsmess/pkg/contracts"
 	"github.com/yohimik/millsmess/pkg/ports"
 	"github.com/yohimik/millsmess/pkg/server"
@@ -77,7 +77,8 @@ func Local(ctx context.Context, module sessionengine.Module, n int, video bool, 
 }
 
 func localGame(ctx context.Context, module sessionengine.Module, n int, video bool, cfg Config, web socket.Config, regional bool) (*server.Server, error) {
-	dir := os.Getenv("WEB_DIR")
+	var dir string
+	server.MustBindEnv(config.Fields{"web_dir": config.String(&dir)})
 	if regional && (dir == "" || n < 2) {
 		return nil, errors.New("regional mode needs WEB_DIR and at least two engines")
 	}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yohimik/kit/pkg/config"
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	placementclient "github.com/yohimik/millsmess/pkg/adapters/placement"
 	c "github.com/yohimik/millsmess/pkg/contracts"
@@ -26,7 +27,9 @@ func run(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("inspector", flag.ContinueOnError)
 	file := flags.String("profile", "profile.json", "game profile")
 	return server.Run(ctx, args, flags, func() (*server.Server, error) {
-		data := []byte(os.Getenv("MILLSMESS_PROFILE"))
+		var inline string
+		server.MustBindEnv(config.Fields{"millsmess_profile": config.String(&inline)})
+		data := []byte(inline)
 		var err error
 		if len(data) == 0 {
 			data, err = os.ReadFile(*file)
@@ -48,11 +51,16 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config, options
 	if err := profile.Validate(); err != nil {
 		return nil, err
 	}
-	region := os.Getenv("REGION")
+	var region, endpoint, zone, audio string
+	server.MustBindEnv(config.Fields{
+		"region":          config.String(&region),
+		"engine_http":     config.String(&endpoint),
+		"engine_zone":     config.String(&zone),
+		"millsmess_audio": config.String(&audio),
+	})
 	if region != "eu" && region != "us" {
 		return nil, errors.New("invalid REGION")
 	}
-	endpoint, zone := os.Getenv("ENGINE_HTTP"), os.Getenv("ENGINE_ZONE")
 	s := server.New(ctx)
 	var brokers []ports.Queue
 	endpoints := strings.Split(endpoint, ",")
@@ -89,7 +97,7 @@ func NewServer(ctx context.Context, profile session.Profile, cfg Config, options
 			})
 		})
 	}
-	lobby, err := newLobby(s.Context, profile, region, profile.Encoding() == "binary" || os.Getenv("MILLSMESS_AUDIO") == "1", 512, nil, append([]Option{setup}, options...)...)
+	lobby, err := newLobby(s.Context, profile, region, profile.Encoding() == "binary" || audio == "1", 512, nil, append([]Option{setup}, options...)...)
 	if err != nil {
 		s.Close()
 		return nil, err

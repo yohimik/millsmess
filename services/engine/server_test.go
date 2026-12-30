@@ -77,6 +77,21 @@ func TestPlacement(t *testing.T) {
 	}
 }
 
+func TestEngineEnvironment(t *testing.T) {
+	t.Setenv("MILLSMESS_RECORDING_CONFIG", "/config/recording.json")
+	t.Setenv("MILLSMESS_GAME_ADDR", ":43000")
+	t.Setenv("MILLSMESS_GAME_PUBLIC", "game:43000")
+	t.Setenv("MILLSMESS_ICE_ADDR", ":42000")
+	t.Setenv("MILLSMESS_ICE_IP", "192.0.2.1")
+	t.Setenv("REDIS_ADDR", "redis:6379")
+	t.Setenv("MILLSMESS_NAMESPACE", "classroom")
+	cfg := FromEnv()
+	if cfg.RecordingFile != "/config/recording.json" || cfg.NativeAddr != ":43000" || cfg.NativePublic != "game:43000" ||
+		cfg.ICEAddr != ":42000" || cfg.ICEIP != "192.0.2.1" || cfg.Backends.Redis != "redis:6379" || cfg.Backends.QueueConfig.Namespace != "classroom" {
+		t.Fatal("incorrect Engine environment mapping")
+	}
+}
+
 func TestSettings(t *testing.T) {
 	ctx := t.Context()
 	if run(ctx, nil, sessionengine.Module{}) == nil {
@@ -98,7 +113,7 @@ func TestSettings(t *testing.T) {
 	for _, tc := range []struct {
 		class, limit string
 		want         int
-	}{{"bad", "2", 0}, {"large", "32", 32}, {"medium", "256", 256}, {"small", "65", 0}, {"small", "0", 0}, {"", "oops", 0}, {"small", "1", 1}} {
+	}{{"bad", "2", 0}, {"large", "32", 32}, {"medium", "256", 256}, {"small", "65", 0}, {"small", "0", 0}, {"", "oops", 0}, {"small", "", 0}, {"small", "08", 8}, {"small", "0x10", 0}, {"small", "1", 1}} {
 		t.Setenv("MILLSMESS_PLACEMENT_CAPACITY_CLASS", tc.class)
 		t.Setenv("MILLSMESS_ENGINE_MAX_SESSIONS", tc.limit)
 		got, err := FromEnv().sessionLimit()

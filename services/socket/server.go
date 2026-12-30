@@ -5,10 +5,10 @@ import (
 	"flag"
 	"net/http"
 	"net/url"
-	"os"
 	"path"
 	"strings"
 
+	"github.com/yohimik/kit/pkg/config"
 	"github.com/yohimik/millsmess/pkg/adapters/dgrrws"
 	"github.com/yohimik/millsmess/pkg/adapters/gce"
 	placementhttp "github.com/yohimik/millsmess/pkg/adapters/placement"
@@ -26,11 +26,19 @@ type Config struct {
 }
 
 func FromEnv() Config {
-	return Config{
-		NotaryURL: os.Getenv("NOTARY_URL"), NotaryAudience: os.Getenv("NOTARY_AUDIENCE"), InspectorAudience: os.Getenv("INSPECTOR_AUDIENCE"), AllowedOrigin: os.Getenv("GAME_ORIGIN"),
-		Region: os.Getenv("REGION"), InspectorURL: os.Getenv("INSPECTOR_URL"), EngineURL: os.Getenv("ENGINE_URL"),
-		WSDriver: os.Getenv("WS_DRIVER"), WSPath: os.Getenv("WS_PATH"),
-	}
+	var cfg Config
+	server.MustBindEnv(config.Fields{
+		"notary_url":         config.String(&cfg.NotaryURL),
+		"notary_audience":    config.String(&cfg.NotaryAudience),
+		"inspector_audience": config.String(&cfg.InspectorAudience),
+		"game_origin":        config.String(&cfg.AllowedOrigin),
+		"region":             config.String(&cfg.Region),
+		"inspector_url":      config.String(&cfg.InspectorURL),
+		"engine_url":         config.String(&cfg.EngineURL),
+		"ws_driver":          config.String(&cfg.WSDriver),
+		"ws_path":            config.String(&cfg.WSPath),
+	})
+	return cfg
 }
 
 func Main() { server.Main(run) }
