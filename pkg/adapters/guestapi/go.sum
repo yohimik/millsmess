@@ -12,10 +12,10 @@ github.com/valyala/fastjson v1.6.3 h1:tAKFnnwmeMGPbwJ7IwxcTPCNr3uIzoIj3/Fh90ra4x
 github.com/valyala/fastjson v1.6.3/go.mod h1:CLCAqky6SMuOcxStkYQvblddUtoRxhYMGLrsQns1aXY=
 github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 h1:lHP+0xzG4UVOrtlfVqeEOE1xBm+7qOYkqAbYcsB6suc=
 github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1/go.mod h1:cggCQU22SdJqgJeZsxHO8RJFmjWxzcgkwmqIs4XkXOA=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4 h1:/BoQI/20p2FM4xrdmFP1gNDE36L1N9CVcjuielNybSQ=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4 h1:ABZFzjrQZl/Pt/EQhUYGsbJSxNkYz/cMRxkOQxhYT8s=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4/go.mod h1:6/0QEGlJJNltNVZloh91x83K7+x6b2j4apMgPoTJyYg=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.5 h1:9kQHA8HmCsgETdELDpeMKWSy7G7bC8NhZxhDEY81cV4=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.5/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.5 h1:POo2Dz8QyFNyTGkW1IddS6mJSM3KaANFwJ5Yw4poUfg=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.5/go.mod h1:en4Pa7FfPrXtw8++4b5nnbv/XClr66GB7s5neAYFzJU=
 github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0 h1:L81tUtF7SV9pBXZL0Vj6MGKRWfjY2+uyiHc0MiyM5Yw=
 github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0/go.mod h1:wrWLKW0Hu0wynv8F/G4rsPLQ2R46pXJlKrpJwg2Y64g=
 golang.org/x/net v0.65.0 h1:NiZK95UyWpPSIeZVsl5H2z+a8qIkbdgqW0FklA2Bpmw=

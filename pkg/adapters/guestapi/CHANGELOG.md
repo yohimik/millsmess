@@ -1,5 +1,13 @@
 # Changelog
 
+## pkg/adapters/guestapi/v1.0.0-rc.5 (2026-12-30)
+
+### Dependencies
+
+- contracts: 1.0.0-rc.4 -> 1.0.0-rc.5
+- ports: 1.0.0-rc.4 -> 1.0.0-rc.5
+
+
 ## pkg/adapters/guestapi/v1.0.0-rc.4 (2026-12-30)
 
 ### Dependencies
