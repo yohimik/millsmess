@@ -1,6 +1,6 @@
 {
   "name": "@millsmess/staring-contest",
-  "version": "1.0.0-rc.9",
+  "version": "1.0.0-rc.10",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,7 @@
   "dependencies": {
     "@fontsource/anton": "6.0.0",
     "@mediapipe/tasks-vision": "1.5.0",
-    "@millsmess/client": "1.0.0-rc.4"
+    "@millsmess/client": "1.0.0-rc.5"
   },
   "devDependencies": {
     "@types/node": "26.5.0",

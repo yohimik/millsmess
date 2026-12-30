@@ -1,5 +1,18 @@
 # Changelog
 
+## staring-contest/v1.0.0-rc.10 (2026-12-30)
+
+### Dependencies
+
+- engine: 1.0.0-rc.7 -> 1.0.0-rc.8
+- infra: 1.0.0-rc.4 -> 1.0.0-rc.5
+- notary: 1.0.0-rc.6 -> 1.0.0-rc.7
+- inspector: 1.0.0-rc.6 -> 1.0.0-rc.7
+- socket: 1.0.0-rc.7 -> 1.0.0-rc.8
+- pion: 1.0.0-rc.3 -> 1.0.0-rc.4
+- typescript: 1.0.0-rc.4 -> 1.0.0-rc.5
+
+
 ## staring-contest/v1.0.0-rc.9 (2026-12-29)
 
 ### Dependencies
