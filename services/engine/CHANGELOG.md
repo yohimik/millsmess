@@ -1,5 +1,16 @@
 # Changelog
 
+## services/engine/v1.0.0-rc.11 (2026-12-30)
+
+### Fixes
+
+- preserve muted intervals when transcoding Opus with video
+
+### Dependencies
+
+- pion: 1.0.0-rc.5 -> 1.0.0-rc.6
+
+
 ## services/engine/v1.0.0-rc.10 (2026-12-30)
 
 ### Fixes

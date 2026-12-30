@@ -289,8 +289,8 @@ github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.6 h1:VUWJui9RcGNkck+4
 github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.6/go.mod h1:2uMF64Lzzv2U8y8uXhDxlsg3JVkrD6v7262Q2ee9JIY=
 github.com/yohimik/millsmess/pkg/adapters/objectstore v1.0.0-rc.2 h1:2CTUbak/4Su5/3yVT0rLQy2OUCyJkbsVEPuLCTzpEh0=
 github.com/yohimik/millsmess/pkg/adapters/objectstore v1.0.0-rc.2/go.mod h1:m5ZkU3FANjMWgRwVcOA31BOkSr87pqj/TR2TKgdoUYQ=
-github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.5 h1:VY29ILWEB5eUHHkokOM4xV4p0NLr8njj1XdgJK2vOSw=
-github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.5/go.mod h1:9b9zBAhZDJ2R+0RmUNpLVzDcxmUoW71XKWnsIGWNgrQ=
+github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.6 h1:azHqInUAT2XnePproLjWZEPUayt0okT3NIPDdrig+Rg=
+github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.6/go.mod h1:9b9zBAhZDJ2R+0RmUNpLVzDcxmUoW71XKWnsIGWNgrQ=
 github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.6 h1:dT9nGDV3Z442+8Gg4ksrqbgpclytSYwdTCGmCa5r26c=
 github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.6/go.mod h1:ggpHLrnKkfOruHYLYZhrgHlCByczVbOV6uiM9PkuRrw=
 github.com/yohimik/millsmess/pkg/adapters/redisstore v1.0.0-rc.6 h1:UAOxellwvCrwAULl2+vqSrpktUVV8WFAzEkqVqQXGAA=

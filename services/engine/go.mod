@@ -8,7 +8,7 @@ require (
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.4
 	github.com/yohimik/millsmess/pkg/adapters/native v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/objectstore v1.0.0-rc.2
-	github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.5
+	github.com/yohimik/millsmess/pkg/adapters/pion v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/redisstore v1.0.0-rc.6
 	github.com/yohimik/millsmess/pkg/adapters/tcpserver v1.0.0-rc.5
 	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.6
