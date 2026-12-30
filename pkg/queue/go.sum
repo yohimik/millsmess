@@ -96,10 +96,10 @@ github.com/yohimik/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.1 h1:ODfltexTmrazyx
 github.com/yohimik/millsmess/pkg/adapters/gcpubsub v1.0.0-rc.1/go.mod h1:i8UtsfRzC3p6nMwTSaTeCAxRY6scvFerammBg/U941M=
 github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.1 h1:G81HUCFtX19mItM12hiR9Zjw7VTp1T2+7TkPaMmVDCQ=
 github.com/yohimik/millsmess/pkg/adapters/kafka v1.0.0-rc.1/go.mod h1:VuHvxbumerVXq+4Ui17CI2Lhbgxzq84Vk5VJOYZ+ySE=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3 h1:0bQ5W8w/3cSjFRgCos1BSZszQa154HQuvTJ3WfB+DD8=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.3 h1:VYzomax4/z689gTUq3LEAr+7mOfBbY7P0qCZIItwCmo=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.3/go.mod h1:QYYdPgD7N2EdeDA1sxjkBy7X7qQPFjXB3dM22LUmp04=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4 h1:/BoQI/20p2FM4xrdmFP1gNDE36L1N9CVcjuielNybSQ=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4 h1:ABZFzjrQZl/Pt/EQhUYGsbJSxNkYz/cMRxkOQxhYT8s=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4/go.mod h1:6/0QEGlJJNltNVZloh91x83K7+x6b2j4apMgPoTJyYg=
 go.opencensus.io v0.24.0 h1:y73uSU6J157QMP2kn2r30vwW1A2W2WFwSCGnAVxeaD0=
 go.opencensus.io v0.24.0/go.mod h1:vNK8G9p7aAivkbmorf4v+7Hgx+Zs0yY+0fOtgBfjQKo=
 go.opentelemetry.io/auto/sdk v1.2.2 h1:ErNn7NW2t1F9CFBLb9iyPMyLRbcEd07l5m/StCe9AEE=

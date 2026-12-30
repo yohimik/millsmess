@@ -1,5 +1,16 @@
 # Changelog
 
+## pkg/queue/v1.0.0-rc.4 (2026-12-30)
+
+### Features
+
+- publish ready and failed recording events after media processing
+
+### Dependencies
+
+- ports: 1.0.0-rc.3 -> 1.0.0-rc.4
+
+
 ## pkg/queue/v1.0.0-rc.3 (2026-12-29)
 
 ### Dependencies
