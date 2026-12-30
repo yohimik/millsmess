@@ -84,11 +84,12 @@ func (p *publication) Tap(fn Tap) { p.tap.Store(&fn) }
 // incoming RTP bytes, including fragmented frames buffered by Pion.
 type Part struct {
 	bytes.Buffer
-	format Format
-	writer media.Writer
-	dump   *rtpdump.Writer
-	start  time.Time
-	frames uint32
+	format      Format
+	writer      media.Writer
+	dump        *rtpdump.Writer
+	start       time.Time
+	frames      uint32
+	opusSamples int64
 }
 
 func NewPart(f Format, at time.Time) *Part {
@@ -124,8 +125,34 @@ func (p *Part) Add(at time.Time, packet *rtp.Packet) error {
 	err := p.writer.WriteRTP(packet)
 	if p.Len() > before {
 		p.frames++
+		if p.format.Container == "ogg" {
+			// Pion writes one page per RTP packet. Its granule position
+			// counts decoded samples at 48 kHz even for variable frame sizes.
+			p.opusSamples = int64(binary.LittleEndian.Uint64(p.Bytes()[before+6:]))
+		}
 	}
 	return err
+}
+
+// PadOpus advances an Ogg track to a position in the publisher's segment.
+// The caller supplies the recording clock because a replacement microphone
+// can start with a different RTP timestamp. Native captures never call this.
+func (p *Part) PadOpus(elapsed time.Duration) error {
+	if p.format.Container != "ogg" || elapsed < 0 || elapsed > 10*time.Minute {
+		return errors.New("invalid Opus padding target")
+	}
+	// The first Ogg page has a 27-byte header, one lacing byte and
+	// OpusHead. Decoders discard the pre-skip at byte 10 of OpusHead.
+	preSkip := int64(binary.LittleEndian.Uint16(p.Bytes()[28+10:]))
+	target := preSkip + int64(elapsed)*48000/int64(time.Second)
+	const frame = 960 // 20 ms of Opus silence
+	silence := rtp.Packet{Payload: []byte{0xf8, 0xff, 0xfe}}
+	for remaining := target - p.opusSamples; remaining >= frame/2; remaining -= frame {
+		if err := p.Add(time.Time{}, &silence); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (p *Part) Finish() []byte {

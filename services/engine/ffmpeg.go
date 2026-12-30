@@ -141,7 +141,10 @@ func (f Transcode) run(ctx context.Context, s *segment) ([]byte, error) {
 			cmd.ExtraFiles = []*os.File{r}
 			extra = w
 			fd = "pipe:3"
-			args = append(args, "-itsoffset", strconv.FormatFloat(t.Start.Sub(tracks[0].Start).Seconds(), 'f', 6, 64))
+			// Ogg already contains silence from the segment origin.
+			if t.Container != "ogg" {
+				args = append(args, "-itsoffset", strconv.FormatFloat(t.Start.Sub(s.Start).Seconds(), 'f', 6, 64))
+			}
 		}
 		format := t.Container
 		if format == "h265" {

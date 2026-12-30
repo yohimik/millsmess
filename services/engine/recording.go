@@ -59,6 +59,7 @@ type segment struct {
 	Output     *Transcode `json:",omitempty"`
 	camera     string
 	visible    []cameraSpan
+	lastAudio  time.Time
 }
 type history struct {
 	RecordingID, RoomID, SessionID, GameID, Build string
@@ -84,6 +85,7 @@ type frame struct {
 	camera    string
 	video     bool
 	cameraOff bool
+	micOff    bool
 	packet    *rtp.Packet
 }
 
@@ -162,19 +164,22 @@ func (p *peer) recordPacket(camera string, video bool, pkt *rtp.Packet) {
 	if h == nil || p.player.Camera != camera || len(pkt.Payload) == 0 {
 		return
 	}
-	cameraOff := false
+	var cameraOff, micOff bool
 	if ch := r.game.Channels(); ch != nil {
 		policy, ok := ch.(interface{ AllowRecording(int, bool) bool })
 		if !ok || !policy.AllowRecording(p.player.Seat, video) {
 			return
 		}
-		cameraOff = !video && h.FFmpeg != nil && h.FFmpeg.BlackFrameRate > 0 && !policy.AllowRecording(p.player.Seat, true)
+		if h.FFmpeg != nil {
+			cameraOff = !video && h.FFmpeg.BlackFrameRate > 0 && !policy.AllowRecording(p.player.Seat, true)
+			micOff = video && h.Audio.Container == "ogg" && !policy.AllowRecording(p.player.Seat, false)
+		}
 	}
 	if len(h.packets) == cap(h.packets) {
 		h.drop()
 		return
 	}
-	f := frame{event: event{At: time.Now().UTC(), Epoch: r.epoch, Player: p.Player}, camera: camera, video: video, cameraOff: cameraOff, packet: pkt.Clone()}
+	f := frame{event: event{At: time.Now().UTC(), Epoch: r.epoch, Player: p.Player}, camera: camera, video: video, cameraOff: cameraOff, micOff: micOff, packet: pkt.Clone()}
 	// All producers hold r.mu. Only the consumer can change depth here.
 	h.packets <- f
 }
@@ -250,6 +255,20 @@ captureLoop:
 			writer = pion.NewPart(format, f.At)
 			s.Tracks = append(s.Tracks, track{Start: f.At, Codec: format.Codec, Container: format.Container, writer: writer})
 		}
+		if f.micOff {
+			s.lastAudio = time.Time{}
+		}
+		if h.FFmpeg != nil && format.Container == "ogg" {
+			// Re-anchor at a microphone start or a gap longer than the
+			// maximum Opus packet. Ignore ordinary packet arrival jitter.
+			if s.lastAudio.IsZero() || f.At.Sub(s.lastAudio) > 120*time.Millisecond {
+				if writer.PadOpus(f.At.Sub(s.Start)) != nil {
+					h.drop()
+					continue
+				}
+			}
+			s.lastAudio = f.At
+		}
 		timedVideo := f.video && h.FFmpeg != nil && h.FFmpeg.BlackFrameRate > 0
 		if timedVideo {
 			// Keep the cloned IVF input on the same clock as the visible
@@ -299,6 +318,11 @@ func (h *capture) flush(s *segment) {
 		defer h.buffered.Add(-size)
 		tracks := make([]track, 0, len(s.Tracks))
 		for _, t := range s.Tracks {
+			if h.FFmpeg != nil && t.Container == "ogg" && t.writer.PadOpus(s.End.Sub(s.Start)) != nil {
+				h.gaps.Add(1)
+				h.failed(s, "capture", "capture-gap", "")
+				continue
+			}
 			t.data = t.writer.Finish()
 			t.writer = nil
 			if len(t.data) == 0 {

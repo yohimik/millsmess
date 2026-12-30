@@ -8,7 +8,9 @@ terraform {
 }
 
 provider "google" {
-  project = "millsmess"
+  # Preserve existing labels on imported buckets, topics and keys.
+  add_terraform_attribution_label = false
+  project                         = "millsmess"
 }
 
 resource "google_iam_workload_identity_pool" "release" {

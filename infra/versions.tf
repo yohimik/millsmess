@@ -11,6 +11,9 @@ terraform {
 
 variable "project_id" { type = string }
 provider "google" {
-  project = var.project_id
-  region  = "us-central1"
+  # Import leaves existing labels unmanaged. Adding an attribution label
+  # again would force replacement of the live Cloud Run domain mapping.
+  add_terraform_attribution_label = false
+  project                         = var.project_id
+  region                          = "us-central1"
 }

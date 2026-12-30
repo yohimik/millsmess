@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/binary"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -532,6 +533,68 @@ func TestFFmpegBlackFrames(t *testing.T) {
 			if len(pcm) < 31000 || len(bytes.Trim(pcm[12000:15000], "\x00")) == 0 {
 				t.Fatal("audio cut during camera stop")
 			}
+		}
+	}
+}
+
+// Keep the camera running while the microphone starts twice with a fresh
+// RTP clock. Decode the final MP4 so that an offset applied twice, missing
+// silence or audio shifted across the mute is observable in the samples.
+func TestFFmpegMicrophoneTimeline(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("FFmpeg unavailable")
+	}
+	tone, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=1000:sample_rate=48000", "-map", "0:a", "-c:a", "libopus", "-frames:a", "1", "-f", "data", "-").Output()
+	check(t, err)
+	key := recordingSample(t, "0.1", "color=white:size=80x60:rate=10", "libvpx", "ivf")
+	vp8 := append([]byte{0x10}, key[44:]...) // IVF header and first frame header
+	cfg, _ := recordingFixture(t)
+	c := &cfg.Recording
+	c.Encryption = new(bool)
+	c.FFmpeg = &Transcode{Container: "mp4", VideoCodec: "libx264", AudioCodec: "aac", Width: 80, Height: 60, BlackFrameRate: 10}
+	srv := server.New(t.Context())
+	defer srv.Close()
+	p := newPool(testGame(), nil)
+	check(t, cfg.openRecording(t.Context(), srv, p))
+	w := p.newWorker("worker", 1)
+	check(t, w.Allocate("r", "s", 0))
+	r := p.rooms["r"]
+	p.startRecording(r)
+	h := r.capture
+	start := time.Now()
+	for ms := 0; ms <= 2500; ms += 20 {
+		e := event{Player: "speaker", At: start.Add(time.Duration(ms) * time.Millisecond)}
+		on := ms >= 400 && ms < 900 || ms >= 1500 && ms < 2000
+		if ms%100 == 0 {
+			h.packets <- frame{event: e, video: true, micOff: !on, packet: &rtp.Packet{Header: rtp.Header{Marker: true}, Payload: vp8}}
+		}
+		if on {
+			h.packets <- frame{event: e, packet: &rtp.Packet{Payload: tone}}
+		}
+	}
+	r.finishRecording()
+	h.sessions.Wait()
+	if h.State != "sealed" || len(h.Parts) != 1 {
+		t.Fatal(h.history)
+	}
+	cmd := exec.Command("ffmpeg", "-v", "error", "-i", filepath.Join(c.Root, h.Parts[0].Key), "-ac", "1", "-ar", "8000", "-f", "s16le", "-")
+	pcm, err := cmd.Output()
+	check(t, err)
+	if len(pcm) < 2500*16 {
+		t.Fatalf("audio stopped at %d ms", len(pcm)/16)
+	}
+	for _, ms := range []int{150, 550, 800, 1100, 1350, 1650, 1850, 2200, 2400} {
+		want := ms >= 400 && ms < 900 || ms >= 1500 && ms < 2000
+		audible := false
+		for i := ms * 16; i < (ms+50)*16; i += 2 {
+			sample := int16(binary.LittleEndian.Uint16(pcm[i:]))
+			if sample > 100 || sample < -100 {
+				audible = true
+				break
+			}
+		}
+		if audible != want {
+			t.Fatalf("at %d ms, audible = %v", ms, audible)
 		}
 	}
 }

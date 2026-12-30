@@ -72,3 +72,30 @@ func TestPublisherSelection(t *testing.T) {
 		t.Fatal("invalid codec")
 	}
 }
+
+func TestPadOpus(t *testing.T) {
+	at := time.Now()
+	p := NewPart(Format{"opus", "ogg"}, at)
+	if p.PadOpus(-1) == nil || p.PadOpus(11*time.Minute) == nil || NewPart(Format{"vp8", "ivf"}, at).PadOpus(0) == nil {
+		t.Fatal("invalid padding accepted")
+	}
+	if err := p.PadOpus(0); err != nil || p.opusSamples != 3840 {
+		t.Fatal("decoder pre-skip", p.opusSamples, err)
+	}
+	// A ten millisecond packet followed by a twenty millisecond packet.
+	for _, toc := range []byte{0xf0, 0xf8} {
+		if err := p.Add(at, &rtp.Packet{Payload: []byte{toc, 0xff, 0xfe}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if p.opusSamples != 3840+1440 {
+		t.Fatal("lost variable packet duration", p.opusSamples)
+	}
+	if err := p.PadOpus(1030 * time.Millisecond); err != nil || p.opusSamples != 3840+1440+48000 {
+		t.Fatal("incorrect gap", p.opusSamples, err)
+	}
+	before := p.Len()
+	if err := p.PadOpus(time.Second); err != nil || p.Len() != before {
+		t.Fatal("padded twice", err)
+	}
+}
