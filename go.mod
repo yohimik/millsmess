@@ -28,7 +28,7 @@ require (
 	github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/session v1.0.0-rc.3
 	github.com/yohimik/millsmess/pkg/sessionengine v1.0.0-rc.3
-	github.com/yohimik/millsmess/services/engine v1.0.0-rc.9
+	github.com/yohimik/millsmess/services/engine v1.0.0-rc.10
 	github.com/yohimik/millsmess/services/inspector v1.0.0-rc.8
 	github.com/yohimik/millsmess/services/notary v1.0.0-rc.8
 	github.com/yohimik/millsmess/services/socket v1.0.0-rc.9

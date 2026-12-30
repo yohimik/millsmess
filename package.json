@@ -8,7 +8,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
   },
-  "version": "1.0.0-rc.12",
+  "version": "1.0.0-rc.13",
   "type": "module",
   "devDependencies": {
     "@types/node": "26.5.0",
