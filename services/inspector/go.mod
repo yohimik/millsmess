@@ -4,11 +4,11 @@ go 1.27.5
 
 require (
 	github.com/yohimik/millsmess/pkg/adapters/gce v1.0.0-rc.4
-	github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.4
-	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.4
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3
-	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.3
-	github.com/yohimik/millsmess/pkg/queue v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/adapters/placement v1.0.0-rc.5
+	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.5
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4
+	github.com/yohimik/millsmess/pkg/queue v1.0.0-rc.4
 	github.com/yohimik/millsmess/pkg/server v1.0.0-rc.0
 	github.com/yohimik/millsmess/pkg/session v1.0.0-rc.3
 )

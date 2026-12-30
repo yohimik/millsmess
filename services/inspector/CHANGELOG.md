@@ -1,5 +1,16 @@
 # Changelog
 
+## services/inspector/v1.0.0-rc.7 (2026-12-30)
+
+### Dependencies
+
+- queue: 1.0.0-rc.3 -> 1.0.0-rc.4
+- contracts: 1.0.0-rc.3 -> 1.0.0-rc.4
+- bus: 1.0.0-rc.4 -> 1.0.0-rc.5
+- ports: 1.0.0-rc.3 -> 1.0.0-rc.4
+- placement: 1.0.0-rc.4 -> 1.0.0-rc.5
+
+
 ## services/inspector/v1.0.0-rc.6 (2026-12-29)
 
 ### Dependencies
