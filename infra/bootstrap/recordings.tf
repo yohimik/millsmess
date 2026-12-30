@@ -66,7 +66,7 @@ resource "google_kms_crypto_key" "classroom" {
 resource "google_project_iam_custom_role" "classroom_public_key" {
   role_id     = "classroomArchivePublicKey"
   title       = "Read classroom recording public key versions"
-  permissions = ["cloudkms.cryptoKeyVersions.get", "cloudkms.cryptoKeyVersions.viewPublicKey"]
+  permissions = ["cloudkms.cryptoKeys.get", "cloudkms.cryptoKeyVersions.get", "cloudkms.cryptoKeyVersions.viewPublicKey"]
   depends_on  = [google_project_service.classroom_kms]
 }
 
