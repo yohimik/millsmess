@@ -26,8 +26,24 @@ scripts:
     GOOGLE_OAUTH_ACCESS_TOKEN=$(gcloud auth print-access-token --project=millsmess)
     export GOOGLE_OAUTH_ACCESS_TOKEN
     terraform init -input=false -lockfile=readonly -backend-config="path=$TF_DATA_DIR/rollout.tfstate"
-    terraform plan -input=false -out="$TF_DATA_DIR/tfplan" -var=project_id=millsmess \
-      -var="game=${TF_VAR_game:-stare}" -var="image_version=${TF_VAR_image_version:-v$DISPAT_NEW_VERSION}"
+    # Record dependencies in local state before planning any changes. An
+    # import and replacement in the same apply can race the group update.
+    export TF_VAR_project_id=millsmess TF_VAR_game="${TF_VAR_game:-stare}" TF_VAR_image_version="${TF_VAR_image_version:-v$DISPAT_NEW_VERSION}"
+    inventory="$TF_DATA_DIR/inventory"
+    game_dir="${GAME_DIR:-staring-contest}"
+    mkdir -p "$inventory" "$TF_DATA_DIR/examples/$game_dir"
+    cp "../examples/$game_dir/profile.json" "$TF_DATA_DIR/examples/$game_dir/"
+    cp ./*.tf .terraform.lock.hcl rebuild/override.tf "$inventory/"
+    terraform -chdir="$inventory" plan -input=false -out=imports
+    terraform -chdir="$inventory" show -json imports |
+      jq -e '[.resource_changes[] | select(.mode == "managed")] |
+        select(length > 0 and all(.[]; .change.importing.id != null and .change.actions == ["no-op"])) |
+        map(.address) | sort' > "$TF_DATA_DIR/imported.json"
+    terraform -chdir="$inventory" apply -input=false imports
+    jq -e '[.resources[] | select(.mode == "managed" and .type == "google_compute_instance_group_manager") | .instances[]] |
+      length > 0 and all(.[]; .dependencies | index("google_compute_instance_template.engine") != null)' \
+      "$TF_DATA_DIR/rollout.tfstate" >/dev/null
+    terraform plan -input=false -out="$TF_DATA_DIR/tfplan"
     dispat exec tf-review --for cwd
     trap - EXIT
 
@@ -38,12 +54,12 @@ scripts:
     dispat exec tf-target --for cwd
     export TF_DATA_DIR="$PWD/.terraform/rollout-${TF_VAR_game:-stare}" TF_WORKSPACE=default
     terraform show -json "$TF_DATA_DIR/tfplan" |
-      jq -e --arg game "${TF_VAR_game:-stare}" --arg version "${TF_VAR_image_version:-v$DISPAT_NEW_VERSION}" '
+      jq -e --slurpfile inventory "$TF_DATA_DIR/imported.json" --arg game "${TF_VAR_game:-stare}" --arg version "${TF_VAR_image_version:-v$DISPAT_NEW_VERSION}" '
         .variables.project_id.value == "millsmess" and
         .variables.game.value == $game and .variables.image_version.value == $version and
         ([.resource_changes[] | select(.mode == "managed")] |
-          length > 0 and all(.[];
-            .change.importing.id != null and
+          length > 0 and (map(.address) | sort) == $inventory[0] and all(.[];
+            .change.importing == null and .change.before.id != null and
             (.change.actions == ["no-op"] or
               ((.type == "google_cloud_run_v2_service" or .type == "google_compute_instance_group_manager") and .change.actions == ["update"]) or
               (.type == "google_compute_instance_template" and .change.actions == ["create","delete"]))))
