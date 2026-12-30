@@ -1,5 +1,16 @@
 # Changelog
 
+## services/socket/v1.0.0-rc.9 (2026-12-30)
+
+### Dependencies
+
+- contracts: 1.0.0-rc.4 -> 1.0.0-rc.5
+- bus: 1.0.0-rc.5 -> 1.0.0-rc.6
+- ports: 1.0.0-rc.4 -> 1.0.0-rc.5
+- dgrrws: 1.0.0-rc.5 -> 1.0.0-rc.6
+- placement: 1.0.0-rc.5 -> 1.0.0-rc.6
+
+
 ## services/socket/v1.0.0-rc.8 (2026-12-30)
 
 ### Dependencies
