@@ -1,5 +1,17 @@
 # Changelog
 
+## star-skiff/v1.0.0-rc.15 (2026-12-30)
+
+### Fixes
+
+- use the same standard UDP path for probes, input and snapshots
+
+### Dependencies
+
+- engine: 1.0.0-rc.11 -> 1.0.0-rc.12
+- native: 1.0.0-rc.6 -> 1.0.0-rc.7
+
+
 ## star-skiff/v1.0.0-rc.14 (2026-12-30)
 
 ### Dependencies
