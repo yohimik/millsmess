@@ -1,5 +1,12 @@
 # Changelog
 
+## typescript-client/v1.0.0-rc.6 (2026-12-30)
+
+### Dependencies
+
+- contracts-js: 1.0.0-rc.4 -> 1.0.0-rc.5
+
+
 ## typescript-client/v1.0.0-rc.5 (2026-12-29)
 
 ### Dependencies
