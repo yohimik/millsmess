@@ -29,12 +29,13 @@ locals {
         uploadQueue    = 16
         workers        = 1
         ffmpeg = {
-          binary     = "ffmpeg"
-          container  = "mp4"
-          videoCodec = "libx264"
-          audioCodec = "aac"
-          width      = 320
-          height     = 240
+          binary         = "ffmpeg"
+          container      = "mp4"
+          videoCodec     = "libx264"
+          audioCodec     = "aac"
+          blackFrameRate = 15
+          width          = 320
+          height         = 240
         }
       }, var.classroom_recording_encryption ? { wrapKey = "/recording-public.pem" } : {}))
     } if var.game == "classroom"

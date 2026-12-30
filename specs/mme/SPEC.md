@@ -7636,6 +7636,8 @@ The Engine integration preserves the negotiated codecs by default. The Pion rela
 
 With recording.ffmpeg configured, an upload worker passes native parts through anonymous pipes to FFmpeg. It selects the target audio and video codecs, container and optional even width and height. It accepts a single available track. Packet dumps cannot feed the transcoder. A failed process produces a gap. Output is bounded and follows the configured encryption policy before storage. Live forwarding and simulation never wait for this pipe.
 
+With `recording.ffmpeg.blackFrameRate` set to 1–60, Engine produces video at the selected frame rate on a black background. This requires IVF input, a video encoder and explicit output dimensions. Only complete authorized pictures are shown. Microphone-only parts contain black video. Leading, intermediate and trailing camera-off intervals show black while recorded audio continues. An audio packet with video permission revoked ends the visible interval. A gap of more than 500 ms between complete pictures also ends an interval. Engine uses receive time for the camera timeline so replacing a track can reset its RTP clock. Each part holds at most 128 visible intervals. Zero or omission leaves the original available-track behavior unchanged.
+
 Playback receives the container initialization and ordered parts for each permitted publisher and scope, with their shared recording origin, timestamps and gap map. It needs no normalizer, compositor, target-profile renderer or background transcoding service.
 
 Clients negotiate codecs for live play independently of recording. If a codec changes, the worker starts another compatible part or marks a gap without changing the live stream.
@@ -7753,7 +7755,7 @@ Info events report sealed and removed matches, with recordingId, track count, du
 30. No configured or running component exposes a recording-normalizer, rendition job, simulation recorder or standalone Recording service.
 31. Two guest publishers sharing a session each start at index 0 under their own playerId. Multiple scopes, a codec change and a move allocate distinct paths under the same publisher. Replaying an upload creates no second object and no existing object changes.
 32. With Profiles, Statistics and Theater all absent, a standard-mode recording still lands in object storage by default at `/roomid/sessionid/userid/playerid-startTime.container`. Deletion removes the listed media objects.
-33. Native IVF and Ogg outputs preserve VP8 and Opus. Configuring FFmpeg for H.264 and AAC in MP4 produces a decodable file at the requested dimensions. Failure leaves a gap and other sessions continue.
+33. Native IVF and Ogg outputs preserve VP8 and Opus. Configuring FFmpeg for H.264 and AAC in MP4 produces a decodable file at the requested dimensions. With blackFrameRate enabled, decode microphone-only output and check black frames before, between and after camera runs with uninterrupted audio. Failure leaves a gap and other sessions continue.
 34. Both storage adapters accept identical retries and reject conflicting bytes. A custom template stays under the configured root. Saturating either queue leaves the simulation responsive.
 
 ### 21.17 Theater service
@@ -14747,7 +14749,7 @@ Only Engine reads the recording group. recording.enabled defaults to false and c
 | recording.eventTopic | topic name | unset | unset | Private regional API notifications after storage or failure (§21.10) |
 | recording.path | template | see §21.5 | unset | Media key relative to the storage root |
 | recording.audio, recording.video | codec and container | opus/ogg, vp8/ivf | unset | Select supported Pion formats in §21.8 |
-| recording.ffmpeg | structured | absent | unset | Optional binary, audioCodec, videoCodec, container (mp4, webm, mkv), width and height |
+| recording.ffmpeg | structured | absent | unset | Optional binary, audioCodec, videoCodec, container (mp4, webm, mkv), width, height and blackFrameRate (0 disables black fill, 1–60 fps enables it) |
 | recording.packetQueue | packets | 1024 | unset | 1 to 65536 per session |
 | recording.uploadQueue | segments | 16 | unset | 1 to 256 per Engine |
 | recording.workers | workers | 2 | unset | 1 to 16 per Engine |

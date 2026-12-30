@@ -58,6 +58,7 @@ type segment struct {
 	SHA256     [32]byte
 	Output     *Transcode `json:",omitempty"`
 	camera     string
+	visible    []cameraSpan
 }
 type history struct {
 	RecordingID, RoomID, SessionID, GameID, Build string
@@ -80,9 +81,10 @@ type capture struct {
 }
 type frame struct {
 	event
-	camera string
-	video  bool
-	packet *rtp.Packet
+	camera    string
+	video     bool
+	cameraOff bool
+	packet    *rtp.Packet
 }
 
 func newRecorder(cfg RecordingConfig, key *rsa.PublicKey) *recorder {
@@ -160,17 +162,19 @@ func (p *peer) recordPacket(camera string, video bool, pkt *rtp.Packet) {
 	if h == nil || p.player.Camera != camera || len(pkt.Payload) == 0 {
 		return
 	}
+	cameraOff := false
 	if ch := r.game.Channels(); ch != nil {
 		policy, ok := ch.(interface{ AllowRecording(int, bool) bool })
 		if !ok || !policy.AllowRecording(p.player.Seat, video) {
 			return
 		}
+		cameraOff = !video && h.FFmpeg != nil && h.FFmpeg.BlackFrameRate > 0 && !policy.AllowRecording(p.player.Seat, true)
 	}
 	if len(h.packets) == cap(h.packets) {
 		h.drop()
 		return
 	}
-	f := frame{event: event{At: time.Now().UTC(), Epoch: r.epoch, Player: p.Player}, camera: camera, video: video, packet: pkt.Clone()}
+	f := frame{event: event{At: time.Now().UTC(), Epoch: r.epoch, Player: p.Player}, camera: camera, video: video, cameraOff: cameraOff, packet: pkt.Clone()}
 	// All producers hold r.mu. Only the consumer can change depth here.
 	h.packets <- f
 }
@@ -215,7 +219,7 @@ captureLoop:
 		}
 
 		s := active[f.Player]
-		if s != nil && (s.camera != f.camera || s.Epoch != f.Epoch || f.At.Sub(s.Start) >= duration || s.Bytes >= 16<<20) {
+		if s != nil && (s.camera != f.camera || s.Epoch != f.Epoch || f.At.Sub(s.Start) >= duration || s.Bytes >= 16<<20 || len(s.visible) >= 128) {
 			h.flush(s)
 			delete(active, f.Player)
 			s = nil
@@ -246,8 +250,17 @@ captureLoop:
 			writer = pion.NewPart(format, f.At)
 			s.Tracks = append(s.Tracks, track{Start: f.At, Codec: format.Codec, Container: format.Container, writer: writer})
 		}
+		timedVideo := f.video && h.FFmpeg != nil && h.FFmpeg.BlackFrameRate > 0
+		if timedVideo {
+			// Keep the cloned IVF input on the same clock as the visible
+			// intervals, even if replacing a camera resets its RTP clock.
+			f.packet.Timestamp = uint32(f.At.Sub(s.Start) * 90000 / time.Second)
+		}
+		before := writer.Len()
 		if writer.Add(f.At, f.packet) != nil {
 			h.drop()
+		} else if f.cameraOff || timedVideo && writer.Len() > before {
+			s.observeCamera(f.At, f.cameraOff)
 		}
 	}
 	h.EndedAt = time.Now().UTC()
@@ -300,7 +313,8 @@ func (h *capture) flush(s *segment) {
 			return
 		}
 		if h.FFmpeg != nil {
-			data, err := h.FFmpeg.run(h.ctx, tracks)
+			data, err := h.FFmpeg.run(h.ctx, s)
+			s.visible = nil
 			if err != nil || len(data) == 0 {
 				h.gaps.Add(1)
 				h.failed(s, "transcode", "encode-failed", "")

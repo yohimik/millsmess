@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/yohimik/millsmess/pkg/adapters/pion"
@@ -16,6 +18,7 @@ import (
 type Transcode struct {
 	Binary, AudioCodec, VideoCodec, Container string
 	Width, Height                             int
+	BlackFrameRate                            int `json:",omitempty"`
 }
 
 func (f *Transcode) validate(audio, video pion.Format) error {
@@ -27,6 +30,9 @@ func (f *Transcode) validate(audio, video pion.Format) error {
 	}
 	if audio.Container == "rtpdump" || video.Container == "rtpdump" || f.Width < 0 || f.Height < 0 || f.Width > 8192 || f.Height > 8192 || f.Width%2 != 0 || f.Height%2 != 0 || (f.Width == 0) != (f.Height == 0) {
 		return errors.New("invalid FFmpeg input or resolution")
+	}
+	if f.BlackFrameRate < 0 || f.BlackFrameRate > 60 || f.BlackFrameRate > 0 && (video.Container != "ivf" || f.Width == 0 || f.VideoCodec == "copy") {
+		return errors.New("black frames require 1-60 fps, IVF input and explicit video encoding dimensions")
 	}
 	switch f.Container {
 	case "webm", "mkv", "mp4":
@@ -65,7 +71,53 @@ func (o *cappedOutput) Write(b []byte) (int, error) {
 	return o.buf.Write(b)
 }
 
-func (f Transcode) run(ctx context.Context, tracks []track) ([]byte, error) {
+// Keep only intervals with complete, authorized pictures. An explicit camera
+// stop closes the interval even if the camera returns on the next audio packet.
+// A stalled sender (including a muted microphone) cannot hold a picture forever.
+type cameraSpan struct{ first, last, stop time.Time }
+
+func (s *segment) observeCamera(at time.Time, off bool) {
+	n := len(s.visible)
+	if off {
+		if n > 0 && s.visible[n-1].stop.IsZero() {
+			s.visible[n-1].stop = at
+		}
+		return
+	}
+	if n == 0 || !s.visible[n-1].stop.IsZero() || at.Sub(s.visible[n-1].last) > 500*time.Millisecond {
+		s.visible = append(s.visible, cameraSpan{first: at, last: at})
+	} else {
+		s.visible[n-1].last = at
+	}
+}
+
+// Use a finite black clock as the primary video. A camera as the primary
+// input would let FFmpeg duplicate the first/last picture across missing time.
+func (f Transcode) videoFilter(s *segment) string {
+	step := time.Second / time.Duration(f.BlackFrameRate)
+	duration := (s.End.Sub(s.Start) + step).Seconds()
+	base := fmt.Sprintf("color=black:s=%dx%d:r=%d:d=%.6f", f.Width, f.Height, f.BlackFrameRate, duration)
+	if len(s.visible) == 0 {
+		return base
+	}
+	var windows []string
+	for _, span := range s.visible {
+		end := span.last.Add(step)
+		if !span.stop.IsZero() && span.stop.Before(end) {
+			end = span.stop
+		}
+		windows = append(windows, fmt.Sprintf("gte(t,%.6f)*lt(t,%.6f)", span.first.Sub(s.Start).Seconds(), end.Sub(s.Start).Seconds()))
+	}
+	video := 0
+	if s.Tracks[0].Container != "ivf" {
+		video = 1
+	}
+	return fmt.Sprintf("%s[base];[%d:v]scale=%d:%d,setsar=1,setpts=PTS-STARTPTS+%.6f/TB[cam];[base][cam]overlay=enable='%s',trim=duration=%.6f",
+		base, video, f.Width, f.Height, s.visible[0].first.Sub(s.Start).Seconds(), strings.Join(windows, "+"), duration)
+}
+
+func (f Transcode) run(ctx context.Context, s *segment) ([]byte, error) {
+	tracks := s.Tracks
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	args := []string{"-nostdin", "-loglevel", "error", "-threads", "2"}
@@ -101,7 +153,9 @@ func (f Transcode) run(ctx context.Context, tracks []track) ([]byte, error) {
 		args = append(args, "-f", format, "-i", fd)
 	}
 	args = append(args, "-c:v", f.VideoCodec, "-c:a", f.AudioCodec, "-threads", "2")
-	if f.Width > 0 {
+	if f.BlackFrameRate > 0 {
+		args = append(args, "-filter_complex_threads", "1", "-filter_complex", f.videoFilter(s))
+	} else if f.Width > 0 {
 		args = append(args, "-vf", "scale="+strconv.Itoa(f.Width)+":"+strconv.Itoa(f.Height))
 	}
 	mux := f.Container

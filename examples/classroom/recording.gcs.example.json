@@ -12,6 +12,7 @@
     "videoCodec": "libx264",
     "audioCodec": "aac",
     "container": "mp4",
+    "blackFrameRate": 15,
     "width": 640,
     "height": 480
   }

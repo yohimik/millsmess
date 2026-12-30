@@ -152,7 +152,7 @@ export class Media {
       }
       keep.add(tile);
       const video = tile.querySelector('video')!;
-      const src = p === me ? this.preview : this.feeds.get(p.camera ?? '')?.tracks;
+      const src = !p.video ? null : p === me ? this.preview : this.feeds.get(p.camera ?? '')?.tracks;
       if (video.srcObject !== (src ?? null)) video.srcObject = src ?? null;
       video.hidden = !p.video;
       tile.querySelector('span')!.textContent = (p === me ? 'You' : p.name) + (p.mic ? '' : ' · Muted');

@@ -63,6 +63,8 @@ The default key is `/{roomid}/{sessionid}/{userid}/{playerid}-{startTime}.{conta
 
 Choose codecs that participants can offer and receive. The native writers store each track separately. Any codec also supports `rtpdump` for packet archives. Omit the `ffmpeg` object for native output. With FFmpeg installed, set `container` to `mp4`, `webm` or `mkv`, `audioCodec` to `aac`, `libopus` or `copy`, and `videoCodec` to `libx264`, `libx265`, `libvpx`, `libvpx-vp9`, `libaom-av1` or `copy`. Choose compatible encoders from your build. Omit both dimensions for source resolution or supply an even width and height for re-encoding. FFmpeg combines available tracks from one publisher through local pipes. It cannot use packet dumps.
 
+The GCS example sets `ffmpeg.blackFrameRate` to 15. The recording shows black while the camera is off, including before the first picture, between camera runs and after the last picture. A microphone-only recording has a black video track. Audio continues throughout each camera change. Use 1–60 frames per second with IVF input, an explicit width and height and a video encoder. Omit this setting or use zero to encode only the available tracks.
+
 Each session queues up to 1,024 packets by default. Two workers share a 16-part upload queue. Parts rotate after 60 seconds or 16 MiB of incoming RTP. Engine bounds staged RTP at 512 MiB and retries uploads with identical ciphertext up to twice. Lost work marks the history partial. In-memory staging cannot survive a crash. The sample has no recovery sweeper, history database or public playback endpoint.
 
 ### Play a Cloud Console download

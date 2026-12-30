@@ -307,26 +307,28 @@ func TestTranscodeValidation(t *testing.T) {
 	}
 	f := Transcode{Binary: "false", Container: "mp4", VideoCodec: "libx264", AudioCodec: "aac", Width: 1280, Height: 720}
 	check(t, f.validate(a, v))
-	if _, err := f.run(t.Context(), []track{{Container: "h265"}, {Container: "ogg"}}); err == nil {
+	if _, err := f.run(t.Context(), &segment{Tracks: []track{{Container: "h265"}, {Container: "ogg"}}}); err == nil {
 		t.Fatal("failure lost")
 	}
+}
+
+func recordingSample(t *testing.T, duration, src, codec, format string) []byte {
+	t.Helper()
+	data, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", src, "-t", duration, "-c", codec, "-f", format, "pipe:1").Output()
+	check(t, err)
+	return data
 }
 
 func TestFFmpegMux(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("FFmpeg unavailable")
 	}
-	sample := func(src, codec, format string) []byte {
-		b, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", src, "-t", "0.5", "-c", codec, "-f", format, "pipe:1").Output()
-		check(t, err)
-		return b
-	}
-	video := track{Container: "ivf", data: sample("color=blue:size=160x120:rate=15", "libvpx", "ivf")}
-	audio := track{Container: "ogg", data: sample("anullsrc=r=48000:cl=stereo", "libopus", "ogg")}
+	video := track{Container: "ivf", data: recordingSample(t, "0.5", "color=blue:size=160x120:rate=15", "libvpx", "ivf")}
+	audio := track{Container: "ogg", data: recordingSample(t, "0.5", "anullsrc=r=48000:cl=stereo", "libopus", "ogg")}
 	f := Transcode{Container: "mp4", VideoCodec: "libx264", AudioCodec: "aac", Width: 80, Height: 60}
 	check(t, f.validate(pion.Format{}, pion.Format{}))
 	for _, tracks := range [][]track{{video, audio}, {audio}, {video}} {
-		data, err := f.run(t.Context(), tracks)
+		data, err := f.run(t.Context(), &segment{Tracks: tracks})
 		check(t, err)
 		cmd := exec.Command("ffmpeg", "-i", "pipe:0", "-f", "null", "-")
 		cmd.Stdin = bytes.NewReader(data)
@@ -442,4 +444,94 @@ func TestRecordingPublisherLifecycle(t *testing.T) {
 	s := server.New(t.Context())
 	check(t, cfg.openRecording(t.Context(), s, &pool{}))
 	s.Close()
+}
+
+type micOnlyGame struct{ privateGame }
+
+func (*micOnlyGame) AllowRecording(_ int, video bool) bool { return !video }
+
+func TestRecordingCameraWindows(t *testing.T) {
+	cfg := Transcode{Binary: "false", Container: "mp4", VideoCodec: "libx264", AudioCodec: "aac", Width: 80, Height: 60, BlackFrameRate: 10}
+	v := pion.Format{Container: "ivf", Codec: "vp8"}
+	check(t, cfg.validate(pion.Format{}, v))
+	for _, change := range []func(*Transcode){
+		func(f *Transcode) { f.BlackFrameRate = -1 },
+		func(f *Transcode) { f.BlackFrameRate = 61 },
+		func(f *Transcode) { f.Width, f.Height = 0, 0 },
+		func(f *Transcode) { f.VideoCodec = "copy" },
+	} {
+		bad := cfg
+		change(&bad)
+		if bad.validate(pion.Format{}, v) == nil {
+			t.Fatal(bad)
+		}
+	}
+	if cfg.validate(pion.Format{}, pion.Format{Container: "h264"}) == nil {
+		t.Fatal("accepted untimed input")
+	}
+	h := &capture{recorder: &recorder{RecordingConfig: RecordingConfig{FFmpeg: &cfg}}, packets: make(chan frame, 2)}
+	p := peer{room: &room{capture: h, game: sessionengine.New(&micOnlyGame{})}, player: &participant{Camera: "current"}}
+	packet := &rtp.Packet{Payload: []byte{1}}
+	p.recordPacket("current", true, packet)
+	p.recordPacket("current", false, packet)
+	if len(h.packets) != 1 || !(<-h.packets).cameraOff {
+		t.Fatal("expected only audio with camera off")
+	}
+
+	start := time.Unix(5, 0)
+	s := &segment{Start: start, End: start.Add(2 * time.Second), Tracks: []track{{Container: "ogg"}}}
+	if got := cfg.videoFilter(s); got != "color=black:s=80x60:r=10:d=2.100000" {
+		t.Fatal(got)
+	}
+	s.Tracks = append(s.Tracks, track{Container: "ivf"})
+	for _, ms := range []int{0, 200, 300, 330, 350, 500, 1300} {
+		s.observeCamera(start.Add(time.Duration(ms)*time.Millisecond), ms == 0 || ms == 330 || ms == 350)
+	}
+	filter := cfg.videoFilter(s)
+	if len(s.visible) != 3 || !strings.Contains(filter, "[1:v]") || !strings.Contains(filter, "gte(t,0.200000)*lt(t,0.330000)+gte(t,0.500000)*lt(t,0.600000)+gte(t,1.300000)*lt(t,1.400000)") {
+		t.Fatal(filter)
+	}
+}
+
+func TestFFmpegBlackFrames(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("FFmpeg unavailable")
+	}
+	audio := track{Container: "ogg", data: recordingSample(t, "2", "sine=frequency=440:sample_rate=48000", "libopus", "ogg")}
+	video := track{Container: "ivf", data: recordingSample(t, "2", "color=white:size=80x60:rate=10", "libvpx", "ivf")}
+	cfg := Transcode{Binary: "ffmpeg", Container: "mp4", VideoCodec: "libx264", AudioCodec: "aac", Width: 80, Height: 60, BlackFrameRate: 10}
+	for _, tracks := range [][]track{{audio}, {audio, video}, {video, audio}, {video}} {
+		s := &segment{End: time.Time{}.Add(1900 * time.Millisecond), Tracks: tracks}
+		camera := len(tracks) == 2 || tracks[0].Container == "ivf"
+		if camera {
+			for _, ms := range []int{300, 600, 1100, 1300, 1600} {
+				s.observeCamera(s.Start.Add(time.Duration(ms)*time.Millisecond), ms == 1100)
+			}
+		}
+		mp4, err := cfg.run(t.Context(), s)
+		check(t, err)
+		decode := func(args ...string) []byte {
+			cmd := exec.Command("ffmpeg", append([]string{"-v", "error", "-i", "pipe:0"}, args...)...)
+			cmd.Stdin = bytes.NewReader(mp4)
+			data, err := cmd.Output()
+			check(t, err)
+			return data
+		}
+		frames := decode("-vf", "scale=1:1,format=gray", "-vsync", "0", "-f", "rawvideo", "-")
+		if len(frames) != 20 {
+			t.Fatalf("got %d frames", len(frames))
+		}
+		for i, y := range frames {
+			on := camera && (i >= 3 && i <= 6 || i >= 13 && i <= 16)
+			if on && y < 220 || !on && y > 5 {
+				t.Fatalf("frame %d camera on %v, brightness %d", i, on, y)
+			}
+		}
+		if len(tracks) == 2 || !camera {
+			pcm := decode("-ac", "1", "-ar", "8000", "-f", "s16le", "-")
+			if len(pcm) < 31000 || len(bytes.Trim(pcm[12000:15000], "\x00")) == 0 {
+				t.Fatal("audio cut during camera stop")
+			}
+		}
+	}
 }
