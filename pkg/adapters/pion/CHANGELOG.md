@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/adapters/pion/v1.0.0-rc.6 (2026-12-30)
+
+### Fixes
+
+- account for Opus pre-skip and insert silence at sample boundaries
+
+
 ## pkg/adapters/pion/v1.0.0-rc.5 (2026-12-30)
 
 ### Dependencies
