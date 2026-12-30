@@ -1,5 +1,15 @@
 # Changelog
 
+## infra/v1.0.0-rc.10 (2026-12-30)
+
+### Fixes
+
+- import group dependencies before replacing active Engine templates
+  Use an import-only plan to rebuild the local dependency graph. Verify that
+  the group references are present and that the rollout still covers the
+  same inventory before publishing the game images.
+
+
 ## infra/v1.0.0-rc.9 (2026-12-30)
 
 ### Features
