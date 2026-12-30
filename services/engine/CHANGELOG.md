@@ -1,5 +1,28 @@
 # Changelog
 
+## services/engine/v1.0.0-rc.8 (2026-12-30)
+
+### Features
+
+- publish ready and failed recording events after media processing
+
+### Dependencies
+
+- objectstore: 1.0.0-rc.0 -> 1.0.0-rc.1
+- notary: 1.0.0-rc.6 -> 1.0.0-rc.7
+- inspector: 1.0.0-rc.6 -> 1.0.0-rc.7
+- socket: 1.0.0-rc.7 -> 1.0.0-rc.8
+- contracts: 1.0.0-rc.3 -> 1.0.0-rc.4
+- bus: 1.0.0-rc.4 -> 1.0.0-rc.5
+- ports: 1.0.0-rc.3 -> 1.0.0-rc.4
+- queue: 1.0.0-rc.3 -> 1.0.0-rc.4
+- redisstore: 1.0.0-rc.4 -> 1.0.0-rc.5
+- dgrrws: 1.0.0-rc.4 -> 1.0.0-rc.5
+- pion: 1.0.0-rc.3 -> 1.0.0-rc.4
+- native: 1.0.0-rc.4 -> 1.0.0-rc.5
+- tcpserver: 1.0.0-rc.3 -> 1.0.0-rc.4
+
+
 ## services/engine/v1.0.0-rc.7 (2026-12-29)
 
 ### Features
