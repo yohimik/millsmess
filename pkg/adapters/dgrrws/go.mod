@@ -5,8 +5,8 @@ go 1.27.5
 require (
 	github.com/dgrr/websocket v0.1.1
 	github.com/gobwas/ws v1.6.1
-	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.4
-	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.3
+	github.com/yohimik/millsmess/pkg/bus v1.0.0-rc.5
+	github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4
 )
 
 require (
@@ -27,7 +27,7 @@ require (
 	github.com/yohimik/kit/pkg/logger v1.0.0-rc.3 // indirect
 	github.com/yohimik/kit/pkg/pubsub v1.0.0-rc.1 // indirect
 	github.com/yohimik/kit/pkg/service v1.0.0-rc.3 // indirect
-	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.3 // indirect
+	github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
