@@ -36,10 +36,10 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/wlynxg/anet v0.0.5 h1:J3VJGi1gvo0JwZ/P1/Yc/8p63SoW98B5dHkYDmpgvvU=
 github.com/wlynxg/anet v0.0.5/go.mod h1:eay5PRQr7fIVAMbTbchTnO9gG65Hg/uYGdc7mguHxoA=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4 h1:/BoQI/20p2FM4xrdmFP1gNDE36L1N9CVcjuielNybSQ=
-github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.4/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4 h1:ABZFzjrQZl/Pt/EQhUYGsbJSxNkYz/cMRxkOQxhYT8s=
-github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.4/go.mod h1:6/0QEGlJJNltNVZloh91x83K7+x6b2j4apMgPoTJyYg=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.5 h1:9kQHA8HmCsgETdELDpeMKWSy7G7bC8NhZxhDEY81cV4=
+github.com/yohimik/millsmess/pkg/contracts v1.0.0-rc.5/go.mod h1:39AYZVfyXX92AM1na+ClesRd6HdfGgnNIH0n6Fyt87c=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.5 h1:POo2Dz8QyFNyTGkW1IddS6mJSM3KaANFwJ5Yw4poUfg=
+github.com/yohimik/millsmess/pkg/ports v1.0.0-rc.5/go.mod h1:en4Pa7FfPrXtw8++4b5nnbv/XClr66GB7s5neAYFzJU=
 go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
 go.yaml.in/yaml/v3 v3.0.5/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
 golang.org/x/crypto v0.48.0 h1:/VRzVqiRSggnhY7gNRxPauEQ5Drw9haKdM0jqfcCFts=
