@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/adapters/objectstore/v1.0.0-rc.2 (2026-12-30)
+
+### Features
+
+- serve directly readable MP4 and JSON objects with matching content types
+
+
 ## pkg/adapters/objectstore/v1.0.0-rc.1 (2026-12-29)
 
 ### Features
