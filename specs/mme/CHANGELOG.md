@@ -1,5 +1,12 @@
 # Changelog
 
+## specs/mme/v1.0.0-rc.4 (2026-12-30)
+
+### Features
+
+- describe recording encryption and report it on ready events
+
+
 ## specs/mme/v1.0.0-rc.3 (2026-12-29)
 
 ### Features
