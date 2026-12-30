@@ -21,7 +21,7 @@ The [four services](../services) supply concrete implementations of the [interfa
 | `gcpubsub` | Publisher, Subscriber | [Google Cloud Pub/Sub v2](adapters/gcpubsub) |
 | `redisstore` | PlacementRepository, AdmissionRepository, Confirmations | [Regional Redis repositories](adapters/redisstore) |
 | `dgrrws` | Acceptor, Dialer, Stream | [dgrr WebSocket](adapters/dgrrws) |
-| `native` | Native | [gnet TCP and UDP plus native KCP game sessions](adapters/native) |
+| `native` | Native | [gnet framing and standard-library UDP game sessions](adapters/native) |
 | `tcpserver` | Native | [maurice2k TCP](adapters/tcpserver) |
 | `placement` | Notary verification, admission and account calls, placement confirmations and regional capacity lookup | [Private HTTP](adapters/placement) |
 | `guestapi` | Notary GraphQL and registration | [YarQL on fasthttp](adapters/guestapi) |
@@ -45,4 +45,4 @@ The adapter uses [maurice2k/tcpserver](https://github.com/maurice2k/tcpserver) c
 
 Both TCP drivers accept a four-byte big-endian record length followed by a stream byte (0 or 1) and 1 to 262144 payload bytes. The length includes the stream byte. The gnet driver also accepts UDP. These listeners provide framing only. Keep them private and add transport security and admission before exposing them.
 
-For authenticated native game sessions, Engine uses `native.UDP` with [kcp-go](https://github.com/xtaci/kcp-go). A sealed probe opens the session. Subsequent probes, movement and snapshots use unordered out-of-band datagrams. Engine authenticates each record and the session runner discards stale movement.
+For authenticated native game sessions, Engine uses `native.UDP` with Go’s `net.UDPConn`. Each datagram carries one sealed record. Engine checks the routing ID and authenticates the record before accepting the sender address. The session runner discards stale movement.

@@ -196,12 +196,12 @@ func (s *Session) read() (string, json.RawMessage, error) {
 }
 
 type response struct {
-	Region                               string
-	Player                               c.ConnectedPlayer
-	CreatedRoom                          struct{ RoomID string }
-	JoinedRoom                           struct{ Ticket, SchemaHash string }
-	Error                                struct{ Code string }
-	TransportKey, NativeAddress, Options string
+	Region                      string
+	Player                      c.ConnectedPlayer
+	CreatedRoom                 struct{ RoomID string }
+	JoinedRoom                  struct{ Ticket, SchemaHash string }
+	Error                       struct{ Code string }
+	TransportKey, NativeAddress string
 }
 
 func (s *Session) call(name string, data object) (response, error) {
@@ -377,9 +377,7 @@ func (s *Session) openNative(ack response, mode Protocol) error {
 		return errors.New("native transport unavailable")
 	}
 	codec := native.NewRecords(secret, string(mode), true)
-	// Compact game frames and probes share the listener's direct datagram
-	// path. Avoid KCP's initial stream setup and OOB transmit queue.
-	if mode == UDP && ack.Options == native.KCPOptions && !s.compact {
+	if mode == UDP {
 		send, err := native.DialGame(s.ctx, ack.NativeAddress, codec.ID, func(data []byte) {
 			s.packet(UDP, codec.Open(data))
 		})
@@ -403,36 +401,24 @@ func (s *Session) openNative(ack response, mode Protocol) error {
 	s.bind(mode, func(data []byte) error {
 		mu.Lock()
 		defer mu.Unlock()
-		frame := codec.Seal(data)
-		if mode == TCP {
-			frame = tcpserver.Record(frame)
-		}
+		frame := tcpserver.Record(codec.Seal(data))
 		conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
 		_, err := conn.Write(frame)
 		return err
 	})
 	go func() {
 		defer conn.Close()
-		var buf [1201]byte
+		var buf [1200]byte
 		for {
-			var n int
-			if mode == TCP {
-				if _, err := io.ReadFull(conn, buf[:5]); err != nil {
-					return
-				}
-				n = int(binary.BigEndian.Uint32(buf[:])) - 1
-				if n < 1 || n > 1200 || buf[4] != 1 {
-					return
-				}
-				if _, err := io.ReadFull(conn, buf[:n]); err != nil {
-					return
-				}
-			} else {
-				size, err := conn.Read(buf[:])
-				if err != nil {
-					return
-				}
-				n = size
+			if _, err := io.ReadFull(conn, buf[:5]); err != nil {
+				return
+			}
+			n := int(binary.BigEndian.Uint32(buf[:])) - 1
+			if n < 1 || n > len(buf) || buf[4] != 1 {
+				return
+			}
+			if _, err := io.ReadFull(conn, buf[:n]); err != nil {
+				return
 			}
 			s.packet(mode, codec.Open(buf[:n]))
 		}

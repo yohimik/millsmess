@@ -30,7 +30,7 @@ The browser and terminal advance the ship at 30 Hz using the same game rules. Th
 
 Ping displays refresh every second. The browser times an uncached HEAD on each regional Socket path after warmup. The desktop lobby times WebSocket control frames after connection setup. Neither probe creates a player. In a room the transport figures show round trips to the game session. The browser also shows the selected ICE protocol and network RTT when available. Chrome and native Pion can select different routes to the same Engine.
 
-Star Skiff sends sealed UDP records directly to the shared [kcp-go](https://github.com/xtaci/kcp-go) listener. It uses the same path for pings and input. This avoids the stream handshake and transmit queue for compact frames. The standard native profile still supports KCP out-of-band packets. Joining starts the selected transport first while comparison paths open in the background.
+Star Skiff and the standard native client send one sealed record per datagram through Go’s standard UDP sockets. Pings, input and snapshots use the same format. Joining starts the selected transport first while comparison paths open in the background.
 
 ## One-file backend
 
