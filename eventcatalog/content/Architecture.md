@@ -46,14 +46,14 @@ flowchart TB
     I <-->|Publish and consume| Q[(Service queues)]
     E <-->|Publish and consume| Q
     Q -->|Deliver projections| S
-    E -->|When enabled| H[(Encrypted recording files)]
+    E -->|When enabled| H[(Private recording files)]
 ```
 
 Placement and fencing procedures run against the original records. A single session operation can check the lease and commit recovery data atomically without exposing snapshot contents to Inspector. Queue readers consume and acknowledge their own deliveries. Only publishers have write access to topics.
 
 In production, keep replicas of regional databases and service queues in separate failure domains within the same region. All Socket regions use the same Notary authority. The standalone development preset has no automatic failover. Each store page describes how it recovers.
 
-All core keys expire. Traceless deployments keep them in memory with persistence disabled. In standard mode, Engine can upload encrypted audio, video and gameplay event files. It has no history database. Searchable match history requires the optional Statistics service, which can use ClickHouse and sits outside this catalog. Engine reads `recording.enabled` only at startup. Changes require a restart.
+All core keys expire. Traceless deployments keep them in memory with persistence disabled. In standard mode, Engine can upload audio, video and gameplay event files with encryption enabled by default. It has no history database. Searchable match history requires the optional Statistics service, which can use ClickHouse and sits outside this catalog. Engine reads `recording.enabled` only at startup. Changes require a restart.
 
 ## Reading the messages
 

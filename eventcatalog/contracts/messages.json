@@ -784,7 +784,7 @@
     ],
     "delivery": "queue",
     "summary": "Announce a stored media file.",
-    "semantics": "Emit after encrypted object creation succeeds, including an identical retry. Native tracks produce separate events. With FFmpeg only the final output qualifies. Size and SHA-256 describe ciphertext. No playback grant is implied."
+    "semantics": "Emit after object creation succeeds, including an identical retry. Native tracks produce separate events. With FFmpeg only the final output qualifies. Size and SHA-256 describe stored bytes. The encrypted flag indicates an MME1 envelope and defaults to true for older events. No playback grant is implied."
   },
   {
     "id": "RecordingFailed",

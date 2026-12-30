@@ -26,7 +26,9 @@ const DefaultRecordingPath = "/{roomid}/{sessionid}/{userid}/{playerid}-{startTi
 // RecordingConfig belongs to one Engine. A supplied Store transfers ownership
 // on successful startup. Only the public wrapping key belongs on Engine.
 type RecordingConfig struct {
-	Enabled                                           bool
+	Enabled bool
+	// Encryption defaults to true. Only an explicit false permits raw objects.
+	Encryption                                        *bool
 	Publisher                                         ports.Publisher `json:"-"`
 	Driver, Bucket, Root, WrapKey, EventTopic         string
 	Store                                             objectstore.Store `json:"-"`
@@ -62,6 +64,10 @@ func (c RecordingConfig) key(room, session, user, player, kind, container string
 		"{kind}", kind, "{container}", container, "{startTime}", strconv.FormatInt(at.UnixNano(), 10)).Replace(c.Path)
 }
 
+func (c RecordingConfig) encrypt() bool {
+	return c.Encryption == nil || *c.Encryption
+}
+
 func (c *RecordingConfig) validate() (*rsa.PublicKey, error) {
 	if c.Path != "" && !strings.HasPrefix(c.Path, "/") {
 		c.Path = "/" + c.Path
@@ -95,6 +101,9 @@ func (c *RecordingConfig) validate() (*rsa.PublicKey, error) {
 			return nil, err
 		}
 		c.FFmpeg = &target
+	}
+	if !c.encrypt() {
+		return nil, nil
 	}
 	data, err := os.ReadFile(c.WrapKey)
 	if err != nil {

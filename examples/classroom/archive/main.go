@@ -29,8 +29,11 @@ func run(args []string, out, diagnostics io.Writer) int {
 }
 
 func read(args []string, out io.Writer) error {
+	if len(args) > 0 && args[0] == "--export" {
+		return exportDownload(args[1:], out, decrypt)
+	}
 	if len(args) != 3 {
-		return errors.New("usage: archive PRIVATE.pem|kms:us|kms:eu ROOT /object/key")
+		return errors.New("usage: archive --export DOWNLOAD.mp4 [OUTPUT.mp4] or archive PRIVATE.pem|kms:us|kms:eu ROOT /object/key")
 	}
 	root, err := os.OpenRoot(args[1])
 	if err != nil {

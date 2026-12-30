@@ -63,7 +63,8 @@ func TestRecordingConfig(t *testing.T) {
 	}
 	bad := filepath.Join(t.TempDir(), "bad")
 	for _, change := range []func(*Config){
-		func(c *Config) { c.Mode = "traceless" },
+		func(c *Config) { c.Mode = "traceless"; c.Recording.Encryption = new(false) },
+		func(c *Config) { c.Recording.Encryption = new(true); c.Recording.WrapKey = "" },
 		func(c *Config) { c.Recording.EventTopic = "missing" },
 		func(c *Config) { c.Recording.Workers = 17 },
 		func(c *Config) { c.Recording.Path = "/../{startTime}.{container}" },
@@ -110,27 +111,35 @@ func (m *recordedMessages) Publish(_ context.Context, topic, key string, data []
 }
 
 func TestRecordingInstances(t *testing.T) {
-	for _, name := range []string{"native", "custom", "transcode", "broken", "events"} {
+	for _, name := range []string{"native", "custom", "transcode", "broken", "events", "plain", "plain-transcode"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			cfg, key := recordingFixture(t)
 			c := &cfg.Recording
 			cfg.Region = "us"
+			plain := strings.HasPrefix(name, "plain")
+			transcode := strings.HasSuffix(name, "transcode")
+			if plain {
+				cfg.RecordingFile = filepath.Join(c.Root, "direct.json")
+				check(t, os.WriteFile(cfg.RecordingFile, []byte(`{"encryption":false}`), 0600))
+				c.WrapKey = ""
+				check(t, cfg.readRecording())
+			}
 			pub := &recordedMessages{retry: name == "native"}
 			c.EventTopic, c.Publisher = "recordings", pub
-			if name == "transcode" {
+			if transcode {
 				c.Bucket = "test-bucket"
 			}
 			if name == "custom" {
 				c.Path = "/archive/{kind}/{playerid}/{startTime}.{container}"
 			}
-			if name == "transcode" || name == "broken" {
+			if transcode || name == "broken" {
 				binary := "/bin/cat"
 				if name == "broken" {
 					binary = "false"
 				}
 				// A test executable accepts arbitrary FFmpeg arguments and copies stdin.
-				if name == "transcode" {
+				if transcode {
 					binary = filepath.Join(t.TempDir(), "pipe")
 					check(t, os.WriteFile(binary, []byte("#!/bin/sh\ncat\n"), 0700))
 				}
@@ -162,6 +171,9 @@ func TestRecordingInstances(t *testing.T) {
 			open := func(path string) []byte {
 				b, err := os.ReadFile(filepath.Join(c.Root, path))
 				check(t, err)
+				if plain {
+					return b
+				}
 				data, err := objectstore.Open(key, path, b)
 				check(t, err)
 				return data
@@ -196,7 +208,7 @@ func TestRecordingInstances(t *testing.T) {
 				d := e.Data
 				file, err := os.ReadFile(filepath.Join(c.Root, d.ObjectKey))
 				check(t, err)
-				if e.Type != "v1:recording.ready" || e.RegionID != "us" || e.Key != "session" || string(d.RecordingID) != h.RecordingID || d.Transcoded != (name == "transcode") || (d.Bucket != nil) != d.Transcoded || d.SizeBytes != count(int64(len(file))) || d.Sha256 != fmt.Sprintf("%x", sha256.Sum256(file)) || seen[d.ObjectKey] {
+				if e.Type != "v1:recording.ready" || e.RegionID != "us" || e.Key != "session" || string(d.RecordingID) != h.RecordingID || d.Encrypted == nil || *d.Encrypted == plain || d.Transcoded != transcode || (d.Bucket != nil) != d.Transcoded || d.SizeBytes != count(int64(len(file))) || d.Sha256 != fmt.Sprintf("%x", sha256.Sum256(file)) || seen[d.ObjectKey] {
 					t.Fatal(e)
 				}
 				seen[d.ObjectKey] = true

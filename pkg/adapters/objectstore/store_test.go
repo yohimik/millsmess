@@ -175,3 +175,17 @@ func TestClosedAndInvalidKeys(t *testing.T) {
 		t.Fatal("invalid key")
 	}
 }
+
+func TestRecordingContentType(t *testing.T) {
+	for _, sample := range []struct{ key, data, want string }{
+		{"direct.mp4", "\x00\x00\x00\x18ftypiso5", "video/mp4"},
+		{"history.json", "{}", "application/json"},
+		{"sealed.mp4", "MME1\x01\x80wrapped", "application/octet-stream"},
+		{"history.json", "MME1wrapped", "application/octet-stream"},
+		{"short.mp4", "ftyp", "application/octet-stream"},
+	} {
+		if got := contentType(sample.key, []byte(sample.data)); got != sample.want {
+			t.Errorf("%s: %s", sample.key, got)
+		}
+	}
+}

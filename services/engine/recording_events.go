@@ -107,6 +107,7 @@ func (h *capture) ready(s segment, kind, container string) {
 		Kind:        kind,
 		Container:   container,
 		Transcoded:  s.Output != nil,
+		Encrypted:   &h.encrypted,
 		ObjectKey:   s.Key,
 		SizeBytes:   count(int64(s.Bytes)),
 		Sha256:      hex.EncodeToString(s.SHA256[:]),

@@ -925,6 +925,7 @@ type RecordingReadyData struct {
 	Kind        string      `json:"kind" gq:"kind"`
 	Container   string      `json:"container" gq:"container"`
 	Transcoded  bool        `json:"transcoded" gq:"transcoded"`
+	Encrypted   *bool       `json:"encrypted,omitempty" gq:"encrypted"`
 	ObjectKey   string      `json:"objectKey" gq:"objectKey"`
 	Bucket      *string     `json:"bucket,omitempty" gq:"bucket"`
 	SizeBytes   Counter     `json:"sizeBytes" gq:"sizeBytes"`

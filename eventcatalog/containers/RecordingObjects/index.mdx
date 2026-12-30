@@ -3,7 +3,7 @@
   "id": "RecordingObjects",
   "name": "Recording files",
   "container_type": "objectStore",
-  "summary": "Engine workers write encrypted audio, video and gameplay events only when recording is enabled in standard mode. Changing recording.enabled requires an Engine restart.",
+  "summary": "Engine workers write audio, video and gameplay events only when recording is enabled in standard mode. Encryption defaults to on. Only recording.encryption=false writes directly readable files. Restart Engine to apply changes.",
   "version": "1.0.0",
   "owners": [
     "platform"
@@ -11,7 +11,7 @@
 }
 ---
 
-Engine workers write encrypted audio, video and gameplay events only when recording is enabled in standard mode. Changing recording.enabled requires an Engine restart.
+Engine workers write audio, video and gameplay events only when recording is enabled in standard mode. Encryption defaults to on. Only recording.encryption=false writes directly readable files. Restart Engine to apply changes.
 
 ## Access
 
@@ -31,8 +31,8 @@ Keep files and their metadata in the source region. Use redundant object storage
 
 | Entity | Key | Fields and lookups | Lifetime and updates |
 | --- | --- | --- | --- |
-| Encrypted media part | `/roomid/sessionid/userid/playerid-startTime.container` | Default template. Preserve the authenticated IDs and use UTC Unix nanoseconds with the output extension. Each key is relative to the configured bucket or directory. | Set a private media lifecycle policy. |
-| Encrypted session history | `/roomid/sessionid/history.json` | Engine records the timeline, epochs, timestamps, checksums, keys and gaps. It lists successful uploads only and seals even if no media was published. | Configure metadata expiry alongside media retention. |
+| Media part | `/roomid/sessionid/userid/playerid-startTime.container` | Default template. Preserve the authenticated IDs and use UTC Unix nanoseconds with the output extension. Each key is relative to the configured bucket or directory. | Set a private media lifecycle policy. |
+| Session history | `/roomid/sessionid/history.json` | Engine records the timeline, epochs, timestamps, checksums, keys and gaps. It lists successful uploads only and seals even if no media was published. | Configure metadata expiry alongside media retention. |
 
 ## Consistency and retention
 

@@ -1,5 +1,6 @@
 {
   "enabled": true,
+  "encryption": true,
   "driver": "filesystem",
   "root": "/recordings",
   "wrapKey": "/config/public.pem",

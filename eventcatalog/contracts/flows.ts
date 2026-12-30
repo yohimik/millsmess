@@ -431,9 +431,9 @@ const media: Flow[] = [
   {
     id:'ArchiveMedia', name:'Save a recording file',
     summary:'Engine publishes a ready event for each final media object.',
-    description:'The worker optionally transcodes before encryption. Acknowledged storage precedes publication on the private API topic.',
+    description:'The worker optionally transcodes media and applies the configured encryption policy. Acknowledged storage precedes publication on the private API topic.',
     steps:[
-      ['Engine','RecordingObjects',null,'Save encrypted final media'],
+      ['Engine','RecordingObjects',null,'Save final media'],
       ['Engine','api','RecordingReady']
     ]
   },

@@ -1,5 +1,6 @@
 {
   "enabled": true,
+  "encryption": true,
   "driver": "gcs",
   "bucket": "replace-with-private-regional-bucket",
   "wrapKey": "/config/public.pem",

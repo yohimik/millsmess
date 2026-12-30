@@ -84,12 +84,15 @@ resource "google_compute_instance_template" "engine" {
              --entrypoint sh redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe \
              -ec 'exec redis-server --bind 127.0.0.1 ${each.value.ip} --requirepass "$(cat /run/secrets/redis-auth)" --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction'
            %{if var.game == "classroom"~}
-           printf '%s' '${base64encode(local.classroom_recordings[each.value.id].public_key)}' | base64 -d | docker config create recording-public - >/dev/null
+           %{if var.classroom_recording_encryption~}
+           printf '%s' '${base64encode(data.google_kms_crypto_key_version.classroom[each.value.id].public_key[0].pem)}' | base64 -d | docker config create recording-public - >/dev/null
+           %{endif~}
            printf '%s' '${base64encode(local.classroom_recordings[each.value.id].config)}' | base64 -d | docker config create recording-settings - >/dev/null
            %{endif~}
            docker service create --detach --name engine --mode global --network host --read-only --cap-drop ALL \
              --no-resolve-image --secret redis-auth --mount type=bind,src=/run/engine-node.json,dst=/node.json,readonly \
-             ${var.game == "classroom" ? "--config source=recording-public,target=/recording-public.pem --config source=recording-settings,target=/recording.json -e MILLSMESS_MODE=standard -e MILLSMESS_RECORDING_CONFIG=/recording.json" : ""} \
+             ${var.game == "classroom" && var.classroom_recording_encryption ? "--config source=recording-public,target=/recording-public.pem" : ""} \
+             ${var.game == "classroom" ? "--config source=recording-settings,target=/recording.json -e MILLSMESS_MODE=standard -e MILLSMESS_RECORDING_CONFIG=/recording.json" : ""} \
              -e MILLSMESS_FLEET_FILE=/node.json -e REGION=${each.value.id} -e REDIS_ADDR=${each.value.manager}:6379 -e REDIS_PASSWORD_FILE=/run/secrets/redis-auth \
              -e QUEUE_DRIVER=pubsub -e GOOGLE_CLOUD_PROJECT=${var.project_id} -e MILLSMESS_ICE_ADDR=:42000 \
              ${local.arena ? "-e MILLSMESS_GAME_ADDR=:42001 -e MILLSMESS_NAMESPACE=arena" : var.game == "stare" ? "" : "-e MILLSMESS_NAMESPACE=${var.game}"} \

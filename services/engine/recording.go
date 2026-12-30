@@ -26,6 +26,7 @@ import (
 // The process-wide queue bounds parallel FFmpeg processes and storage calls.
 type recorder struct {
 	RecordingConfig
+	encrypted         bool
 	events            *outcomes
 	pub               *rsa.PublicKey
 	jobs              chan func()
@@ -86,7 +87,7 @@ type frame struct {
 
 func newRecorder(cfg RecordingConfig, key *rsa.PublicKey) *recorder {
 	ctx, cancel := context.WithCancel(context.Background())
-	rec := &recorder{RecordingConfig: cfg, pub: key, jobs: make(chan func(), cfg.UploadQueue), ctx: ctx, cancel: cancel}
+	rec := &recorder{RecordingConfig: cfg, encrypted: cfg.encrypt(), pub: key, jobs: make(chan func(), cfg.UploadQueue), ctx: ctx, cancel: cancel}
 	for range cfg.Workers {
 		rec.workers.Go(func() {
 			for job := range rec.jobs {
@@ -181,12 +182,14 @@ func (h *capture) drop() {
 
 func (h *capture) run() {
 	defer h.pending.Add(-1)
-	var err error
-	h.envelope, err = objectstore.NewEnvelope(h.pub)
-	if err != nil {
-		h.failed(nil, "capture", "key-wrap", "")
-		log.Print("recording key wrap failed")
-		return
+	if h.encrypted {
+		var err error
+		h.envelope, err = objectstore.NewEnvelope(h.pub)
+		if err != nil {
+			h.failed(nil, "capture", "key-wrap", "")
+			log.Print("recording key wrap failed")
+			return
+		}
 	}
 	active := make(map[c.PlayerID]*segment)
 	duration := time.Duration(h.SegmentSeconds) * time.Second
@@ -267,7 +270,7 @@ captureLoop:
 	done := make(chan struct{})
 	h.jobs <- func() {
 		defer close(done)
-		if !h.put(key, h.envelope.Seal(key, data)) {
+		if !h.put(key, h.storedBytes(key, data)) {
 			h.failed(nil, "history", "write-failed", key)
 			log.Print("recording history upload failed")
 		}
@@ -343,14 +346,14 @@ func (h *capture) save(s segment, kind, container string, data []byte) {
 		return
 	}
 	s.Key = h.key(h.RoomID, h.SessionID, id, id, kind, container, s.Start)
-	sealed := h.envelope.Seal(s.Key, data)
-	if !h.put(s.Key, sealed) {
+	stored := h.storedBytes(s.Key, data)
+	if !h.put(s.Key, stored) {
 		h.failed(&s, "upload", "write-failed", s.Key)
 		h.gaps.Add(1)
 		return
 	}
-	s.Bytes = len(sealed)
-	s.SHA256 = sha256.Sum256(sealed)
+	s.Bytes = len(stored)
+	s.SHA256 = sha256.Sum256(stored)
 	for i := range s.Tracks {
 		s.Tracks[i].data = nil
 	}
@@ -358,6 +361,14 @@ func (h *capture) save(s segment, kind, container string, data []byte) {
 	h.Parts = append(h.Parts, s)
 	h.mu.Unlock()
 	h.ready(s, kind, container)
+}
+
+// Transform once so every retry and the manifest checksum use identical bytes.
+func (h *capture) storedBytes(key string, data []byte) []byte {
+	if h.encrypted {
+		return h.envelope.Seal(key, data)
+	}
+	return data
 }
 
 func (h *capture) put(key string, data []byte) bool {

@@ -337,9 +337,9 @@ event('AttachRedirect','projections',{ ...room, ...owner, claimId:identifier('Cl
 export const projections: (keyof typeof names)[] = ['RoomState','RoomMemberChanged','PresenceChanged','AttachRedirect'];
 const recording = { ...room, ...session, recordingId:identifier('RecordingID') };
 event('RecordingReady',[['Engine','api','RecordingTopic']],{
-  ...recording, ...player, startedAt:time, kind:choice('audio','video','media'), container:label, transcoded:flag,
+  ...recording, ...player, startedAt:time, kind:choice('audio','video','media'), container:label, transcoded:flag, 'encrypted?':flag,
   objectKey:str(1025), 'bucket?':str(222), sizeBytes:counter, sha256:str(64,'^[0-9a-f]{64}$')
-},'Announce a stored media file.', 'Emit after encrypted object creation succeeds, including an identical retry. Native tracks produce separate events. With FFmpeg only the final output qualifies. Size and SHA-256 describe ciphertext. No playback grant is implied.');
+},'Announce a stored media file.', 'Emit after object creation succeeds, including an identical retry. Native tracks produce separate events. With FFmpeg only the final output qualifies. Size and SHA-256 describe stored bytes. The encrypted flag indicates an MME1 envelope and defaults to true for older events. No playback grant is implied.');
 event('RecordingFailed',[['Engine','api','RecordingTopic']],{
   ...recording, 'playerId?':identifier('PlayerID'), 'startedAt?':time, 'objectKey?':str(1025),
   stage:choice('capture','transcode','upload','history'),

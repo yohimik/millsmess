@@ -126,12 +126,25 @@ func status(err error, code int) bool {
 	var api *googleapi.Error
 	return errors.As(err, &api) && api.Code == code
 }
+
+// Encrypted objects retain their original extension. Advertise a playable
+// type only for actual MP4 or JSON output, never for an MME1 envelope.
+func contentType(key string, data []byte) string {
+	switch {
+	case strings.HasSuffix(key, ".mp4") && len(data) >= 8 && string(data[4:8]) == "ftyp":
+		return "video/mp4"
+	case strings.HasSuffix(key, ".json") && bytes.HasPrefix(data, []byte("{")):
+		return "application/json"
+	default:
+		return "application/octet-stream"
+	}
+}
 func (s *cloud) Put(ctx context.Context, key string, data []byte) error {
 	if !Valid(key) {
 		return fs.ErrInvalid
 	}
 	_, err := s.objects.Insert(s.bucket, &storage.Object{Name: strings.TrimPrefix(key, "/")}).
-		IfGenerationMatch(0).Media(bytes.NewReader(data), googleapi.ContentType("application/octet-stream"), googleapi.ChunkSize(0)).Context(ctx).Do()
+		IfGenerationMatch(0).Media(bytes.NewReader(data), googleapi.ContentType(contentType(key, data)), googleapi.ChunkSize(0)).Context(ctx).Do()
 	if status(err, http.StatusPreconditionFailed) {
 		return compare(ctx, s, key, data)
 	}

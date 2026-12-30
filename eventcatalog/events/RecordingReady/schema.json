@@ -138,6 +138,9 @@
         "transcoded": {
           "type": "boolean"
         },
+        "encrypted": {
+          "type": "boolean"
+        },
         "objectKey": {
           "type": "string",
           "minLength": 1,
