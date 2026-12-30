@@ -1,5 +1,17 @@
 # Changelog
 
+## classroom/v1.0.0-rc.6 (2026-12-30)
+
+### Fixes
+
+- release inactive video streams and configure black playback
+
+### Dependencies
+
+- engine: 1.0.0-rc.9 -> 1.0.0-rc.10
+- infra: 1.0.0-rc.7 -> 1.0.0-rc.8
+
+
 ## classroom/v1.0.0-rc.5 (2026-12-30)
 
 ### Features
