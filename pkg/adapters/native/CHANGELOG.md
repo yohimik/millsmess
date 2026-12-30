@@ -1,5 +1,12 @@
 # Changelog
 
+## pkg/adapters/native/v1.0.0-rc.7 (2026-12-30)
+
+### Fixes
+
+- carry sealed game records directly over Go UDP sockets
+
+
 ## pkg/adapters/native/v1.0.0-rc.6 (2026-12-30)
 
 ### Dependencies
