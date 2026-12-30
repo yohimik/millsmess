@@ -1,5 +1,13 @@
 # Changelog
 
+## star-skiff/v1.0.0-rc.11 (2026-12-30)
+
+### Dependencies
+
+- engine: 1.0.0-rc.7 -> 1.0.0-rc.8
+- infra: 1.0.0-rc.5 -> 1.0.0-rc.6
+
+
 ## star-skiff/v1.0.0-rc.10 (2026-12-29)
 
 ### Dependencies
