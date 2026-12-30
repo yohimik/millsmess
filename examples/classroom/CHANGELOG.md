@@ -1,5 +1,23 @@
 # Changelog
 
+## classroom/v1.0.0-rc.5 (2026-12-30)
+
+### Features
+
+- export older encrypted console downloads and document direct playback
+
+### Dependencies
+
+- engine: 1.0.0-rc.8 -> 1.0.0-rc.9
+- infra: 1.0.0-rc.6 -> 1.0.0-rc.7
+- objectstore: 1.0.0-rc.1 -> 1.0.0-rc.2
+- pion: 1.0.0-rc.4 -> 1.0.0-rc.5
+- inspector: 1.0.0-rc.7 -> 1.0.0-rc.8
+- socket: 1.0.0-rc.8 -> 1.0.0-rc.9
+- notary: 1.0.0-rc.7 -> 1.0.0-rc.8
+- typescript: 1.0.0-rc.5 -> 1.0.0-rc.6
+
+
 ## classroom/v1.0.0-rc.4 (2026-12-30)
 
 ### Features
